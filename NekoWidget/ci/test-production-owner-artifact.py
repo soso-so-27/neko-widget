@@ -34,6 +34,7 @@ class OwnerArtifactTests(unittest.TestCase):
                     z.writestr('Payload/NekoWidget.app/'+(rel+'/' if rel else '')+'Info.plist',plistlib.dumps({'CFBundleVersion':'328'}))
             contract=candidate.fixture();contract['synthetic']=False
             contract['values']={k:v.replace('candidate.test','neko-fixture.net') if isinstance(v,str) else v for k,v in contract['values'].items()}
+            contract['values'].update(candidate.OFFICIAL_POLICY_URLS)
             contract['values']['SHARING_MODERATION_PUBLIC_KEY']=base64.urlsafe_b64encode(bytes([68])*32).decode().rstrip('=')
             contract['recipientSHA256']=hashlib.sha256(bytes([68])*32).hexdigest()
             (root/'production-candidate.json').write_text(json.dumps(contract))
