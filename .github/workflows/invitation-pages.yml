@@ -3,28 +3,67 @@ on:
   push:
     branches: [main]
     paths:
-      - 'docs/index.html'
-      - 'docs/privacy/**'
-      - 'docs/support/**'
-      - 'docs/community/**'
-      - 'docs/guide/**'
-      - 'docs/tokushoho/**'
-      - 'docs/join.html'
-      - 'docs/family-join.html'
-      - 'docs/assets/site.css'
-      - 'docs/.well-known/apple-app-site-association'
+      - 'docs/**'
       - 'NekoWidget/SharingService/scripts/*invitation*.mjs'
+      - 'NekoWidget/SharingService/scripts/github-pages-*.mjs'
+      - 'NekoWidget/SharingService/test/github-pages-*.mjs'
+      - '.github/workflows/invitation-pages.yml'
+  pull_request:
+    paths:
+      - 'docs/**'
+      - 'NekoWidget/SharingService/scripts/*invitation*.mjs'
+      - 'NekoWidget/SharingService/scripts/github-pages-*.mjs'
+      - 'NekoWidget/SharingService/test/github-pages-*.mjs'
       - '.github/workflows/invitation-pages.yml'
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: github-pages-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
-  compare:
+  build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 2
+    timeout-minutes: 3
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with:
           node-version: '22'
-      - run: node NekoWidget/SharingService/scripts/check-invitation-deployment.mjs
+      - run: node --test NekoWidget/SharingService/test/github-pages-redirect.node-tests.mjs
+      - run: node NekoWidget/SharingService/scripts/github-pages-assets.mjs "${{ runner.temp }}/github-pages"
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
+        with:
+          path: ${{ runner.temp }}/github-pages
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy GitHub Pages redirects
+        id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+  compare:
+    needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+      - name: Compare official content and iPhone redirects after Pages propagation
+        shell: bash
+        run: |
+          for attempt in {1..6}; do
+            if node NekoWidget/SharingService/scripts/check-invitation-deployment.mjs; then exit 0; fi
+            if [ "$attempt" -lt 6 ]; then sleep 10; fi
+          done
+          exit 1

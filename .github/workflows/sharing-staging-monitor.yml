@@ -22,7 +22,7 @@ jobs:
       matrix:
         include:
           - profile: public-1.0
-            site_base: https://soso-so-27.github.io/neko-widget/
+            site_base: https://nekonomado.com/
             revision: "2026-11-09"
 
     steps:

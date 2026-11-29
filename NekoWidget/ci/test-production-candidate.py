@@ -16,6 +16,28 @@ import production_candidate as candidate
 import distribution_profile
 
 
+class OfficialPolicyURLTests(unittest.TestCase):
+    def test_exact_official_urls_and_derived_guide(self):
+        values = dict(candidate.OFFICIAL_POLICY_URLS)
+        candidate.verify_official_policy_urls(values)
+        self.assertEqual(values["APP_SUPPORT_URL"].removesuffix("support/") + "guide/",
+                         "https://nekonomado.com/guide/")
+
+    def test_signed_contract_rejects_old_or_wrong_policy_urls_before_building(self):
+        for name in candidate.OFFICIAL_POLICY_URLS:
+            for value in (candidate.OFFICIAL_POLICY_URLS[name].replace("https://nekonomado.com", "https://soso-so-27.github.io/neko-widget"),
+                          candidate.OFFICIAL_POLICY_URLS[name] + "?redirect=1",
+                          "https://nekonomado.com/wrong/"):
+                contract = candidate.fixture()
+                contract["synthetic"] = False
+                contract["values"] = {k: v.replace(".candidate.test", ".nekonomado.com")
+                                      for k, v in contract["values"].items()}
+                contract["values"].update(candidate.OFFICIAL_POLICY_URLS)
+                contract["values"][name] = value
+                with self.subTest(name=name, value=value), self.assertRaises(ValueError):
+                    candidate.settings(contract)
+
+
 class ProductionCandidateTests(unittest.TestCase):
     def test_bundled_hosts_are_checked_in_binary_and_unicode_without_echoing(self):
         with tempfile.TemporaryDirectory() as root:
@@ -150,6 +172,7 @@ class ProductionCandidateTests(unittest.TestCase):
         contract["synthetic"] = False
         for name in candidate.URL_KEYS:
             contract["values"][name] = contract["values"][name].replace(".candidate.test", ".nekonomado.com")
+        contract["values"].update(candidate.OFFICIAL_POLICY_URLS)
         # Structural fixture only: no deployed key or endpoint is contacted.
         raw = bytes(range(2, 34))
         contract["values"]["SHARING_MODERATION_PUBLIC_KEY"] = base64.urlsafe_b64encode(raw).decode().rstrip("=")

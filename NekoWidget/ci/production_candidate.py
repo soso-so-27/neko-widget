@@ -30,6 +30,11 @@ TARGETS = {
 URL_KEYS = ("SHARING_API_BASE_URL", "MANAGED_PRESERVATION_ORIGIN", "APP_PRIVACY_URL",
             "APP_SUPPORT_URL", "SHARING_COMMUNITY_STANDARDS_URL", "OFFICIAL_WINDOW_FEED_URL")
 INPUT_KEYS = set(URL_KEYS) | {"MANAGED_PRESERVATION_MEMBERSHIP_AUDIENCE", "SHARING_MODERATION_PUBLIC_KEY"}
+OFFICIAL_POLICY_URLS = {
+    "APP_PRIVACY_URL": "https://nekonomado.com/privacy/",
+    "APP_SUPPORT_URL": "https://nekonomado.com/support/",
+    "SHARING_COMMUNITY_STANDARDS_URL": "https://nekonomado.com/community/",
+}
 SYNTHETIC_KEY = base64.urlsafe_b64encode(bytes(range(1, 33))).decode().rstrip("=")
 
 
@@ -72,6 +77,11 @@ def public_url(value, *, synthetic=False):
     return value
 
 
+def verify_official_policy_urls(values):
+    for name, expected in OFFICIAL_POLICY_URLS.items():
+        require(values.get(name) == expected, "Production public URL must match the official site: " + name)
+
+
 def fixture():
     return {"values": dict(zip(URL_KEYS, (
         "https://api.candidate.test", "https://preservation.candidate.test",
@@ -92,6 +102,8 @@ def settings(contract, *, synthetic=False, app_store_submission=False):
     require(isinstance(values, dict) and set(values) == INPUT_KEYS, "Complete production deployment values required")
     for name in URL_KEYS:
         public_url(values[name], synthetic=synthetic)
+    if not synthetic:
+        verify_official_policy_urls(values)
     for name in ("SHARING_API_BASE_URL", "MANAGED_PRESERVATION_ORIGIN"):
         require(urlsplit(values[name]).path in ("", "/"), "Service origins cannot contain a path")
     require(len({urlsplit(values[key]).netloc for key in ("APP_PRIVACY_URL", "APP_SUPPORT_URL", "SHARING_COMMUNITY_STANDARDS_URL")}) == 1,
