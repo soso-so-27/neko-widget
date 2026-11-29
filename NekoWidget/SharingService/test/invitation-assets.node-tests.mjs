@@ -34,9 +34,13 @@ test('packs both exact invitation paths from docs with hash-scoped active conten
     assert.equal(html, source.replace('<link rel="stylesheet" href="assets/site.css">', '<style>' + css + '</style>'));
   }
   const h=await readFile(join(out,'_headers'),'utf8');
+  // The deployed rules map orders the path-only root before the wildcard.
+  // Host-qualify the root so its restrictive default is removed after it is set.
+  assert.match(h, /\nhttps:\/\/nekonomado\.com\/\n/u);
+  assert.doesNotMatch(h, /\n\/\n/u);
   assert.match(h, /Content-Type: application\/json/u);
   assert.match(h, /default-src 'none'/u);
   assert.match(h, /script-src 'sha256-/u);
-  assert.match(h, /style-src 'sha256-/u);
+  assert.match(h, /style-src 'self' 'sha256-/u);
   await assert.rejects(prepareInvitationAssets(out), {code:'EEXIST'});
 });

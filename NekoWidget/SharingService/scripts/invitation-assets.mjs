@@ -41,7 +41,7 @@ export async function prepareInvitationAssets(output) {
   for (let i = 0; i < pages.length; i++) {
     const hashes = tag => [...pages[i].matchAll(new RegExp('<' + tag + '>([\\s\\S]*?)</' + tag + '>', 'g'))].map(m => hash(m[1])).join(' ');
     // Override, rather than append to, the restrictive wildcard CSP.
-    headers += invitationPaths[i] + "\n  Content-Type: text/html; charset=utf-8\n  ! Content-Security-Policy\n  Content-Security-Policy: default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; script-src " + hashes('script') + '; style-src ' + hashes('style') + "\n";
+    headers += invitationPaths[i] + "\n  Content-Type: text/html; charset=utf-8\n  ! Content-Security-Policy\n  Content-Security-Policy: default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; script-src " + hashes('script') + "; style-src 'self' " + hashes('style') + "\n";
   }
   await mkdir(output); // Refuse existing output; never erase a prior deployment.
   await mkdir(join(output, '.well-known'));
@@ -56,7 +56,9 @@ export async function prepareInvitationAssets(output) {
     await writeFile(join(output, file), html);
     redirects += path + ' /' + file + ' 200\n';
     if (path !== '/') redirects += path.slice(0, -1) + ' ' + path + ' 301\n';
-    for (const target of [path, '/' + file]) headers += target + "\n  Content-Type: text/html; charset=utf-8\n  ! Content-Security-Policy\n  Content-Security-Policy: default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; style-src 'self'\n";
+    // The deployed rules map sorts "/" before "/*", so a path-only root
+    // detach runs too early. A host-qualified root sorts after the wildcard.
+    for (const target of [path === '/' ? 'https://nekonomado.com/' : path, '/' + file]) headers += target + "\n  Content-Type: text/html; charset=utf-8\n  ! Content-Security-Policy\n  Content-Security-Policy: default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; style-src 'self'\n";
   }
   await mkdir(join(output, 'assets'));
   await writeFile(join(output, 'assets/site.css'), css);

@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   checkPublicPolicySite,
+  requireSingleHtmlCsp,
   isPublicIpAddress,
   normalizePublicHttpsSiteBase,
   publicPolicyProfiles,
@@ -80,7 +81,10 @@ function makeFetch(profileCase, overrides = new Map()) {
     const html = override ?? pageHtml(profileCase, page);
     return new Response(html, {
       status: 200,
-      headers: { "Content-Type": "text/html; charset=utf-8" },
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Content-Security-Policy": "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; style-src 'self'",
+      },
     });
   };
 }
@@ -701,4 +705,22 @@ test("public support requires its exact content date while the policy revision s
   const result = await check(publicOne);
   assert.ok(result.pages.filter(page => page.name !== "tokushoho").every(page => page.revision === revision));
   assert.equal(result.pages.find(page => page.name === "tokushoho").revision, null);
+});
+
+
+test("official public preflight rejects missing, duplicate and CSS-blocking CSP", async () => {
+  const official = { ...publicOne, siteBase: "https://nekonomado.com/" };
+  const page = official.definition.pages[0];
+  const policy = "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; style-src 'self'";
+  assert.equal((await check(official)).pages.length, 6);
+  for (const csp of [null, policy + ", default-src 'none'", "default-src 'none'", "default-src 'none'; style-src https://other.example"]) {
+    const headers = new Headers({"Content-Type": "text/html; charset=utf-8"});
+    if (csp !== null) headers.set("Content-Security-Policy", csp);
+    await assert.rejects(check(official, new Map([[page.name, new Response(pageHtml(official, page), {headers})]])),
+      /exactly one Content-Security-Policy|CSP must include style-src 'self'/u);
+  }
+  const repeated = new Headers();
+  repeated.append("Content-Security-Policy", policy);
+  repeated.append("Content-Security-Policy", "default-src 'none'");
+  assert.throws(() => requireSingleHtmlCsp({headers: repeated}, "/"), /exactly one/u);
 });

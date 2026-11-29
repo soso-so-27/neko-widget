@@ -1,3 +1,4 @@
+import {requireSingleHtmlCsp} from './public-policy-site-check-lib.mjs';
 import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';import {join} from 'node:path';
 import {prepareInvitationAssets,invitationPaths,policyPaths,policyFile} from './invitation-assets.mjs';
@@ -8,6 +9,7 @@ try{
  for(const path of [...invitationPaths,'/.well-known/apple-app-site-association']){
   const expected=await readFile(join(output,path.slice(1)),'utf8');
   const response=await fetch('https://nekonomado.com'+path,{redirect:'manual',signal:AbortSignal.timeout(15000),headers:{'User-Agent':'neko-invitation-check/1.0'}});
+  if(invitationPaths.includes(path))requireSingleHtmlCsp(response,path);
   if(response.status!==200||await response.text()!==expected)throw Error('Published invitation differs from docs: '+path+'; deploy the generated assets (do not change AASA).');
   console.log('MATCH',path);
  }
@@ -15,10 +17,12 @@ try{
   const expected=await readFile(join(output,policyFile(path)),'utf8');
   for(const url of ['https://nekonomado.com'+path]){
    const response=await fetch(url,{signal:AbortSignal.timeout(15000)});
+   requireSingleHtmlCsp(response,path);
    if(response.status!==200||(await response.text()).replace(/\r\n/g,'\n')!==expected)throw Error('Published policy differs from docs: '+url);
   }
   if(path!=='/'){
    const response=await fetch('https://nekonomado.com'+path.slice(0,-1),{signal:AbortSignal.timeout(15000)});
+   requireSingleHtmlCsp(response,path.slice(0,-1));
    if(response.status!==200||await response.text()!==expected||new URL(response.url).pathname!==path)throw Error('Slashless policy route differs: '+path);
   }
   console.log('MATCH official policy',path);

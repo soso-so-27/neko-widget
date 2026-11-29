@@ -466,6 +466,20 @@ function extractLinks(html) {
   return links;
 }
 
+// Fetch combines repeated CSP fields with commas. Each policy is enforced,
+// so one missing style-src can block the stylesheet even when HTTP is 200.
+export function requireSingleHtmlCsp(response, label) {
+  const value = response.headers.get("content-security-policy");
+  if (!value || value.includes(",")) {
+    throw new Error(`${label} must return exactly one Content-Security-Policy`);
+  }
+  const directives = value.split(";").map(part => part.trim().split(/\s+/u));
+  const styles = directives.filter(([name]) => name.toLowerCase() === "style-src");
+  if (styles.length !== 1 || !styles[0].slice(1).includes("'self'")) {
+    throw new Error(`${label} CSP must include style-src 'self'`);
+  }
+}
+
 function requireUtf8Html(response, label) {
   const contentType = response.headers.get("content-type");
   if (contentType === null) {
@@ -602,6 +616,7 @@ async function fetchPolicyPage({
       throw new Error(`${page.name} returned HTTP ${response.status}; expected 200`);
     }
     requireUtf8Html(response, page.name);
+    if (baseUrl.origin === "https://nekonomado.com") requireSingleHtmlCsp(response, page.name);
     const { html, bytes } = await readBoundedUtf8Body(response, page.name, maximumBytes);
     const h1 = extractH1(html, page.name);
     if (h1 !== page.h1) {
