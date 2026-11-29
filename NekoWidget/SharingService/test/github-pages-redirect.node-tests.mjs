@@ -30,6 +30,21 @@ test('rejects wrong destinations, self redirects and lost invitation fragments',
     html.replace(' + window.location.hash', ''),
     html.replace('noindex, follow', 'index, follow'),
     html.replace('url=https://nekonomado.com/join', 'url=https://nekonomado.com/support/'),
+    html.replace('--bg: #f7f5f1', '--bg: #ffffff'),
+    html.replace('--bg: #151617', '--bg: #000000'),
+    html.replace('1.5s forwards', '0s forwards'),
+    html.replace('visibility: hidden', 'visibility: visible'),
+    html.replace('visibility: visible', 'visibility: hidden'),
+    html.replace('<body>', '<body><p>公式サイトへ移動します。</p>'),
+    html.replace('</head>', '<link rel="stylesheet" href="https://fonts.example/style.css"></head>'),
   ]) assert.throws(() => verifyGithubRedirect(mutation, '/join'));
   assert.throws(() => redirectPage('//other.example/'));
+});
+
+test('quiet redirect uses the official light/dark palette and device fonts', async () => {
+  const official = await readFile(new URL('../../../docs/assets/site.css', import.meta.url), 'utf8');
+  const html = redirectPage('/');
+  const palette = css => [...css.matchAll(/--(bg|text|accent):\s*(#[\da-f]+);/gu)].map(match => match[0]);
+  assert.deepEqual(palette(html), palette(official));
+  assert.equal(html.match(/font-family:([^;]+);/u)[1], official.match(/font-family:([^;]+);/u)[1]);
 });

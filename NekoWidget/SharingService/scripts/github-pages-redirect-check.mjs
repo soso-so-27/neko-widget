@@ -16,6 +16,20 @@ export function verifyGithubRedirect(html, path) {
     '<a id="destination" href="' + destination + '">',
   ];
   if (!required.every(value => html.includes(value))) throw Error('Wrong redirect metadata: ' + path);
+  const style = html.match(/<style>([\s\S]*?)<\/style>/u)?.[1];
+  const quietStyle = [
+    /:root\s*\{[^}]*color-scheme:\s*light dark;[^}]*--bg:\s*#f7f5f1;[^}]*--text:\s*#202124;[^}]*--accent:\s*#0878b9;/u,
+    /@media\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*:root\s*\{[^}]*--bg:\s*#151617;[^}]*--text:\s*#f2f2f2;[^}]*--accent:\s*#51b9f3;/u,
+    /html\s*\{[^}]*background:\s*var\(--bg\);/u,
+    /body\s*\{[^}]*background:\s*var\(--bg\);[^}]*color:\s*var\(--text\);[^}]*font-family:\s*-apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", sans-serif;[^}]*font-size:\s*14px;/u,
+    /a\s*\{\s*color:\s*var\(--accent\);/u,
+    /#destination\s*\{\s*visibility:\s*hidden;\s*animation:\s*show-destination 0s linear 1\.5s forwards;/u,
+    /@keyframes show-destination\s*\{\s*to\s*\{\s*visibility:\s*visible;/u,
+  ];
+  if (!style || !quietStyle.every(pattern => pattern.test(style))) throw Error('Missing quiet redirect styling: ' + path);
+  const body = html.match(/<body>([\s\S]*?)<\/body>/u)?.[1].replace(/<script>[\s\S]*?<\/script>/u, '').trim();
+  if (body !== '<a id="destination" href="' + destination + '">公式サイトを開く</a>') throw Error('Unexpected visible redirect content: ' + path);
+  if (/<link[^>]+rel=["']stylesheet|@import|url\s*\(|@font-face/iu.test(html)) throw Error('External redirect styling: ' + path);
   if (html.includes(githubSite) || /<script[^>]+src|<form|<iframe|<img/iu.test(html)) throw Error('Unexpected redirect content: ' + path);
   const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gu)];
   if (scripts.length !== 1) throw Error('Expected one fragment handoff: ' + path);

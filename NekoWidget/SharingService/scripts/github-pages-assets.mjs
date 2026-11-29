@@ -20,10 +20,42 @@ export function redirectPage(path) {
 <link rel="canonical" href="${destination}">
 <meta http-equiv="refresh" content="0; url=${destination}">
 <title>ねこのまど 公式サイトへ移動します</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f7f5f1;
+  --text: #202124;
+  --accent: #0878b9;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #151617;
+    --text: #f2f2f2;
+    --accent: #51b9f3;
+  }
+}
+html { min-height: 100%; background: var(--bg); }
+body {
+  margin: 0;
+  padding: 24px 16px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", sans-serif;
+  font-size: 14px;
+  line-height: 1.75;
+}
+a { color: var(--accent); }
+a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+/* CSS alone reveals the fallback even when JavaScript cannot run. */
+#destination {
+  visibility: hidden;
+  animation: show-destination 0s linear 1.5s forwards;
+}
+@keyframes show-destination { to { visibility: visible; } }
+</style>
 </head>
 <body>
-<p>公式サイトへ移動します。</p>
-<p><a id="destination" href="${destination}">公式サイトを開く</a></p>
+<a id="destination" href="${destination}">公式サイトを開く</a>
 <script>
 const destination = ${JSON.stringify(destination)} + window.location.search + window.location.hash;
 document.getElementById('destination').href = destination;
