@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { collectCosts, type CostFetch } from '../src/intake-cost-provider';
 import type { CostDiagnosticEvent } from '../src/intake-cost-diagnostic';
+import { forecastYen, renewalPolicy as policy } from '../src/intake-renewal-policy';
 const now=Date.parse('2026-11-04T06:00:00Z'),day=86400000;
 const config={COST_AWS_ACCOUNT_ID:'123456789012',COST_AWS_ACCESS_KEY_ID:'synthetic',COST_AWS_SECRET_ACCESS_KEY:'synthetic',
   COST_CLOUDFLARE_ACCOUNT_ID:'a'.repeat(32),COST_CLOUDFLARE_TOKEN:'synthetic'};
@@ -188,4 +189,81 @@ it('successful aggregates use fixed categories and logging cannot change the res
  expect(await collectCosts(config,()=>now,fetcher,()=>{throw Error('logger');})).toEqual(result);
  const original=new Error('private transport failure');
  await expect(collectCosts(config,()=>now,async()=>{throw original;},()=>{throw Error('logger');})).rejects.toBe(original);
+});
+
+// Same sparse-meter shape as the 1129b billing response, with synthetic IDs/costs.
+function sparseUsage() {
+ const row = cf().result[0]!;
+ return {success:true,errors:[],messages:[],result:[
+  {...row,BillingPeriodStart:'2026-10-22T00:00:00Z',ChargePeriodStart:'2026-10-22T00:00:00Z',
+   ChargePeriodEnd:'2026-11-22T00:00:00Z',ContractedCost:0.1},
+  {...row,BillingPeriodStart:'2026-11-22T00:00:00Z',ChargePeriodStart:'2026-11-22T00:00:00Z',
+   ChargePeriodEnd:'2026-11-28T00:00:00Z',ContractedCost:0.1},
+  {...row,ServiceName:'Artifacts Operations — 10,000 included',BillingPeriodStart:'2026-11-22T00:00:00Z',
+   ChargePeriodStart:'2026-11-26T00:00:00Z',ChargePeriodEnd:'2026-11-27T00:00:00Z',ContractedCost:0},
+ ]};
+}
+const sparseAt = Date.parse('2026-11-29T06:01:00Z');
+function collectSparse(data: ReturnType<typeof sparseUsage>, at = sparseAt, events: CostDiagnosticEvent[] = []) {
+ return collectCosts(config,()=>at,async input => Response.json(
+  String(input).includes('amazonaws.com') ? {ResultsByTime:periods(at)} : data),e=>events.push(e));
+}
+it('accepts an old zero-cost sparse meter and uses account freshness for renewal eligibility', async () => {
+ const result = await collectSparse(sparseUsage());
+ expect(result.oldestCoveredAt).toBe(Date.parse('2026-11-28T00:00:00Z'));
+ expect(result.cloudflareMonthlyUsd).toBeCloseTo(0.1 * 31 / 6);
+ expect(forecastYen(result,sparseAt)).toBeLessThan(policy.stopYen);
+});
+it('accepts at most 1% of the stop level, but rejects a stale service above it using current cycle charges', async () => {
+ const threshold = policy.stopYen * 0.01 / (policy.yenPerUsd * policy.taxMultiplier);
+ for (const cost of [0,threshold,threshold + 0.001]) {
+  const data = sparseUsage();data.result[2]!.ContractedCost = cost;
+  const events: CostDiagnosticEvent[] = [];
+  if (cost <= threshold) await expect(collectSparse(data,sparseAt,events)).resolves.toHaveProperty('oldestCoveredAt');
+  else {
+   await expect(collectSparse(data,sparseAt,events)).rejects.toMatchObject({code:'COST_EVIDENCE_UNAVAILABLE'});
+   expect(events[0]).toMatchObject({stage:'freshness',reason:'stale_material_service',
+    cloudflareCoverage:{staleServices:['Artifacts Operations — 10,000 included']}});
+  }
+ }
+});
+it('aggregates a stale service across charge series before comparing with 1%', async () => {
+ const data = sparseUsage();data.result[2]!.ContractedCost = 0.3;
+ data.result.push({...data.result[2]!,SubscriptionId:'another-subscription'});
+ const events: CostDiagnosticEvent[]=[];
+ await expect(collectSparse(data,sparseAt,events)).rejects.toThrow();
+ expect(events[0]).toMatchObject({stage:'freshness',reason:'stale_material_service'});
+});
+it('accepts exactly 48 hours of account age and rejects one millisecond more, even when all charges are tiny', async () => {
+ const at = Date.parse('2026-11-30T00:00:00Z');
+ await expect(collectSparse(sparseUsage(),at)).resolves.toHaveProperty('oldestCoveredAt');
+ const events: CostDiagnosticEvent[] = [];
+ await expect(collectSparse(sparseUsage(),at+1,events)).rejects.toThrow();
+ expect(events[0]).toMatchObject({stage:'freshness',reason:'stale_account',cloudflareCoverage:{
+  oldestUsageStart:Date.parse('2026-10-22T00:00:00Z'),oldestUsageEnd:Date.parse('2026-11-22T00:00:00Z'),
+  latestUsageEnd:Date.parse('2026-11-28T00:00:00Z'),cycles:[
+   {billingStart:Date.parse('2026-10-22T00:00:00Z'),rows:1,missingDays:0},
+   {billingStart:Date.parse('2026-11-22T00:00:00Z'),rows:2,missingDays:0},
+  ],staleServices:['Workers Standard','Artifacts Operations — 10,000 included'],cyclesTruncated:false}});
+});
+it('uses freshness across subscriptions without relaxing cycle coverage or losing stale costs from the estimate', async () => {
+ const data = sparseUsage();data.result[2]!.ContractedCost=0.5;
+ data.result[2]!.SubscriptionId='another-subscription';
+ data.result.push({...data.result[1]!,SubscriptionId:'another-subscription',ChargePeriodEnd:'2026-11-27T00:00:00Z',ContractedCost:0});
+ const result=await collectSparse(data);
+ expect(result.cloudflareMonthlyUsd).toBeCloseTo(0.1*31/6+0.5*31/5);
+ data.result[1]!.ChargePeriodStart='2026-11-23T00:00:00Z';
+ const events: CostDiagnosticEvent[]=[];
+ await expect(collectSparse(data,sparseAt,events)).rejects.toThrow();
+ expect(events[0]).toMatchObject({stage:'coverage',cloudflareCoverage:{cycles:[
+  {missingDays:0},{missingDays:1},{missingDays:0}]}});
+});
+it('includes period diagnostics on future-date rejection but never copies private labels or identifiers', async () => {
+ const data=sparseUsage();data.result[2]!.ServiceName='private label with account@example.invalid';
+ data.result[1]!.ChargePeriodEnd='2026-12-01T00:00:00Z';
+ const events: CostDiagnosticEvent[]=[];
+ await expect(collectSparse(data,sparseAt,events)).rejects.toThrow();
+ expect(events[0]).toMatchObject({stage:'period',reason:'invalid_period',
+  cloudflareCoverage:{staleServices:['Other Cloudflare service']}});
+ expect(JSON.stringify(events)).not.toMatch(/private|synthetic|123456789012|test-subscription|aaaaaa|ChargeDescription/);
 });
