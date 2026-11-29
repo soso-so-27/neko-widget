@@ -1,4 +1,4 @@
-import { CostDiagnostic, type CostDiagnosticEvent } from './intake-cost-diagnostic';
+import { CostDiagnostic, type CostDiagnosticEvent, type CloudflareCycleDiagnostic } from './intake-cost-diagnostic';
 import { AwsV4Signer } from 'aws4fetch';
 import { readBoundedBody } from './bounded-body';
 import { ServiceError } from './contracts';
@@ -47,6 +47,19 @@ function coveredThrough(start: number, intervals: Interval[]): number {
   return end;
 }
 
+function cycleDiagnostic(start: number, until: number, intervals: Interval[]): CloudflareCycleDiagnostic {
+  let end = start, missing = 0;
+  for (const interval of [...intervals].sort((a, b) => a.from - b.from)) {
+    missing += Math.max(0, interval.from - end);
+    end = Math.max(end, interval.to);
+  }
+  missing += Math.max(0, until - end);
+  return { billingStart: start, rows: intervals.length,
+    oldestUsageStart: Math.min(...intervals.map(i => i.from)),
+    oldestUsageEnd: Math.min(...intervals.map(i => i.to)),
+    latestUsageEnd: Math.max(...intervals.map(i => i.to)), missingDays: missing / day };
+}
+
 function nextBillingStart(start: number, previousStart: number | undefined): number {
   const next = new Date(start);
   const thisMonthEnd = new Date(Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, 0)).getUTCDate();
@@ -72,8 +85,6 @@ function cloudflareCosts(cf: any, account: string, started: number, diagnostic: 
         || typeof row.SubscriptionId !== 'string' || !row.SubscriptionId) throw unavailable();
     diagnostic.stage = 'period'; diagnostic.reason = 'invalid_period';
     const start = time(row.BillingPeriodStart), from = time(row.ChargePeriodStart), to = time(row.ChargePeriodEnd);
-    if (start > from || from >= to || to > started) throw unavailable();
-
     const cycles = subscriptions.get(row.SubscriptionId) ?? new Map<number, BillingCycle>();
     subscriptions.set(row.SubscriptionId, cycles);
     const cycle = cycles.get(start) ?? new Map<string, ChargeSeries>();
@@ -86,7 +97,40 @@ function cloudflareCosts(cf: any, account: string, started: number, diagnostic: 
     series.intervals.push({ from, to });
   }
 
-  let monthlyUsd = 0, coveredAt = started;
+  const summaries: CloudflareCycleDiagnostic[] = [], staleServices: string[] = [];
+  const currentServiceCosts = new Map<string, number>();
+  let coveredAt = 0;
+  for (const cycles of subscriptions.values()) {
+    const starts = [...cycles.keys()].sort((a, b) => a - b);
+    for (const [index, start] of starts.entries()) {
+      const intervals = [...cycles.get(start)!.values()].flatMap(s => s.intervals);
+      const latest = Math.max(...intervals.map(i => i.to));
+      summaries.push(cycleDiagnostic(start, starts[index + 1] ?? latest, intervals));
+      if (index !== starts.length - 1) continue;
+      coveredAt = Math.max(coveredAt, latest);
+      for (const series of cycles.get(start)!.values()) {
+        currentServiceCosts.set(series.service, (currentServiceCosts.get(series.service) ?? 0) + series.cost);
+        if (Math.max(...series.intervals.map(i => i.to)) < started - 2 * day) staleServices.push(series.service);
+      }
+    }
+  }
+  diagnostic.setCloudflareCoverage(summaries, staleServices);
+  diagnostic.stage = 'period'; diagnostic.reason = 'invalid_period';
+  for (const cycles of subscriptions.values()) for (const [start, cycle] of cycles) {
+    for (const series of cycle.values()) for (const { from, to } of series.intervals) {
+      if (start > from || from >= to || to > started) throw unavailable();
+    }
+  }
+  // Sparse meters do not emit zero-usage rows. Freshness belongs to the account.
+  diagnostic.stage = 'freshness'; diagnostic.reason = 'stale_account';
+  if (coveredAt < started - 2 * day) throw unavailable();
+  diagnostic.reason = 'stale_material_service';
+  const materialServiceUsd = p.stopYen * 0.01 / (p.yenPerUsd * p.taxMultiplier);
+  if (staleServices.some(service => currentServiceCosts.get(service)! > materialServiceUsd)) {
+    throw unavailable();
+  }
+
+  let monthlyUsd = 0;
   for (const cycles of subscriptions.values()) {
     const starts = [...cycles.keys()].sort((a, b) => a - b);
     const currentStart = starts.at(-1)!;
@@ -116,9 +160,8 @@ function cloudflareCosts(cf: any, account: string, started: number, diagnostic: 
     let currentForecast = 0, latest = currentStart;
     for (const series of current.values()) {
       const end = series.intervals.at(-1)!.to;
-      if (end - currentStart < day || end < started - 2 * day) throw unavailable();
+      if (end - currentStart < day) throw unavailable();
       latest = Math.max(latest, end);
-      coveredAt = Math.min(coveredAt, end);
       currentForecast += series.cost * 31 * day / (end - currentStart);
       diagnostic.addCloudflare(series.service, series.cost);
     }
