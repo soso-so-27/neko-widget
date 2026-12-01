@@ -8209,7 +8209,7 @@ class PresubmitFixes1110Tests(unittest.TestCase):
             self.assertIn(row, values)
         # 11/11: the daily Widget photo is free; 11/13: a new memo too. Exactly these four rows.
         # 11/22: the first row names the movie only while it ships.
-        self.assertIn('(SeasonalMovieRelease.isAvailable ? "月の作品、季節のムービー" : "月の作品、1年の作品", "rectangle.stack"),', values)
+        self.assertIn('(SeasonalMovieRelease.isAvailable && !NekoDisplayLocale.usesEnglish ? "月の作品、季節のムービー" : "月の作品、1年の作品", "rectangle.stack"),', values)
         self.assertEqual(
             re.findall(r'^        \(.*?, "([^"]+)"\),$', values, re.M),
             ["rectangle.stack", "person.2", "book.closed", "icloud"])

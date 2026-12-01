@@ -594,7 +594,7 @@ class ReviewScreenshotWorkflowTests(unittest.TestCase):
         # variantShot("<name>", large, ...): the standard size and `<name>_ax5`.
         for base in re.findall(r'variantShot\("([A-Za-z0-9_]+)"', self.ui_test):
             captured |= {base, base + "_ax5"}
-        details = {"locale_en_" + name for name in ("received", "family_entry", "vet", "flyer", "trial", "backup")}
+        details = {"locale_en_" + name for name in ("album", "received", "family_entry", "vet", "flyer", "trial", "backup")}
         self.assertEqual(captured, set(self.collector.FULL_SCREENS) | details)
         self.assertEqual(len(self.collector.FULL_SCREENS), len(set(self.collector.FULL_SCREENS)))
         se_block = self.ui_test.split("static let seScreens: Set<String> = [", 1)[1].split("]", 1)[0]

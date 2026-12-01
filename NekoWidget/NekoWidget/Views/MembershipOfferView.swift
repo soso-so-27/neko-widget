@@ -49,6 +49,7 @@ struct MembershipOfferView: View {
     /// A short screen (iPhone SE): the pinned block is tighter (11/12: it
     /// took a third of the screen there).
     @State private var isShortScreen = false
+    @ScaledMetric(relativeTo: .subheadline) private var valueIconWidth: CGFloat = 28
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// 11/12: 「続ける」 read as if the free days stop without Plus.
@@ -61,7 +62,7 @@ struct MembershipOfferView: View {
     /// so neither is listed.
     static let values = [
         // 11/22: the seasonal movie is not in 1.0; the year's work is Plus too.
-        (SeasonalMovieRelease.isAvailable ? "月の作品、季節のムービー" : "月の作品、1年の作品", "rectangle.stack"),
+        (SeasonalMovieRelease.isAvailable && !NekoDisplayLocale.usesEnglish ? "月の作品、季節のムービー" : "月の作品、1年の作品", "rectangle.stack"),
         ("まどを作って、家族と写真を届け合う", "person.2"),
         ("家族の手帳を作って、家族と一緒に書く", "book.closed"),
         (String(format: NSLocalizedString("%@を保存して、新しいiPhoneに戻せる", comment: ""), "\(AutoSaveWording.contents)"), "icloud"),
@@ -220,6 +221,7 @@ struct MembershipOfferView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 } icon: {
                     Image(systemName: value.1).foregroundStyle(.tint)
+                        .frame(width: NekoDisplayLocale.usesEnglish ? valueIconWidth : nil)
                 }
             }
         }

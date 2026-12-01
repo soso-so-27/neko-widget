@@ -292,6 +292,7 @@ jobs:
           bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app_plist")
           container=$(xcrun simctl get_app_container "$REVIEW_DEVICE" "$bundle" data)
           cp "$container/Library/Caches/review-synthetic-lost-flyer.png" "$RUNNER_TEMP/review/shots/$REVIEW_SET/locale_en_flyer_export.png"
+          cp "$container/Library/Caches/review-synthetic-lost-flyer.pdf" "$RUNNER_TEMP/review/shots/$REVIEW_SET/locale_en_flyer_export.pdf"
 
       - name: Upload this set
         if: always()
@@ -317,7 +318,7 @@ jobs:
             done
           fi
           if [[ "$REVIEW_ONLY" == *testUSDetails* ]]; then
-            for name in received family_entry flyer vet trial backup flyer_export; do
+            for name in album received family_entry flyer vet trial backup flyer_export; do
               test -s "$work/shots/$REVIEW_SET/locale_en_$name.png"
             done
           fi

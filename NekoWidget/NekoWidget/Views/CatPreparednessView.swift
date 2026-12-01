@@ -1404,7 +1404,7 @@ private struct LostCatPreviewView: View {
     @Environment(\.lostCatFixtureVerification) private var fixtureVerification
     #endif
     @Environment(\.dismiss) private var dismiss
-    @State private var format = LostCatOutput.social
+    @State private var format: LostCatOutput = NekoDisplayLocale.usesEnglish ? .paper : .social
     @State private var payload: LostCatSharePayload?
     @State private var exportError = false
     @State private var expanded = false
@@ -1725,6 +1725,9 @@ struct LostCatDraftFixtureView: View {
                             let cache = try FileManager.default.url(for: .cachesDirectory, in: .userDomainMask,
                                 appropriateFor: nil, create: true)
                             try Data(contentsOf: file).write(to: cache.appendingPathComponent("review-synthetic-lost-flyer.png"), options: .atomic)
+                            let pdf = try LostCatFlyerRenderer.createFixturePDF(flyer, verify: Self.verifyFixtureExport)
+                            defer { LostCatFlyerRenderer.removeExport(pdf) }
+                            try Data(contentsOf: pdf).write(to: cache.appendingPathComponent("review-synthetic-lost-flyer.pdf"), options: .atomic)
                         }
                         draft = try LostCatDraftStore.shared.replacePhoto(image.jpegData(compressionQuality: 0.9)!,
                             role: .face, draft: draft, for: fixtureKey)

@@ -128,12 +128,12 @@ class NoBackgroundWorkTests(unittest.TestCase):
 
 class CopyTests(unittest.TestCase):
     def test_plus_names_the_year_work_instead_of_the_movie(self):
-        self.assertIn('(SeasonalMovieRelease.isAvailable ? "月の作品、季節のムービー" : "月の作品、1年の作品", "rectangle.stack"),',
+        self.assertIn('(SeasonalMovieRelease.isAvailable && !NekoDisplayLocale.usesEnglish ? "月の作品、季節のムービー" : "月の作品、1年の作品", "rectangle.stack"),',
                       OFFER_VIEW)
         self.assertEqual(OFFER_VIEW.count("ムービー"), 1)
-        self.assertIn('case .monthlySummary: SeasonalMovieRelease.isAvailable ? NSLocalizedString("Plusで作品とムービーを見る", comment: "") : NSLocalizedString("Plusで作品を見る", comment: "")',
+        self.assertIn('case .monthlySummary: SeasonalMovieRelease.isAvailable && !NekoDisplayLocale.usesEnglish ? NSLocalizedString("Plusで作品とムービーを見る", comment: "") : NSLocalizedString("Plusで作品を見る", comment: "")',
                       OFFER_MODEL)
-        self.assertIn('case .monthlySummary: SeasonalMovieRelease.isAvailable\n'
+        self.assertIn('case .monthlySummary: SeasonalMovieRelease.isAvailable && !NekoDisplayLocale.usesEnglish\n'
                       '            ? NSLocalizedString("季節のムービーができています。Plusで見られます。", comment: "") : NSLocalizedString("作品ができています。Plusで開けます。", comment: "")',
                       OFFER_MODEL)
         for line in re.findall(r'^.*ムービー.*$', OFFER_MODEL, re.M):

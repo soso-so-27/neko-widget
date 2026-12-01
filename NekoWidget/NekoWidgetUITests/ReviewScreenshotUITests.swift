@@ -86,6 +86,10 @@ final class ReviewScreenshotUITests: XCTestCase {
             if reveal(open, plus) { open.tap() }
             capture("plus", plus, plus.staticTexts["membership-offer-heading"])
             if english {
+                XCTAssertEqual(plus.staticTexts["membership-offer-heading"].label, "Keep more")
+                let benefits = plus.descendants(matching: .any)["membership-offer-values"].firstMatch.label
+                XCTAssertTrue(benefits.contains("Monthly and yearly collections"))
+                XCTAssertFalse(benefits.localizedCaseInsensitiveContains("movie"))
                 let price = plus.staticTexts["membership-offer-price"]
                 let renewal = plus.staticTexts["membership-offer-renewal"]
                 XCTAssertTrue(price.isHittable)
@@ -101,6 +105,14 @@ final class ReviewScreenshotUITests: XCTestCase {
 
     @MainActor
     func testUSDetails() {
+        let album = launch(fixture + ["--app-store-screenshot-album"], english: true)
+        shot("locale_en_album", album) {
+            guard tapTab(album, "main-tab-memories", "Albums"),
+                  album.buttons["album-prototype-latest"].waitForExistence(timeout: 15),
+                  waitForAnyFixturePhoto(album, Array(19...24)) else { return "Album cover missing" }
+            return nil
+        }
+        album.terminate()
         let window = launch(fixture + ["--group-window-screens-fixture", "--group-window-hearts-fixture"], english: true)
         shot("locale_en_received", window) {
             guard openFixtureWindow(window, name: "Family window") else { return "Window did not open" }
@@ -144,6 +156,8 @@ final class ReviewScreenshotUITests: XCTestCase {
             guard create.waitForExistence(timeout: 15), reveal(create, flyer), create.isEnabled else { return "Flyer draft incomplete" }
             create.tap()
             guard flyer.navigationBars["Preview"].waitForExistence(timeout: 15) else { return "Flyer preview missing" }
+            XCTAssertTrue(flyer.buttons["Letter flyer"].isSelected)
+            XCTAssertTrue(flyer.buttons["lost-cat-share-pdf"].isEnabled)
             return nil
         }
         flyer.terminate()

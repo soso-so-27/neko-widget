@@ -895,7 +895,7 @@ class PlusPurchaseFoundationTests(unittest.TestCase):
         self.assertNotIn(".headline", rows)
         # 11/22: the first row names the movie only while it ships.
         self.assertEqual(len(re.findall(r'^        \(.*?, "[^"]+"\),$', section(view, "static let values = [", "    ]\n"), re.M)), 4)
-        self.assertIn('(SeasonalMovieRelease.isAvailable ? "月の作品、季節のムービー" : "月の作品、1年の作品", "rectangle.stack"),', view)
+        self.assertIn('(SeasonalMovieRelease.isAvailable && !NekoDisplayLocale.usesEnglish ? "月の作品、季節のムービー" : "月の作品、1年の作品", "rectangle.stack"),', view)
         # Guideline 3.1.2: the price once, under the button, with 自動更新, as a headline.
         model = source("NekoWidget/Services/MembershipOfferModel.swift")
         monthly = section(model, "static let startTitle", "enum MembershipRestoreFailure")
@@ -946,7 +946,7 @@ class PlusPurchaseFoundationTests(unittest.TestCase):
         view = source("NekoWidget/Views/MembershipOfferView.swift")
         values = section(view, "static let values = [", "    ]\n")
         # 11/22: the first row is 「月の作品、1年の作品」 while the movie is hidden.
-        self.assertIn('(SeasonalMovieRelease.isAvailable ? "月の作品、季節のムービー" : "月の作品、1年の作品", "rectangle.stack"),', values)
+        self.assertIn('(SeasonalMovieRelease.isAvailable && !NekoDisplayLocale.usesEnglish ? "月の作品、季節のムービー" : "月の作品、1年の作品", "rectangle.stack"),', values)
         self.assertEqual(re.findall(r'^        \(.*?, "([^"]+)"\),$', values, re.M), [
             "rectangle.stack", "person.2", "book.closed", "icloud",
         ])
