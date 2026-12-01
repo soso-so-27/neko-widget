@@ -289,7 +289,7 @@ struct SettingsView: View {
     }
 
     private var canOpenMembershipOffer: Bool {
-        PlusOfferAvailability.isConfigured
+        PlusOfferAvailability.isConfigured || PlusOfferAvailability.isLocalFirstRunTest
     }
 
     init(

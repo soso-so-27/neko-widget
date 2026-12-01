@@ -85,7 +85,7 @@ class EmptyRows(unittest.TestCase):
         words = section(PARTS, "enum ToolEmptyValue {", "\n}\n")
         self.assertIn("!filled && !problem && (value == unwritten || value == none)", words)
         spoken = section(PARTS, "struct ToolEmptyValueSpoken: ViewModifier {", "\n}\n")
-        self.assertIn("content.accessibilityValue(word)", spoken)
+        self.assertIn('content.accessibilityValue(NSLocalizedString(word, comment: ""))', spoken)
 
     def test_counts_and_answers_stay(self):
         # A count and a chosen answer are filled, so they are shown.

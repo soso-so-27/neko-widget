@@ -4627,7 +4627,7 @@ final class AppViewModel: ObservableObject {
             }
         }
         if error is URLError {
-            return "接続できません。電波のあるところで、もう一度お試しください。"
+            return NSLocalizedString("接続できません。電波のあるところで、もう一度お試しください。", comment: "")
         }
         return NSLocalizedString("うまくいきませんでした。もう一度お試しください。", comment: "")
     }

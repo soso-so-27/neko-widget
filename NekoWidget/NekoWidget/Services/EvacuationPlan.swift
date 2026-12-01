@@ -601,11 +601,11 @@ struct EvacuationDisclosure: Equatable {
             let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
             result.append((title, text.isEmpty ? NSLocalizedString("未記入", comment: "") : text))
         }
-        add("見分ける特徴", cat.features)
-        if food { add("いつものごはん", cat.food) }
-        if handling { add("接し方・苦手なこと", cat.handling) }
+        add(NSLocalizedString("見分ける特徴", comment: ""), cat.features)
+        if food { add(NSLocalizedString("いつものごはん", comment: ""), cat.food) }
+        if handling { add(NSLocalizedString("接し方・苦手なこと", comment: ""), cat.handling) }
         if medical { add(NSLocalizedString("病歴・薬", comment: ""), cat.medicalText) }
-        if contact { add("飼い主の連絡先", plan.contact) }
+        if contact { add(NSLocalizedString("飼い主の連絡先", comment: ""), plan.contact) }
         return result
     }
 }

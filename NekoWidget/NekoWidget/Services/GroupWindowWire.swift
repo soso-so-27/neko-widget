@@ -113,7 +113,7 @@ enum GroupNameCrypto {
     /// list or the key renewal (which carries only active members' names).
     /// Every other state keeps the full check above; an empty or invalid
     /// name for an active member is still an error.
-    static let departedMemberName = "以前のメンバー"
+    static let departedMemberName = NSLocalizedString("以前のメンバー", comment: "")
     static func openMember(_ ciphertext: Data, participantID: String, state: GroupMemberState,
                            key: SymmetricKey, roster: VerifiedGroupRoster) throws -> String {
         let slot = "member:" + participantID

@@ -32,7 +32,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: review-screenshots-${{ github.ref }}-${{ inputs.sets }}
+  group: review-screenshots-${{ github.ref }}-${{ inputs.sets }}-${{ contains(inputs.only, 'testUS') && 'us' || 'default' }}
   cancel-in-progress: false
 
 jobs:
@@ -101,6 +101,9 @@ jobs:
           if [[ "$REVIEW_ONLY" == *testUS* ]]; then language=en; region=US; fi
           echo "REVIEW_LANGUAGE=$language" >> "$GITHUB_ENV"
           echo "REVIEW_REGION=$region" >> "$GITHUB_ENV"
+          if [[ "$REVIEW_ONLY" == *testUS* || ("$REVIEW_ONLY" == *test01Photos* && "$REVIEW_ONLY" == *testLocalizedJourney*) ]]; then
+            echo "REVIEW_JOURNEY_LANGUAGE=$language" >> "$GITHUB_ENV"
+          fi
           xcrun simctl spawn "$device" defaults write NSGlobalDomain AppleLanguages -array "$language-$region"
           xcrun simctl spawn "$device" defaults write NSGlobalDomain AppleLocale "${language}_${region}"
           xcrun simctl shutdown "$device"
@@ -177,7 +180,7 @@ jobs:
           [[ -n "$test_run" && $(printf '%s\n' "$test_run" | wc -l | tr -d ' ') == 1 ]]
           # The set also travels in the test plan itself, not only TEST_RUNNER_.
           python3 - "$test_run" "$REVIEW_SET" <<'PY'
-          import plistlib, sys
+          import os, plistlib, sys
           path, review_set = sys.argv[1], sys.argv[2]
           with open(path, "rb") as file:
               plan = plistlib.load(file)
@@ -186,6 +189,9 @@ jobs:
                   if node.get("BlueprintName") == "NekoWidgetUITests":
                       node.setdefault("EnvironmentVariables", {})["REVIEW_SET"] = review_set
                       node.setdefault("TestingEnvironmentVariables", {})["REVIEW_SET"] = review_set
+                      if language := os.environ.get("REVIEW_JOURNEY_LANGUAGE"):
+                          for container in ("EnvironmentVariables", "TestingEnvironmentVariables"):
+                              node[container]["REVIEW_JOURNEY_LANGUAGE"] = language
                   for value in node.values():
                       visit(value)
               elif isinstance(node, list):
@@ -304,6 +310,11 @@ jobs:
           work="$RUNNER_TEMP/review"
           if [[ "$REVIEW_ONLY" == *testUSFirstRun* ]]; then
             grep -Fh "ReviewScreenshotUITests testUSFirstRun]' passed" "$work"/test-*.log
+          fi
+          if [[ "$REVIEW_ONLY" == *testLocalizedJourney* ]]; then
+            for name in onboarding widget photos window cat notebook plus settings; do
+              test -s "$work/shots/$REVIEW_SET/locale_en_$name.png"
+            done
           fi
           if [[ "$REVIEW_ONLY" == *testUSDetails* ]]; then
             for name in received family_entry flyer vet trial backup flyer_export; do

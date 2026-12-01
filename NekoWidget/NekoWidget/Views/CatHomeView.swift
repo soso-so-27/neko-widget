@@ -530,7 +530,7 @@ struct CatHomeView: View {
             guard record.deletedAt == nil, !record.unmatchedVaccinationProofs.isEmpty, !listed.contains(record.catID),
                   record.profileID.map({ !profileIDs.contains($0.uuidString) }) ?? true else { return nil }
             let name = record.name?.value.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            return .init(id: record.catID, toolID: record.catID, name: name.isEmpty ? "名前未設定の猫" : name)
+            return .init(id: record.catID, toolID: record.catID, name: name.isEmpty ? NSLocalizedString("名前未設定の猫", comment: "") : name)
         }
         return shared + restored
     }

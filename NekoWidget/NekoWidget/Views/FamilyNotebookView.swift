@@ -3100,7 +3100,7 @@ enum FamilyNotebookWords {
     /// What a value reads as, or nil when nothing is written.
     static func text(_ value: FamilyNotebookValue?, _ field: FamilyNotebookField) -> String? {
         if field == .adoptionDay, let value, let date = try? FamilyNotebookAdoptionDate.decode(value) {
-            return date.day + (date.isApproximate ? "ごろ" : "")
+            return date.day + (date.isApproximate ? NSLocalizedString("ごろ", comment: "") : "")
         }
         switch value {
         case let .text(text)?:

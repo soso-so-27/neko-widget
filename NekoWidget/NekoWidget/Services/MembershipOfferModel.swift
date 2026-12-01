@@ -141,6 +141,14 @@ private struct PlusStartedNextStepKey: EnvironmentKey {
 /// The live sheet is offered only when the product and billing client are
 /// both configured. Otherwise every entry stays hidden, as Settings did before.
 enum PlusOfferAvailability {
+    static var isLocalFirstRunTest: Bool {
+#if DEBUG
+        CommandLine.arguments.contains("--us-first-run-preview")
+#else
+        false
+#endif
+    }
+
     static var isConfigured: Bool {
         PlusPurchaseConfiguration.current.isConfigured
             && BillingClientConfiguration.current.isConfigured
@@ -1435,6 +1443,7 @@ struct PlusSettingsSection<Rows: View>: View {
 
     private var liveStatus: Status {
 #if DEBUG
+        if PlusOfferAvailability.isLocalFirstRunTest { return .notMember }
         if let fixtureStatus { return fixtureStatus }
 #endif
         // Just after launch: neither the offer nor restore until the answer is in (11/5).
@@ -1498,7 +1507,7 @@ struct PlusSettingsSection<Rows: View>: View {
                     refreshMembership()
                 }) {
                     // 「自動保存も始めますか？」 is asked by the sheet itself, as from every entry (11/7).
-                    MembershipOfferSheet(model: .live(), context: .settings) { _ in
+                    MembershipOfferSheet(model: settingsOfferModel(), context: .settings) { _ in
                         showsOffer = false
                     }
                 }
@@ -1547,7 +1556,15 @@ struct PlusSettingsSection<Rows: View>: View {
             displayPrice: purchases.products.first { $0.id == purchases.renewal?.productID }?.displayPrice)
     }
 
+    private func settingsOfferModel() -> MembershipOfferModel {
+#if DEBUG
+        if PlusOfferAvailability.isLocalFirstRunTest { return .preview() }
+#endif
+        return .live()
+    }
+
     private func refreshMembership() {
+        if PlusOfferAvailability.isLocalFirstRunTest { return }
         NotificationCenter.default.post(name: .membershipAccessRefreshRequested, object: nil)
     }
 }

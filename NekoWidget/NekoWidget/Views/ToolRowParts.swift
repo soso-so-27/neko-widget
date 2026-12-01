@@ -53,7 +53,7 @@ struct ToolEmptyValueSpoken: ViewModifier {
     let word: String?
 
     func body(content: Content) -> some View {
-        if let word { content.accessibilityValue(word) } else { content }
+        if let word { content.accessibilityValue(NSLocalizedString(word, comment: "")) } else { content }
     }
 }
 

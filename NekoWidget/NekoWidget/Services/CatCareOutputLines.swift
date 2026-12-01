@@ -79,7 +79,7 @@ enum CatCareSummary {
         let neutered: String = CatCareFormat.neutered(record?.neutered?.value, sex: record?.sex?.value) ?? NSLocalizedString("去勢・避妊 未記入", comment: "")
         // Both unknown: one 「未記入」, not 「未記入・去勢・避妊 未記入」.
         let bothUnknown = (record?.sex?.value ?? .unknown) == .unknown && (record?.neutered?.value ?? .unknown) == .unknown
-        fields.append(("性別", bothUnknown ? empty : sex + "・" + neutered))
+        fields.append(("性別", bothUnknown ? empty : sex + NSLocalizedString("・", comment: "") + neutered))
         fields.append(("年齢", CatCareLostCat.age(record?.birthday?.value, today: CatCareDay(date: Date())) ?? empty))
         fields.append((NSLocalizedString("マイクロチップ", comment: ""), record?.microchipStatus == CatCareMicrochipStatus.none
                        ? NSLocalizedString("入っていない", comment: "") : text(record?.microchip?.value)))
@@ -281,7 +281,7 @@ enum CatCareSummary {
         case .female: NSLocalizedString("メス", comment: "")
         case .unknown: empty
         }
-        let neutered: String = CatCareFormat.neutered(record?.neutered?.value, sex: record?.sex?.value).map { "・" + $0 } ?? ""
+        let neutered: String = CatCareFormat.neutered(record?.neutered?.value, sex: record?.sex?.value).map { NSLocalizedString("・", comment: "") + $0 } ?? ""
         fields.append(("性別", sex + neutered))
         fields.append(("年齢", CatCareLostCat.age(record?.birthday?.value, today: today) ?? empty))
         if let latest = record?.activeWeights.first {

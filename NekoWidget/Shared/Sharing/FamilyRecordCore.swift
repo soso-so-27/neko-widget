@@ -160,7 +160,7 @@ enum FamilyRecordPortableFiles {
         date.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         func stamp(_ seconds: Double) -> String { date.string(from: Date(timeIntervalSince1970: seconds)) }
         var lines = [String(format: NSLocalizedString("写真 %@", comment: ""), "\(index + 1)")]
-        lines.append(String(format: NSLocalizedString("写真を追加した人: %@", comment: ""), "\(photo.authorID == participantID ? "自分" : NSLocalizedString("相手", comment: ""))"))
+        lines.append(String(format: NSLocalizedString("写真を追加した人: %@", comment: ""), "\(photo.authorID == participantID ? NSLocalizedString("自分", comment: "") : NSLocalizedString("相手", comment: ""))"))
         lines.append(String(format: NSLocalizedString("写真の追加日: %@", comment: ""), "\(stamp(photo.createdAt))"))
         if photo.updatedAt > photo.createdAt { lines.append(String(format: NSLocalizedString("写真の更新日: %@", comment: ""), "\(stamp(photo.updatedAt))")) }
         var files: [(name: String, data: Data)] = []
@@ -173,7 +173,7 @@ enum FamilyRecordPortableFiles {
         for (number, note) in notes.enumerated() {
             guard let text = words[note.id] else { throw FamilyRecordError.invalid }
             lines.append(String(format: NSLocalizedString("\nメモ %@", comment: ""), "\(number + 1)"))
-            lines.append(String(format: NSLocalizedString("書いた人: %@", comment: ""), "\(note.authorID == participantID ? "自分" : NSLocalizedString("相手", comment: ""))"))
+            lines.append(String(format: NSLocalizedString("書いた人: %@", comment: ""), "\(note.authorID == participantID ? NSLocalizedString("自分", comment: "") : NSLocalizedString("相手", comment: ""))"))
             lines.append(String(format: NSLocalizedString("書いた日: %@", comment: ""), "\(stamp(note.createdAt))"))
             if note.updatedAt > note.createdAt { lines.append(String(format: NSLocalizedString("更新日: %@", comment: ""), "\(stamp(note.updatedAt))")) }
             lines.append(text)

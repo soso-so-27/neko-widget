@@ -38,7 +38,9 @@ final class ReviewScreenshotUITests: XCTestCase {
 
     @MainActor
     func testLocalizedJourney() {
-        for english in [true, false] {
+        let systemLanguage = ProcessInfo.processInfo.environment["REVIEW_JOURNEY_LANGUAGE"]
+        let languages = systemLanguage == "en" ? [true] : systemLanguage == "ja" ? [false] : [true, false]
+        for english in languages {
             let prefix = english ? "locale_en_" : "locale_ja_"
             func capture(_ name: String, _ app: XCUIApplication, _ anchor: XCUIElement) {
                 shot(prefix + name, app) {
@@ -153,7 +155,7 @@ final class ReviewScreenshotUITests: XCTestCase {
 
     @MainActor
     func testUSFirstRun() {
-        let app = launch([], environment: ["NEKO_RESET_ONBOARDING_FOR_UI_TESTS": "1"], english: true)
+        let app = launch(["--us-first-run-preview"], environment: ["NEKO_RESET_ONBOARDING_FOR_UI_TESTS": "1"], english: true)
         func tap(_ id: String) -> Bool {
             let button = app.buttons[id].firstMatch
             guard button.waitForExistence(timeout: 12), reveal(button, app, maximumSwipes: 15) else {
@@ -172,11 +174,11 @@ final class ReviewScreenshotUITests: XCTestCase {
         XCTAssertTrue(tapTab(app, "main-tab-tools", "Your cat"))
         guard tap("tools-settings-button"), tap("settings-family-notebook") else { return }
         XCTAssertTrue(app.navigationBars["Family Notebook"].waitForExistence(timeout: 10))
-        back(app)
-        let live = app.buttons["settings-membership-offer"].firstMatch
-        let offer = live.exists ? live : app.buttons["settings-membership-preview"].firstMatch
-        guard reveal(offer, app, maximumSwipes: 16) else { XCTFail("Plus offer entry missing"); return }
-        offer.tap()
+        let closeNotebook = app.navigationBars["Family Notebook"].buttons["Close"].firstMatch
+        guard closeNotebook.waitForExistence(timeout: 8) else { XCTFail("Family Notebook close button missing"); return }
+        closeNotebook.tap()
+        guard app.navigationBars["Settings"].waitForExistence(timeout: 10) else { XCTFail("Settings did not return after Family Notebook"); return }
+        guard tap("settings-membership-offer") else { return }
         XCTAssertTrue(app.staticTexts["membership-offer-heading"].waitForExistence(timeout: 12))
         let close = app.buttons["membership-offer-close"].firstMatch
         if close.exists { close.tap() } else { app.swipeDown() }
