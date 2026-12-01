@@ -219,7 +219,7 @@ struct ShowcasePhotoView: View {
         // The cat profile's own birthday, so the age is right without opening another tool.
         let age = CatCareLostCat.age(profile.lifeDates.birthday.flatMap { CatCareDay(date: $0.date) },
                                      today: CatCareDay(date: Date()))
-        return [name, age].compactMap { $0 }.joined(separator: "・")
+        return [name, age].compactMap { $0 }.joined(separator: NSLocalizedString("・", comment: ""))
     }
     private var storedScopeIDs: [String] { Array(Set(store.entries.map(\.scopeID))).sorted() }
 

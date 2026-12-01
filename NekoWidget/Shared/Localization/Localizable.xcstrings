@@ -936,6 +936,23 @@
         }
       }
     },
+    "%@に入っている": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Member of %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@に入っている"
+          }
+        }
+      }
+    },
     "%@に入りきりません。%@を短くしてください。": {
       "extractionState": "manual",
       "localizations": {

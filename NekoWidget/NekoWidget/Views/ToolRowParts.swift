@@ -142,14 +142,14 @@ struct ToolChoiceRow<Value: Hashable>: View {
 /// 11/22: a row no longer shows these words when nothing is there (only its
 /// chevron); they stay as what VoiceOver hears (`isEmptyMarker`).
 enum ToolEmptyValue {
-    static let unwritten = "未記入"
-    static let unset = "未記入"
-    static let none = "なし"
+    static let unwritten = NSLocalizedString("未記入", comment: "")
+    static let unset = unwritten
+    static let none = NSLocalizedString("なし", comment: "")
 
     /// True when a row's value only says nothing is there yet: 「未記入」, or
     /// 「なし」 for nothing added. A chosen 「なし」 (首輪なし) is filled, so it stays.
     static func isEmptyMarker(_ value: String, filled: Bool, problem: Bool) -> Bool {
-        !filled && !problem && (value == unwritten || value == none)
+        !filled && !problem && (value == unwritten || value == none || value == "未記入" || value == "なし")
     }
 }
 

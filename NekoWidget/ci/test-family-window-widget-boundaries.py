@@ -3389,8 +3389,8 @@ class GroupWindowUITests(unittest.TestCase):
         legacy = section(view, "struct LegacyPairingGroupWindowClient: GroupWindowClient", "struct LegacyWindowMembersScreen: View")
         self.assertEqual(legacy.count("throw GroupClientError.unavailable"), 13)
         self.assertNotIn("URLSession", legacy)
-        self.assertIn('displayName: "自分"', legacy)
-        self.assertIn('displayName: "相手"', legacy)
+        self.assertIn('displayName: NSLocalizedString("自分"', legacy)
+        self.assertIn('displayName: NSLocalizedString("相手"', legacy)
         self.assertIn("GroupWindowMembersView(model: model, capabilities: .readOnly)", view)
         self.assertIn("if capabilities.invitations, window.canManage {", view)
         self.assertIn("if capabilities.leave {", view)
@@ -8814,10 +8814,10 @@ class ToolsLookRoundTwo1112Tests(unittest.TestCase):
 
     def test_three_words_for_nothing_yet(self) -> None:
         words = section(self.parts, "enum ToolEmptyValue {", "\n}\n")
-        self.assertIn('static let unwritten = "未記入"', words)
+        self.assertIn('static let unwritten = NSLocalizedString("未記入", comment: "")', words)
         # 11/20: one empty word; 「未設定」 could not be told from 「未記入」.
-        self.assertIn('static let unset = "未記入"', words)
-        self.assertIn('static let none = "なし"', words)
+        self.assertIn('static let unset = unwritten', words)
+        self.assertIn('static let none = NSLocalizedString("なし", comment: "")', words)
         # 「未記入」: what the owner writes.
         for name, text, needle in (
                 ("vet text", self.vet, "(words ?? ToolEmptyValue.unwritten)"),
@@ -9124,7 +9124,7 @@ class CatHomeTab1112Tests(unittest.TestCase):
         facts = section(self.home, "struct CatHomeFacts {", "/// The five tools, in the order of the page.")
         self.assertIn('case .male: NSLocalizedString("オス", comment: "")', facts)
         self.assertIn('case .female: NSLocalizedString("メス", comment: "")', facts)
-        self.assertIn('[sex, age].compactMap { $0 }.joined(separator: "・")', facts)
+        self.assertIn('[sex, age].compactMap { $0 }.joined(separator: NSLocalizedString("・", comment: ""))', facts)
         self.assertIn('days.map { $0 == 0 ? NSLocalizedString("きょう、うちに来ました", comment: "") : String(format: NSLocalizedString("うちに来て %@日", comment: ""), "\\($0.formatted())") }', facts)
         self.assertIn('parts.joined(separator: "　／　")', facts)
         # No line when nothing is known; never a count of days without the day.

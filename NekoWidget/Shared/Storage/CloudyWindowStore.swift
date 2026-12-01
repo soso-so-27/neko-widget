@@ -158,7 +158,7 @@ enum CloudyWindowDayText {
         guard !shown.isEmpty else { return nil }
         let years = Set(shown.map { $0.years })
         if milestone.kind == CloudyWindowMilestoneKind.birthday.rawValue {
-            let long = zip(names(shown), shown).map { String(format: NSLocalizedString("%@ %@歳", comment: ""), "\($0.0)", "\($0.1.years)") }.joined(separator: "・")
+            let long = zip(names(shown), shown).map { String(format: NSLocalizedString("%@ %@歳", comment: ""), "\($0.0)", "\($0.1.years)") }.joined(separator: NSLocalizedString("・", comment: ""))
             return [long, years.count == 1 ? String(format: NSLocalizedString("%@歳の誕生日", comment: ""), "\(shown[0].years)") : NSLocalizedString("きょうは 誕生日", comment: "")]
         }
         return [years.count == 1 ? String(format: NSLocalizedString("うちに来て %@年", comment: ""), String(shown[0].years)) : NSLocalizedString("うちに来た日", comment: "")]

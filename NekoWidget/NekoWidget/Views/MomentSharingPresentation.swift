@@ -648,7 +648,7 @@ struct MomentOutgoingPresentation: Equatable, Sendable {
         if retrying > 0 { parts.append(String(format: NSLocalizedString("もう一度試す予定 %@枚", comment: ""), "\(retrying)")) }
         if waiting > 0 { parts.append(String(format: NSLocalizedString("順番待ち %@枚", comment: ""), "\(waiting)")) }
         if progressing > 0 { parts.append(String(format: NSLocalizedString("届けている途中 %@枚", comment: ""), "\(progressing)")) }
-        return parts.joined(separator: "・")
+        return parts.joined(separator: NSLocalizedString("・", comment: ""))
     }
 
     var activityNeedsAttention: Bool {

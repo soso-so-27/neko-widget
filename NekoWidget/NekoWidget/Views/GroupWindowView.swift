@@ -1803,7 +1803,7 @@ enum GroupHeartGivers {
     /// circles with the same first letter cannot be told apart. nil for more.
     static func names(_ shownNames: [String?]) -> String? {
         guard (1...namedLimit).contains(shownNames.count) else { return nil }
-        return shownNames.map { $0 ?? formerMemberName }.joined(separator: "・")
+        return shownNames.map { $0 ?? formerMemberName }.joined(separator: NSLocalizedString("・", comment: ""))
     }
 
     /// 「ほか◯人」 after the circles, or nil when every person has a circle.
@@ -3885,7 +3885,7 @@ private struct KnownWindowCard: View {
     /// A window known to be paused says so offline too, as a loaded card does (11/7).
     private var detail: String {
         [entry.isPaused ? "止まっています" : nil, subtitle.isEmpty ? nil : subtitle]
-            .compactMap { $0 }.joined(separator: "・")
+            .compactMap { $0 }.joined(separator: NSLocalizedString("・", comment: ""))
     }
 
     var body: some View {

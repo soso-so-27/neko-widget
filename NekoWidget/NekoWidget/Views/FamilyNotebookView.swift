@@ -2265,7 +2265,7 @@ struct FamilyNotebookInvitationCard: View {
                 .background(Color.accentColor.gradient, in: Circle())
             Text(String(format: NSLocalizedString("%@から、家族の手帳への招待", comment: ""), "\(from)")).font(.headline).multilineTextAlignment(.center)
             if !cats.isEmpty {
-                Text(cats.joined(separator: "・")).font(.subheadline).foregroundStyle(.secondary)
+                Text(cats.joined(separator: NSLocalizedString("・", comment: ""))).font(.subheadline).foregroundStyle(.secondary)
             }
         }
         .frame(maxWidth: .infinity)
@@ -2279,7 +2279,7 @@ struct FamilyNotebookInvitationCard: View {
 /// this shows the invitation as it will arrive.
 struct FamilyNotebookInviteView: View {
     static func inviteMessage(cats: [String]) -> String {
-        let who = cats.isEmpty ? NSLocalizedString("うちの猫", comment: "") : cats.joined(separator: "・")
+        let who = cats.isEmpty ? NSLocalizedString("うちの猫", comment: "") : cats.joined(separator: NSLocalizedString("・", comment: ""))
         return String(format: NSLocalizedString("ねこのまどの家族の手帳で、%@のことを一緒に書こう。このリンクから参加してね。", comment: ""), "\(who)")
     }
 

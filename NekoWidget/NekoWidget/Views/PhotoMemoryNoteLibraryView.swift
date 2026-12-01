@@ -340,9 +340,9 @@ struct PhotoMemoryNotesListView: View {
                 if let weight = item.weight { Label("\(weight.kilogramsText) kg", systemImage: "scalemass").font(.subheadline).foregroundStyle(.secondary) }
                 let currentNames = identifiers(for: item).sorted().compactMap { currentProfileNames[$0] }
                 if !currentNames.isEmpty {
-                    Text(currentNames.joined(separator: "・")).font(.subheadline).foregroundStyle(.secondary)
+                    Text(currentNames.joined(separator: NSLocalizedString("・", comment: ""))).font(.subheadline).foregroundStyle(.secondary)
                 } else if !item.cats.isEmpty {
-                    Text("メモを書いたとき：" + item.cats.joined(separator: "・")).font(.subheadline).foregroundStyle(.secondary)
+                    Text("メモを書いたとき：" + item.cats.joined(separator: NSLocalizedString("・", comment: ""))).font(.subheadline).foregroundStyle(.secondary)
                 }
                 Text("\(sort == .updated ? NSLocalizedString("更新", comment: "") : item.dateLabel) \(sortingDate(item).formatted(.dateTime.month().day()))")
                     .font(.caption).foregroundStyle(.secondary)

@@ -132,7 +132,7 @@ actor ProductionGroupWindowClient: GroupWindowClient {
         }
     }
 
-    init(endpoint: URL, namespace: String, ownerDisplayName: String = "自分", outboxDirectory: URL? = nil, recoveryEnabled: Bool = false) throws {
+    init(endpoint: URL, namespace: String, ownerDisplayName: String = NSLocalizedString("自分", comment: ""), outboxDirectory: URL? = nil, recoveryEnabled: Bool = false) throws {
         self.endpoint = endpoint; self.recoveryEnabled = recoveryEnabled
         let privateStore = try GroupKeychainStore(namespace: namespace)
         self.revocations = privateStore
@@ -164,7 +164,7 @@ actor ProductionGroupWindowClient: GroupWindowClient {
     // Test injection uses the same production signing/verification state machine.
     // 11/20: `revocations` nil keeps the marks next to `secrets`; a client over
     // a 機種変更 store passes the usual one, so every pair is looked up in one place.
-    init(endpoint: URL, secrets: any GroupSecretStore, transport: any GroupHTTPTransport, ownerDisplayName: String = "自分", outboxDirectory: URL, billingSigner: any GroupBillingSigner = GroupHostBillingSigner(), recoveryEnabled: Bool = false,
+    init(endpoint: URL, secrets: any GroupSecretStore, transport: any GroupHTTPTransport, ownerDisplayName: String = NSLocalizedString("自分", comment: ""), outboxDirectory: URL, billingSigner: any GroupBillingSigner = GroupHostBillingSigner(), recoveryEnabled: Bool = false,
          revocations: (any GroupSecretStore)? = nil) throws {
         self.endpoint = endpoint; self.recoveryEnabled = recoveryEnabled; self.secrets = secrets; self.transport = transport
         self.revocations = revocations ?? secrets
@@ -2131,7 +2131,7 @@ extension ProductionGroupWindowClient {
         // Commit is authoritative. A later list/download failure cannot undo it.
         return GroupPhoto(id: receipt.momentID, windowID: windowID,
             senderParticipantID: current.myParticipantID,
-            senderDisplayName: current.members.first { $0.id == current.myParticipantID }?.displayName ?? "自分",
+            senderDisplayName: current.members.first { $0.id == current.myParticipantID }?.displayName ?? NSLocalizedString("自分", comment: ""),
             createdAt: Date(timeIntervalSince1970: TimeInterval(receipt.createdAt)),
             fixtureAssetName: nil, hearts: [], caption: caption)
     }

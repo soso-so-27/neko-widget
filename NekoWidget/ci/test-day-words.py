@@ -62,7 +62,7 @@ class WordsTests(unittest.TestCase):
     def test_line_words(self) -> None:
         self.assertIn('"\\(years)") + (selection.dateSameDay == true ? "きょう" : NSLocalizedString("今ごろ", comment: ""))', TEXT)
         self.assertIn('"\\($0.0)", "\\($0.1.years)")', TEXT)
-        self.assertIn('.joined(separator: "・")', TEXT)
+        self.assertIn('.joined(separator: NSLocalizedString("・", comment: ""))', TEXT)
         self.assertIn('"\\(shown[0].years)")', TEXT)
         self.assertIn('String(format: NSLocalizedString("うちに来て %@年", comment: ""), String(shown[0].years))', TEXT)
         line = section(TEXT, "static func revealedLine(", "static func spokenTagPrefix(")

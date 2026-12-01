@@ -1732,17 +1732,17 @@ struct LegacyPairingGroupWindowClient: GroupWindowClient {
             GroupMember(
                 id: snapshot.myParticipantID,
                 personID: snapshot.myParticipantID,
-                displayName: "自分",
+                displayName: NSLocalizedString("自分", comment: ""),
                 role: snapshot.isOwner ? .owner : .member,
                 state: .active,
-                devices: [GroupDevice(id: "this-iphone", displayName: "このiPhone", isThisDevice: true)]
+                devices: [GroupDevice(id: "this-iphone", displayName: NSLocalizedString("このiPhone", comment: ""), isThisDevice: true)]
             ),
         ]
         if let peer = snapshot.peerParticipantID {
             members.append(GroupMember(
                 id: peer,
                 personID: peer,
-                displayName: "相手",
+                displayName: NSLocalizedString("相手", comment: ""),
                 role: snapshot.isOwner ? .member : .owner,
                 state: .active,
                 devices: [GroupDevice(id: "peer-iphone", displayName: "iPhone", isThisDevice: false)]

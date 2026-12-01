@@ -83,7 +83,7 @@ class EmptyRows(unittest.TestCase):
         self.assertIn("if let side {", row)
         self.assertIn(".modifier(ToolEmptyValueSpoken(word: side == nil ? value : nil))", row)
         words = section(PARTS, "enum ToolEmptyValue {", "\n}\n")
-        self.assertIn("!filled && !problem && (value == unwritten || value == none)", words)
+        self.assertIn('!filled && !problem && (value == unwritten || value == none || value == "未記入" || value == "なし")', words)
         spoken = section(PARTS, "struct ToolEmptyValueSpoken: ViewModifier {", "\n}\n")
         self.assertIn('content.accessibilityValue(NSLocalizedString(word, comment: ""))', spoken)
 

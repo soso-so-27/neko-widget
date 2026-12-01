@@ -500,7 +500,7 @@ enum LostCatFlyerRenderer {
 
     static func lengthIssue(_ value: String, label: String, limit: Int) -> String? {
         let excess = value.count - limit
-        return excess > 0 ? String(format: NSLocalizedString("%@は%@文字までです。あと%@文字減らしてください。", comment: ""), "\(label)", "\(limit)", "\(excess)") : nil
+        return excess > 0 ? String(format: NSLocalizedString("%@は%@文字までです。あと%@文字減らしてください。", comment: ""), NSLocalizedString(label, comment: ""), "\(limit)", "\(excess)") : nil
     }
 
     /// Round 2 (11/8): the story and the small flyer are outputs too.

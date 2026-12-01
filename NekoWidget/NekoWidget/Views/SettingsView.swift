@@ -660,8 +660,8 @@ struct SettingsView: View {
         guard hasPhotoAccess else { return NSLocalizedString("許可していません", comment: "") }
         var changed: [String] = []
         if isLimitedAccess { changed.append(NSLocalizedString("選んだ写真だけ", comment: "")) }
-        if settings.range != .all { changed.append(settings.range.rawValue) }
-        return changed.joined(separator: "・")
+        if settings.range != .all { changed.append(settings.range.displayTitle) }
+        return changed.joined(separator: NSLocalizedString("・", comment: ""))
     }
 
     // 11/11: 使い方・通知, kept out of `body` (type-check time).
@@ -779,7 +779,7 @@ struct SettingsView: View {
                 // Which cat photos the Widget may show; the scan itself covers every photo.
                 Picker("ウィジェットに出す写真", selection: $draft.range) {
                     ForEach(PhotoRangePresentation.allCases) { range in
-                        Text(range.rawValue).tag(range)
+                        Text(range.displayTitle).tag(range)
                     }
                 }
             } header: {

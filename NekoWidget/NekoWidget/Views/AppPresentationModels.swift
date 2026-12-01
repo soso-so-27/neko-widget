@@ -746,6 +746,7 @@ enum PhotoRangePresentation: String, CaseIterable, Identifiable {
     case recentYear = "この1年"
 
     var id: String { rawValue }
+    var displayTitle: String { NSLocalizedString(rawValue, comment: "") }
 }
 
 struct SettingsPresentation: Equatable {

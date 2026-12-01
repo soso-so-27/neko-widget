@@ -132,7 +132,7 @@ struct AppSettings: Codable, Equatable, Sendable {
         albumMaximum: 300,
         confidenceThreshold: defaultConfidenceThreshold,
         minimumCatAreaRatio: 0.08,
-        albumName: "うちの子",
+        albumName: NSLocalizedString("うちの子", comment: ""),
         quickScanLimit: 500,
         widgetEntryCount: 20,
         widgetEntryIntervalMinutes: 20,

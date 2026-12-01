@@ -63,7 +63,7 @@ enum GroupRecoveryWords {
     static let inNothing = NSLocalizedString("まだどこにも入っていない", comment: "")
     /// 11/19: この iPhone に残っていた本人の候補の行に添える（一番上に並べる）。
     static let usedOnThisIPhone = NSLocalizedString("このiPhoneで使っていた", comment: "")
-    static let familyNotebook = "家族の手帳"
+    static let familyNotebook = NSLocalizedString("家族の手帳", comment: "")
     /// 家族の手帳が鍵を待つ間の 1 行（家族か前の iPhone の、どれかが この iPhone を迎え入れる）。
     static let notebookWaiting = NSLocalizedString("家族のiPhoneか、前のiPhoneで ねこのまど を開くと、このiPhoneに手帳が戻ります。", comment: "")
 
@@ -78,7 +78,7 @@ enum GroupRecoveryWords {
             }
         }
         if inFamilyNotebook { parts.append(familyNotebook) }
-        return parts.isEmpty ? inNothing : parts.joined(separator: "・") + NSLocalizedString("に入っている", comment: "")
+        return parts.isEmpty ? inNothing : String(format: NSLocalizedString("%@に入っている", comment: ""), parts.joined(separator: NSLocalizedString("・", comment: "")))
     }
 }
 

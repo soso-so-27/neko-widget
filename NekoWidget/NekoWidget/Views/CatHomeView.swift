@@ -193,7 +193,7 @@ struct CatHomeFacts {
         }
         let age: String? = birthday.flatMap { Self.age(from: $0, to: now, calendar: calendar) }
         let days: Int? = adoption.flatMap { Self.daysTogether(since: $0, now: now, calendar: calendar) }
-        let about = [sex, age].compactMap { $0 }.joined(separator: "・")
+        let about = [sex, age].compactMap { $0 }.joined(separator: NSLocalizedString("・", comment: ""))
         // 11/22: the day the cat came home is not 「0日」.
         let parts = [about.isEmpty ? nil : about,
                      days.map { $0 == 0 ? NSLocalizedString("きょう、うちに来ました", comment: "") : String(format: NSLocalizedString("うちに来て %@日", comment: ""), "\($0.formatted())") }].compactMap { $0 }

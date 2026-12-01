@@ -638,7 +638,7 @@ struct NekoWidgetTimelineProvider: AppIntentTimelineProvider {
         entry.familyCaption = cached.senderDisplayName.map { name in
             let sender = GroupDisplayName.from(name)
             guard let sent = cached.capturedAt, now.timeIntervalSince(sent) > 7 * 86_400 else { return sender }
-            return sender + "・" + Self.groupPhotoDay(sent, now: now)
+            return String(format: NSLocalizedString("%@・%@", comment: ""), sender, Self.groupPhotoDay(sent, now: now))
         }
         if let photoID = cached.photoID {
             // The app writes no sender for a photo this iPhone sent.

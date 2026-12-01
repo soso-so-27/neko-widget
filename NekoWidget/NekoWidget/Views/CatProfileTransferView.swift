@@ -224,7 +224,7 @@ struct CatProfileTransferView: View {
                 }
             }
         } header: {
-            Text(profiles.filter { photo.profileIDs.contains($0.id) }.map(\.name).joined(separator: "・"))
+            Text(profiles.filter { photo.profileIDs.contains($0.id) }.map(\.name).joined(separator: NSLocalizedString("・", comment: "")))
         }
     }
 
