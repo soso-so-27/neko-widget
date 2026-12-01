@@ -1502,7 +1502,7 @@ struct LikedPhotosView: View {
                     isMovie: false, isNew: isLatest && latestMonthlyWindowIsUnread && !summaryNeedsPlus,
                     networkAccessAllowed: true, previewPhotos: month.previewPhotos, isCompact: false, isWide: isWide)
             } else {
-                AlbumNavigationRow(title: String(format: NSLocalizedString("%@年%@月", comment: ""), "\(month.yearNumber)", "\(month.monthNumber)"), subtitle: NekoDisplayLocale.photoCount(month.photos.count.formatted()),
+                AlbumNavigationRow(title: String(format: NSLocalizedString("%@年%@月", comment: ""), "\(month.yearNumber)", NekoDisplayLocale.monthName(month.monthNumber)), subtitle: NekoDisplayLocale.photoCount(month.photos.count.formatted()),
                     newBadgeIdentifier: isLatest && latestMonthlyWindowIsUnread && !summaryNeedsPlus
                         ? "monthly-window-new-badge" : nil)
                     .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))

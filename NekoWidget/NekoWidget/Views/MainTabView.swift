@@ -770,7 +770,7 @@ struct MainTabView: View {
     private func plusStartedNextStep() -> PlusStartedNextStep? {
         if Version1.isOn, hasPhotoAccess, photoPresentationVersion.canPresent,
            let latest = currentMonthlyWindowCollection?.letters.first, !latest.photos.isEmpty {
-            return PlusStartedNextStep(title: String(format: NSLocalizedString("%@月の作品を開く", comment: ""), "\(latest.monthNumber)")) {
+            return PlusStartedNextStep(title: String(format: NSLocalizedString("%@月の作品を開く", comment: ""), NekoDisplayLocale.monthName(latest.monthNumber))) {
                 afterSettingsCloses {
                     selectedTab = .memories
                     arrivalStory = latest

@@ -386,7 +386,7 @@ struct PhotoLibraryMonthDestination: Identifiable {
             guard let date = photo.creationDate else { return nil }
             let components = Calendar.nekoGregorian.dateComponents([.year, .month], from: date)
             guard let year = components.year, let month = components.month else { return nil }
-            let label = String(format: NSLocalizedString("%@年%@月", comment: ""), "\(year)", "\(month)")
+            let label = String(format: NSLocalizedString("%@年%@月", comment: ""), "\(year)", NekoDisplayLocale.monthName(month))
             guard seen.insert(label).inserted else { return nil }
             return PhotoLibraryMonthDestination(label: label, identifier: photo.localIdentifier, year: year)
         }

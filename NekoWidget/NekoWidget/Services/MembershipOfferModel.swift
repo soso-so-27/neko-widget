@@ -36,7 +36,7 @@ enum PlusOfferContext: Equatable, Sendable {
     var entryTitle: String {
         switch self {
         case .onboarding: NSLocalizedString("Plusについて見る", comment: "")
-        case let .monthlySummary(month?) where (1...12).contains(month): String(format: NSLocalizedString("Plusで%@月の作品を見る", comment: ""), "\(month)")
+        case let .monthlySummary(month?) where (1...12).contains(month): String(format: NSLocalizedString("Plusで%@月の作品を見る", comment: ""), NekoDisplayLocale.monthName(month))
         // 11/22: 1.0 has no seasonal movie; nil is then the year's work only.
         case .monthlySummary: SeasonalMovieRelease.isAvailable ? NSLocalizedString("Plusで作品とムービーを見る", comment: "") : NSLocalizedString("Plusで作品を見る", comment: "")
         case .createWindow: NSLocalizedString("まどを作る", comment: "")
@@ -58,7 +58,7 @@ enum PlusOfferContext: Equatable, Sendable {
         // reason line; the cat photo header alone opens it.
         case .onboarding: nil
         case .settings: nil
-        case let .monthlySummary(month?) where (1...12).contains(month): String(format: NSLocalizedString("%@月の作品ができています。Plusで開けます。", comment: ""), "\(month)")
+        case let .monthlySummary(month?) where (1...12).contains(month): String(format: NSLocalizedString("%@月の作品ができています。Plusで開けます。", comment: ""), NekoDisplayLocale.monthName(month))
         case .monthlySummary: SeasonalMovieRelease.isAvailable
             ? NSLocalizedString("季節のムービーができています。Plusで見られます。", comment: "") : NSLocalizedString("作品ができています。Plusで開けます。", comment: "")
         case .createWindow: NSLocalizedString("まどを作ると、家族のホーム画面に写真を届けられます。Plusがいるのは作る人だけです。", comment: "")

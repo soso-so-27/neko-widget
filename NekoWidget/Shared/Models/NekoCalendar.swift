@@ -26,6 +26,18 @@ enum NekoDisplayLocale {
         Bundle.main.localizations.contains("en") && Bundle.main.preferredLocalizations.first == "en"
     }
 
+    static func monthName(_ month: Int) -> String {
+        guard usesEnglish, (1...12).contains(month) else { return String(month) }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = Locale(identifier: "en_US")
+        return calendar.shortMonthSymbols[month - 1]
+    }
+
+    static func englishDay(month: Int, day: Int, year: Int? = nil) -> String {
+        let monthDay = "\(monthName(month)) \(day)"
+        return year.map { "\(monthDay), \($0)" } ?? monthDay
+    }
+
     static func photoCount(_ number: String) -> String {
         if usesEnglish { return number == "1" ? "1 photo" : "\(number) photos" }
         return String(format: NSLocalizedString("%@枚", comment: ""), number)

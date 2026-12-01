@@ -2301,6 +2301,9 @@ struct MonthlyBookView: View {
     private static func date(_ photo: PhotoPresentation) -> String? {
         guard let date = photo.creationDate else { return nil }
         let parts = Calendar.nekoGregorian.dateComponents([.month, .day], from: date)
+        if NekoDisplayLocale.usesEnglish, let month = parts.month, let day = parts.day {
+            return NekoDisplayLocale.englishDay(month: month, day: day)
+        }
         return String(format: NSLocalizedString("%@月%@日", comment: ""), "\(parts.month ?? 0)", "\(parts.day ?? 0)")
     }
 

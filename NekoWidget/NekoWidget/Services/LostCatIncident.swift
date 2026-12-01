@@ -198,6 +198,9 @@ enum LostCatText {
     /// 「11月9日」, whatever the iPhone's region.
     static func day(_ date: Date, calendar: Calendar = LostCatText.calendar) -> String {
         let parts = calendar.dateComponents([.month, .day], from: date)
+        if NekoDisplayLocale.usesEnglish, let month = parts.month, let day = parts.day {
+            return NekoDisplayLocale.englishDay(month: month, day: day)
+        }
         return String(format: NSLocalizedString("%@月%@日", comment: ""), "\(parts.month ?? 0)", "\(parts.day ?? 0)")
     }
 

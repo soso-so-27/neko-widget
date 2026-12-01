@@ -85,6 +85,16 @@ final class ReviewScreenshotUITests: XCTestCase {
             let open = plus.buttons["membership-preview-open"]
             if reveal(open, plus) { open.tap() }
             capture("plus", plus, plus.staticTexts["membership-offer-heading"])
+            if english {
+                let price = plus.staticTexts["membership-offer-price"]
+                let renewal = plus.staticTexts["membership-offer-renewal"]
+                XCTAssertTrue(price.isHittable)
+                XCTAssertTrue(renewal.isHittable)
+                XCTAssertTrue(price.label.contains("$4.99"))
+                XCTAssertNotNil(renewal.label.range(of: #"Trial ends [A-Z][a-z]{2} [0-9]{1,2}"#, options: .regularExpression))
+                XCTAssertTrue(renewal.label.contains("Renews automatically"))
+                XCTAssertTrue(renewal.label.contains("Subscriptions"))
+            }
             plus.terminate()
         }
     }

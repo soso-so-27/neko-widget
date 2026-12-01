@@ -2863,7 +2863,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your collection for month %@ is ready. Open it with Plus."
+            "value": "Your %@ collection is ready to view with Plus."
           }
         },
         "ja": {
@@ -2914,7 +2914,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open the month %@ collection"
+            "value": "Open the %@ collection"
           }
         },
         "ja": {
@@ -4410,7 +4410,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open the month %@ collection with Plus"
+            "value": "View the %@ collection with Plus"
           }
         },
         "ja": {
@@ -4886,7 +4886,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "We couldn’t verify Plus. Contact support without buying again."
+            "value": "We couldn’t verify Plus. Contact support. You don’t need to buy again."
           }
         },
         "ja": {
@@ -7521,7 +7521,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "More ways to remember your cat’s days"
+            "value": "Life with your cat"
           }
         },
         "ja": {
@@ -43357,7 +43357,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Next around %2$@/%1$@"
+            "value": "Due around %2$@ %1$@"
           }
         },
         "ja": {
@@ -43374,7 +43374,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Next around month %@"
+            "value": "Due around %@"
           }
         },
         "ja": {

@@ -201,11 +201,25 @@ struct AutoSaveSettingsRow: View {
 enum AutoSaveRowWords {
     static func on(lastSaved: Date?, now: Date, calendar: Calendar) -> String {
         guard let lastSaved, lastSaved <= now.addingTimeInterval(60) else { return NSLocalizedString("オン", comment: "") }
-        let time = "\(calendar.component(.hour, from: lastSaved)):" + String(format: "%02d", calendar.component(.minute, from: lastSaved))
+        let time: String
+        if NekoDisplayLocale.usesEnglish {
+            let clock = DateFormatter()
+            clock.locale = Locale(identifier: "en_US_POSIX")
+            clock.timeZone = calendar.timeZone
+            clock.dateFormat = "h:mm a"
+            time = clock.string(from: lastSaved)
+        } else {
+            time = "\(calendar.component(.hour, from: lastSaved)):" + String(format: "%02d", calendar.component(.minute, from: lastSaved))
+        }
         if calendar.isDate(lastSaved, inSameDayAs: now) { return String(format: NSLocalizedString("オン・今日 %@", comment: ""), "\(time)") }
         if let yesterday = calendar.date(byAdding: .day, value: -1, to: now),
            calendar.isDate(lastSaved, inSameDayAs: yesterday) { return String(format: NSLocalizedString("オン・昨日 %@", comment: ""), "\(time)") }
         let year = calendar.component(.year, from: lastSaved)
+        if NekoDisplayLocale.usesEnglish {
+            let day = NekoDisplayLocale.englishDay(month: calendar.component(.month, from: lastSaved),
+                day: calendar.component(.day, from: lastSaved), year: year == calendar.component(.year, from: now) ? nil : year)
+            return String(format: NSLocalizedString("オン・%@", comment: ""), day)
+        }
         let monthDay = String(format: NSLocalizedString("%@月%@日", comment: ""), "\(calendar.component(.month, from: lastSaved))", "\(calendar.component(.day, from: lastSaved))")
         return year == calendar.component(.year, from: now) ? String(format: NSLocalizedString("オン・%@", comment: ""), "\(monthDay)") : String(format: NSLocalizedString("オン・%@年%@", comment: ""), "\(year)", "\(monthDay)")
     }

@@ -61,6 +61,11 @@ enum CatHomeCareCore {
         guard let birthday, let next = nextOccurrence(of: birthday, onOrAfter: today),
               let days = days(from: today, to: next) else { return nil }
         if days == 0 { return Value(text: NSLocalizedString("きょう", comment: ""), tone: .soon) }
+        if NekoDisplayLocale.usesEnglish {
+            let date = NekoDisplayLocale.englishDay(month: birthday.month, day: birthday.day)
+            let remaining = days == 1 ? "tomorrow" : "in \(days) days"
+            return Value(text: "\(date) (\(remaining))", tone: days <= soonDays ? .soon : .quiet)
+        }
         return Value(text: String(format: NSLocalizedString("%@月%@日（あと%@日）", comment: ""), "\(birthday.month)", "\(birthday.day)", "\(days)"),
                      tone: days <= soonDays ? .soon : .quiet)
     }
@@ -73,7 +78,7 @@ enum CatHomeCareCore {
         let active = vaccinations.filter { $0.deletedAt == nil }
         if let earliest = adding(-vaccinationGraceDays, to: today),
            let due = active.compactMap(\.nextDueOn).filter({ $0 >= earliest }).min() {
-            let text = due.year == today.year ? String(format: NSLocalizedString("次は %@月ごろ", comment: ""), "\(due.month)") : String(format: NSLocalizedString("次は %@年%@月ごろ", comment: ""), "\(due.year)", "\(due.month)")
+            let text = due.year == today.year ? String(format: NSLocalizedString("次は %@月ごろ", comment: ""), NekoDisplayLocale.monthName(due.month)) : String(format: NSLocalizedString("次は %@年%@月ごろ", comment: ""), "\(due.year)", NekoDisplayLocale.monthName(due.month))
             let from = CatCareDay(year: due.year, month: due.month, day: 1) ?? due
             let until = adding(vaccinationGraceDays, to: due) ?? due
             return Value(text: text, tone: today >= from && today <= until ? .soon : .quiet)
@@ -155,7 +160,10 @@ enum CatHomeCareCore {
 
     /// 「11月9日」, or 「2025年11月9日」 when not this year.
     static func dayText(_ day: CatCareDay, today: CatCareDay) -> String {
-        day.year == today.year ? String(format: NSLocalizedString("%@月%@日", comment: ""), "\(day.month)", "\(day.day)") : String(format: NSLocalizedString("%@年%@月%@日", comment: ""), "\(day.year)", "\(day.month)", "\(day.day)")
+        if NekoDisplayLocale.usesEnglish {
+            return NekoDisplayLocale.englishDay(month: day.month, day: day.day, year: day.year == today.year ? nil : day.year)
+        }
+        return day.year == today.year ? String(format: NSLocalizedString("%@月%@日", comment: ""), "\(day.month)", "\(day.day)") : String(format: NSLocalizedString("%@年%@月%@日", comment: ""), "\(day.year)", "\(day.month)", "\(day.day)")
     }
 
     /// The day's month and day in `year`; 2/29 is 3/1 in a year without it.

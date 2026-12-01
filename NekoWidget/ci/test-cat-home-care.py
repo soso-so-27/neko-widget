@@ -471,7 +471,7 @@ class NameIsTheCatMenu(unittest.TestCase):
 
 class Words(unittest.TestCase):
     def test_values_use_real_data_only(self):
-        for word in ('"きょう"', '"次は %@月ごろ", comment: ""), "\\(due.month)") : String(format: NSLocalizedString("次は %@年%@月ごろ",', '""), "\\(due.year)", "\\(due.month)")',
+        for word in ('"きょう"', '"次は %@月ごろ", comment: ""), NekoDisplayLocale.monthName(due.month)) : String(format: NSLocalizedString("次は %@年%@月ごろ",', '""), "\\(due.year)", NekoDisplayLocale.monthName(due.month))',
                      '"前回 "', '"書きかけ"', '"次は "',
                      '"\\(birthday.month)", "\\(birthday.day)", "\\(days)")'):
             self.assertIn(word, CORE, word)
