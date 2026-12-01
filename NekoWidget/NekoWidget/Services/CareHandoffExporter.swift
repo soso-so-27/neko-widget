@@ -200,7 +200,7 @@ enum CareHandoffExporter {
                 text(NSLocalizedString("日付", comment: ""), in: CGRect(x: margin, y: y, width: dateWidth, height: rowHeight), size: 11, bold: true)
                 for (column, left) in zip(table.columns, lefts) {
                     let right = lefts.first(where: { $0 > left }) ?? margin + width
-                    text(column, in: CGRect(x: left, y: y, width: right - left, height: rowHeight), size: 11, bold: true)
+                    text(NSLocalizedString(column, comment: ""), in: CGRect(x: left, y: y, width: right - left, height: rowHeight), size: 11, bold: true)
                 }
                 for row in piece.rows {
                     let top = y + rowHeight * CGFloat(row - piece.rows.lowerBound + 1)

@@ -1,3 +1,4 @@
+import { familyQuotaClock } from './family-notebook-quota';
 import {putGroupUpload} from './group-identity-upload';
 import {familyPhotoStopped} from './family-photo-report-operations';
 import {requireCurrentIdentity} from './group-identity-service';
@@ -80,6 +81,7 @@ export async function familyRepresentativePhoto(request:Request,env:Env):Promise
     env.DB.prepare(`SELECT json(CASE WHEN EXISTS(SELECT 1 FROM family_representative_slots WHERE family_id=? AND slot_id=? AND revision=0 AND state='retired')
      AND (SELECT COUNT(*) FROM family_representative_slots WHERE family_id=? AND state='active')>=10 THEN 'photo_slots_full' ELSE 'true' END)`).bind(family,slot,family),
     env.DB.prepare("UPDATE family_representative_slots SET state='active' WHERE family_id=? AND slot_id=? AND revision=0 AND state='retired' AND NOT EXISTS(SELECT 1 FROM family_representative_assets WHERE family_id=? AND slot_id=? AND state<>'deleted')").bind(family,slot,family,slot),
+    familyQuotaClock(env.DB,'photo',family,actor.now,request.headers.get('X-Window-Time-Zone')),
     env.DB.prepare(`INSERT INTO family_representative_assets VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'reserved',?,?,?)`).bind(assetId,family,slot,operation,actor.personId,actor.deviceId,revision+1,epoch,b.rosterHash,key,size,b.ciphertextSHA256,actor.now,expires,actor.requestHash)]);
    return jsonResponse(receipt(await asset(env,family,assetId)),201);
   }
@@ -135,7 +137,8 @@ export async function familyRepresentativePhoto(request:Request,env:Env):Promise
      env.DB.prepare(`UPDATE family_representative_assets SET state='retired',expires_at=? WHERE asset_id=(SELECT asset_id FROM family_representative_slots WHERE family_id=? AND slot_id=?) AND state='active'`).bind(actor.now,family,a.slot_id),
      env.DB.prepare(`UPDATE family_representative_slots SET asset_id=?,revision=? WHERE family_id=? AND slot_id=? AND state='active' AND revision=?`).bind(id,a.revision,family,a.slot_id,prior),
      env.DB.prepare(`UPDATE family_representative_assets SET state='active' WHERE asset_id=? AND state='uploaded'`).bind(id),
-     env.DB.prepare(`INSERT INTO family_notebook_crypto_operations SELECT ?,COALESCE(MAX(sequence),0)+1,?,?,?,?,? FROM family_notebook_crypto_operations WHERE family_id=?`).bind(family,operationId,current.epoch,actor.personId,actor.deviceId,JSON.stringify(packet),family),
+     familyQuotaClock(env.DB,'person',actor.personId,actor.now,request.headers.get('X-Window-Time-Zone')),
+    env.DB.prepare(`INSERT INTO family_notebook_crypto_operations SELECT ?,COALESCE(MAX(sequence),0)+1,?,?,?,?,? FROM family_notebook_crypto_operations WHERE family_id=?`).bind(family,operationId,current.epoch,actor.personId,actor.deviceId,JSON.stringify(packet),family),
      env.DB.prepare(`INSERT INTO family_notebook_crypto_receipts VALUES (?,?,?,?,'operation',?,?)`).bind(actor.deviceId,operationId,actor.personId,family,actor.requestHash,JSON.stringify(response))]);
     return jsonResponse(response);
    }
@@ -159,7 +162,7 @@ export async function cleanupFamilyRepresentativePhotos(env:Env,now=Math.floor(D
  await env.DB.batch([
   env.DB.prepare(`UPDATE family_representative_assets SET state='retired',expires_at=? WHERE state<>'deleted' AND family_id IN
    (SELECT f.id FROM family_notebook_spaces f JOIN (${deadlines}) d ON d.family_id=f.id AND d.generation=f.generation WHERE f.state='closed' AND d.closed_at<=?)`).bind(now,now-30*86400),
-  env.DB.prepare('DELETE FROM family_representative_daily_usage WHERE day<?').bind(Math.floor((now+32400)/86400)-1),
+  env.DB.prepare('DELETE FROM family_representative_daily_usage WHERE day<?').bind(Math.floor(now/86400)-3),
  ]);
  const rows=await env.DB.prepare(`SELECT * FROM family_representative_assets WHERE state='retired' OR (state IN ('reserved','uploaded') AND expires_at<=?) ORDER BY expires_at LIMIT 20`).bind(now).all<Asset>();
  let removed=0;

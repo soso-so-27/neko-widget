@@ -8,7 +8,7 @@ import { ApiError, jsonResponse } from './errors';
 import { parseJsonBody, requireEmptyBody } from './http';
 import { asObject, binaryField, exactKeys, integerField, uuidField } from './validation';
 import type { Env } from './env';
-import { familyQuotaFailure } from './family-notebook-quota';
+import { familyQuotaClock, familyQuotaFailure } from './family-notebook-quota';
 import { familyDeviceNotification } from './family-notebook-push';
 
 // Deliberately not in the public router. The native service/consent and key
@@ -129,7 +129,8 @@ export async function familyNotebookHistory(request: Request, env: Env): Promise
       }
       // One logical operation ID for the family prevents a second device from
       // replacing an ACKed operation, including after a new roster is created.
-      statements.push(env.DB.prepare(`INSERT INTO family_notebook_crypto_operations
+      statements.push(familyQuotaClock(env.DB, 'person', actor.personId, actor.now, request.headers.get('X-Window-Time-Zone')),
+        env.DB.prepare(`INSERT INTO family_notebook_crypto_operations
         SELECT ?,COALESCE(MAX(sequence),0)+1,?,?,?,?,? FROM family_notebook_crypto_operations WHERE family_id=?`)
         .bind(family, operationId, epoch, actor.personId, actor.deviceId, JSON.stringify(payload), family));
     }

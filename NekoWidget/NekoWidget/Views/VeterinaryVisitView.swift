@@ -43,7 +43,7 @@ enum SavedToolCatChoices {
 
 /// 11/14: the sentence where 「写真を選ぶ」 stops (photos and records together).
 enum VeterinaryVisitLimit {
-    static let entries = AppLimitCopy.items("見せる写真・記録", VeterinaryVisitStore.maximumEntries)
+    static let entries = AppLimitCopy.items(NSLocalizedString("見せる写真・記録", comment: ""), VeterinaryVisitStore.maximumEntries)
 }
 
 /// Display only the closed, user-facing messages owned by these stores.
@@ -53,7 +53,7 @@ private func veterinaryErrorMessage(_ error: any Error) -> String {
     if let known = error as? VeterinaryVisitError { message = known.errorDescription }
     else if let known = error as? PhotoMemoryNoteStoreError { message = known.errorDescription }
     else { message = nil }
-    return message ?? "うまくいったか確かめられませんでした。開き直して、保存されているか見てください。"
+    return message ?? NSLocalizedString("うまくいったか確かめられませんでした。開き直して、保存されているか見てください。", comment: "")
 }
 
 struct VeterinaryVisitsView: View {
@@ -214,7 +214,7 @@ struct VeterinaryVisitsView: View {
     /// After 「新しい診察メモを始める」 the new memo is the page; nothing on
     /// screen says so (11/12), only VoiceOver hears where the old one went.
     private func announceNewMemo() {
-        AccessibilityNotification.Announcement("いまのメモは、これまでの診察メモに入りました").post()
+        AccessibilityNotification.Announcement(NSLocalizedString("いまのメモは、これまでの診察メモに入りました", comment: "")).post()
     }
     private func open(_ cat: ToolStripCat) async {
         guard let id = UUID(uuidString: cat.id) else { return }
@@ -245,13 +245,13 @@ struct VeterinaryVisitsView: View {
             let notes: [PhotoMemoryNoteRecord]
             var sourceError: String?
             do { notes = try await noteStore.records() }
-            catch { notes = []; sourceError = "写真のメモを読み込めませんでした。" }
+            catch { notes = []; sourceError = NSLocalizedString("写真のメモを読み込めませんでした。", comment: "") }
             var seen = Set<UUID>()
             let known = profiles.compactMap { profile in UUID(uuidString: profile.identifier).map { PhotoMemoryNoteCat(id: $0, name: profile.displayName) } }
             let savedTools = SavedToolCatChoices.cats(care: careStore, evacuation: evacuationStore)
             let measuredCats = notes.compactMap { record -> PhotoMemoryNoteCat? in
                 guard let weight = record.note.weight, let id = weight.catID else { return nil }
-                return PhotoMemoryNoteCat(id: id, name: weight.value.catName ?? "名前未設定の猫")
+                return PhotoMemoryNoteCat(id: id, name: weight.value.catName ?? NSLocalizedString("名前未設定の猫", comment: ""))
             }
             // Keep each append separately typed; a long chain of overloaded +
             // exceeded the native compiler's expression-checking budget.
@@ -265,11 +265,11 @@ struct VeterinaryVisitsView: View {
             candidates.append(contentsOf: loaded.map { PhotoMemoryNoteCat(id: $0.catID, name: $0.catName) })
             candidates.append(contentsOf: savedTools.map(\.cat))
             candidates.append(contentsOf: measuredCats.filter(exists))
-            candidates.append(contentsOf: detachedPhotos.map { .init(id: $0.catID, name: "名前未設定の猫") })
+            candidates.append(contentsOf: detachedPhotos.map { .init(id: $0.catID, name: NSLocalizedString("名前未設定の猫", comment: "")) })
             cats = candidates.filter { seen.insert($0.id).inserted }
             toolSources = Dictionary(uniqueKeysWithValues: savedTools.map { ($0.id, $0.source) })
             if careStore.loadError != nil || careStore.saveError != nil || evacuationStore.loadError != nil || evacuationStore.saveError != nil {
-                let message = "「預けるとき」「避難に備える」の猫を一部読み込めませんでした。"
+                let message = NSLocalizedString("「預けるとき」「避難に備える」の猫を一部読み込めませんでした。", comment: "")
                 sourceError = sourceError.map { $0 + "\n" + message } ?? message
             }
             visits = loaded; ready = true; error = sourceError
@@ -388,7 +388,7 @@ private struct VeterinaryConsultationView: View {
     private var longRowTitle: String? {
         if observations.count > 500 { return "家で気付いたこと" }
         if questions.count > 500 { return "先生に聞きたいこと" }
-        if doctorNote.count > 500 || prescription.count > 500 { return "先生の話・出た薬" }
+        if doctorNote.count > 500 || prescription.count > 500 { return NSLocalizedString("先生の話・出た薬", comment: "") }
         return nil
     }
     /// A memo with something in it, last edited a week or more ago: the
@@ -468,7 +468,7 @@ private struct VeterinaryConsultationView: View {
     private var blocksLeaving: Bool { changes && (tooLong || error != nil) }
     /// 11/12: delete is not part of writing the memo; it sits in 「…」.
     private var moreMenu: some View {
-        ToolMoreMenu(destructiveTitle: "この診察メモを削除", itemIdentifier: "vet-delete",
+        ToolMoreMenu(destructiveTitle: NSLocalizedString("この診察メモを削除", comment: ""), itemIdentifier: "vet-delete",
                      menuIdentifier: "vet-more-menu") { deletesVisit = true }
             .disabled(visit == nil)
     }
@@ -490,7 +490,7 @@ private struct VeterinaryConsultationView: View {
         // says why 「先生に見せる」 cannot be pressed yet.
         if tooLong {
             // 11/12 (round 2): one line, naming the row to shorten; the row is red.
-            Label("「\(longRowTitle ?? "")」を短くしてください", systemImage: "exclamationmark.triangle.fill")
+            Label(String(format: NSLocalizedString("「%@」を短くしてください", comment: ""), "\(longRowTitle ?? "")"), systemImage: "exclamationmark.triangle.fill")
                 .font(.caption).foregroundStyle(.red)
         } else if changes, error != nil {
             Label("保存できませんでした。保存できると、先生に見せられます",
@@ -537,7 +537,7 @@ private struct VeterinaryConsultationView: View {
             name: showsCatName
                 ? (profiles.first(where: { $0.identifier == visit.catID.uuidString })?.displayName ?? visit.catName)
                 : nil,
-            detail: visit.completedAt != nil ? "診察済み" : nil)
+            detail: visit.completedAt != nil ? NSLocalizedString("診察済み", comment: "") : nil)
         // A question about where the memo stands, so it stays near the top.
         if looksFinished(visit) {
             Section {
@@ -556,7 +556,7 @@ private struct VeterinaryConsultationView: View {
         let long = texts.contains { $0.count > 500 }
         let words = texts.compactMap { Self.firstWords($0) }.first
         return ToolValueRow(title: title, systemImage: systemImage,
-                            value: long ? "長すぎます" : (words ?? ToolEmptyValue.unwritten),
+                            value: long ? NSLocalizedString("長すぎます", comment: "") : (words ?? ToolEmptyValue.unwritten),
                             filled: words != nil, problem: long)
     }
     /// 「診察の前に」: 家で気付いたこと, 体重, 見せる写真・記録, 先生に聞きたいこと.
@@ -580,15 +580,15 @@ private struct VeterinaryConsultationView: View {
     }
     private func recordsLabel(_ visit: VeterinaryVisit) -> ToolValueRow {
         let count = visit.entries.count
-        return ToolValueRow(title: "見せる写真・記録", systemImage: "photo.on.rectangle",
-                            value: count == 0 ? ToolEmptyValue.none : "\(count)件", filled: count > 0)
+        return ToolValueRow(title: NSLocalizedString("見せる写真・記録", comment: ""), systemImage: "photo.on.rectangle",
+                            value: count == 0 ? ToolEmptyValue.none : String(format: NSLocalizedString("%@件", comment: ""), "\(count)"), filled: count > 0)
     }
     /// 「診察のあと」: what came after the consultation. On a finished memo it
     /// is the only part that can still be written (11/8).
     private func afterSection(_ visit: VeterinaryVisit) -> some View {
         Section {
             NavigationLink { resultsPage } label: {
-                textRow("先生の話・出た薬", "stethoscope", [doctorNote, prescription])
+                textRow(NSLocalizedString("先生の話・出た薬", comment: ""), "stethoscope", [doctorNote, prescription])
             }
             .accessibilityIdentifier("vet-step-results")
             NavigationLink { nextVisitPage } label: { nextVisitLabel }
@@ -598,7 +598,7 @@ private struct VeterinaryConsultationView: View {
         }
     }
     private var nextVisitLabel: ToolValueRow {
-        ToolValueRow(title: "次に行く日", systemImage: "calendar",
+        ToolValueRow(title: NSLocalizedString("次に行く日", comment: ""), systemImage: "calendar",
                      value: hasNextVisit ? DayText.japanese(VeterinaryVisit.day(nextVisitDay)) : ToolEmptyValue.unset,
                      filled: hasNextVisit)
     }
@@ -628,7 +628,7 @@ private struct VeterinaryConsultationView: View {
             guard let index = state.cats.firstIndex(where: { $0.catID == id }) else { return }
             outcome = result.apply(to: &state.cats[index], by: state.deviceID, now: Date())
         }), let applied = outcome else {
-            return "体重を保存できませんでした。もう一度お試しください。"
+            return NSLocalizedString("体重を保存できませんでした。もう一度お試しください。", comment: "")
         }
         // 11/20: a full weight list refused it; say so with the list's own sentence.
         return applied ? nil : CatCareListEditor.Kind.weight.limitSentence
@@ -670,8 +670,8 @@ private struct VeterinaryConsultationView: View {
     @ViewBuilder private var pastRow: some View {
         if hasPast {
             NavigationLink { pastPage } label: {
-                ToolValueRow(title: "これまでの診察メモ", systemImage: "clock",
-                             value: "\(pastVisits.count + detachedPhotos.count)件", filled: true)
+                ToolValueRow(title: NSLocalizedString("これまでの診察メモ", comment: ""), systemImage: "clock",
+                             value: String(format: NSLocalizedString("%@件", comment: ""), "\(pastVisits.count + detachedPhotos.count)"), filled: true)
             }
             .accessibilityIdentifier("vet-row-past")
         }
@@ -679,7 +679,7 @@ private struct VeterinaryConsultationView: View {
     /// The note, last: a quiet footnote on the page ground (11/12).
     private var noteSection: some View {
         Section {
-            ToolImportantInformation(text: "飼い主の記録をまとめたもので、医療の判断ではありません。様子がおかしいときは、迷わず動物病院に連絡してください。")
+            ToolImportantInformation(text: NSLocalizedString("飼い主の記録をまとめたもので、医療の判断ではありません。様子がおかしいときは、迷わず動物病院に連絡してください。", comment: ""))
                 .quietRow()
         }
     }
@@ -714,22 +714,22 @@ private struct VeterinaryConsultationView: View {
         if let visit {
             Section {
                 if visit.completedAt == nil {
-                    VeterinaryLabeledField(title: "家で気付いたこと", example: "例：1日2回吐く・食欲が半分",
+                    VeterinaryLabeledField(title: "家で気付いたこと", example: NSLocalizedString("例：1日2回吐く・食欲が半分", comment: ""),
                                            text: $observations, lines: 3...8, identifier: "vet-observations",
                                            showsTitle: false, focus: focus, counts: true)
                     Toggle("いつからかを記録", isOn: $hasStartedDay)
-                    if hasStartedDay { DatePicker("気付いた日", selection: $startedDay, displayedComponents: .date) }
+                    if hasStartedDay { DatePicker(NSLocalizedString("気付いた日", comment: ""), selection: $startedDay, displayedComponents: .date) }
                 } else {
                     // What was told: read only once the memo is finished.
                     if !visit.observations.isEmpty { Text(visit.observations) }
-                    if let day = visit.startedOn { Text("気付いた日 \(DayText.japanese(day))") }
+                    if let day = visit.startedOn { Text(String(format: NSLocalizedString("気付いた日 %@", comment: ""), "\(DayText.japanese(day))")) }
                     if visit.observations.isEmpty && visit.startedOn == nil { nothingWritten }
                 }
             }
         }
     }
     private var recordsPage: some View {
-        pushed("見せる写真・記録") { _ in
+        pushed(NSLocalizedString("見せる写真・記録", comment: "")) { _ in
             recordsRows
             errorSection
         }
@@ -783,7 +783,7 @@ private struct VeterinaryConsultationView: View {
         if let visit {
             Section {
                 if visit.completedAt == nil {
-                    VeterinaryLabeledField(title: "先生に聞きたいこと", example: "例：ごはんを変えたほうがいいですか",
+                    VeterinaryLabeledField(title: "先生に聞きたいこと", example: NSLocalizedString("例：ごはんを変えたほうがいいですか", comment: ""),
                                            text: $questions, lines: 3...8, identifier: "vet-questions",
                                            showsTitle: false, focus: focus, counts: true)
                 } else if !visit.questions.isEmpty {
@@ -797,22 +797,22 @@ private struct VeterinaryConsultationView: View {
     /// What came after the consultation: written before or after the memo
     /// is finished.
     private var resultsPage: some View {
-        pushed("先生の話・出た薬", focuses: true) { focus in
+        pushed(NSLocalizedString("先生の話・出た薬", comment: ""), focuses: true) { focus in
             Section {
-                VeterinaryLabeledField(title: "先生の話", example: "例：胃腸炎。2日ほどで治る見込み",
+                VeterinaryLabeledField(title: NSLocalizedString("先生の話", comment: ""), example: NSLocalizedString("例：胃腸炎。2日ほどで治る見込み", comment: ""),
                                        text: $doctorNote, lines: 3...8, identifier: "vet-doctor-note", focus: focus,
                                        counts: true)
-                VeterinaryLabeledField(title: "出た薬", example: "例：吐き気止め 1日1回・3日分",
+                VeterinaryLabeledField(title: NSLocalizedString("出た薬", comment: ""), example: NSLocalizedString("例：吐き気止め 1日1回・3日分", comment: ""),
                                        text: $prescription, lines: 2...6, identifier: "vet-prescription", counts: true)
             }
             pageNotes([doctorNote, prescription])
         }
     }
     private var nextVisitPage: some View {
-        pushed("次に行く日") { _ in
+        pushed(NSLocalizedString("次に行く日", comment: "")) { _ in
             Section {
                 Toggle("次に行く日を記録", isOn: $hasNextVisit).accessibilityIdentifier("vet-next-visit-toggle")
-                if hasNextVisit { DatePicker("次に行く日", selection: $nextVisitDay, displayedComponents: .date) }
+                if hasNextVisit { DatePicker(NSLocalizedString("次に行く日", comment: ""), selection: $nextVisitDay, displayedComponents: .date) }
             }
             errorSection
         }
@@ -820,7 +820,7 @@ private struct VeterinaryConsultationView: View {
     /// This cat's past memos, as the page listed them before (11/8): the
     /// day, then the start of what the vet said; each opens over this page.
     private var pastPage: some View {
-        pushed("これまでの診察メモ") { _ in
+        pushed(NSLocalizedString("これまでの診察メモ", comment: "")) { _ in
             Section {
                 ForEach(pastVisits) { past in pastVisitRow(past) }
                 ForEach(detachedPhotos) { photo in
@@ -912,8 +912,8 @@ private struct VeterinaryConsultationView: View {
             Button("書いた内容を消して閉じる", role: .destructive) { dismiss() }; Button("画面に戻る", role: .cancel) {}
         } message: {
             Text(tooLong
-                 ? "「\(longRowTitle ?? "")」は長すぎて保存できていません。短くしてから閉じてください。"
-                 : (error ?? "保存できませんでした。") + " 画面に戻って、もう一度お試しください。")
+                 ? String(format: NSLocalizedString("「%@」は長すぎて保存できていません。短くしてから閉じてください。", comment: ""), "\(longRowTitle ?? "")")
+                 : (error ?? "保存できませんでした。") + NSLocalizedString(" 画面に戻って、もう一度お試しください。", comment: ""))
         }
         .confirmationDialog("新しい診察メモを始めますか？", isPresented: $finishing, titleVisibility: .visible) {
             Button("新しいメモを始める") { Task { await save(completing: true) } }; Button("キャンセル", role: .cancel) {}
@@ -1085,11 +1085,11 @@ struct VeterinaryNextVisitPage: View {
     private var changes: Bool { visit.map { draftDay != $0.nextVisitOn } ?? false }
 
     var body: some View {
-        ToolPushedPage(title: "次に行く日", leave: { flushSave() }) { _ in
+        ToolPushedPage(title: NSLocalizedString("次に行く日", comment: ""), leave: { flushSave() }) { _ in
             if visit != nil {
                 Section {
                     Toggle("次に行く日を記録", isOn: $hasNextVisit).accessibilityIdentifier("vet-next-visit-toggle")
-                    if hasNextVisit { DatePicker("次に行く日", selection: $nextVisitDay, displayedComponents: .date) }
+                    if hasNextVisit { DatePicker(NSLocalizedString("次に行く日", comment: ""), selection: $nextVisitDay, displayedComponents: .date) }
                 }
             } else if error == nil {
                 ProgressView()
@@ -1234,7 +1234,7 @@ private struct VeterinaryRecordPicker: View {
         savingShot = true; defer { savingShot = false }
         shotError = nil
         if case .failed = shot {
-            shotError = "撮った動画を残せませんでした。空き容量を確かめてください。"
+            shotError = NSLocalizedString("撮った動画を残せませんでした。空き容量を確かめてください。", comment: "")
             return
         }
         do {
@@ -1248,7 +1248,7 @@ private struct VeterinaryRecordPicker: View {
         } catch let failure as VeterinaryVisitError {
             shotError = veterinaryErrorMessage(failure)
         } catch {
-            shotError = "撮ったものを保存できませんでした。もう一度お試しください。"
+            shotError = NSLocalizedString("撮ったものを保存できませんでした。もう一度お試しください。", comment: "")
         }
     }
     @ViewBuilder private var captureRows: some View {
@@ -1345,10 +1345,10 @@ private struct VeterinaryRecordPicker: View {
         return Button { chosen = record } label: {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(record.note.text.isEmpty ? "体重の記録" : record.note.text).lineLimit(3).foregroundStyle(.primary)
+                    Text(record.note.text.isEmpty ? NSLocalizedString("体重の記録", comment: "") : record.note.text).lineLimit(3).foregroundStyle(.primary)
                     if let weight = record.note.weight { PhotoMemoWeightLabel(weight: weight.value) }
                     if selected != nil {
-                        Text(current ? "追加済み" : "元のメモが書き直されています。選ぶと新しい内容にできます")
+                        Text(current ? NSLocalizedString("追加済み", comment: "") : NSLocalizedString("元のメモが書き直されています。選ぶと新しい内容にできます", comment: ""))
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }
@@ -1367,7 +1367,7 @@ private struct VeterinaryRecordPicker: View {
     private func photoCell(_ photo: PhotoPresentation) -> some View {
         let added = visit.entries.contains { $0.sourcePhotoIdentifier == photo.localIdentifier }
         let seconds = videoSeconds[photo.localIdentifier]
-        let taken = photo.creationDate.map { "撮影 " + DayText.japanese(VeterinaryVisit.day($0)) } ?? "写真"
+        let taken = photo.creationDate.map { NSLocalizedString("撮影 ", comment: "") + DayText.japanese(VeterinaryVisit.day($0)) } ?? "写真"
         return Button { choosePhoto(photo) } label: {
             Color(.secondarySystemFill)
                 .aspectRatio(1, contentMode: .fit)
@@ -1388,8 +1388,8 @@ private struct VeterinaryRecordPicker: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(seconds == nil ? taken : "動画、" + taken)
-        .accessibilityValue(added ? "追加済み" : "")
+        .accessibilityLabel(seconds == nil ? taken : NSLocalizedString("動画、", comment: "") + taken)
+        .accessibilityValue(added ? NSLocalizedString("追加済み", comment: "") : "")
         .accessibilityIdentifier("vet-photo-\(photo.localIdentifier)")
     }
 }
@@ -1431,7 +1431,7 @@ private struct VeterinaryRecordConfirmation: View {
         NavigationStack {
             Form {
                 Section {
-                    Text("\(visit.catName)の診察メモに追加").font(.headline)
+                    Text(String(format: NSLocalizedString("%@の診察メモに追加", comment: ""), "\(visit.catName)")).font(.headline)
                     if access.photo(for: source.photoIdentifier) != nil {
                         PhotoAssetImageView(localIdentifier: source.photoIdentifier, catBoundingBox: nil,
                             targetPixelSize: CGSize(width: 1000, height: 1000), showsFullImage: true)
@@ -1444,10 +1444,10 @@ private struct VeterinaryRecordConfirmation: View {
                     } else { Label("元の写真を開けません。文章と体重だけ追加します。", systemImage: "photo").font(.caption) }
                     if !source.note.text.isEmpty { Text(source.note.text) }
                     if let weight = source.note.weight { PhotoMemoWeightLabel(weight: weight.value) }
-                    Toggle("この記録は\(visit.catName)のものです", isOn: $confirmed)
+                    Toggle(String(format: NSLocalizedString("この記録は%@のものです", comment: ""), "\(visit.catName)"), isOn: $confirmed)
                         .accessibilityIdentifier("vet-confirm-target")
                     if wrongCat { Text("この体重は別の猫のものです。元のメモで猫を確かめてください。") }
-                    Button(visit.entries.contains { $0.sourceNoteID == source.id } ? "新しい内容にする" : "診察メモに追加") { Task { await add() } }
+                    Button(visit.entries.contains { $0.sourceNoteID == source.id } ? NSLocalizedString("新しい内容にする", comment: "") : NSLocalizedString("診察メモに追加", comment: "")) { Task { await add() } }
                         .disabled(!confirmed || wrongCat || busy).accessibilityIdentifier("vet-add-confirmed")
                     if busy { ProgressView("写真を準備しています…") }
                 }
@@ -1596,7 +1596,7 @@ private struct VeterinaryEntryPhoto: View {
                 .buttonStyle(.plain)
                 .clipShape(RoundedRectangle(cornerRadius: 16))
                 .frame(maxHeight: 260)
-                .accessibilityLabel(videoSeconds == nil ? "写真を大きく見る" : "動画を再生する")
+                .accessibilityLabel(videoSeconds == nil ? "写真を大きく見る" : NSLocalizedString("動画を再生する", comment: ""))
                 .accessibilityIdentifier(videoSeconds == nil ? "memory-note-photo" : "vet-video")
             } else if failed { Label("写真を開けません", systemImage: "photo").font(.caption) }
             else if entry.photoFile != nil { ProgressView().frame(maxWidth: .infinity, minHeight: 80) }
@@ -1643,6 +1643,18 @@ private struct VeterinaryReadView: View {
     /// Set while the confirmation before handing over is open.
     @State private var pendingExportIsPDF: Bool?
     @State private var lastExportIsPDF = true
+    @AppStorage(ReportUnits.weightKey) private var weightUnit = ReportUnits.weight
+    @AppStorage(ReportUnits.temperatureKey) private var temperatureUnit = ReportUnits.temperature
+    @State private var temperatureCelsius: Double?
+    @State private var showsUnits = false
+
+    private var temperatureReading: Binding<Double?> {
+        Binding(get: { temperatureCelsius.map { ReportUnits.displayTemperature($0, unit: temperatureUnit) } },
+                set: { temperatureCelsius = $0.map { ReportUnits.celsius($0, unit: temperatureUnit) } })
+    }
+    private var temperatureText: String? {
+        temperatureReading.wrappedValue.map { $0.formatted(.number.precision(.fractionLength(0...2))) + " " + temperatureUnit }
+    }
     /// True while the memo for the desk is being made (11/6).
     @State private var exporting = false
     /// 11/12: the face photo of 「この子のこと」, in the sheet's header and the file's.
@@ -1667,9 +1679,9 @@ private struct VeterinaryReadView: View {
     /// What came after the consultation, when written.
     private var results: [(String, String)] {
         var fields: [(String, String)] = []
-        if let note = Self.text(visit.doctorNote) { fields.append(("先生の話", note)) }
-        if let medicine = Self.text(visit.prescription) { fields.append(("出た薬", medicine)) }
-        if let day = visit.nextVisitOn { fields.append(("次に行く日", DayText.japanese(day))) }
+        if let note = Self.text(visit.doctorNote) { fields.append((NSLocalizedString("先生の話", comment: ""), note)) }
+        if let medicine = Self.text(visit.prescription) { fields.append((NSLocalizedString("出た薬", comment: ""), medicine)) }
+        if let day = visit.nextVisitOn { fields.append((NSLocalizedString("次に行く日", comment: ""), DayText.japanese(day))) }
         return fields
     }
 
@@ -1684,6 +1696,28 @@ private struct VeterinaryReadView: View {
             }
             .background(NekoPalette.groupedGround)
             .accessibilityIdentifier("vet-reading")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { showsUnits = true } label: { Label("帳票の単位", systemImage: "ruler") }
+                }
+            }
+            .sheet(isPresented: $showsUnits) {
+                NavigationStack {
+                    Form {
+                        Picker("体重", selection: $weightUnit) { ForEach(["lb", "kg"], id: \.self) { Text(verbatim: $0) } }
+                        Picker("体温", selection: $temperatureUnit) { ForEach(["°F", "°C"], id: \.self) { Text(verbatim: $0) } }
+                        Section("この診察メモに載せる体温（任意）") {
+                            HStack {
+                                TextField("体温", value: temperatureReading, format: .number)
+                                    .keyboardType(.decimalPad)
+                                Text(verbatim: temperatureUnit)
+                            }
+                        }
+                    }
+                    .navigationTitle("帳票の単位")
+                    .toolbar { Button("完了") { showsUnits = false } }
+                }
+            }
             .navigationTitle("できあがり").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("閉じる") { dismiss() } }
@@ -1702,7 +1736,7 @@ private struct VeterinaryReadView: View {
             .confirmationDialog("診察メモを渡しますか？", isPresented: Binding(
                 get: { pendingExportIsPDF != nil }, set: { if !$0 { pendingExportIsPDF = nil } }),
                 titleVisibility: .visible) {
-                Button(pendingExportIsPDF == true ? "PDFを作って渡す" : "画像を作って渡す") {
+                Button(pendingExportIsPDF == true ? NSLocalizedString("PDFを作って渡す", comment: "") : NSLocalizedString("画像を作って渡す", comment: "")) {
                     let pdf = pendingExportIsPDF == true
                     pendingExportIsPDF = nil
                     lastExportIsPDF = pdf
@@ -1727,6 +1761,7 @@ private struct VeterinaryReadView: View {
 
     /// 11/8: what is happening now first; the cat's standing facts last.
     @ViewBuilder private var sheetBody: some View {
+        if let temperatureText { ToolMemoField(label: NSLocalizedString("体温", comment: ""), value: temperatureText) }
         if let weight = dayWeight {
             VStack(alignment: .leading, spacing: 4) {
                 Text("体重").toolMemoLabel()
@@ -1740,7 +1775,7 @@ private struct VeterinaryReadView: View {
                 Text("家で気付いたこと").toolMemoLabel()
                 if !visit.observations.isEmpty { Text(visit.observations) }
                 if let day = visit.startedOn {
-                    Label("気付いた日 \(DayText.japanese(day))", systemImage: "calendar")
+                    Label(String(format: NSLocalizedString("気付いた日 %@", comment: ""), "\(DayText.japanese(day))"), systemImage: "calendar")
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
             }
@@ -1789,7 +1824,7 @@ private struct VeterinaryReadView: View {
         Button { pendingExportIsPDF = true } label: {
             Group {
                 if exporting && lastExportIsPDF {
-                    WorkingLabel(title: "PDFで渡す", workingTitle: "作っています…", working: true)
+                    WorkingLabel(title: "PDFで渡す", workingTitle: NSLocalizedString("作っています…", comment: ""), working: true)
                 } else {
                     Label("PDFで渡す", systemImage: "doc")
                 }
@@ -1801,7 +1836,7 @@ private struct VeterinaryReadView: View {
         Button { pendingExportIsPDF = false } label: {
             Group {
                 if exporting && !lastExportIsPDF {
-                    WorkingLabel(title: "画像で渡す", workingTitle: "作っています…", working: true)
+                    WorkingLabel(title: "画像で渡す", workingTitle: NSLocalizedString("作っています…", comment: ""), working: true)
                 } else {
                     Label("画像で渡す", systemImage: "photo")
                 }
@@ -1824,9 +1859,10 @@ private struct VeterinaryReadView: View {
         try? await Task.sleep(for: .milliseconds(100))
         var blocks: [VeterinaryMemoExporter.Block] = []
         var noticed: [(String, String)] = []
+        if let temperatureText { noticed.append((NSLocalizedString("体温", comment: ""), temperatureText)) }
         if let weight = dayWeight { noticed.append(("体重", VeterinaryDayWeight.text(weight))) }
         if !visit.observations.isEmpty { noticed.append(("家で気付いたこと", visit.observations)) }
-        if let day = visit.startedOn { noticed.append(("気付いた日", DayText.japanese(day))) }
+        if let day = visit.startedOn { noticed.append((NSLocalizedString("気付いた日", comment: ""), DayText.japanese(day))) }
         blocks.append(.fields(noticed + results))
         var images: [(Int, UIImage)] = []
         var notes: [(String, String)] = []
@@ -1839,13 +1875,13 @@ private struct VeterinaryReadView: View {
                 images.append((number, image))
             }
             var lines: [String] = []
-            if let seconds = videos[entry.id] { lines.append("動画 " + VeterinaryVisitEntry.durationText(seconds)) }
+            if let seconds = videos[entry.id] { lines.append(NSLocalizedString("動画 ", comment: "") + VeterinaryVisitEntry.durationText(seconds)) }
             if !entry.text.isEmpty { lines.append(entry.text) }
             if let weight = entry.weight, !catCareFields.contains(where: { $0.1.contains(CatCareFormat.weight(weight.grams)) }) {
-                lines.append("体重 \(CatCareFormat.weight(weight.grams))")
+                lines.append(String(format: NSLocalizedString("体重 %@", comment: ""), "\(CatCareFormat.weight(weight.grams))"))
             }
             if !lines.isEmpty, let day = VeterinaryEntryDates.day(entry) { lines.append(DayText.japanese(day)) }
-            if !lines.isEmpty { notes.append(("記録 \(number)", lines.joined(separator: "\n"))) }
+            if !lines.isEmpty { notes.append((String(format: NSLocalizedString("記録 %@", comment: ""), "\(number)"), lines.joined(separator: "\n"))) }
         }
         if !images.isEmpty || !notes.isEmpty {
             blocks.append(.heading(images.isEmpty ? "記録" : "写真"))
@@ -1856,13 +1892,13 @@ private struct VeterinaryReadView: View {
         let care = careFields
         blocks.append(.fields(care.medical))
         if !care.other.isEmpty { blocks.append(.heading("そのほか")); blocks.append(.fields(care.other)) }
-        blocks.append(.fields([("ご注意", "飼い主の記録をまとめたものです。医療の判断ではありません。")]))
+        blocks.append(.fields([(NSLocalizedString("ご注意", comment: ""), NSLocalizedString("飼い主の記録をまとめたものです。医療の判断ではありません。", comment: ""))]))
         do {
             let made = try VeterinaryMemoExporter.create(name: displayName ?? visit.catName, blocks: blocks, pdf: pdf,
                                                          face: face)
             retainedDirectory = made.directory; export = made
         }
-        catch { exportError = "空き容量やメモの長さを確かめてください。" }
+        catch { exportError = NSLocalizedString("空き容量やメモの長さを確かめてください。", comment: "") }
     }
 }
 
@@ -1886,9 +1922,9 @@ private enum VeterinaryDayWeight {
 /// 「この子のこと」 for the vet: unwritten rows (未記入・未確認) are left out,
 /// as on the edit side; medicine, allergy, conditions and weight come first.
 private enum VeterinaryCareOrder {
-    static let medical = ["飲んでいる薬", "アレルギー", "持病", "体重の推移"]
+    static let medical = [NSLocalizedString("飲んでいる薬", comment: ""), NSLocalizedString("アレルギー", comment: ""), NSLocalizedString("持病", comment: ""), NSLocalizedString("体重の推移", comment: "")]
     static func isUnwritten(_ field: (String, String)) -> Bool {
-        field.1.hasPrefix("未記入") || field.1.hasPrefix("未確認")
+        field.1.hasPrefix(NSLocalizedString("未記入", comment: "")) || field.1.hasPrefix(NSLocalizedString("未確認", comment: ""))
     }
     static func split(_ fields: [(String, String)]) -> (medical: [(String, String)], other: [(String, String)]) {
         let written = fields.filter { !isUnwritten($0) }
@@ -2069,7 +2105,7 @@ private enum VeterinaryMemoExporter {
                                withAttributes: attributes)
                 }
             }
-            ("ねこのまど  ·  \(index + 1) / \(pages.count)" as NSString).draw(
+            (String(format: NSLocalizedString("ねこのまど  ·  %@ / %@", comment: ""), "\(index + 1)", "\(pages.count)") as NSString).draw(
                 at: CGPoint(x: margin, y: size.height - margin), withAttributes: [
                     .font: UIFont.systemFont(ofSize: 11), .foregroundColor: UIColor.darkGray
                 ])
@@ -2080,7 +2116,7 @@ private enum VeterinaryMemoExporter {
         var files: [URL] = []
         do {
             if pdf {
-                let file = directory.appendingPathComponent("診察メモ.pdf")
+                let file = directory.appendingPathComponent(NSLocalizedString("診察メモ.pdf", comment: ""))
                 let data = UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: size)).pdfData { context in
                     for index in pages.indices { context.beginPage(); draw(context.cgContext, index: index) }
                 }
@@ -2089,7 +2125,7 @@ private enum VeterinaryMemoExporter {
                 let format = UIGraphicsImageRendererFormat(); format.scale = 2; format.opaque = true
                 for index in pages.indices {
                     let data = UIGraphicsImageRenderer(size: size, format: format).pngData { draw($0.cgContext, index: index) }
-                    let file = directory.appendingPathComponent("診察メモ-\(index + 1).png")
+                    let file = directory.appendingPathComponent(String(format: NSLocalizedString("診察メモ-%@.png", comment: ""), "\(index + 1)"))
                     try data.write(to: file, options: [.atomic, .completeFileProtection]); files.append(file)
                 }
             }

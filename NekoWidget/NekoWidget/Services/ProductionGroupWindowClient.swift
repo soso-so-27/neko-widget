@@ -1312,7 +1312,7 @@ extension ProductionGroupWindowClient {
         return kind != "join_requested" || member.role == .owner
     }
     func updatePushSubscriptions(deviceToken: Data?, environment: String) async throws {
-        struct Registration: Codable { let digest: Data; let environment: String; let renewAt: Date }
+        struct Registration: Codable { let digest: Data; let environment: String; let renewAt: Date; var language: String? }
         // 1115s: the admission check just read the list; use that read.
         let windows = try await recentOrFreshWindows()
         var scopes = Set(windows.map { $0.id + "/push-subscription" })
@@ -1327,13 +1327,14 @@ extension ProductionGroupWindowClient {
             do {
                 let cache = "push-registration:" + scope
                 if let deviceToken {
+                    let language = scope.hasSuffix("/push-subscription") && Bundle.main.localizations.contains("en") && Bundle.main.preferredLocalizations.first == "en" ? "en" : nil
                     let digest = GroupCanonical.hash(deviceToken)
                     if let saved = try load(Registration.self, cache), saved.digest == digest,
-                       saved.environment == environment, saved.renewAt > Date() { continue }
+                       saved.environment == environment, saved.language == language, saved.renewAt > Date() { continue }
                     let op = UUID()
                     _ = try await signed("/v3/group-windows/" + scope,
-                        GroupAPIModel.PushInput(operationID: op.uuidString.lowercased(), token: deviceToken, environment: environment))
-                    try save(Registration(digest: digest, environment: environment, renewAt: Date().addingTimeInterval(3600)), cache)
+                        GroupAPIModel.PushInput(operationID: op.uuidString.lowercased(), token: deviceToken, environment: environment, language: language))
+                    try save(Registration(digest: digest, environment: environment, renewAt: Date().addingTimeInterval(3600), language: language), cache)
                 } else {
                     _ = try await signed("/v3/group-windows/" + scope + "/remove", GroupAPIModel.PushRemoval(operationID: UUID().uuidString.lowercased()))
                     try secrets.remove(cache)

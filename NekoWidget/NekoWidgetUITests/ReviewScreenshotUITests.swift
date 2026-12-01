@@ -87,6 +87,93 @@ final class ReviewScreenshotUITests: XCTestCase {
         }
     }
 
+    @MainActor
+    func testUSDetails() {
+        let window = launch(fixture + ["--group-window-screens-fixture", "--group-window-hearts-fixture"], english: true)
+        shot("locale_en_received", window) {
+            guard openFixtureWindow(window) else { return "Window did not open" }
+            let photo = window.descendants(matching: .any).matching(identifier: "group-photo-tile-photo").firstMatch
+            guard photo.waitForExistence(timeout: 15), reveal(photo, window) else { return "Received photo missing" }
+            photo.tap()
+            return nil
+        }
+        window.terminate()
+        let family = launch(fixture + ["--app-store-screenshot-cat-care", "--family-report-replies-fixture", "--localized-family-entry"], tools: true, english: true)
+        shot("locale_en_family_entry", family) {
+            guard tapTab(family, "main-tab-tools", "Your cat") else { return "Your cat missing" }
+            let gear = family.buttons["tools-settings-button"]
+            guard gear.waitForExistence(timeout: 10), reveal(gear, family) else { return "Settings missing" }
+            gear.tap()
+            let notebook = family.buttons["settings-family-notebook"]
+            guard reveal(notebook, family, maximumSwipes: 15) else { return "Family Notebook missing" }
+            notebook.tap()
+            let row = family.buttons["family-notebook-recent-more"].firstMatch
+            guard reveal(row, family, maximumSwipes: 10) else { return "Family entry missing" }
+            return nil
+        }
+        family.terminate()
+        let vet = launch(fixture + ["--app-store-screenshot-cat-care"], tools: true, english: true)
+        shot("locale_en_vet", vet) {
+            guard openTool(vet, "tools-vet-open"), vet.buttons["vet-step-noticed"].waitForExistence(timeout: 15) else { return "Vet notes missing" }
+            return nil
+        }
+        vet.terminate()
+        let flyer = launch(["--lost-cat-draft-ui-fixture"], environment: [
+            "NEKO_LOST_CAT_DRAFT_FIXTURE_KEY": "guest-fixture-review-us-flyer", "NEKO_LOST_CAT_PREPARED_PHOTOS": "1",
+            "NEKO_ENGLISH_FLYER_REVIEW": "1"], english: true)
+        shot("locale_en_flyer", flyer) {
+            let create = flyer.buttons["lost-cat-create-flyer"]
+            guard create.waitForExistence(timeout: 15), reveal(create, flyer), create.isEnabled else { return "Flyer draft incomplete" }
+            create.tap()
+            guard flyer.navigationBars["Preview"].waitForExistence(timeout: 15) else { return "Flyer preview missing" }
+            return nil
+        }
+        flyer.terminate()
+        let member = launch(["--membership-offer-ui-fixture", "--membership-settings-section", "--membership-settings-member", "--membership-settings-trial"],
+                            environment: ["NEKO_REVIEW_DISPLAY_PRICE": "$4.99"], english: true)
+        shot("locale_en_trial", member) {
+            member.descendants(matching: .any)["settings-membership-active"].firstMatch.waitForExistence(timeout: 15) ? nil : "Trial header missing"
+        }
+        member.terminate()
+        let save = launch(["--app-records-ui-fixture", "--autosave-state-p01"], english: true)
+        shot("locale_en_backup", save) {
+            let open = save.buttons["review-backup-entry"]
+            guard open.waitForExistence(timeout: 15) else { return "Backup entry missing" }
+            open.tap()
+            return save.staticTexts["app-record-save-status"].waitForExistence(timeout: 15) ? nil : "Backup status missing"
+        }
+        save.terminate()
+    }
+
+    @MainActor
+    func testUSFirstRun() {
+        let app = launch([], environment: ["NEKO_RESET_ONBOARDING_FOR_UI_TESTS": "1"], english: true)
+        func tap(_ id: String) -> Bool {
+            let button = app.buttons[id].firstMatch
+            guard button.waitForExistence(timeout: 12), reveal(button, app, maximumSwipes: 15) else {
+                XCTFail("Could not reach " + id); return false
+            }
+            button.tap()
+            return true
+        }
+        guard tap("onboarding-purpose-start"), tap("onboarding-photo-permission-skip") else { return }
+        XCTAssertTrue(tapTab(app, "main-tab-photos", "Photos"))
+        XCTAssertTrue(tapTab(app, "main-tab-tools", "Your cat"))
+        guard tap("tools-settings-button"), tap("settings-guide"), tap("settings-widget-placement-guide") else { return }
+        XCTAssertTrue(app.descendants(matching: .any)["widget-placement-steps"].firstMatch.waitForExistence(timeout: 10))
+        back(app); back(app); back(app)
+        XCTAssertTrue(tapTab(app, "main-tab-windows", "Window"))
+        XCTAssertTrue(tapTab(app, "main-tab-tools", "Your cat"))
+        guard tap("tools-settings-button"), tap("settings-family-notebook") else { return }
+        XCTAssertTrue(app.navigationBars["Family Notebook"].waitForExistence(timeout: 10))
+        back(app)
+        guard tap("settings-membership-offer") else { return }
+        XCTAssertTrue(app.staticTexts["membership-offer-heading"].waitForExistence(timeout: 12))
+        app.swipeDown()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
+        app.terminate()
+    }
+
     // MARK: - 写真
 
     @MainActor

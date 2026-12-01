@@ -725,8 +725,8 @@ class PlusPurchaseFoundationTests(unittest.TestCase):
         words = source("NekoWidget/Services/PlusRenewalPresentation.swift")
         self.assertNotIn("import SwiftUI", words)
         self.assertNotIn("import StoreKit", words)
-        self.assertIn('"Plus（\\($0)まで）"', words)
-        self.assertIn('"\\($0)まで使えます"', words)
+        self.assertIn('"Plus（%@まで）", comment: ""), "\\($0)")', words)
+        self.assertIn('"%@まで使えます", comment: ""), "\\($0)")', words)
         self.assertIn("guard willAutoRenew == false, let expiration, expiration > now", words)
 
         # StoreKit 2 renewal info, verified only, read for words and never for access.
@@ -984,7 +984,7 @@ class RemainingBugs1120Tests(unittest.TestCase):
         self.assertIn('"このiPhoneのPlusの購入情報を確認できません。購入し直さずに、お問い合わせください。"', permanent)
         self.assertNotIn("時間をおいて", permanent)
         # Transient failures still say to wait and try 「購入を復元」 again.
-        self.assertIn('return reason + "もう一度購入せず、時間をおいて「購入を復元」をお試しください。"', message)
+        self.assertIn('return reason + NSLocalizedString("もう一度購入せず、時間をおいて「購入を復元」をお試しください。", comment: "")', message)
         # The link goes with the message and is the same route as Settings.
         self.assertIn("didSet { if offersContact { offersContact = false } }", model)
         applied = section(model, "case let .restoreFailed(reason):\n            actionResult = reason.message", "\n        }\n")

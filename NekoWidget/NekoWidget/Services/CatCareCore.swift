@@ -1171,3 +1171,23 @@ enum CatCareDecoding {
         return try encoder.encode(state)
     }
 }
+
+enum ReportUnits {
+    static let weightKey = "report.weightUnit.v1"
+    static let temperatureKey = "report.temperatureUnit.v1"
+    static var english: Bool {
+        Bundle.main.localizations.contains("en") && Bundle.main.preferredLocalizations.first == "en"
+    }
+    static var weight: String { UserDefaults.standard.string(forKey: weightKey) ?? (english ? "lb" : "kg") }
+    static var temperature: String { UserDefaults.standard.string(forKey: temperatureKey) ?? (english ? "°F" : "°C") }
+
+    static func weightValue(grams: Int, unit: String) -> Double {
+        Double(grams) / (unit == "lb" ? 453.59237 : 1000)
+    }
+    static func displayTemperature(_ celsius: Double, unit: String) -> Double {
+        unit == "°F" ? celsius * 9 / 5 + 32 : celsius
+    }
+    static func celsius(_ reading: Double, unit: String) -> Double {
+        unit == "°F" ? (reading - 32) * 5 / 9 : reading
+    }
+}

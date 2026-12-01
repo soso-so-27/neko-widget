@@ -70,7 +70,7 @@ enum GroupAPIModel {
     struct InviteInput: Codable { let operationID: String; let expectedRevision: Int; let proofPublicKey: Data }
     struct InvitationStatus: Decodable { let invitationID: String; let proofPublicKey: Data; let expiresAt: Int; let revokedAt: Int?; let serverNow: Int }
     struct PushRemoval: Encodable { let operationID: String }
-    struct PushInput: Encodable { let operationID: String; let token: Data; let environment: String }
+    struct PushInput: Encodable { let operationID: String; let token: Data; let environment: String; var language: String? = nil }
     struct InviteReply: Decodable { let operationID: String; let invitationID: String; let expiresAt: Int; let revision: Int }
     struct InvitationInput: Encodable { let invitationID: String }
     struct JoinChallenge: Decodable {

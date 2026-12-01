@@ -770,7 +770,7 @@ struct SettingsView: View {
                     LabeledContent(
                         "出さない写真",
                         value: excludedCatPhotos.isEmpty
-                            ? "なし"
+                            ? NSLocalizedString("なし", comment: "")
                             : "\(excludedCatPhotos.count.formatted())枚"
                     )
                 }

@@ -35,14 +35,14 @@ enum PlusOfferContext: Equatable, Sendable {
     /// it says Plus (11/12, review 6).
     var entryTitle: String {
         switch self {
-        case .onboarding: "Plusについて見る"
+        case .onboarding: NSLocalizedString("Plusについて見る", comment: "")
         case let .monthlySummary(month?) where (1...12).contains(month): "Plusで\(month)月の作品を見る"
         // 11/22: 1.0 has no seasonal movie; nil is then the year's work only.
-        case .monthlySummary: SeasonalMovieRelease.isAvailable ? "Plusで作品とムービーを見る" : "Plusで作品を見る"
+        case .monthlySummary: SeasonalMovieRelease.isAvailable ? NSLocalizedString("Plusで作品とムービーを見る", comment: "") : NSLocalizedString("Plusで作品を見る", comment: "")
         case .createWindow: "まどを作る"
         case .continueWindow: "このまどを続ける"
         case .createFamily: "家族の手帳を作る"
-        case .continueFamily: "家族の手帳を再開する"
+        case .continueFamily: NSLocalizedString("家族の手帳を再開する", comment: "")
         // 11/24: 「保存を始める」 is 自動保存's own button; Plus is named Plus.
         case .preservation: "Plusを始める"
         case .settings: "Plusについて"
@@ -60,11 +60,11 @@ enum PlusOfferContext: Equatable, Sendable {
         case .settings: nil
         case let .monthlySummary(month?) where (1...12).contains(month): "\(month)月の作品ができています。Plusで開けます。"
         case .monthlySummary: SeasonalMovieRelease.isAvailable
-            ? "季節のムービーができています。Plusで見られます。" : "作品ができています。Plusで開けます。"
-        case .createWindow: "まどを作ると、家族のホーム画面に写真を届けられます。Plusがいるのは作る人だけです。"
-        case .continueWindow: "このまどは、作った人のPlusで続きます。"
-        case .createFamily: "お世話の記録を、家族で一緒に書けます。Plusがいるのは作る人だけです。"
-        case .continueFamily: "家族の手帳は、家族の誰か1人のPlusで続きます。"
+            ? NSLocalizedString("季節のムービーができています。Plusで見られます。", comment: "") : NSLocalizedString("作品ができています。Plusで開けます。", comment: "")
+        case .createWindow: NSLocalizedString("まどを作ると、家族のホーム画面に写真を届けられます。Plusがいるのは作る人だけです。", comment: "")
+        case .continueWindow: NSLocalizedString("このまどは、作った人のPlusで続きます。", comment: "")
+        case .createFamily: NSLocalizedString("お世話の記録を、家族で一緒に書けます。Plusがいるのは作る人だけです。", comment: "")
+        case .continueFamily: NSLocalizedString("家族の手帳は、家族の誰か1人のPlusで続きます。", comment: "")
         // 11/24: the list's own row already says it (「…新しいiPhoneに戻せる」).
         case .preservation: nil
         }
@@ -219,15 +219,15 @@ enum MembershipRestoreFailure: Equatable {
 
     var message: String {
         if waitingCannotFix {
-            return "このiPhoneのPlusの購入情報を確認できません。購入し直さずに、お問い合わせください。"
+            return NSLocalizedString("このiPhoneのPlusの購入情報を確認できません。購入し直さずに、お問い合わせください。", comment: "")
         }
         let reason: String
         switch self {
-        case .connection: reason = "通信できませんでした。"
+        case .connection: reason = NSLocalizedString("通信できませんでした。", comment: "")
         case .appleConfirmation, .purchaseEvidence, .localRegistration, .server, .unknown:
-            reason = "購入を確かめられませんでした。"
+            reason = NSLocalizedString("購入を確かめられませんでした。", comment: "")
         }
-        return reason + "もう一度購入せず、時間をおいて「購入を復元」をお試しください。"
+        return reason + NSLocalizedString("もう一度購入せず、時間をおいて「購入を復元」をお試しください。", comment: "")
     }
 }
 
@@ -321,16 +321,16 @@ final class MembershipOfferModel: ObservableObject {
     }
     static let restoreTitle = "購入を復元"
     /// 11/24: the one line while the main button restores.
-    static let restoreLine = "購入を確かめられません。買い直す必要はありません。"
+    static let restoreLine = NSLocalizedString("購入を確かめられません。買い直す必要はありません。", comment: "")
 
     /// 11/15 (TestFlight 378): the line on screen tells the person to press
     /// 「購入を復元」, so the screen's one 「購入を復元」 stands right under it
     /// instead of among the links below the fold.
     /// 11/26 (98c): Apple holds the purchase; the button cannot buy again
     /// meanwhile, so one sentence says it all.
-    static let applePendingLine = "Appleの手続きを待っています。終わると自動で使えます。"
+    static let applePendingLine = NSLocalizedString("Appleの手続きを待っています。終わると自動で使えます。", comment: "")
 
-    var asksForRestore: Bool { !isMember && (message?.contains("「購入を復元」") ?? false) }
+    var asksForRestore: Bool { !isMember && (message?.contains(NSLocalizedString("「購入を復元」", comment: "")) ?? false) }
 
     private init(
         isPreview: Bool,
@@ -461,15 +461,15 @@ final class MembershipOfferModel: ObservableObject {
             // 11/26: one sentence; 「購入を復元」 stays among the links (one place).
             message = Self.applePendingLine
         case .nothingToRestore:
-            actionResult = "Plusの購入が見つかりませんでした。購入したときと同じApple Accountでサインインしているか確かめてください。"
+            actionResult = NSLocalizedString("Plusの購入が見つかりませんでした。購入したときと同じApple Accountでサインインしているか確かめてください。", comment: "")
         case .unavailable:
-            actionResult = "いまは購入できません。写真やメモはそのままです。"
+            actionResult = NSLocalizedString("いまは購入できません。写真やメモはそのままです。", comment: "")
         case .failed:
             actionResult = restoring
-                ? "購入を確認できませんでした。写真やメモはそのままです。"
-                : "購入できたか確認できませんでした。「購入を復元」で確かめられます。"
+                ? NSLocalizedString("購入を確認できませんでした。写真やメモはそのままです。", comment: "")
+                : NSLocalizedString("購入できたか確認できませんでした。「購入を復元」で確かめられます。", comment: "")
         case .offerChanged:
-            actionResult = "料金か無料期間が変わりました。表示を確かめてから、もう一度お申し込みください。"
+            actionResult = NSLocalizedString("料金か無料期間が変わりました。表示を確かめてから、もう一度お申し込みください。", comment: "")
         case let .restoreFailed(reason):
             actionResult = reason.message
             offersContact = reason.waitingCannotFix
@@ -676,17 +676,17 @@ final class MembershipOfferModel: ObservableObject {
             purchaseTitle = PlusRenewalPresentation.renewingOfferTitle
             message = nil
         } else if isWaiting {
-            purchaseTitle = "購入の確認待ちです"
+            purchaseTitle = NSLocalizedString("購入の確認待ちです", comment: "")
             var applePending = purchases?.pendingProductID != nil
 #if DEBUG || INTERNAL_PRESENTATION
             applePending = applePending || fixtureStatus == .applePending
 #endif
             message = applePending
                 ? Self.applePendingLine
-                : "購入の確認を待っています。もう一度購入せずに、「購入を復元」を押してください。"
+                : NSLocalizedString("購入の確認を待っています。もう一度購入せずに、「購入を復元」を押してください。", comment: "")
         } else if purchases?.hasBillingIssue == true {
-            purchaseTitle = "お支払い方法の確認が必要です"
-            message = "Appleでお支払いを確認できていません。「サブスクリプションを管理」からお支払い方法を確認してください。\nApp Store で手続きが終わると、自動で使えるようになります。"
+            purchaseTitle = NSLocalizedString("お支払い方法の確認が必要です", comment: "")
+            message = NSLocalizedString("Appleでお支払いを確認できていません。「サブスクリプションを管理」からお支払い方法を確認してください。\nApp Store で手続きが終わると、自動で使えるようになります。", comment: "")
         } else if verificationRequired || restoresInsteadOfPurchase {
             // 11/24: the one button is 「購入を復元」 (never a greyed trial or a
             // state name); the line says what to do, once.
@@ -1035,7 +1035,7 @@ private struct AutoSaveOfferAlert: ViewModifier {
             Button("保存を始める", action: start)
             Button("あとで", role: .cancel, action: later)
         } message: {
-            Text("\(AutoSaveWording.contents)を自動で保存して、新しいiPhoneでも戻せます。")
+            Text(String(format: NSLocalizedString("%@を自動で保存して、新しいiPhoneでも戻せます。", comment: ""), "\(AutoSaveWording.contents)"))
         }
     }
 }
@@ -1490,7 +1490,7 @@ struct PlusSettingsSection<Rows: View>: View {
             // Presenters live on the header, which stays while the rows switch
             // between states (a list Section would copy them onto every row).
             // 11/24: unknown is said once, by the line under 「購入を復元」.
-            Text(status == .member ? memberHeader : billingIssue ? "Plus（お支払いの確認が必要です）" : "Plus")
+            Text(status == .member ? memberHeader : billingIssue ? NSLocalizedString("Plus（お支払いの確認が必要です）", comment: "") : "Plus")
                 .accessibilityIdentifier(status == .member ? "settings-membership-active"
                                          : status == .unknown ? "settings-membership-unknown"
                                          : billingIssue ? "settings-membership-billing-issue" : "settings-membership-header")
@@ -1534,7 +1534,14 @@ struct PlusSettingsSection<Rows: View>: View {
     /// 「Plus（11月9日まで）」 once auto-renewal is off, so a cancellation shows
     /// it worked; 「Plus（利用中）」 while it renews (11/9).
     private var memberHeader: String {
-        PlusRenewalPresentation.settingsHeader(willAutoRenew: purchases.renewal?.willAutoRenew,
+#if DEBUG
+        if fixtureStatus == .member, CommandLine.arguments.contains("--membership-settings-trial") {
+            return PlusRenewalPresentation.settingsHeader(willAutoRenew: true, expiration: nil, now: .now,
+                calendar: .nekoGregorian, trialEndsAt: Date.now.addingTimeInterval(7 * 86400),
+                displayPrice: ProcessInfo.processInfo.environment["NEKO_REVIEW_DISPLAY_PRICE"])
+        }
+#endif
+        return PlusRenewalPresentation.settingsHeader(willAutoRenew: purchases.renewal?.willAutoRenew,
             expiration: purchases.renewal?.expirationDate, now: .now, calendar: .nekoGregorian,
             trialEndsAt: purchases.renewal?.trialEndsAt,
             displayPrice: purchases.products.first { $0.id == purchases.renewal?.productID }?.displayPrice)
@@ -1610,15 +1617,15 @@ struct MembershipOfferPreviewView: View {
     }
 
     private static var sampleNextStep: PlusStartedNextStepSource {
-        PlusStartedNextStepSource { PlusStartedNextStep(title: "10月の作品を開く") {} }
+        PlusStartedNextStepSource { PlusStartedNextStep(title: NSLocalizedString("10月の作品を開く", comment: "")) {} }
     }
 
     private func offerSheet(_ offerContext: PlusOfferContext) -> some View {
         MembershipOfferSheet(model: previewModel, context: offerContext) { result in
             self.offerContext = nil
             resultText = result == .completed
-                ? "確認を終えて、元の画面に戻りました。契約は変更していません。"
-                : "取り消して、元の画面に戻りました。"
+                ? NSLocalizedString("確認を終えて、元の画面に戻りました。契約は変更していません。", comment: "")
+                : NSLocalizedString("取り消して、元の画面に戻りました。", comment: "")
         }
     }
 
@@ -1801,7 +1808,7 @@ final class BillingOwnerEnrollmentFixtureState {
 @MainActor
 struct MembershipOfferFixture: View {
     @State private var enrollmentFixture = BillingOwnerEnrollmentFixtureState()
-    @State private var catalogBoundaryResult = "未確認"
+    @State private var catalogBoundaryResult = NSLocalizedString("未確認", comment: "")
     private var configurationPasses: Bool {
         func config(_ enabled: Bool, _ monthly: String?, _ annual: String?) -> PlusPurchaseConfiguration {
             PlusPurchaseConfiguration(isEnabled: enabled, monthlyProductID: monthly, annualProductID: annual)

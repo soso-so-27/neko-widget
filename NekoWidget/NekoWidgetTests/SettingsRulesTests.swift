@@ -15,6 +15,14 @@ final class LocalizationFoundationTests: XCTestCase {
             locale: Locale(identifier: "ja_JP"), calendar: .nekoGregorian, timeZone: .current)))
     }
 
+    func testReportMeasurementsPreserveMetricValuesWhenSwitchingUnits() {
+        XCTAssertEqual(ReportUnits.weightValue(grams: 4536, unit: "lb"), 10, accuracy: 0.001)
+        XCTAssertEqual(ReportUnits.weightValue(grams: 4536, unit: "kg"), 4.536)
+        XCTAssertEqual(ReportUnits.displayTemperature(38.5, unit: "°F"), 101.3, accuracy: 0.0001)
+        XCTAssertEqual(ReportUnits.celsius(101.3, unit: "°F"), 38.5, accuracy: 0.0001)
+        XCTAssertEqual(ReportUnits.displayTemperature(38.5, unit: "°C"), 38.5)
+    }
+
     func testLanguageAndContentRegionAreIndependent() {
         let us = Locale.Region("US"), jp = Locale.Region("JP")
         XCTAssertTrue(NekoDisplayLocale.includesJapaneseCatDay(english: false, region: jp))

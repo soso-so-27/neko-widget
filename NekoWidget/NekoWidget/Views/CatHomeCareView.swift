@@ -130,7 +130,7 @@ struct CatHomeCareCard: View {
         guard let rows else { return [] }
         var result: [Entry] = []
         if let value = rows.birthday { result.append(Entry(id: "birthday", title: "誕生日", value: value)) }
-        if let value = rows.vaccination { result.append(Entry(id: "vaccine", title: "ワクチン", value: value)) }
+        if let value = rows.vaccination { result.append(Entry(id: "vaccine", title: NSLocalizedString("ワクチン", comment: ""), value: value)) }
         if let value = rows.vet { result.append(Entry(id: "vet", title: "病院", value: value)) }
         if let value = rows.weight { result.append(Entry(id: "weight", title: "体重", value: value)) }
         return result

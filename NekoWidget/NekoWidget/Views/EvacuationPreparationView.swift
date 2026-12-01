@@ -206,7 +206,7 @@ struct EvacuationPreparationView: View {
         let departed = CatFarewell.departedIdentifiers()
         let needed = store.plan.activeSupplies(departed: departed)
         if needed.isEmpty { return (ToolEmptyValue.none, false, false) }
-        if let expiry = store.plan.expiryState(departed: departed) { return (expiry, true, expiry.contains("期限切れ")) }
+        if let expiry = store.plan.expiryState(departed: departed) { return (expiry, true, expiry.contains(NSLocalizedString("期限切れ", comment: ""))) }
         let ready = needed.filter { store.plan.carriedIDs.contains($0.id) }.count
         return ("\(ready) / \(needed.count)", true, false)
     }
@@ -228,7 +228,7 @@ struct EvacuationPreparationView: View {
     /// 「行き先と連絡先」's value: 「未記入」 or how many places are written.
     private var destinationsState: String {
         let count = store.plan.destinations.count
-        return count == 0 ? ToolEmptyValue.unwritten : "\(count)件"
+        return count == 0 ? ToolEmptyValue.unwritten : String(format: NSLocalizedString("%@件", comment: ""), "\(count)")
     }
 
     /// 11/12 (round 2): filled like every tool's bottom button whenever it can
@@ -240,7 +240,7 @@ struct EvacuationPreparationView: View {
         Button { confirmBook = true } label: {
             Group {
                 if makingBook {
-                    WorkingLabel(title: "避難メモを作る", workingTitle: "作っています…", working: true)
+                    WorkingLabel(title: "避難メモを作る", workingTitle: NSLocalizedString("作っています…", comment: ""), working: true)
                 } else {
                     Label("避難メモを作る", systemImage: "doc.text")
                 }
@@ -362,7 +362,7 @@ private struct EvacuationNowView: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityValue(store.plan.carriedIDs.contains(item.id) ? "そろっている" : "まだ")
+                    .accessibilityValue(store.plan.carriedIDs.contains(item.id) ? "そろっている" : NSLocalizedString("まだ", comment: ""))
                     .accessibilityIdentifier("evacuation-now-supply-\(item.id.uuidString)")
                 }
             } header: {
@@ -1044,7 +1044,7 @@ private struct EvacuationDisplayView: View {
         .accessibilityIdentifier("evacuation-share-preview")
         .disabled(busy)
         .confirmationDialog("この内容で作りますか？", isPresented: $confirmShare, titleVisibility: .visible) {
-            Button(wantsPrint == true ? "PDFを作って渡す" : "画像を作って渡す") { Task { await createExport() } }
+            Button(wantsPrint == true ? NSLocalizedString("PDFを作って渡す", comment: "") : NSLocalizedString("画像を作って渡す", comment: "")) { Task { await createExport() } }
         } message: {
             Text(record.includesPrivateInformation
                  ? "選んだ病歴や連絡先が載るので、渡す相手を確かめてください。"
@@ -1086,7 +1086,7 @@ private struct EvacuationDisplayView: View {
         Button { wantsPrint = true; confirmShare = true } label: {
             Group {
                 if busy && wantsPrint == true {
-                    WorkingLabel(title: "PDFで渡す", workingTitle: "作っています…", working: true)
+                    WorkingLabel(title: "PDFで渡す", workingTitle: NSLocalizedString("作っています…", comment: ""), working: true)
                 } else {
                     Label("PDFで渡す", systemImage: "doc.richtext")
                 }
@@ -1097,7 +1097,7 @@ private struct EvacuationDisplayView: View {
         Button { wantsPrint = false; confirmShare = true } label: {
             Group {
                 if busy && wantsPrint == false {
-                    WorkingLabel(title: "画像で渡す", workingTitle: "作っています…", working: true)
+                    WorkingLabel(title: "画像で渡す", workingTitle: NSLocalizedString("作っています…", comment: ""), working: true)
                 } else {
                     Label("画像で渡す", systemImage: "photo")
                 }

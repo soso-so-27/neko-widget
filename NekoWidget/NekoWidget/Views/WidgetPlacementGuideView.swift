@@ -58,7 +58,7 @@ struct WidgetPlacementGuideView: View {
             TabView(selection: $page) {
                 ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
                     VStack(spacing: 14) {
-                        Image(step.image)
+                        Image(NekoDisplayLocale.usesEnglish ? step.image + "-en" : step.image)
                             .resizable()
                             .scaledToFit()
                             .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
@@ -78,7 +78,7 @@ struct WidgetPlacementGuideView: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityElement(children: .combine)
-                        .accessibilityLabel("手順\(index + 1)。\(step.text)")
+                        .accessibilityLabel(String(format: NSLocalizedString("手順%@。%@", comment: ""), "\(index + 1)", "\(step.text)"))
                     }
                     .padding(.horizontal, 24)
                     // Room for the page dots under the step's last line (11/12:
@@ -92,7 +92,7 @@ struct WidgetPlacementGuideView: View {
             .accessibilityIdentifier("widget-placement-steps")
 
             if let windowName {
-                Text("置いたウィジェットを長押しし、「ウィジェットを編集」の「表示する写真」で「\(windowName)」を選びます。")
+                Text(String(format: NSLocalizedString("置いたウィジェットを長押しし、「ウィジェットを編集」の「表示する写真」で「%@」を選びます。", comment: ""), "\(windowName)"))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)

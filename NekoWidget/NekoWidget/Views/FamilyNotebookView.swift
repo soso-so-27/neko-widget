@@ -419,7 +419,7 @@ final class FamilyNotebookPrototype: ObservableObject {
             reload(); applyFamilyWrites(reportsFailure: reportsFailure)
             relinkOwnCats()
             writeInitialPositions()
-        } catch { if reportsFailure { message = "家族の手帳を開けませんでした。少し待ってから、もう一度お試しください。" } }
+        } catch { if reportsFailure { message = NSLocalizedString("家族の手帳を開けませんでした。少し待ってから、もう一度お試しください。", comment: "") } }
     }
 
     /// Explicit personal-to-family boundary. Only the selected tool cats and
@@ -559,7 +559,7 @@ final class FamilyNotebookPrototype: ObservableObject {
             }
         } catch { message = Self.unreadMessage }
     }
-    private static let unreadMessage = "家族の手帳を読み込めませんでした。少し待ってから、もう一度お試しください。"
+    private static let unreadMessage = NSLocalizedString("家族の手帳を読み込めませんでした。少し待ってから、もう一度お試しください。", comment: "")
 
     /// 11/19 (build 394): a launch only for the family's silent push, or one
     /// before the first unlock, may find the notebook unread: it was kept
@@ -593,7 +593,7 @@ final class FamilyNotebookPrototype: ObservableObject {
             reload()
         } catch {
             store = nil; snapshot = nil
-            message = "家族の手帳を読み込めませんでした。少し待ってから、もう一度お試しください。"
+            message = NSLocalizedString("家族の手帳を読み込めませんでした。少し待ってから、もう一度お試しください。", comment: "")
         }
     }
 
@@ -601,7 +601,7 @@ final class FamilyNotebookPrototype: ObservableObject {
         // Each background pass reads the notebook again; the same one is not
         // published again, so the open list is not redrawn for nothing (11/5).
         do { let next = try store?.snapshot(); if next != snapshot { snapshot = next } }
-        catch { message = "家族の手帳を読み込めませんでした。少し待ってから、もう一度お試しください。" }
+        catch { message = NSLocalizedString("家族の手帳を読み込めませんでした。少し待ってから、もう一度お試しください。", comment: "") }
         refreshUnlinked()
     }
 
@@ -629,7 +629,7 @@ final class FamilyNotebookPrototype: ObservableObject {
         } catch {
             discard(familyID)
             if let retainedFamilyID { open(retainedFamilyID) }
-            message = "「この子のこと」を家族の手帳に入れられませんでした。元の記録はそのままです。"
+            message = NSLocalizedString("「この子のこと」を家族の手帳に入れられませんでした。元の記録はそのままです。", comment: "")
         }
     }
 
@@ -755,7 +755,7 @@ final class FamilyNotebookPrototype: ObservableObject {
             reload()
         } catch {
             // 「この子のこと」 itself is saved; only the notebook fell behind.
-            message = "「この子のこと」の一部を家族の手帳に入れられませんでした。"
+            message = NSLocalizedString("「この子のこと」の一部を家族の手帳に入れられませんでした。", comment: "")
         }
     }
 
@@ -815,9 +815,9 @@ final class FamilyNotebookPrototype: ObservableObject {
                 try CareHandoffStore.shared.receiveFamilyChanges()
                 Task {
                     do { try await VeterinaryVisitStore.shared.receiveFamilyChanges() }
-                    catch { if reportsFailure { message = "家族が書いた診察メモを取り込めませんでした。少し待ってから、もう一度お試しください。" } }
+                    catch { if reportsFailure { message = NSLocalizedString("家族が書いた診察メモを取り込めませんでした。少し待ってから、もう一度お試しください。", comment: "") } }
                 }
-            } catch { if reportsFailure { message = "家族が書いた内容を「この子のこと」に取り込めませんでした。少し待ってから、もう一度お試しください。" } }
+            } catch { if reportsFailure { message = NSLocalizedString("家族が書いた内容を「この子のこと」に取り込めませんでした。少し待ってから、もう一度お試しください。", comment: "") } }
             return
         }
         guard hasFamily, let snapshot, let care = CatCareStore.shared.state,
@@ -909,7 +909,7 @@ final class FamilyNotebookPrototype: ObservableObject {
                 if case let .text(text)? = record.value(.catName), !text.isEmpty { return text }
             }
         }
-        return "名前未設定の猫"
+        return NSLocalizedString("名前未設定の猫", comment: "")
     }
 
     func state(_ cat: UUID, _ field: FamilyNotebookField) -> FamilyNotebookFieldState? {
@@ -1080,7 +1080,7 @@ final class FamilyNotebookPrototype: ObservableObject {
         guard let linked = firstLinkedCat() else { message = "「この子のこと」に猫がいないので試せません。"; return }
         let (cat, toolID) = linked
         let target = FamilyNotebookTarget(familyCatID: cat, field: .temperament)
-        let value = FamilyNotebookValue.text("（試し）抱っこは短めに。夜はよく鳴きます")
+        let value = FamilyNotebookValue.text(CommandLine.arguments.contains("--localized-family-entry") ? "Milo likes short cuddles and a quiet room at night." : "（試し）抱っこは短めに。夜はよく鳴きます")
         remember(toolID, .temperament, written: [value])
         let observed = snapshot?.operations.filter { $0.target == target }.map(\.id) ?? []
         arrive(target: target, value: value, observing: observed)
@@ -1220,8 +1220,8 @@ struct FamilyNotebookView: View {
               Date(timeIntervalSince1970: TimeInterval(latest.expiresAt)) > Date.now.addingTimeInterval(-7 * 86_400)
         else { return nil }
         switch latest.state {
-        case .rejected: return "家族の手帳に参加できませんでした。招待した人に、もう一度確かめてください。"
-        case .expired, .cancelled: return "参加の申し込みは終わりました。もう一度参加するには、新しい招待リンクを送ってもらってください。"
+        case .rejected: return NSLocalizedString("家族の手帳に参加できませんでした。招待した人に、もう一度確かめてください。", comment: "")
+        case .expired, .cancelled: return NSLocalizedString("参加の申し込みは終わりました。もう一度参加するには、新しい招待リンクを送ってもらってください。", comment: "")
         case .pending, .approved: return nil
         }
     }
@@ -1499,11 +1499,11 @@ struct FamilyNotebookView: View {
                                 Text(request.displayName)
                                 HStack {
                                     Button { running = "受け入れる:\(request.id)"; decide(request, approve: true) } label: {
-                                        WorkingLabel(title: "受け入れる", workingTitle: "返事をしています…",
+                                        WorkingLabel(title: NSLocalizedString("受け入れる", comment: ""), workingTitle: NSLocalizedString("返事をしています…", comment: ""),
                                                      working: running == "受け入れる:\(request.id)")
                                     }
                                     Button(role: .destructive) { decliningRequest = request } label: {
-                                        WorkingLabel(title: "受け入れない", workingTitle: "返事をしています…",
+                                        WorkingLabel(title: "受け入れない", workingTitle: NSLocalizedString("返事をしています…", comment: ""),
                                                      working: running == "受け入れない:\(request.id)")
                                     }
                                 }.buttonStyle(.bordered).disabled(sharing.isWorking)
@@ -1681,7 +1681,7 @@ struct FamilyNotebookView: View {
     }
 
     // Kept out of the body chain so the type checker stays fast.
-    private var decliningTitle: String { "\(decliningRequest?.displayName ?? "")さんを受け入れませんか？" }
+    private var decliningTitle: String { String(format: NSLocalizedString("%@さんを受け入れませんか？", comment: ""), "\(decliningRequest?.displayName ?? "")") }
     private var decliningPresented: Binding<Bool> {
         Binding(get: { decliningRequest != nil }, set: { if !$0 { decliningRequest = nil } })
     }
@@ -1745,7 +1745,7 @@ extension FamilyNotebookView {
                 // Held: the code to tell support (no explanation on screen).
                 .onLongPressGesture { showsSendCode = true }
                 // The same for VoiceOver, named with the line's own word.
-                .accessibilityAction(named: "コード") { showsSendCode = true }
+                .accessibilityAction(named: NSLocalizedString("コード", comment: "")) { showsSendCode = true }
             if showsSendCode {
                 Text("コード：" + sharing.sendCode)
                     .font(.caption2).foregroundStyle(.secondary)
@@ -1774,7 +1774,7 @@ extension FamilyNotebookView {
         Section {
             DisclosureGroup("テスト用：送信") {
                 LabeledContent("未送信", value: "\(sharing.unsentCount)")
-                LabeledContent("最後の失敗", value: sharing.sendHealth.last?.kind ?? "なし")
+                LabeledContent("最後の失敗", value: sharing.sendHealth.last?.kind ?? NSLocalizedString("なし", comment: ""))
                 if let at = sharing.sendHealth.last?.at {
                     LabeledContent("時刻", value: at.formatted(date: .numeric, time: .standard))
                 }
@@ -1809,7 +1809,7 @@ extension FamilyNotebookView {
                     // One row whatever the check shows (11/15: the app quit around
                     // this check while rows came and went); the box goes as a whole.
                     VStack(alignment: .leading, spacing: 8) {
-                        MembershipRestoreButton(title: "Plusをもう一度確かめる", look: .wide,
+                        MembershipRestoreButton(title: NSLocalizedString("Plusをもう一度確かめる", comment: ""), look: .wide,
                                                 identifier: "family-notebook-payer-restore", showsFound: false) {
                             Task { await recheckFamilyAfterPlus() }
                         }
@@ -1842,7 +1842,7 @@ extension FamilyNotebookView {
                     // One row whatever the check shows (11/15: the app quit around
                     // this check while rows came and went); the box goes as a whole.
                     VStack(alignment: .leading, spacing: 8) {
-                        MembershipRestoreButton(title: "Plusをもう一度確かめる", look: .wide,
+                        MembershipRestoreButton(title: NSLocalizedString("Plusをもう一度確かめる", comment: ""), look: .wide,
                                                 identifier: "family-notebook-restore-plus", showsFound: false) {
                             Task { await recheckFamilyAfterPlus() }
                         }
@@ -1937,7 +1937,7 @@ struct FamilyFarewellShareSheet: View {
         }
         if let current = preview.currentSharedDay, current != preview.day {
             Section {
-                Text("いま家族の手帳には、\(preview.currentSharedAuthor?.displayName ?? "家族")が共有した\(FamilyNotebookWords.dayText(current))が出ています。共有すると、この日付に替わります。")
+                Text(String(format: NSLocalizedString("いま家族の手帳には、%@が共有した%@が出ています。共有すると、この日付に替わります。", comment: ""), "\(preview.currentSharedAuthor?.displayName ?? "家族")", "\(FamilyNotebookWords.dayText(current))"))
                     .font(.subheadline)
             }
         }
@@ -1960,7 +1960,7 @@ struct FamilyFarewellShareSheet: View {
     @ViewBuilder
     private func stateSections(_ state: FamilyFarewellSharingState) -> some View {
         Section {
-            LabeledContent("このiPhoneの日付", value: state.localDay.map(FamilyNotebookWords.dayText) ?? "記録なし")
+            LabeledContent("このiPhoneの日付", value: state.localDay.map(FamilyNotebookWords.dayText) ?? NSLocalizedString("記録なし", comment: ""))
             if let shared = state.sharedDay {
                 LabeledContent("家族の手帳", value: FamilyNotebookWords.dayText(shared))
             }
@@ -1971,10 +1971,10 @@ struct FamilyFarewellShareSheet: View {
         if state.localDay != nil, !state.hasConsentForLocalDay, !state.sharingPending {
             Section {
                 Button {
-                    running = "家族と共有する"
+                    running = NSLocalizedString("家族と共有する", comment: "")
                     Task { await loadPreview() }
                 } label: {
-                    WorkingLabel(title: state.consentedDay == nil ? "家族と共有する" : "この日付を共有し直す",
+                    WorkingLabel(title: state.consentedDay == nil ? NSLocalizedString("家族と共有する", comment: "") : NSLocalizedString("この日付を共有し直す", comment: ""),
                                  workingTitle: "準備しています…", working: running == "家族と共有する")
                 }
                 .disabled(working)
@@ -1984,7 +1984,7 @@ struct FamilyFarewellShareSheet: View {
         if state.consentedDay != nil, !state.revocationPending {
             Section {
                 Button(role: .destructive) { confirmsRevoke = true } label: {
-                    WorkingLabel(title: "この日付の共有をやめる", workingTitle: "やめています…", working: running == "共有をやめる")
+                    WorkingLabel(title: NSLocalizedString("この日付の共有をやめる", comment: ""), workingTitle: NSLocalizedString("やめています…", comment: ""), working: running == "共有をやめる")
                 }
                     .disabled(working)
                     .accessibilityIdentifier("family-farewell-revoke")
@@ -2091,19 +2091,19 @@ struct FamilyNotebookMemberView: View {
 
     private func title(_ action: Action) -> String {
         switch action {
-        case .remove: "この人を手帳から外す"
+        case .remove: NSLocalizedString("この人を手帳から外す", comment: "")
         }
     }
 
     private func explanation(_ action: Action) -> String {
         switch action {
-        case .remove: "この人がこれから書くことは、家族に届かなくなります。"
+        case .remove: NSLocalizedString("この人がこれから書くことは、家族に届かなくなります。", comment: "")
         }
     }
 
     private func question(_ action: Action) -> String {
         switch action {
-        case .remove: "\(member.displayName)さんを家族の手帳から外しますか？"
+        case .remove: String(format: NSLocalizedString("%@さんを家族の手帳から外しますか？", comment: ""), "\(member.displayName)")
         }
     }
 
@@ -2206,7 +2206,7 @@ struct FamilyNotebookIntroView: View {
             }
             .buttonStyle(.borderedProminent)
             .disabled(create == nil || creating)
-            .accessibilityLabel(FamilyNotebookPlusMark.isShown(for: access) ? "家族の手帳を作る、Plus" : "家族の手帳を作る")
+            .accessibilityLabel(FamilyNotebookPlusMark.isShown(for: access) ? NSLocalizedString("家族の手帳を作る、Plus", comment: "") : "家族の手帳を作る")
             Text("招待された人は無料です。")
                 .font(.footnote).foregroundStyle(.secondary)
 #if DEBUG || INTERNAL_PRESENTATION
@@ -2257,7 +2257,7 @@ struct FamilyNotebookInvitationCard: View {
                 .accessibilityHidden(true)
                 .frame(width: 76, height: 76)
                 .background(Color.accentColor.gradient, in: Circle())
-            Text("\(from)から、家族の手帳への招待").font(.headline).multilineTextAlignment(.center)
+            Text(String(format: NSLocalizedString("%@から、家族の手帳への招待", comment: ""), "\(from)")).font(.headline).multilineTextAlignment(.center)
             if !cats.isEmpty {
                 Text(cats.joined(separator: "・")).font(.subheadline).foregroundStyle(.secondary)
             }
@@ -2273,8 +2273,8 @@ struct FamilyNotebookInvitationCard: View {
 /// this shows the invitation as it will arrive.
 struct FamilyNotebookInviteView: View {
     static func inviteMessage(cats: [String]) -> String {
-        let who = cats.isEmpty ? "うちの猫" : cats.joined(separator: "・")
-        return "ねこのまどの家族の手帳で、\(who)のことを一緒に書こう。このリンクから参加してね。"
+        let who = cats.isEmpty ? NSLocalizedString("うちの猫", comment: "") : cats.joined(separator: "・")
+        return String(format: NSLocalizedString("ねこのまどの家族の手帳で、%@のことを一緒に書こう。このリンクから参加してね。", comment: ""), "\(who)")
     }
 
     @ObservedObject private var model = FamilyNotebookPrototype.shared
@@ -2290,7 +2290,7 @@ struct FamilyNotebookInviteView: View {
     /// before, so a second open of this sheet says so.
     @AppStorage(FamilyNotebookInviteView.lastLinkKey) private var lastLinkExpiresAt: Double = 0
     static let lastLinkKey = "familyNotebook.lastInvitationExpiresAt"
-    static let replacesEarlierLink = "新しく送ると、前に送った招待リンクは使えなくなります。"
+    static let replacesEarlierLink = NSLocalizedString("新しく送ると、前に送った招待リンクは使えなくなります。", comment: "")
 
     var body: some View {
         NavigationStack {
@@ -2669,7 +2669,7 @@ struct FamilyNotebookCatSelectionView: View {
                         set: { if $0 { selected.insert(cat.catID) } else { selected.remove(cat.catID) } })) {
                         HStack(spacing: 12) {
                             FamilyNotebookCatThumbnail(familyCat: nil, profile: cat.profileID)
-                            Text(cat.name?.value ?? "名前未設定の猫")
+                            Text(cat.name?.value ?? NSLocalizedString("名前未設定の猫", comment: ""))
                         }
                     }
                 }
@@ -2923,7 +2923,7 @@ private struct FamilyNotebookPullToRead: ViewModifier {
 enum FamilyNotebookWords {
     /// After 「運営に知らせる」 on a family entry (11/14). The contact page asks
     /// people not to send photos or others' names, so only this one sentence.
-    static let reportEntry = "お問い合わせから、気になった書き込みのことを知らせてください。"
+    static let reportEntry = NSLocalizedString("お問い合わせから、気になった書き込みのことを知らせてください。", comment: "")
 
     /// Under 「家族の手帳から抜ける」 at the bottom of the notebook.
     static func leaveDetail(payer: Bool) -> String {
@@ -2936,41 +2936,41 @@ enum FamilyNotebookWords {
 
     /// 11/19 (UI/UX 整理): one way to say each wait, wherever it shows (the
     /// notebook, the invitation, Settings' row).
-    static let awaitingApproval = "家族が受け入れるのを待っています"
+    static let awaitingApproval = NSLocalizedString("家族が受け入れるのを待っています", comment: "")
     /// 11/26: what moves it on, under the wait (the notebook and the invitation).
-    static let awaitingApprovalNext = "招待した人がアプリを開くと、受け入れられます。"
-    static let receiving = "家族の手帳を受け取っています"
+    static let awaitingApprovalNext = NSLocalizedString("招待した人がアプリを開くと、受け入れられます。", comment: "")
+    static let receiving = NSLocalizedString("家族の手帳を受け取っています", comment: "")
     /// 11/21: a newly approved person has not opened the app yet; what is
     /// written here stays and goes to the family after.
-    static let awaitsNewMember = "新しい家族がアプリを開くと、書いたことが家族に届きます。"
+    static let awaitsNewMember = NSLocalizedString("新しい家族がアプリを開くと、書いたことが家族に届きます。", comment: "")
     /// 11/21: someone waits on an invitation sent from another iPhone.
-    static let requestElsewhere = "別のiPhoneで送った招待です。そのiPhoneで受け入れてください。"
+    static let requestElsewhere = NSLocalizedString("別のiPhoneで送った招待です。そのiPhoneで受け入れてください。", comment: "")
 
     /// 11/19: the family stopped listing this person (taken out, or ended).
-    static let sharingEnded = "この手帳の共有は終わりました。"
+    static let sharingEnded = NSLocalizedString("この手帳の共有は終わりました。", comment: "")
 
     /// 11/19: a member opened an invitation to their own family.
-    static let alreadyInThisFamily = "もう家族の手帳に入っています。"
+    static let alreadyInThisFamily = NSLocalizedString("もう家族の手帳に入っています。", comment: "")
 
     /// 11/19: 「同じ子ですか」, asked the same way everywhere.
     static let sameChildQuestion = "このiPhoneの子と同じですか。"
     /// 11/19: linking to this iPhone's cat did not go (it used to say nothing).
-    static let linkFailedTitle = "つなげませんでした"
+    static let linkFailedTitle = NSLocalizedString("つなげませんでした", comment: "")
     static let linkFailedMessage = "少し待ってから、もう一度お試しください。"
 
     /// 11/15: this iPhone's Plus was found, but the family does not see it yet.
-    static let familyAwaitsPlus = "家族の手帳には、まだPlusが届いていません。少しおいて、もう一度確かめてください。"
+    static let familyAwaitsPlus = NSLocalizedString("家族の手帳には、まだPlusが届いていません。少しおいて、もう一度確かめてください。", comment: "")
 
     /// What brings sharing back, in one sentence (1029e; 11/19 UI/UX 整理:
     /// the reason is the help page's, the heading says it stopped).
     static func pausedDetail(_ pause: FamilySharingPause) -> String {
         switch pause {
         case .noPayer:
-            return "だれか1人がPlusを始めると、また共有できます。"
+            return NSLocalizedString("だれか1人がPlusを始めると、また共有できます。", comment: "")
         case .payerPlusUnverified(isPayer: true):
-            return "Plusを続けると、家族みんなの共有が戻ります。"
+            return NSLocalizedString("Plusを続けると、家族みんなの共有が戻ります。", comment: "")
         case .payerPlusUnverified(isPayer: false):
-            return "書いたものは消えません。Plusが戻ると、また共有できます。"
+            return NSLocalizedString("書いたものは消えません。Plusが戻ると、また共有できます。", comment: "")
         }
     }
 
@@ -2978,37 +2978,38 @@ enum FamilyNotebookWords {
     static func dayText(_ day: String) -> String {
         let parts = day.split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3 else { return day }
+        if NekoDisplayLocale.usesEnglish { return String(format: "%02d/%02d/%04d", parts[1], parts[2], parts[0]) }
         return "\(parts[0])年\(parts[1])月\(parts[2])日"
     }
 
     /// One line for 「この子のこと」. Saved is not delivered: pending says so.
     static func farewellStatus(_ state: FamilyFarewellSharingState) -> String {
-        if state.revocationPending { return "共有をやめるのを待っています" }
-        if state.sharingPending { return "家族に届けるのを待っています" }
-        if state.hasConsentForLocalDay { return "家族と共有しています" }
-        if state.consentedDay != nil { return "前の日付を共有しています" }
+        if state.revocationPending { return NSLocalizedString("共有をやめるのを待っています", comment: "") }
+        if state.sharingPending { return NSLocalizedString("家族に届けるのを待っています", comment: "") }
+        if state.hasConsentForLocalDay { return NSLocalizedString("家族と共有しています", comment: "") }
+        if state.consentedDay != nil { return NSLocalizedString("前の日付を共有しています", comment: "") }
         if state.localDay == nil, let shared = state.sharedDay { return dayText(shared) }
-        return "共有していません"
+        return NSLocalizedString("共有していません", comment: "")
     }
 
     static func farewellDetail(_ state: FamilyFarewellSharingState) -> String {
         var lines: [String] = []
         if let shared = state.sharedDay, let author = state.sharedAuthor,
            !(state.consentedDay == shared && state.hasConsentForLocalDay) {
-            lines.append("家族の手帳の日付は、\(author.displayName)が共有しました。")
+            lines.append(String(format: NSLocalizedString("家族の手帳の日付は、%@が共有しました。", comment: ""), "\(author.displayName)"))
         }
         if state.revocationPending {
-            lines.append("インターネットにつながったら、共有をやめます。")
+            lines.append(NSLocalizedString("インターネットにつながったら、共有をやめます。", comment: ""))
         } else if state.sharingPending {
-            lines.append("インターネットにつながったら、この日付を家族に届けます。")
+            lines.append(NSLocalizedString("インターネットにつながったら、この日付を家族に届けます。", comment: ""))
         } else if state.hasConsentForLocalDay {
-            lines.append("この日付を家族と共有しています。")
+            lines.append(NSLocalizedString("この日付を家族と共有しています。", comment: ""))
         } else if state.consentedDay != nil {
-            lines.append("前に共有した日付と、このiPhoneの日付が違います。")
+            lines.append(NSLocalizedString("前に共有した日付と、このiPhoneの日付が違います。", comment: ""))
         } else if state.localDay != nil {
-            lines.append("この日付は、まだ家族と共有していません。")
+            lines.append(NSLocalizedString("この日付は、まだ家族と共有していません。", comment: ""))
         }
-        return lines.joined(separator: "")
+        return lines.joined(separator: NekoDisplayLocale.usesEnglish ? " " : "")
     }
 
     static func byline(_ operation: FamilyNotebookOperation, name: String) -> String {
@@ -3021,59 +3022,59 @@ enum FamilyNotebookWords {
         switch field {
         case .name: "名前"
         case .sex: "性別"
-        case .neutered: "去勢・避妊"
-        case .indoorOnly: "飼い方"  // 11/20: was 「室内飼い」, as in CatCareView
+        case .neutered: NSLocalizedString("去勢・避妊", comment: "")
+        case .indoorOnly: NSLocalizedString("飼い方", comment: "")  // 11/20: was 「室内飼い」, as in CatCareView
         case .birthday: "誕生日"
         case .adoptionDay: "迎えた日"
-        case .coat: "毛色・柄"
-        case .marks: "見分ける特徴"
-        case .microchip: "マイクロチップ"
-        case .conditions: "持病"
-        case .allergyStatus: "アレルギー"
-        case .allergyText: "アレルギーの内容"
-        case .specialDiet: "療法食など"
-        case .water: "水"
+        case .coat: NSLocalizedString("毛色・柄", comment: "")
+        case .marks: NSLocalizedString("見分ける特徴", comment: "")
+        case .microchip: NSLocalizedString("マイクロチップ", comment: "")
+        case .conditions: NSLocalizedString("持病", comment: "")
+        case .allergyStatus: NSLocalizedString("アレルギー", comment: "")
+        case .allergyText: NSLocalizedString("アレルギーの内容", comment: "")
+        case .specialDiet: NSLocalizedString("療法食など", comment: "")
+        case .water: NSLocalizedString("水", comment: "")
         case .litter: "トイレ"
         case .temperament: "接し方・苦手なこと"
-        case .vetName: "病院の名前"
-        case .vetPhone: "病院の電話"
-        case .vetNote: "病院のメモ"
+        case .vetName: NSLocalizedString("病院の名前", comment: "")
+        case .vetPhone: NSLocalizedString("病院の電話", comment: "")
+        case .vetNote: NSLocalizedString("病院のメモ", comment: "")
         // The tools' fields, so 最近の書き込み never shows an internal name
         // such as 「grams」 or 「usualFood」 (11/6).
         case .farewellDay: "旅立った日"
-        case .position: "並び順"
+        case .position: NSLocalizedString("並び順", comment: "")
         case .sharingEnded: "共有"
-        case .measuredOn: "体重を量った日"
+        case .measuredOn: NSLocalizedString("体重を量った日", comment: "")
         case .grams: "体重"
         case .medicationName: "薬の名前"
-        case .dose: "薬の量"
-        case .schedule: "飲ませる時間"
-        case .startedOn: "始めた日"
-        case .endedOn: "終えた日"
+        case .dose: NSLocalizedString("薬の量", comment: "")
+        case .schedule: NSLocalizedString("飲ませる時間", comment: "")
+        case .startedOn: NSLocalizedString("始めた日", comment: "")
+        case .endedOn: NSLocalizedString("終えた日", comment: "")
         case .note, .text: "メモ"
         case .kind: "種類"
-        case .givenOn: "受けた日"
-        case .nextDueOn: "次の予定"
+        case .givenOn: NSLocalizedString("受けた日", comment: "")
+        case .nextDueOn: NSLocalizedString("次の予定", comment: "")
         case .time: "時間"
-        case .food, .meals: "ごはん"
-        case .amount: "量"
-        case .order: "順番"
+        case .food, .meals: NSLocalizedString("ごはん", comment: "")
+        case .amount: NSLocalizedString("量", comment: "")
+        case .order: NSLocalizedString("順番", comment: "")
         case .catName: "猫の名前"
-        case .observations: "診察のときの様子"
-        case .questions: "聞きたいこと"
-        case .completedAt: "終えた日"
-        case .capturedAt: "撮った日"
-        case .writtenAt: "書いた日"
-        case .recipient: "預け先"
-        case .period: "預ける期間"
-        case .request: "お願い"
+        case .observations: NSLocalizedString("診察のときの様子", comment: "")
+        case .questions: NSLocalizedString("聞きたいこと", comment: "")
+        case .completedAt: NSLocalizedString("終えた日", comment: "")
+        case .capturedAt: NSLocalizedString("撮った日", comment: "")
+        case .writtenAt: NSLocalizedString("書いた日", comment: "")
+        case .recipient: NSLocalizedString("預け先", comment: "")
+        case .period: NSLocalizedString("預ける期間", comment: "")
+        case .request: NSLocalizedString("お願い", comment: "")
         case .usualFood: "いつものごはん"
         case .toilet: "トイレ"
-        case .handling: "接し方"
-        case .important: "大事なこと"
-        case .callWhen: "連絡してほしいとき"
-        case .healthStatus: "体調"
-        case .healthDetails: "体調のくわしいこと"
+        case .handling: NSLocalizedString("接し方", comment: "")
+        case .important: NSLocalizedString("大事なこと", comment: "")
+        case .callWhen: NSLocalizedString("連絡してほしいとき", comment: "")
+        case .healthStatus: NSLocalizedString("体調", comment: "")
+        case .healthDetails: NSLocalizedString("体調のくわしいこと", comment: "")
         default: "記録"
         }
     }
@@ -3081,10 +3082,10 @@ enum FamilyNotebookWords {
     /// The picked (not typed) items: what is stored, and what is shown.
     static func choices(_ field: FamilyNotebookField) -> [(String, String)]? {
         switch field {
-        case .sex: [(CatCareSex.unknown.rawValue, "未記入"), (CatCareSex.male.rawValue, "オス"), (CatCareSex.female.rawValue, "メス")]
-        case .neutered: [(CatCareTriState.unknown.rawValue, "未記入"), (CatCareTriState.yes.rawValue, "済み"), (CatCareTriState.no.rawValue, "まだ")]
-        case .indoorOnly: [(CatCareTriState.unknown.rawValue, "未記入"), (CatCareTriState.yes.rawValue, "室内だけ"), (CatCareTriState.no.rawValue, "外にも出る")]
-        case .allergyStatus: [(CatCareAllergy.Status.unknown.rawValue, "未確認"), (CatCareAllergy.Status.none.rawValue, "なし"),
+        case .sex: [(CatCareSex.unknown.rawValue, NSLocalizedString("未記入", comment: "")), (CatCareSex.male.rawValue, NSLocalizedString("オス", comment: "")), (CatCareSex.female.rawValue, NSLocalizedString("メス", comment: ""))]
+        case .neutered: [(CatCareTriState.unknown.rawValue, NSLocalizedString("未記入", comment: "")), (CatCareTriState.yes.rawValue, NSLocalizedString("済み", comment: "")), (CatCareTriState.no.rawValue, NSLocalizedString("まだ", comment: ""))]
+        case .indoorOnly: [(CatCareTriState.unknown.rawValue, NSLocalizedString("未記入", comment: "")), (CatCareTriState.yes.rawValue, NSLocalizedString("室内だけ", comment: "")), (CatCareTriState.no.rawValue, NSLocalizedString("外にも出る", comment: ""))]
+        case .allergyStatus: [(CatCareAllergy.Status.unknown.rawValue, NSLocalizedString("未確認", comment: "")), (CatCareAllergy.Status.none.rawValue, NSLocalizedString("なし", comment: "")),
                               (CatCareAllergy.Status.recorded.rawValue, "あり")]
         default: nil
         }
@@ -3103,8 +3104,7 @@ enum FamilyNotebookWords {
             }
             return text.isEmpty ? nil : text
         case let .day(day)?:
-            let parts = day.split(separator: "-").compactMap { Int($0) }
-            return parts.count == 3 ? "\(parts[0])年\(parts[1])月\(parts[2])日" : day
+            return dayText(day)
         case let .date(date)?:
             return date.formatted(.dateTime.year().month(.defaultDigits).day())
         case let .integer(number)?:
@@ -3264,6 +3264,7 @@ enum FamilyReportReplies {
     static func seedFixtureIfRequested() async {
         guard showsFixture, !FamilyNotebookPrototype.shared.isReal else { return }
         await FamilyNotebookPrototype.shared.create()
+        if CommandLine.arguments.contains("--localized-family-entry") { FamilyNotebookPrototype.shared.tryFamilyWrite() }
         await FamilyNotebookSharing.shared.refresh()
     }
 #endif
@@ -3328,7 +3329,7 @@ private struct FamilyReportRepliesRow: View {
 /// 「接続できません」: it showed on Wi‑Fi too, for any failed read (a busy
 /// relay, a limit), and the person saw a working connection.
 enum FamilyNotebookOfflineText {
-    static let title = "家族の手帳を読み込めませんでした。"
+    static let title = NSLocalizedString("家族の手帳を読み込めませんでした。", comment: "")
     static let next = "少し待ってから、もう一度お試しください。"
     static let sentence = title + next
 }
@@ -3371,7 +3372,7 @@ struct FamilyReportRepliesView: View {
                 List(replies) { reply in
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
-                            Text("通報番号 \(reply.receiptNumber)")
+                            Text(String(format: NSLocalizedString("通報番号 %@", comment: ""), "\(reply.receiptNumber)"))
                                 .font(.subheadline.monospaced().weight(.semibold))
                                 .textSelection(.enabled)
                             Spacer()

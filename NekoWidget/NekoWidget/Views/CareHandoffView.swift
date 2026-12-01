@@ -473,11 +473,11 @@ extension CareCatEditor {
             NavigationLink { photoPage } label: { photoLabel(cat) }
                 .accessibilityIdentifier("care-row-photo")
             NavigationLink { importantPage } label: {
-                textRow("まず伝えたいこと", "exclamationmark.bubble", [cat.important])
+                textRow(NSLocalizedString("まず伝えたいこと", comment: ""), "exclamationmark.bubble", [cat.important])
             }
             .accessibilityIdentifier("care-row-important")
             NavigationLink { callWhenPage } label: {
-                textRow("こんなときは連絡を", "phone", [cat.callWhen ?? ""])
+                textRow(NSLocalizedString("こんなときは連絡を", comment: ""), "phone", [cat.callWhen ?? ""])
             }
             .accessibilityIdentifier("care-row-call-when")
         }
@@ -512,7 +512,7 @@ extension CareCatEditor {
                                                   plan.requestText(\.request, \.request, chosen: chosen)])
     }
     private var houseLabel: ToolValueRow {
-        textRow("家の中のこと", "house", CareHandoffDisclosure.houseFields(plan: store.plan).map(\.1))
+        textRow(NSLocalizedString("家の中のこと", comment: ""), "house", CareHandoffDisclosure.houseFields(plan: store.plan).map(\.1))
     }
     /// 11/12 (round 2): every chosen cat by name, 「ミケ・ソラ」, so the row
     /// reads as the cats this memo is for (several at once), not as a second
@@ -580,18 +580,18 @@ extension CareCatEditor {
     }
 
     private var importantPage: some View {
-        pushed("まず伝えたいこと", focuses: true) { focus in
+        pushed(NSLocalizedString("まず伝えたいこと", comment: ""), focuses: true) { focus in
             Section {
-                CareField(label: "まず伝えたいこと", example: "例：玄関を開ける前に、猫が別の部屋にいるか確認", identifier: "care-important", text: text(\.important),
+                CareField(label: NSLocalizedString("まず伝えたいこと", comment: ""), example: "例：玄関を開ける前に、猫が別の部屋にいるか確認", identifier: "care-important", text: text(\.important),
                           showsLabel: false, focus: focus, lines: 3...8)
             }
         }
     }
 
     private var callWhenPage: some View {
-        pushed("こんなときは連絡を", focuses: true) { focus in
+        pushed(NSLocalizedString("こんなときは連絡を", comment: ""), focuses: true) { focus in
             Section {
-                CareField(label: "こんなときは連絡を", example: "例：丸1日ごはんを食べない、何度も吐く、トイレに行ってもおしっこが出ない",
+                CareField(label: NSLocalizedString("こんなときは連絡を", comment: ""), example: "例：丸1日ごはんを食べない、何度も吐く、トイレに行ってもおしっこが出ない",
                           identifier: "care-call-when",
                           text: Binding(get: { self.cat?.callWhen ?? "" }, set: { new in
                               store.editCat(id) { $0.callWhen = new.isEmpty ? nil : new }
@@ -625,10 +625,10 @@ extension CareCatEditor {
     private var requestPage: some View {
         pushed("期間とお願い", focuses: true) { focus in
             Section {
-                CareField(label: "お願いする相手", example: "例：お母さん", identifier: "care-recipient", text: request(\.recipient, \.recipient),
+                CareField(label: NSLocalizedString("お願いする相手", comment: ""), example: "例：お母さん", identifier: "care-recipient", text: request(\.recipient, \.recipient),
                           focus: focus)
                 CareField(label: "期間", example: "例：10月5日 夜〜10月7日 朝", identifier: "care-period", text: request(\.period, \.period))
-                CareField(label: "ほかにお願いしたいこと", example: "例：お世話が終わったら写真を1枚送ってください", identifier: "care-request", text: request(\.request, \.request))
+                CareField(label: NSLocalizedString("ほかにお願いしたいこと", comment: ""), example: "例：お世話が終わったら写真を1枚送ってください", identifier: "care-request", text: request(\.request, \.request))
             }
         }
     }
@@ -639,14 +639,14 @@ extension CareCatEditor {
                 set: { new in store.update { $0[keyPath: key] = new.isEmpty ? nil : new } })
     }
     private var housePage: some View {
-        pushed("家の中のこと", focuses: true) { focus in
+        pushed(NSLocalizedString("家の中のこと", comment: ""), focuses: true) { focus in
             // Round 2 (11/8): the house, once for every cat. No address or keys.
             Section {
-                CareField(label: "フードと砂の置き場所", example: "例：洗面所の棚の下", identifier: "care-house-food",
+                CareField(label: NSLocalizedString("フードと砂の置き場所", comment: ""), example: "例：洗面所の棚の下", identifier: "care-house-food",
                           text: house(\.houseFoodPlace), limit: 1000, focus: focus)
-                CareField(label: "キャリーの場所", example: "例：玄関の物入れ", identifier: "care-house-carrier",
+                CareField(label: NSLocalizedString("キャリーの場所", comment: ""), example: "例：玄関の物入れ", identifier: "care-house-carrier",
                           text: house(\.houseCarrierPlace), limit: 1000)
-                CareField(label: "隠れる場所", example: "例：ベッドの下、押し入れの奥", identifier: "care-house-hiding",
+                CareField(label: NSLocalizedString("隠れる場所", comment: ""), example: "例：ベッドの下、押し入れの奥", identifier: "care-house-hiding",
                           text: house(\.houseHidingPlace), limit: 1000)
                 CareField(label: "ほかに", example: "例：エアコンは27度のままにしてください", identifier: "care-house-other",
                           text: house(\.houseOther), limit: 2000)
@@ -913,7 +913,7 @@ private struct CareDisplayView: View {
         let button = Button { self.pdf = pdf; Task { await createExport() } } label: {
             Group {
                 if exporting && self.pdf == pdf {
-                    WorkingLabel(title: title, workingTitle: "作っています…", working: true)
+                    WorkingLabel(title: title, workingTitle: NSLocalizedString("作っています…", comment: ""), working: true)
                 } else {
                     Label(title, systemImage: pdf ? "doc" : "photo")
                 }

@@ -24,8 +24,8 @@ struct PlusRenewalSnapshot: Equatable, Sendable {
 /// when the date is unknown or past, the usual 「Plus（利用中）」 /
 /// 「Plusを利用中です」 stay.
 enum PlusRenewalPresentation {
-    static let renewingSettingsHeader = "Plus（利用中）"
-    static let renewingOfferTitle = "Plusを利用中です"
+    static let renewingSettingsHeader = NSLocalizedString("Plus（利用中）", comment: "")
+    static let renewingOfferTitle = NSLocalizedString("Plusを利用中です", comment: "")
 
     /// 「11月9日」, or 「2027年1月9日」 when the end is not in this year.
     /// nil while it renews, or when the end is unknown or already past.
@@ -34,6 +34,9 @@ enum PlusRenewalPresentation {
         guard willAutoRenew == false, let expiration, expiration > now else { return nil }
         let end = calendar.dateComponents([.year, .month, .day], from: expiration)
         guard let year = end.year, let month = end.month, let day = end.day else { return nil }
+        if Bundle.main.preferredLocalizations.first == "en", Bundle.main.localizations.contains("en") {
+            return String(format: "%02d/%02d/%04d", month, day, year)
+        }
         let monthDay = "\(month)月\(day)日"
         return year == calendar.component(.year, from: now) ? monthDay : "\(year)年\(monthDay)"
     }
@@ -41,13 +44,13 @@ enum PlusRenewalPresentation {
     static func settingsHeader(willAutoRenew: Bool?, expiration: Date?, now: Date,
                                calendar: Calendar, trialEndsAt: Date? = nil, displayPrice: String? = nil) -> String {
         if willAutoRenew == true, let trialEndsAt, trialEndsAt > now, let displayPrice {
-            return "Plus（お試し中・\(monthDay(trialEndsAt, calendar: calendar))から月額\(displayPrice)）"
+            return String(format: NSLocalizedString("Plus（お試し中・%@から月額%@）", comment: ""), "\(monthDay(trialEndsAt, calendar: calendar))", "\(displayPrice)")
         }
         if let ending = endDateText(willAutoRenew: willAutoRenew, expiration: expiration, now: now, calendar: calendar)
-            .map({ "Plus（\($0)まで）" }) { return ending }
+            .map({ String(format: NSLocalizedString("Plus（%@まで）", comment: ""), "\($0)") }) { return ending }
         // 11/24: while it renews, the next renewal day when StoreKit has it.
         return renewalDateText(willAutoRenew: willAutoRenew, expiration: expiration, now: now, calendar: calendar)
-            .map { "Plus（\($0)に更新）" } ?? renewingSettingsHeader
+            .map { String(format: NSLocalizedString("Plus（%@に更新）", comment: ""), "\($0)") } ?? renewingSettingsHeader
     }
 
     /// 「12月24日」 (or with the year) for a renewing Plus; nil when unknown or past.
@@ -56,12 +59,18 @@ enum PlusRenewalPresentation {
         guard willAutoRenew == true, let expiration, expiration > now else { return nil }
         let next = calendar.dateComponents([.year, .month, .day], from: expiration)
         guard let year = next.year, let month = next.month, let day = next.day else { return nil }
+        if Bundle.main.preferredLocalizations.first == "en", Bundle.main.localizations.contains("en") {
+            return String(format: "%02d/%02d/%04d", month, day, year)
+        }
         let monthDay = "\(month)月\(day)日"
         return year == calendar.component(.year, from: now) ? monthDay : "\(year)年\(monthDay)"
     }
 
     static func monthDay(_ date: Date, calendar: Calendar) -> String {
-        "\(calendar.component(.month, from: date))月\(calendar.component(.day, from: date))日"
+        if Bundle.main.preferredLocalizations.first == "en", Bundle.main.localizations.contains("en") {
+            return String(format: "%02d/%02d", calendar.component(.month, from: date), calendar.component(.day, from: date))
+        }
+        return "\(calendar.component(.month, from: date))月\(calendar.component(.day, from: date))日"
     }
 
     static func trialEnd(from date: Date, component: Calendar.Component, value: Int,
@@ -75,7 +84,7 @@ enum PlusRenewalPresentation {
     static func offerEndLine(willAutoRenew: Bool?, expiration: Date?, now: Date,
                              calendar: Calendar) -> String? {
         endDateText(willAutoRenew: willAutoRenew, expiration: expiration, now: now, calendar: calendar)
-            .map { "\($0)まで使えます" }
+            .map { String(format: NSLocalizedString("%@まで使えます", comment: ""), "\($0)") }
     }
 }
 
@@ -161,7 +170,7 @@ enum PlusSettingsRowStatus: Equatable, Sendable {
 /// and 「料金を確認できません」 showed next to the price).
 enum PlusOfferReloadPolicy {
     /// 11/22 (1122n): 「もう一度読み込む」 sits right below; no second instruction.
-    static let unavailableMessage = "料金を確認できません。"
+    static let unavailableMessage = NSLocalizedString("料金を確認できません。", comment: "")
 
     /// Once per settled catalog: never while products are still loading, and
     /// never twice for the same catalog revision.

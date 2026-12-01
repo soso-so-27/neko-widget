@@ -139,7 +139,7 @@ struct OfficialWindowCatalog: Codable, Equatable, Sendable {
                       blackCatDailyEnabled: Bool = Version1.isOn) -> [OfficialCatPhoto] {
         let available = availablePhotos(at: date)
         if channelID == "black-cats", blackCatDailyEnabled {
-            let start = Self.nextBlackCatCutover(after: date).addingTimeInterval(-86_400)
+            let start = Self.blackCatCalendar.startOfDay(for: date)
             guard let latest = available.first, latest.publishedAt >= start else { return [] }
             return [latest]
         }
@@ -155,9 +155,18 @@ struct OfficialWindowCatalog: Codable, Equatable, Sendable {
         return expiry
     }
 
+    static var usesDeviceDay: Bool {
+        Bundle.main.preferredLocalizations.first == "en" && Bundle.main.localizations.contains("en")
+    }
+
+    static var blackCatCalendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = usesDeviceDay ? .autoupdatingCurrent : TimeZone(secondsFromGMT: 9 * 3600)!
+        return calendar
+    }
+
     static func nextBlackCatCutover(after date: Date) -> Date {
-        let day: TimeInterval = 86_400
-        return Date(timeIntervalSince1970: (floor((date.timeIntervalSince1970 + 9 * 3_600) / day) + 1) * day - 9 * 3_600)
+        blackCatCalendar.dateInterval(of: .day, for: date)!.end
     }
 
     func validate(at now: Date, expectedChannelID: String = Self.sourceID, expectedCatID: String? = nil) throws {

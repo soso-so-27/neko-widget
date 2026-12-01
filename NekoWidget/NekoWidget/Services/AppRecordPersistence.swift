@@ -4730,6 +4730,7 @@ private struct AppRecordFixtureContent: View {
                     Text(AppRecordFixture.measurementSummary).lineLimit(1).accessibilityIdentifier("autosave-measurements")
                 }
                 NavigationLink("保存・復元", value: AppRecordFixtureRoute.settings)
+                    .accessibilityIdentifier("review-backup-entry")
                 NavigationLink("預けるとき", value: AppRecordFixtureRoute.care)
                 NavigationLink("写真メモ", value: MemoriesRoute.memoryNotes)
                 Button("入力中の復元を検査") { presentation = .draft }

@@ -96,10 +96,17 @@ jobs:
             xcrun simctl shutdown "$device" || true
             boot
           fi
-          xcrun simctl spawn "$device" defaults write NSGlobalDomain AppleLanguages -array ja-JP
-          xcrun simctl spawn "$device" defaults write NSGlobalDomain AppleLocale ja_JP
+          language=ja
+          region=JP
+          if [[ "$REVIEW_ONLY" == *testUS* ]]; then language=en; region=US; fi
+          echo "REVIEW_LANGUAGE=$language" >> "$GITHUB_ENV"
+          echo "REVIEW_REGION=$region" >> "$GITHUB_ENV"
+          xcrun simctl spawn "$device" defaults write NSGlobalDomain AppleLanguages -array "$language-$region"
+          xcrun simctl spawn "$device" defaults write NSGlobalDomain AppleLocale "${language}_${region}"
           xcrun simctl shutdown "$device"
           boot
+          xcrun simctl spawn "$device" defaults read NSGlobalDomain AppleLanguages | grep -F "$language-$region"
+          xcrun simctl spawn "$device" defaults read NSGlobalDomain AppleLocale | grep -F "${language}_${region}"
           xcrun simctl ui "$device" appearance "$appearance"
           xcrun simctl status_bar "$device" override --time 09:41 --batteryLevel 100 \
             --batteryState charged || true
@@ -229,7 +236,7 @@ jobs:
               -test-timeouts-enabled YES \
               -default-test-execution-time-allowance 900 \
               -maximum-test-execution-time-allowance 1200 \
-              -testLanguage ja -testRegion JP \
+              -testLanguage "$REVIEW_LANGUAGE" -testRegion "$REVIEW_REGION" \
               > "$WORK/test-$attempt.log" 2>&1
             local status=$?
             set -e
@@ -269,6 +276,16 @@ jobs:
             printf 'MISSING   %s/*  no result bundle (the Simulator or build did not run)\n' \
               "$REVIEW_SET" > "$WORK/shots/index-$REVIEW_SET.txt"
           fi
+
+      - name: Collect the English flyer exported by the synthetic review fixture
+        if: contains(inputs.only, 'testUSDetails')
+        shell: bash
+        run: |
+          set -euo pipefail
+          app_plist=$(find "$RUNNER_TEMP/review/DerivedData/Build/Products" -path '*/NekoWidget.app/Info.plist' -print -quit)
+          bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app_plist")
+          container=$(xcrun simctl get_app_container "$REVIEW_DEVICE" "$bundle" data)
+          cp "$container/Library/Caches/review-synthetic-lost-flyer.png" "$RUNNER_TEMP/review/shots/$REVIEW_SET/locale_en_flyer_export.png"
 
       - name: Upload this set
         if: always()

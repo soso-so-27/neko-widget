@@ -10,7 +10,7 @@ private struct LostCatSavedCat: Identifiable {
     let evacuation: EvacuationCat?
     let care: CareCat?
     var name: String { evacuation?.name.isEmpty == false ? evacuation!.name : care?.name ?? "" }
-    var displayName: String { name.isEmpty ? "名前未設定の猫" : name }
+    var displayName: String { name.isEmpty ? NSLocalizedString("名前未設定の猫", comment: "") : name }
 
     static func candidates(evacuation: EvacuationStore, care: CareHandoffStore) -> [Self] {
         let evacCats = evacuation.loadError == nil && evacuation.saveError == nil ? evacuation.plan.cats : []
@@ -342,6 +342,7 @@ struct LostCatDraftView: View {
         } action: {
             Button { openPreview() } label: { Label("チラシを作る", systemImage: "doc.richtext").frame(maxWidth: .infinity) }
                 .disabled(!canPreview)
+                .accessibilityIdentifier("lost-cat-create-flyer")
         }
     }
 
@@ -430,7 +431,7 @@ struct LostCatDraftView: View {
                 .accessibilityIdentifier("lost-cat-row-name")
             }
             NavigationLink { featuresPage(issues) } label: {
-                textRow("見分ける特徴", "eye", draft.features, issue: issues["features"])
+                textRow(NSLocalizedString("見分ける特徴", comment: ""), "eye", draft.features, issue: issues["features"])
             }
             .accessibilityIdentifier("lost-cat-row-features")
             NavigationLink { collarPage(issues) } label: { collarLabel(issues) }
@@ -597,7 +598,7 @@ struct LostCatDraftView: View {
     }
 
     private func featuresPage(_ issues: [String: String]) -> some View {
-        pushed("見分ける特徴", focuses: true) { focus in
+        pushed(NSLocalizedString("見分ける特徴", comment: ""), focuses: true) { focus in
             Section {
                 textEntry("見分ける特徴（任意）", text: textBinding(\.features, field: "features"), field: .features,
                           limit: LostCatFlyerRenderer.featuresLimit,
@@ -617,7 +618,7 @@ struct LostCatDraftView: View {
         pushed("首輪") { focus in
             Section {
                 Picker("首輪", selection: collarChoice) {
-                    ForEach(Collar.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    ForEach(Collar.allCases, id: \.self) { Text(NSLocalizedString($0.rawValue, comment: "")).tag($0) }
                 }
                 .accessibilityIdentifier("lost-cat-collar-choice")
                 if collarChoice.wrappedValue == .present {
@@ -708,7 +709,7 @@ struct LostCatDraftView: View {
 
     /// Only the lines that are written: 「未記入」 never reaches a report.
     static func reportCopy(name: String, fields: [(String, String)]) -> String {
-        let written = fields.filter { !$0.1.hasPrefix("未記入") && !$0.1.hasPrefix("未確認") }
+        let written = fields.filter { !$0.1.hasPrefix(NSLocalizedString("未記入", comment: "")) && !$0.1.hasPrefix(NSLocalizedString("未確認", comment: "")) }
         return ([name] + written.map { "\($0.0)：\($0.1)" }).joined(separator: "\n")
     }
 
@@ -1347,7 +1348,7 @@ private struct LostCatGuideView<Report: View>: View {
                 }
             }
             .buttonStyle(.borderless)
-            .accessibilityValue(day.map { "連絡済み \(LostCatText.day($0))" } ?? "まだ")
+            .accessibilityValue(day.map { "連絡済み \(LostCatText.day($0))" } ?? NSLocalizedString("まだ", comment: ""))
             .accessibilityIdentifier("lost-cat-office-\(office.rawValue)")
             Spacer(minLength: 8)
             if day != nil {
@@ -1698,7 +1699,8 @@ struct LostCatDraftFixtureView: View {
                    LostCatDraftStore.shared.drafts[fixtureKey] == nil {
                     do {
                         var draft = LostCatDraft()
-                        draft.name = "むぎ"
+                        let english = ProcessInfo.processInfo.environment["NEKO_ENGLISH_FLYER_REVIEW"] == "1"
+                        draft.name = english ? "Milo" : "むぎ"
                         draft.features = "茶白・しっぽが長い"
                         draft.collar = "赤い首輪"
                         if ProcessInfo.processInfo.environment["NEKO_LOST_CAT_LONG_TEXT"] == "1" {
@@ -1708,6 +1710,22 @@ struct LostCatDraftFixtureView: View {
                         }
                         draft.lastSeenNear = "駅の近く"
                         draft.contact = "08000000000"
+                        if english {
+                            draft.features = "Orange and white, with a long tail and a white chest."
+                            draft.collar = "Red collar"
+                            draft.approachAdvice = "Please call if you see him."
+                            draft.lastSeenNear = "Maple Park, near the north gate"
+                            draft.lastSeenAt = Date(timeIntervalSince1970: 1_796_128_200)
+                            draft.contact = "(202) 555-0148"
+                            let flyer = LostCatPublicDraft(name: draft.name, features: draft.features,
+                                collar: draft.collar, approachAdvice: draft.approachAdvice, lastSeenAt: draft.lastSeenAt,
+                                lastSeenNear: draft.lastSeenNear, contact: draft.contact, faceImage: image, bodyImage: nil)
+                            let file = try LostCatFlyerRenderer.createFixtureImage(flyer, verify: Self.verifyFixtureExport)
+                            defer { LostCatFlyerRenderer.removeExport(file) }
+                            let cache = try FileManager.default.url(for: .cachesDirectory, in: .userDomainMask,
+                                appropriateFor: nil, create: true)
+                            try Data(contentsOf: file).write(to: cache.appendingPathComponent("review-synthetic-lost-flyer.png"), options: .atomic)
+                        }
                         draft = try LostCatDraftStore.shared.replacePhoto(image.jpegData(compressionQuality: 0.9)!,
                             role: .face, draft: draft, for: fixtureKey)
                         let format = UIGraphicsImageRendererFormat(); format.scale = 1
@@ -1725,7 +1743,7 @@ struct LostCatDraftFixtureView: View {
     }
     @ViewBuilder private var draftFixture: some View {
         let profiles: [CatProfilePresentation] = candidatePhotos.isEmpty ? [] : [
-            CatProfilePresentation(identifier: fixtureKey, name: "むぎ",
+            CatProfilePresentation(identifier: fixtureKey, name: ProcessInfo.processInfo.environment["NEKO_ENGLISH_FLYER_REVIEW"] == "1" ? "Milo" : "むぎ",
                                    coverPhoto: candidatePhotos.first,
                                    confirmedPhotos: Array(candidatePhotos.prefix(1)))
         ]

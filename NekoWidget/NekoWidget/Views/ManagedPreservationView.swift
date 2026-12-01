@@ -62,7 +62,7 @@ struct ManagedPreservationView: View {
                                        description: Text("このバージョンでは、まだ使えません。写真やメモが送られることはありません。"))
             }
         }
-        .navigationTitle(deletesAccount ? "自動保存のアカウントを消す" : isAccountEntry ? "アカウント" : "保存した記録")
+        .navigationTitle(deletesAccount ? "自動保存のアカウントを消す" : isAccountEntry ? NSLocalizedString("アカウント", comment: "") : NSLocalizedString("保存した記録", comment: ""))
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(coordinator.hasUnsecuredMemo)
         .interactiveDismissDisabled(coordinator.hasUnsecuredMemo)
@@ -176,9 +176,9 @@ struct ManagedPreservationView: View {
             }
             if let code = coordinator.saveFailureCode {
                 Section {
-                    DisclosureGroup("エラーの詳細") {
+                    DisclosureGroup(NSLocalizedString("エラーの詳細", comment: "")) {
                         if let message = coordinator.saveFailureMessage { Text(message) }
-                        Text("エラー番号：\(code)").textSelection(.enabled)
+                        Text(String(format: NSLocalizedString("エラー番号：%@", comment: ""), "\(code)")).textSelection(.enabled)
                             .accessibilityIdentifier("preservation-save-error-code")
                     }.font(.footnote).foregroundStyle(.secondary)
                 }
@@ -220,7 +220,7 @@ struct ManagedPreservationView: View {
                     if coordinator.hasUnsecuredMemo {
                         Button("メモの保存をもう一度試す") { coordinator.retryPendingMemoStorage() }
                         if !coordinator.editedText.isEmpty {
-                            ShareLink("メモを控える", item: coordinator.editedText)
+                            ShareLink(NSLocalizedString("メモを控える", comment: ""), item: coordinator.editedText)
                         }
                         Button("保存できていないメモを破棄", role: .destructive) { confirmsDraftDiscard = true }
                     }
@@ -361,8 +361,8 @@ struct ManagedPreservationView: View {
                     Label("このアカウントでPlusを使っています", systemImage: "person.crop.circle.badge.checkmark")
                         .accessibilityIdentifier("preservation-membership-linked")
                     Text(membership.status == .expired
-                         ? "Plusが切れているため、新しく保存できません。同じApple AccountでPlusを再開したら、「購入を復元」を押してください。保存した写真はこれまでどおり開けます。"
-                         : "Plusをまだ確認できません。保存した写真は下の一覧から開けます。")
+                         ? NSLocalizedString("Plusが切れているため、新しく保存できません。同じApple AccountでPlusを再開したら、「購入を復元」を押してください。保存した写真はこれまでどおり開けます。", comment: "")
+                         : NSLocalizedString("Plusをまだ確認できません。保存した写真は下の一覧から開けます。", comment: ""))
                         .font(.footnote).foregroundStyle(.secondary)
                 } else {
                     Text("このアカウントでは、まだPlusを使っていません")
@@ -430,7 +430,7 @@ struct ManagedPreservationView: View {
 
     private static var pilotCopyFooter: String {
 #if DEBUG || INTERNAL_PRESENTATION
-        return "利用期間内は購入なしで保管できます。期限後も保管済みの記録を開き、書き出せます。写真原本や端末の元メモは変更しません。"
+        return NSLocalizedString("利用期間内は購入なしで保管できます。期限後も保管済みの記録を開き、書き出せます。写真原本や端末の元メモは変更しません。", comment: "")
 #else
         return ""
 #endif
@@ -475,7 +475,7 @@ struct ManagedPreservationView: View {
                 productUsage(product, policy: policy)
             } else if let quota = shownProductQuota, let policy = quota.policy {
                 // Not counted yet: the limits, never a bar made up from them.
-                Text("Plusは \(Self.capacity(policy.plus.limitBytes))・記録 \(policy.plus.maximumRecords.formatted()) 件まで保存できます。")
+                Text(String(format: NSLocalizedString("Plusは %@・記録 %@ 件まで保存できます。", comment: ""), "\(Self.capacity(policy.plus.limitBytes))", "\(policy.plus.maximumRecords.formatted())"))
                     .accessibilityIdentifier("preservation-quota-limits")
                 Text("いま使っている量は、数え終わると表示されます。")
                     .font(.footnote).foregroundStyle(.secondary)
@@ -485,14 +485,14 @@ struct ManagedPreservationView: View {
                     Text("保存の準備中です")
                         .font(.subheadline)
                 }
-                Text("使用中 \(Self.capacity(usage.storage.usedBytes)) / \(Self.capacity(usage.storage.limitBytes))")
+                Text(String(format: NSLocalizedString("使用中 %@ / %@", comment: ""), "\(Self.capacity(usage.storage.usedBytes))", "\(Self.capacity(usage.storage.limitBytes))"))
                     .accessibilityIdentifier("preservation-usage-summary")
                 ProgressView(value: Double(min(usage.storage.usedBytes, usage.storage.limitBytes)),
                              total: Double(usage.storage.limitBytes))
-                Text("空き容量 \(Self.capacity(usage.storage.availableBytes))")
+                Text(String(format: NSLocalizedString("空き容量 %@", comment: ""), "\(Self.capacity(usage.storage.availableBytes))"))
                     .font(.subheadline)
                 if usage.storage.reservedBytes > 0 {
-                    Text("保存の準備中の \(Self.capacity(usage.storage.reservedBytes)) は、空き容量に含めていません。")
+                    Text(String(format: NSLocalizedString("保存の準備中の %@ は、空き容量に含めていません。", comment: ""), "\(Self.capacity(usage.storage.reservedBytes))"))
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 if usage.storage.availableBytes == 0 || usage.records.creationLimitReached {
@@ -502,7 +502,7 @@ struct ManagedPreservationView: View {
             } else if coordinator.usageLoading {
                 ProgressView("容量を確認中…")
             } else {
-                Text(coordinator.usageMessage ?? "容量を確認できません。")
+                Text(coordinator.usageMessage ?? NSLocalizedString("容量を確認できません。", comment: ""))
                     .font(.footnote).foregroundStyle(.secondary)
                 Button("容量をもう一度確認") { coordinator.refreshUsage() }
                     .accessibilityIdentifier("preservation-usage-retry")
@@ -553,7 +553,7 @@ struct ManagedPreservationView: View {
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("preservation-quota-storage")
         VStack(alignment: .leading, spacing: 6) {
-            LabeledContent("記録", value: "\(records.saved.formatted()) / \(records.maximumRecords.formatted()) 件")
+            LabeledContent("記録", value: String(format: NSLocalizedString("%@ / %@ 件", comment: ""), "\(records.saved.formatted())", "\(records.maximumRecords.formatted())"))
             ProgressView(value: Double(min(records.saved, records.maximumRecords)), total: Double(records.maximumRecords))
                 .tint(records.overLimit ? .red : nil)
         }
@@ -568,7 +568,7 @@ struct ManagedPreservationView: View {
                 .font(.footnote).foregroundStyle(.secondary)
         }
         if usage.tier == "trial" {
-            Text("お試し中は\(Self.capacity(storage.limitBytes))までです。Plusを続けると\(Self.capacity(policy.plus.limitBytes))になります。")
+            Text(String(format: NSLocalizedString("お試し中は%@までです。Plusを続けると%@になります。", comment: ""), "\(Self.capacity(storage.limitBytes))", "\(Self.capacity(policy.plus.limitBytes))"))
                 .font(.footnote).foregroundStyle(.secondary)
         }
     }
@@ -577,12 +577,12 @@ struct ManagedPreservationView: View {
     static func overMessage(storage: Bool, records: Bool) -> String? {
         let what: String
         switch (storage, records) {
-        case (true, true): what = "容量と記録の件数の上限"
-        case (true, false): what = "容量の上限"
-        case (false, true): what = "記録の件数の上限"
+        case (true, true): what = NSLocalizedString("容量と記録の件数の上限", comment: "")
+        case (true, false): what = NSLocalizedString("容量の上限", comment: "")
+        case (false, true): what = NSLocalizedString("記録の件数の上限", comment: "")
         case (false, false): return nil
         }
-        return "\(what)を超えたため、新しく保存できません。保存する写真やメモを減らすと、また保存できます。保存した写真とメモは、これまでどおり見たり書き出したりできます。"
+        return String(format: NSLocalizedString("%@を超えたため、新しく保存できません。保存する写真やメモを減らすと、また保存できます。保存した写真とメモは、これまでどおり見たり書き出したりできます。", comment: ""), "\(what)")
     }
 
 #if DEBUG || INTERNAL_PRESENTATION
@@ -594,14 +594,14 @@ struct ManagedPreservationView: View {
         var id: Self { self }
         var title: String {
             switch self {
-            case .real: "実際の値"
-            case .counting: "まだ数えていない"
-            case .plenty: "余裕がある"
-            case .nearlyFull: "残りわずか"
-            case .storageOver: "容量を超えた"
-            case .recordsOver: "件数を超えた"
-            case .bothOver: "両方を超えた"
-            case .trial: "お試し中"
+            case .real: NSLocalizedString("実際の値", comment: "")
+            case .counting: NSLocalizedString("まだ数えていない", comment: "")
+            case .plenty: NSLocalizedString("余裕がある", comment: "")
+            case .nearlyFull: NSLocalizedString("残りわずか", comment: "")
+            case .storageOver: NSLocalizedString("容量を超えた", comment: "")
+            case .recordsOver: NSLocalizedString("件数を超えた", comment: "")
+            case .bothOver: NSLocalizedString("両方を超えた", comment: "")
+            case .trial: NSLocalizedString("お試し中", comment: "")
             }
         }
         var quota: ManagedPreservationUsage.ProductQuota? {
@@ -645,7 +645,7 @@ struct ManagedPreservationView: View {
                     Text("保存されています。")
                 case .expired:
                     if let dueAt = retention.dueAt {
-                        LabeledContent(retention.finalNoticeDeliveredAt == nil ? "保存したものが消える日の目安" : "保存したものが消える日",
+                        LabeledContent(retention.finalNoticeDeliveredAt == nil ? NSLocalizedString("保存したものが消える日の目安", comment: "") : NSLocalizedString("保存したものが消える日", comment: ""),
                                        value: Self.deadline(dueAt))
                     }
                 case .unknown:
@@ -708,10 +708,10 @@ struct ManagedPreservationView: View {
         Section {
             ForEach(coordinator.pendingMemoDrafts) { memo in
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(memo.text.isEmpty ? "メモを空にする編集（まだ保存していません）" : memo.text)
+                    Text(memo.text.isEmpty ? NSLocalizedString("メモを空にする編集（まだ保存していません）", comment: "") : memo.text)
                         .font(.footnote).textSelection(.enabled)
                     Button("このメモの編集を続ける") { coordinator.resumePendingMemo(memo) }
-                    if coordinator.hasUnsecuredMemo { ShareLink("メモを控える", item: memo.text) }
+                    if coordinator.hasUnsecuredMemo { ShareLink(NSLocalizedString("メモを控える", comment: ""), item: memo.text) }
                 }
             }
         } header: { Text("保存できていないメモ") }
@@ -744,7 +744,7 @@ struct ManagedPreservationView: View {
                 Toggle("内容を確認して、保存に同意する", isOn: $coordinator.consentToNewSave)
                 Text("選んだ写真とメモだけを保存します。暗号化しますが、運営者は技術的には中身を読むことができます（エンドツーエンド暗号化ではありません）。")
                     .font(.footnote).foregroundStyle(.secondary)
-                Button(coordinator.copyState == .failed ? "もう一度保存する" : "保存する") {
+                Button(coordinator.copyState == .failed ? "もう一度保存する" : NSLocalizedString("保存する", comment: "")) {
                     coordinator.saveSelectedCopy()
                 }
                     .disabled(!coordinator.consentToNewSave || coordinator.membership?.canSave != true)
@@ -754,7 +754,7 @@ struct ManagedPreservationView: View {
         footer: {
             Text(Self.isPilot(coordinator.membership)
                  ? Self.pilotCopyFooter
-                 : "新しく保存するにはPlusが必要です。保存した記録を見たり、メモを直したり、削除や書き出しをしたりするのに、Plusはいりません。写真アプリの写真やこのiPhoneのメモはそのままです。")
+                 : NSLocalizedString("新しく保存するにはPlusが必要です。保存した記録を見たり、メモを直したり、削除や書き出しをしたりするのに、Plusはいりません。写真アプリの写真やこのiPhoneのメモはそのままです。", comment: ""))
         }
     }
 
@@ -763,7 +763,7 @@ struct ManagedPreservationView: View {
             ProgressView("保存できるか確認しています…")
                 .accessibilityIdentifier("preservation-eligibility-loading")
         } else if coordinator.membership == nil {
-            Text(coordinator.membershipMessage ?? "保存できるか確認できませんでした。")
+            Text(coordinator.membershipMessage ?? NSLocalizedString("保存できるか確認できませんでした。", comment: ""))
                 .font(.footnote).foregroundStyle(.secondary)
             // A connection retry only: a network failure never leads to Apple sign-in.
             Button("もう一度確認") { coordinator.checkMembership() }
@@ -794,7 +794,7 @@ struct ManagedPreservationView: View {
             ForEach(coordinator.records.filter { $0.document.toolBackup == nil || $0.document.toolBackup?.kind == "index" }) { record in
                 Button { coordinator.open(record) } label: {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(record.document.text.isEmpty ? "写真の記録" : record.document.text)
+                        Text(record.document.text.isEmpty ? NSLocalizedString("写真の記録", comment: "") : record.document.text)
                             .lineLimit(2).foregroundStyle(.primary)
                         if !record.document.catNames.isEmpty {
                             Text(record.document.catNames.joined(separator: "・"))
@@ -810,8 +810,8 @@ struct ManagedPreservationView: View {
             }
             if coordinator.records.isEmpty && !coordinator.isBusy && coordinator.errorMessage == nil {
                 // Browsing to restore: the usual cause is another Apple Account (11/14).
-                Text(allowsManualSaving ? "保存した記録はまだありません。"
-                     : "保存した記録はまだありません。保存したときと同じApple Accountか、確かめてください。")
+                Text(allowsManualSaving ? NSLocalizedString("保存した記録はまだありません。", comment: "")
+                     : NSLocalizedString("保存した記録はまだありません。保存したときと同じApple Accountか、確かめてください。", comment: ""))
                     .foregroundStyle(.secondary)
             }
             if coordinator.hasMore { Button("続きを読み込む") { coordinator.loadMore() } }
@@ -837,7 +837,7 @@ struct ManagedPreservationView: View {
                         Button("このiPhoneに復元する") { coordinator.restoreTools(snapshot.record) }
                             .accessibilityIdentifier("preservation-restore-tools")
                     }
-                    NavigationLink("復元したツールを開く") { RestoredToolsView() }
+                    NavigationLink(NSLocalizedString("復元したツールを開く", comment: "")) { RestoredToolsView() }
                     if let progress = coordinator.toolBackupProgress { Text(progress) }
                     Text("いまの記録は上書きせず、保存したときの内容を別に開けます。")
                         .font(.footnote).foregroundStyle(.secondary)
@@ -864,15 +864,15 @@ struct ManagedPreservationView: View {
                     .onChange(of: coordinator.editedText) { _, _ in coordinator.retainUnsentEdit() }
                 if let weight = snapshot.document.weight { PhotoMemoWeightLabel(weight: weight) }
                 if FieldCount.isShown(coordinator.editedText.count, limit: 500) {
-                    Text("\(coordinator.editedText.count) / 500文字")
+                    Text(String(format: NSLocalizedString("%@ / 500文字", comment: ""), "\(coordinator.editedText.count)"))
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Button {
                     editingMemo = false
-                    running = "メモを保存"
+                    running = NSLocalizedString("メモを保存", comment: "")
                     coordinator.saveEditedNote()
                 } label: {
-                    WorkingLabel(title: "メモを保存", workingTitle: "保存しています…", working: running == "メモを保存")
+                    WorkingLabel(title: NSLocalizedString("メモを保存", comment: ""), workingTitle: "保存しています…", working: running == "メモを保存")
                 }
                     .disabled(coordinator.editedText == snapshot.document.text)
                 if coordinator.canExport {
@@ -914,7 +914,7 @@ struct ManagedPreservationView: View {
                 Text(date, format: .dateTime.year().month().day().hour().minute())
                 Button("途中の保存を取り消す", role: .destructive) { confirmsToolDiscard = true }
             }
-            Button(coordinator.pendingToolBackupDate == nil ? "ツールを保存する" : "保存を再開する") { coordinator.saveTools() }
+            Button(coordinator.pendingToolBackupDate == nil ? NSLocalizedString("ツールを保存する", comment: "") : NSLocalizedString("保存を再開する", comment: "")) { coordinator.saveTools() }
                 .disabled(!coordinator.consentToToolBackup || coordinator.membership?.canSave != true || coordinator.isBusy)
                 .accessibilityIdentifier("preservation-save-tools")
             if coordinator.pendingToolBackupDate != nil, let error = coordinator.errorMessage {
@@ -927,7 +927,7 @@ struct ManagedPreservationView: View {
                 Text("終わるまで、画面が自動でロックされないようにしています。")
                     .font(.footnote).foregroundStyle(.secondary)
             }
-            NavigationLink("復元したツールを開く") { RestoredToolsView() }
+            NavigationLink(NSLocalizedString("復元したツールを開く", comment: "")) { RestoredToolsView() }
         }
     }
 #endif
@@ -940,24 +940,24 @@ struct ManagedPreservationView: View {
 enum PreservationExportWording {
     static func phase(_ phase: PreservationExportPhase) -> String {
         switch phase {
-        case .reading: "保存したものを読み込んでいます…"
-        case .assembling: "中身を整えています…"
-        case .writing: "ファイルにまとめています…"
+        case .reading: NSLocalizedString("保存したものを読み込んでいます…", comment: "")
+        case .assembling: NSLocalizedString("中身を整えています…", comment: "")
+        case .writing: NSLocalizedString("ファイルにまとめています…", comment: "")
         }
     }
 
     static func failure(_ kind: PreservationExportFailure) -> String {
         switch kind {
-        case .communication: "通信できなかったため、書き出せませんでした。少し待ってから、もう一度お試しください。"
-        case .accountChanged: "サインインが切れたため、書き出しを止めました。少し待ってから、もう一度お試しください。"
-        case .missingOrDamaged: "保存したものの一部を読めなかったため、書き出しを止めました。少し待ってから、もう一度お試しください。"
-        case .insufficientSpace: "iPhoneの空き容量が足りないため、書き出せませんでした。空きを作ってから、もう一度お試しください。"
-        case .cancelled: "書き出しをやめました。"
-        case .contentsChanged: "書き出しを止めました。少し待ってから、もう一度お試しください。"
-        case .empty: "書き出せるものは、まだ保存されていません。"
-        case .unsupported: "このバージョンでは書き出せません。App Storeでアプリを最新にしてください。"
-        case .cleanup: "アプリを開き直してください。"
-        case .unavailable: "書き出せませんでした。少し待ってから、もう一度お試しください。"
+        case .communication: NSLocalizedString("通信できなかったため、書き出せませんでした。少し待ってから、もう一度お試しください。", comment: "")
+        case .accountChanged: NSLocalizedString("サインインが切れたため、書き出しを止めました。少し待ってから、もう一度お試しください。", comment: "")
+        case .missingOrDamaged: NSLocalizedString("保存したものの一部を読めなかったため、書き出しを止めました。少し待ってから、もう一度お試しください。", comment: "")
+        case .insufficientSpace: NSLocalizedString("iPhoneの空き容量が足りないため、書き出せませんでした。空きを作ってから、もう一度お試しください。", comment: "")
+        case .cancelled: NSLocalizedString("書き出しをやめました。", comment: "")
+        case .contentsChanged: NSLocalizedString("書き出しを止めました。少し待ってから、もう一度お試しください。", comment: "")
+        case .empty: NSLocalizedString("書き出せるものは、まだ保存されていません。", comment: "")
+        case .unsupported: NSLocalizedString("このバージョンでは書き出せません。App Storeでアプリを最新にしてください。", comment: "")
+        case .cleanup: NSLocalizedString("アプリを開き直してください。", comment: "")
+        case .unavailable: NSLocalizedString("書き出せませんでした。少し待ってから、もう一度お試しください。", comment: "")
         }
     }
 }
@@ -1048,7 +1048,7 @@ struct ProductQuotaSummary: View {
             LabeledContent("容量", value: "\(ManagedPreservationView.capacity(usage.storage.usedBytes)) / \(ManagedPreservationView.capacity(usage.storage.limitBytes))")
                 .foregroundStyle(usage.storage.overLimit ? Color.red : Color.primary)
                 .accessibilityIdentifier("app-record-quota-storage")
-            LabeledContent("記録", value: "\(usage.records.saved.formatted()) / \(usage.records.maximumRecords.formatted()) 件")
+            LabeledContent("記録", value: String(format: NSLocalizedString("%@ / %@ 件", comment: ""), "\(usage.records.saved.formatted())", "\(usage.records.maximumRecords.formatted())"))
                 .foregroundStyle(usage.records.overLimit ? Color.red : Color.primary)
                 .accessibilityIdentifier("app-record-quota-records")
             if let over = ManagedPreservationView.overMessage(storage: usage.storage.overLimit,
@@ -1056,7 +1056,7 @@ struct ProductQuotaSummary: View {
                 Label(over, systemImage: "exclamationmark.circle").font(.footnote)
             }
         } else if let policy = quota.policy {
-            Text("Plusは \(ManagedPreservationView.capacity(policy.plus.limitBytes))・記録 \(policy.plus.maximumRecords.formatted()) 件まで保存できます。いま使っている量は、数え終わると表示されます。")
+            Text(String(format: NSLocalizedString("Plusは %@・記録 %@ 件まで保存できます。いま使っている量は、数え終わると表示されます。", comment: ""), "\(ManagedPreservationView.capacity(policy.plus.limitBytes))", "\(policy.plus.maximumRecords.formatted())"))
                 .font(.footnote)
         }
     }
@@ -1077,7 +1077,7 @@ struct ManagedPreservationMembershipFixture: View {
     private var fixtureDraft: ManagedPreservationDraft? {
         guard testsCopyResult else { return nil }
         return .init(recordID: PreservationFixtureServer.recordID,
-                     document: .init(text: "選んだメモ", capturedAt: nil, writtenAt: nil,
+                     document: .init(text: NSLocalizedString("選んだメモ", comment: ""), capturedAt: nil, writtenAt: nil,
                                      updatedAt: nil, catNames: [], photoFile: nil), jpegData: nil)
     }
 
@@ -1245,7 +1245,7 @@ struct ManagedPreservationPhotoView: View {
         } catch {
             guard token == attempt else { return }
             errorMessage = (error as? LocalizedError)?.errorDescription
-                ?? "写真とメモを読み込めませんでした。元の内容はそのままです。"
+                ?? NSLocalizedString("写真とメモを読み込めませんでした。元の内容はそのままです。", comment: "")
         }
     }
 }

@@ -31,7 +31,7 @@ enum CatCareSubject {
         switch self {
         case let .profile(profile): profile.displayName
         case let .toolCat(_, name):
-            name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "名前未設定の猫" : name
+            name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? NSLocalizedString("名前未設定の猫", comment: "") : name
         }
     }
 
@@ -874,28 +874,28 @@ struct CatCareDetailView: View {
 
     private var sexPicker: some View {
         ToolChoiceRow(title: "性別", systemImage: "pawprint", selection: $draft.sex,
-                      choices: [(CatCareSex.unknown, ToolEmptyValue.unset), (CatCareSex.male, "オス"), (CatCareSex.female, "メス")])
+                      choices: [(CatCareSex.unknown, ToolEmptyValue.unset), (CatCareSex.male, NSLocalizedString("オス", comment: "")), (CatCareSex.female, NSLocalizedString("メス", comment: ""))])
         .familyNotebookNote(catID, .sex)
         .accessibilityIdentifier("cat-care-sex")
     }
 
     private var neuteredPicker: some View {
-        ToolChoiceRow(title: "去勢・避妊", systemImage: "checkmark.seal", selection: $draft.neutered,
-                      choices: [(CatCareTriState.unknown, ToolEmptyValue.unset), (CatCareTriState.yes, "済み"), (CatCareTriState.no, "まだ")])
+        ToolChoiceRow(title: NSLocalizedString("去勢・避妊", comment: ""), systemImage: "checkmark.seal", selection: $draft.neutered,
+                      choices: [(CatCareTriState.unknown, ToolEmptyValue.unset), (CatCareTriState.yes, NSLocalizedString("済み", comment: "")), (CatCareTriState.no, NSLocalizedString("まだ", comment: ""))])
         .familyNotebookNote(catID, .neutered)
         .accessibilityIdentifier("cat-care-neutered")
     }
 
     private var indoorPicker: some View {
-        ToolChoiceRow(title: "飼い方", systemImage: "house", selection: $draft.indoorOnly,
-                      choices: [(CatCareTriState.unknown, ToolEmptyValue.unset), (CatCareTriState.yes, "室内だけ"), (CatCareTriState.no, "外にも出る")])  // 11/20: was 「室内飼い」, a yes/no label
+        ToolChoiceRow(title: NSLocalizedString("飼い方", comment: ""), systemImage: "house", selection: $draft.indoorOnly,
+                      choices: [(CatCareTriState.unknown, ToolEmptyValue.unset), (CatCareTriState.yes, NSLocalizedString("室内だけ", comment: "")), (CatCareTriState.no, NSLocalizedString("外にも出る", comment: ""))])  // 11/20: was 「室内飼い」, a yes/no label
         .familyNotebookNote(catID, .indoorOnly)
         .accessibilityIdentifier("cat-care-indoor")
     }
 
     private var microchipPicker: some View {
-        ToolChoiceRow(title: "マイクロチップ", systemImage: "memorychip", selection: $draft.microchipStatus,
-                      choices: [(CatCareMicrochipStatus.unknown, ToolEmptyValue.unset), (CatCareMicrochipStatus.recorded, "入っている"), (CatCareMicrochipStatus.none, "入っていない")])
+        ToolChoiceRow(title: NSLocalizedString("マイクロチップ", comment: ""), systemImage: "memorychip", selection: $draft.microchipStatus,
+                      choices: [(CatCareMicrochipStatus.unknown, ToolEmptyValue.unset), (CatCareMicrochipStatus.recorded, "入っている"), (CatCareMicrochipStatus.none, NSLocalizedString("入っていない", comment: ""))])
         .familyNotebookNote(catID, .microchip)
         .accessibilityIdentifier("cat-care-microchip-status")
     }
@@ -1140,8 +1140,8 @@ struct CatCareDetailView: View {
                 textRow(.allergyText)
             }
             listRow(title: "体重", systemImage: "scalemass", detail: weightSummary, kind: .weight)
-            listRow(title: "飲んでいる薬", systemImage: "pills", detail: medicationSummary, kind: .medication)
-            listRow(title: "ワクチン", systemImage: "syringe", detail: vaccinationSummary, kind: .vaccination)
+            listRow(title: NSLocalizedString("飲んでいる薬", comment: ""), systemImage: "pills", detail: medicationSummary, kind: .medication)
+            listRow(title: NSLocalizedString("ワクチン", comment: ""), systemImage: "syringe", detail: vaccinationSummary, kind: .vaccination)
             vaccinationNoneToggle
         } header: {
             partHeader("健康", progress.health, key: "health")
@@ -1150,15 +1150,15 @@ struct CatCareDetailView: View {
 
     /// Like アレルギー: 「なし」 is an answer too, so a healthy cat's page can be all filled in.
     private var conditionsPicker: some View {
-        ToolChoiceRow(title: "持病", systemImage: "heart.text.square", selection: $draft.conditionsStatus,
-                      choices: [(CatCareConditionsStatus.unknown, ToolEmptyValue.unset), (CatCareConditionsStatus.none, "なし"), (CatCareConditionsStatus.recorded, "あり")])
+        ToolChoiceRow(title: NSLocalizedString("持病", comment: ""), systemImage: "heart.text.square", selection: $draft.conditionsStatus,
+                      choices: [(CatCareConditionsStatus.unknown, ToolEmptyValue.unset), (CatCareConditionsStatus.none, NSLocalizedString("なし", comment: "")), (CatCareConditionsStatus.recorded, "あり")])
         .familyNotebookNote(catID, .conditions)
         .accessibilityIdentifier("cat-care-conditions-status")
     }
 
     private var allergyPicker: some View {
-        ToolChoiceRow(title: "アレルギー", systemImage: "allergens", selection: $draft.allergyStatus,
-                      choices: [(CatCareAllergy.Status.unknown, ToolEmptyValue.unset), (CatCareAllergy.Status.none, "なし"), (CatCareAllergy.Status.recorded, "あり")])
+        ToolChoiceRow(title: NSLocalizedString("アレルギー", comment: ""), systemImage: "allergens", selection: $draft.allergyStatus,
+                      choices: [(CatCareAllergy.Status.unknown, ToolEmptyValue.unset), (CatCareAllergy.Status.none, NSLocalizedString("なし", comment: "")), (CatCareAllergy.Status.recorded, "あり")])
         .familyNotebookNote(catID, .allergyStatus)
         .accessibilityIdentifier("cat-care-allergy-status")
     }
@@ -1179,14 +1179,14 @@ struct CatCareDetailView: View {
 
     private var livingSection: some View {
         Section {
-            listRow(title: "ごはん", systemImage: "fork.knife",
+            listRow(title: NSLocalizedString("ごはん", comment: ""), systemImage: "fork.knife",
                     detail: CatCareFormat.meals(currentRecord?.activeMeals ?? []), kind: .meal)
             textRow(.specialDiet)
             textRow(.water)
             textRow(.litter)
             textRow(.temperament)
         } header: {
-            partHeader("暮らし", progress.living, key: "living")
+            partHeader(NSLocalizedString("暮らし", comment: ""), progress.living, key: "living")
         }
     }
 
@@ -1223,7 +1223,7 @@ struct CatCareDetailView: View {
 
     private var vetPicker: some View {
         ToolChoiceRow(title: "かかりつけ", systemImage: "cross.case", selection: $draft.vetStatus,
-                      choices: [(CatCareVetStatus.unknown, ToolEmptyValue.unset), (CatCareVetStatus.recorded, "決まっている"), (CatCareVetStatus.none, "まだない")])
+                      choices: [(CatCareVetStatus.unknown, ToolEmptyValue.unset), (CatCareVetStatus.recorded, "決まっている"), (CatCareVetStatus.none, NSLocalizedString("まだない", comment: ""))])
         .familyNotebookNote(catID, .vetName)
         .accessibilityIdentifier("cat-care-vet-status")
     }
@@ -1264,7 +1264,7 @@ struct CatCareDetailView: View {
 
     private var medicationSummary: String {
         let count = currentRecord?.activeMedications.count ?? 0
-        return count == 0 ? ToolEmptyValue.unwritten : "\(count)件"
+        return count == 0 ? ToolEmptyValue.unwritten : String(format: NSLocalizedString("%@件", comment: ""), "\(count)")
     }
 
     private var vaccinationSummary: String {
@@ -1380,15 +1380,15 @@ private struct CatCareTextItem {
 
     // 基本
     static var coat: Self {
-        Self(title: "毛色・柄", systemImage: "paintpalette", example: "例：キジトラ", path: \.coat,
+        Self(title: NSLocalizedString("毛色・柄", comment: ""), systemImage: "paintpalette", example: "例：キジトラ", path: \.coat,
              identifier: "cat-care-coat", note: .coat, lines: 2...6)
     }
     static var marks: Self {
-        Self(title: "見分ける特徴", systemImage: "eye", example: "例：しっぽが短い、右耳に切れ込み", path: \.marks,
+        Self(title: NSLocalizedString("見分ける特徴", comment: ""), systemImage: "eye", example: "例：しっぽが短い、右耳に切れ込み", path: \.marks,
              identifier: "cat-care-marks", note: .marks, lines: 3...8)
     }
     static var microchip: Self {
-        Self(title: "マイクロチップ番号", systemImage: "number", example: "15桁の数字", path: \.microchip,
+        Self(title: NSLocalizedString("マイクロチップ番号", comment: ""), systemImage: "number", example: "15桁の数字", path: \.microchip,
              identifier: "cat-care-microchip", keyboard: .numberPad, isMicrochip: true)
     }
     // 健康
@@ -1397,7 +1397,7 @@ private struct CatCareTextItem {
              path: \.conditions, identifier: "cat-care-conditions-text", lines: 3...8)
     }
     static var allergyText: Self {
-        Self(title: "アレルギーの内容", systemImage: "list.bullet.clipboard", example: "例：鶏肉", path: \.allergyText,
+        Self(title: NSLocalizedString("アレルギーの内容", comment: ""), systemImage: "list.bullet.clipboard", example: "例：鶏肉", path: \.allergyText,
              identifier: "cat-care-allergy-text", note: .allergyText, lines: 2...6)
     }
     // 暮らし
@@ -1406,7 +1406,7 @@ private struct CatCareTextItem {
              path: \.specialDiet, identifier: "cat-care-special-diet", note: .specialDiet, lines: 3...8)
     }
     static var water: Self {
-        Self(title: "水", systemImage: "drop", example: "例：1日2回とりかえる", path: \.water,
+        Self(title: NSLocalizedString("水", comment: ""), systemImage: "drop", example: "例：1日2回とりかえる", path: \.water,
              identifier: "cat-care-water", note: .water, lines: 2...6)
     }
     static var litter: Self {
@@ -1423,7 +1423,7 @@ private struct CatCareTextItem {
              identifier: "cat-care-owner-contact")
     }
     static var backupContact: Self {
-        Self(title: "つながらないときの連絡先", systemImage: "person.crop.circle.badge.questionmark",
+        Self(title: NSLocalizedString("つながらないときの連絡先", comment: ""), systemImage: "person.crop.circle.badge.questionmark",
              example: "例：家族の名前と電話番号", path: \.backupContact, identifier: "cat-care-backup-contact",
              lines: 2...6)
     }
@@ -2508,7 +2508,7 @@ struct ToolCatCareSection<Extra: View>: View {
 
     /// A line whose value only says it is not written yet.
     private static func isEmptyLine(_ line: (String, String)) -> Bool {
-        line.1.hasPrefix("未記入") || line.1.hasPrefix("未確認")
+        line.1.hasPrefix(NSLocalizedString("未記入", comment: "")) || line.1.hasPrefix(NSLocalizedString("未確認", comment: ""))
     }
 
     var body: some View {
@@ -3104,9 +3104,9 @@ extension CatCareFormat {
     static func title(_ kind: CatCareListEditor.Kind) -> String {
         switch kind {
         case .weight: "体重"
-        case .medication: "飲んでいる薬"
-        case .vaccination: "ワクチン"
-        case .meal: "ごはん"
+        case .medication: NSLocalizedString("飲んでいる薬", comment: "")
+        case .vaccination: NSLocalizedString("ワクチン", comment: "")
+        case .meal: NSLocalizedString("ごはん", comment: "")
         }
     }
 
@@ -3757,7 +3757,7 @@ struct FamilyPhotoReportSheet: View {
                         ProgressView()
                             .accessibilityLabel("送っています")
                     } else if number == nil {
-                        Button(failure == .unknownOutcome ? "もう一度送る" : "送る") { Task { await send() } }
+                        Button(failure == .unknownOutcome ? NSLocalizedString("もう一度送る", comment: "") : NSLocalizedString("送る", comment: "")) { Task { await send() } }
                             .disabled(reason == nil || failure == .disabled)
                             .accessibilityIdentifier("family-photo-report-send")
                     }

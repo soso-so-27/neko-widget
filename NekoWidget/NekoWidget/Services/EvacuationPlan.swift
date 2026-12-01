@@ -32,10 +32,10 @@ struct EvacuationCat: Codable, Equatable, Identifiable {
     var displayName: String { name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "名前未設定の猫" : name }
     var medicalText: String {
         switch medicalStatus {
-        case .unknown: "病歴・薬は書いていません"
-        case .none: "病歴・薬はなし"
+        case .unknown: NSLocalizedString("病歴・薬は書いていません", comment: "")
+        case .none: NSLocalizedString("病歴・薬はなし", comment: "")
         case .recorded: medicalDetails.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            ? "病歴・薬があります。くわしくは飼い主に聞いてください。" : medicalDetails
+            ? NSLocalizedString("病歴・薬があります。くわしくは飼い主に聞いてください。", comment: "") : medicalDetails
         }
     }
 }
@@ -106,9 +106,9 @@ struct EvacuationSupply: Codable, Equatable, Identifiable {
     /// 「期限まであと〇日」 within 30 days, 「期限切れ」 after; nil otherwise.
     func expiryText(now: Date, calendar: Calendar = .current) -> String? {
         guard let days = daysUntilExpiry(now: now, calendar: calendar), days <= Self.expirySoonDays else { return nil }
-        if days < 0 { return "期限切れ" }
-        if days == 0 { return "期限は今日" }
-        return "期限まであと\(days)日"
+        if days < 0 { return NSLocalizedString("期限切れ", comment: "") }
+        if days == 0 { return NSLocalizedString("期限は今日", comment: "") }
+        return String(format: NSLocalizedString("期限まであと%@日", comment: ""), "\(days)")
     }
 }
 
@@ -461,9 +461,9 @@ enum EvacuationStorageError: LocalizedError {
     case invalidRecord, unreadable, photoUnavailable, tooLarge
     var errorDescription: String? {
         switch self {
-        case .invalidRecord, .unreadable: "避難の備えを開けませんでした。書いた内容は消えていません。"
-        case .photoUnavailable: "写真を開けませんでした。もう一度選んでください。"
-        case .tooLarge: "内容が長すぎます。長い欄を短くしてください。"
+        case .invalidRecord, .unreadable: NSLocalizedString("避難の備えを開けませんでした。書いた内容は消えていません。", comment: "")
+        case .photoUnavailable: NSLocalizedString("写真を開けませんでした。もう一度選んでください。", comment: "")
+        case .tooLarge: NSLocalizedString("内容が長すぎます。長い欄を短くしてください。", comment: "")
         }
     }
 }

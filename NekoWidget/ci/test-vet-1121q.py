@@ -66,7 +66,7 @@ class WeightSheetTests(unittest.TestCase):
         self.assertIn("saving: { result in recordWeight(result, visit) })", VIEW)
         record = section(VIEW, "private func recordWeight(", "private func memoSection(")
         self.assertIn("-> String? {", record)
-        self.assertIn('return "体重を保存できませんでした。もう一度お試しください。"', record)
+        self.assertIn('return NSLocalizedString("体重を保存できませんでした。もう一度お試しください。", comment: "")', record)
         self.assertIn("return applied ? nil : CatCareListEditor.Kind.weight.limitSentence", record)
         self.assertNotIn("error =", record)
 
