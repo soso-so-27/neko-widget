@@ -1653,6 +1653,9 @@ actor ManagedPreservationClient {
         guard let url = parts.url else { throw ManagedPreservationError.disabled }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData, timeoutInterval: 60)
         request.httpMethod = method; request.httpBody = body
+        if method == "POST", path == "/v1/auth/sessions" {
+            request.setValue(NekoDisplayLocale.usesEnglish ? "en" : "ja", forHTTPHeaderField: "X-Neko-Notice-Language")
+        }
         request.httpShouldHandleCookies = false
         request.setValue(ClientUpgradeRequirement.buildHeader, forHTTPHeaderField: "X-Neko-App-Build")
         request.setValue(expectedMIMEType, forHTTPHeaderField: "Accept")

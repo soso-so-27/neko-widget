@@ -14,7 +14,7 @@ const encoder = new TextEncoder();
 interface OwnerRow { owner_id: string; epoch: number; disabled: number; }
 interface ChallengeRow { nonce: string; created_at: number; expires_at: number; device_binding: string | null; }
 interface SessionRow { owner_id: string; session_hash: string; expires_at: number; }
-interface ContactRow { sealed_email: unknown; source: 'apple'; updated_at: number; }
+interface ContactRow { sealed_email: unknown; source: 'apple'; updated_at: number; notice_language?: 'ja' | 'en'; }
 const unavailable = (): ServiceError => new ServiceError('auth_unavailable', 503);
 const denied = (): ServiceError => new ServiceError('unauthorized', 401);
 const safeError = (error: unknown): ServiceError => error instanceof ServiceError ? error : unavailable();
@@ -71,7 +71,7 @@ export class DurableAuth {
     } catch (error) { throw safeError(error); }
   }
 
-  async establish(identity: VerifiedIdentity): Promise<SessionCredential> {
+  async establish(identity: VerifiedIdentity, noticeLanguage?: 'en' | 'ja'): Promise<SessionCredential> {
     try {
       if (typeof identity.issuer !== 'string' || !identity.issuer.trim() || identity.issuer.length > 2048
           || typeof identity.subject !== 'string' || !identity.subject.trim() || identity.subject.length > 1024
@@ -142,9 +142,13 @@ export class DurableAuth {
            ON CONFLICT(owner_id) DO UPDATE SET sealed_email=excluded.sealed_email,
              source=excluded.source,verified_at=excluded.verified_at,
              updated_at=MAX(pa_notice_contacts.updated_at+1,excluded.updated_at),
-             email_tag=excluded.email_tag
+             email_tag=excluded.email_tag,notice_language=excluded.notice_language
            WHERE pa_notice_contacts.email_tag IS NOT excluded.email_tag`,
         ).bind(sealedContact.slice().buffer, now, now, contactTag, owner.owner_id, owner.epoch)] : []),
+        ...(noticeLanguage ? [db.prepare(
+          `UPDATE pa_notice_contacts SET notice_language=? WHERE owner_id=? AND notice_language<>?
+           AND EXISTS (SELECT 1 FROM pa_owners WHERE owner_id=? AND epoch=? AND disabled=0)`,
+        ).bind(noticeLanguage, owner.owner_id, noticeLanguage, owner.owner_id, owner.epoch)] : []),
         ...device.statements,
         db.prepare(
           `INSERT INTO pa_sessions(session_hash, owner_id, owner_epoch, created_at, expires_at, device_grant_id)
@@ -248,14 +252,14 @@ export class DurableAuth {
    * retention episode, unchanged deadline, and enabled owner must still match.
    * A newer same-status billing observation may advance the revision.
    */
-  async verifiedNoticeContactForCandidate(candidate: NoticeReviewCandidate): Promise<{ email: string; updatedAt: number } | null> {
+  async verifiedNoticeContactForCandidate(candidate: NoticeReviewCandidate): Promise<{ email: string; updatedAt: number; language?: 'en' } | null> {
     try {
       if (!candidate || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u.test(candidate.ownerId)
           || !Number.isSafeInteger(candidate.episode) || candidate.episode < 1
           || !Number.isSafeInteger(candidate.revision) || candidate.revision < 1
           || !Number.isSafeInteger(candidate.dueAt) || candidate.dueAt <= 0) throw unavailable();
       const now = this.now();
-      const row = await this.dependencies.db.prepare(`SELECT c.sealed_email,c.source,c.updated_at
+      const row = await this.dependencies.db.prepare(`SELECT c.sealed_email,c.source,c.updated_at,c.notice_language
         FROM pa_notice_contacts c JOIN pa_owners o ON o.owner_id=c.owner_id
         JOIN pa_retention r ON r.owner_id=c.owner_id
         JOIN pa_membership_links l ON l.owner_id=c.owner_id
@@ -280,7 +284,8 @@ export class DurableAuth {
           AND r.paused_at IS NULL AND r.final_notice_delivered_at IS NULL`)
         .bind(candidate.ownerId, row.updated_at, sealed.slice().buffer, candidate.episode,
           candidate.revision, candidate.dueAt).first<{ present: number }>();
-      return stillCurrent ? { email, updatedAt: row.updated_at } : null;
+      return stillCurrent ? { email, updatedAt: row.updated_at,
+        ...(row.notice_language === 'en' ? { language: 'en' as const } : {}) } : null;
     } catch (error) { throw safeError(error); }
   }
 

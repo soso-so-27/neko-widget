@@ -109,10 +109,14 @@ describe('durable private preservation authentication', () => {
       .bind(sameEmailOtherOwner.ownerId).first<{ email_tag: string }>();
     expect(otherTag?.email_tag).toMatch(/^[0-9a-f]{64}$/u);
     expect(otherTag?.email_tag).not.toBe(stored?.email_tag);
-    const again = await f.auth.establish({ ...f.identity, refreshToken: 'rotated-without-email' });
+    const again = await f.auth.establish({ ...f.identity, refreshToken: 'rotated-without-email' }, 'en');
+    expect(await db.prepare('SELECT notice_language,updated_at FROM pa_notice_contacts WHERE owner_id=?')
+      .bind(first.ownerId).first()).toEqual({ notice_language: 'en', updated_at: stored?.updated_at });
     expect(await f.auth.noticeContact(again.token)).toEqual({ email, source: 'apple' });
     const changed = await f.auth.establish({ ...f.identity, verifiedEmail: 'new@example.com' });
     expect(await f.auth.noticeContact(changed.token)).toEqual({ email: 'new@example.com', source: 'apple' });
+    expect(await db.prepare('SELECT notice_language FROM pa_notice_contacts WHERE owner_id=?')
+      .bind(changed.ownerId).first()).toEqual({ notice_language: 'ja' });
     const other = await f.auth.establish({ ...f.identity, subject: `${f.identity.subject}-other` });
     expect(await f.auth.noticeContact(other.token)).toEqual({ email: null, source: null });
     await expect(f.auth.establish({ ...f.identity, verifiedEmail: 'bad\r\nBcc:other@example.com' }))
