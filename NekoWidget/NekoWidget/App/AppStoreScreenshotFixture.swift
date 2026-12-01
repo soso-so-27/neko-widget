@@ -141,7 +141,9 @@ enum AppStoreScreenshotFixture {
         guard CommandLine.arguments.contains("--app-store-screenshot-album") else { return [] }
         var calendar = Calendar(identifier: .gregorian)
         calendar.locale = Locale(identifier: "en_US_POSIX")
-        guard let thisMonth = calendar.dateInterval(of: .month, for: Date())?.start,
+        let referenceDate = CommandLine.arguments.contains("--store-october-album")
+            ? date(year: 2026, month: 11, day: 15) : Date()
+        guard let thisMonth = calendar.dateInterval(of: .month, for: referenceDate)?.start,
               let lastMonth = calendar.date(byAdding: .month, value: -1, to: thisMonth) else { return [] }
         let latest = Array(identifiers[18...23])
         let datesAndPhotos = OwnerStoreCaptureFixture.isRequested && OwnerStoreCaptureFixture.screen == "album-refresh"

@@ -234,8 +234,9 @@ def expected_screens(review_set: str, only: str = "", source: str | None = None)
     if "testLocalizedJourney" in methods:
         names += tuple("locale_" + lang + "_" + screen for lang in ("en", "ja") for screen in
                        ("onboarding", "widget", "photos", "window", "cat", "settings", "notebook", "plus"))
-    if "testUSDetails" in methods:
-        names += tuple(by_method["testUSDetails"])
+    for method in ("testUSDetails", "testUSStoreAlbum"):
+        if method in methods:
+            names += tuple(by_method[method])
     return names
 
 

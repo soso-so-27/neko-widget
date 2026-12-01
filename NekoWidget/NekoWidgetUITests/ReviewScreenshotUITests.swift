@@ -104,15 +104,21 @@ final class ReviewScreenshotUITests: XCTestCase {
     }
 
     @MainActor
-    func testUSDetails() {
-        let album = launch(fixture + ["--app-store-screenshot-album"], english: true)
+    func testUSStoreAlbum() {
+        let album = launch(fixture + ["--app-store-screenshot-album", "--store-october-album", "--seasonal-movie-hidden"], english: true)
         shot("locale_en_album", album) {
+            let cover = album.buttons["album-prototype-latest"]
             guard tapTab(album, "main-tab-memories", "Albums"),
-                  album.buttons["album-prototype-latest"].waitForExistence(timeout: 15),
+                  cover.waitForExistence(timeout: 15),
                   waitForAnyFixturePhoto(album, Array(19...24)) else { return "Album cover missing" }
+            guard cover.label.contains("10/2026") else { return "Unexpected cover: " + cover.label }
             return nil
         }
         album.terminate()
+    }
+
+    @MainActor
+    func testUSDetails() {
         let window = launch(fixture + ["--group-window-screens-fixture", "--group-window-hearts-fixture"], english: true)
         shot("locale_en_received", window) {
             guard openFixtureWindow(window, name: "Family window") else { return "Window did not open" }

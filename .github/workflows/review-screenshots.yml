@@ -317,8 +317,11 @@ jobs:
               test -s "$work/shots/$REVIEW_SET/locale_en_$name.png"
             done
           fi
+          if [[ "$REVIEW_ONLY" == *testUSStoreAlbum* ]]; then
+            test -s "$work/shots/$REVIEW_SET/locale_en_album.png"
+          fi
           if [[ "$REVIEW_ONLY" == *testUSDetails* ]]; then
-            for name in album received family_entry flyer vet trial backup flyer_export; do
+            for name in received family_entry flyer vet trial backup flyer_export; do
               test -s "$work/shots/$REVIEW_SET/locale_en_$name.png"
             done
           fi
