@@ -126,6 +126,7 @@
 		E02609090000000000000011 /* PhotoMemoryNoteFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = E02609090000000000000012 /* PhotoMemoryNoteFixture.swift */; };
 		100000000000000000000001 /* SharedContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000101 /* SharedContainer.swift */; };
 		A26111100000000000000002 /* NekoCalendar.swift in Sources */ = {isa = PBXBuildFile; fileRef = A26111100000000000000001 /* NekoCalendar.swift */; };
+		A26111100000000000000003 /* NekoCalendar.swift in Sources */ = {isa = PBXBuildFile; fileRef = A26111100000000000000001 /* NekoCalendar.swift */; };
 		100000000000000000000002 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000102 /* AppSettings.swift */; };
 		100000000000000000000003 /* AssetRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000103 /* AssetRecord.swift */; };
 		100000000000000000000004 /* CatDetection.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000104 /* CatDetection.swift */; };
@@ -1625,6 +1626,7 @@
 				E02609220000000000000006 /* PersonalWidgetMembershipStore.swift in Sources */,
 				A16700000000000000000070 /* PersonalRediscoveryStore.swift in Sources */,
 				A261024B0000000000000003 /* CloudyWindowStore.swift in Sources */,
+				A26111100000000000000003 /* NekoCalendar.swift in Sources */,
 				200000000000000000000007 /* CatPawMark.swift in Sources */,
 				200000000000000000000010 /* NekoWidget.swift in Sources */,
 				200000000000000000000011 /* NekoWidgetBundle.swift in Sources */,

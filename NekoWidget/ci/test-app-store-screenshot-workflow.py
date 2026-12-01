@@ -602,7 +602,13 @@ class ReviewScreenshotWorkflowTests(unittest.TestCase):
         methods = re.findall(r"\bfunc\s+(test\w+)\s*\(", self.ui_test)
         self.assertEqual(len(methods), len(set(methods)))
         full_run = self.workflow.split("else\n            methods=(", 1)[1].split(")", 1)[0].split()
-        self.assertEqual(sorted(full_run), sorted(methods))
+        # Localization compares two languages with its own explicitly selected fixture walk.
+        self.assertEqual(set(full_run) | {"testLocalizedJourney"}, set(methods))
+        for size in ("light", "se"):
+            localized = self.collector.expected_screens(size, "testLocalizedJourney", self.ui_test)
+            self.assertEqual(len(localized), 16)
+            self.assertIn("locale_en_notebook", localized)
+            self.assertIn("locale_ja_notebook", localized)
         se_run = self.workflow.split('if [[ "$REVIEW_SET" == se ]]; then\n            methods=(', 1)[1]
         self.assertTrue(set(se_run.split(")", 1)[0].split()) <= set(methods))
         # A miss is recorded and the walk goes on.

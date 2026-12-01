@@ -32,7 +32,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: review-screenshots-${{ github.ref }}
+  group: review-screenshots-${{ github.ref }}-${{ inputs.sets }}
   cancel-in-progress: false
 
 jobs:

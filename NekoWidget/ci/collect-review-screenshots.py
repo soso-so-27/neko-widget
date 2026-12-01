@@ -229,7 +229,11 @@ def expected_screens(review_set: str, only: str = "", source: str | None = None)
         return expected
     by_method = screens_by_method(source if source is not None else UI_TEST.read_text(encoding="utf-8"))
     selected = {name for method in methods for name in by_method.get(method, [])}
-    return tuple(name for name in expected if name in selected)
+    names = tuple(name for name in expected if name in selected)
+    if "testLocalizedJourney" in methods:
+        names += tuple("locale_" + lang + "_" + screen for lang in ("en", "ja") for screen in
+                       ("onboarding", "widget", "photos", "window", "cat", "settings", "notebook", "plus"))
+    return names
 
 
 def collect(review_set: str, output: Path, bundles: list[Path], only: str = "") -> int:
