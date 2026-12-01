@@ -3729,7 +3729,9 @@ class LostCatToolReview1108Tests(unittest.TestCase):
     def test_date_is_left_out_when_unknown_and_written_plainly(self) -> None:
         store = source("NekoWidget/Services/CatPreparednessStore.swift")
         public = section(store, "struct LostCatPublicDraft {", "enum LostCatFlyerRenderer {")
-        self.assertNotIn("不明", public)
+        date_output = section(public, "var lastSeenDescription:", "static let hashtags")
+        self.assertNotIn("不明", date_output)
+        self.assertIn("lastSeenAt.map(Self.lastSeenText)", date_output)
         self.assertIn("var lastSeenDescription: String? {", public)
         self.assertIn('formatter.locale = Locale(identifier: "ja_JP")', public)
         self.assertIn('formatter.dateFormat = "M月d日（E）H時ごろ"', public)
@@ -5678,9 +5680,9 @@ class SharedWorkMarkTests(unittest.TestCase):
     def test_shared_pictures_and_movies_say_where_they_were_made(self) -> None:
         showcase = source("NekoWidget/Views/ShowcasePhotoView.swift")
         composer = section(showcase, "enum BestNineComposer {", "struct ShowcasePreparationView: View {")
-        self.assertIn('let mark = "ねこのまど" as NSString', composer)
+        self.assertIn('let mark = NSLocalizedString("ねこのまど", comment: "") as NSString', composer)
         movie = source("NekoWidget/Services/SeasonalMovieExportService.swift")
-        ending = section(movie, "case .ending:", 'let mark = "ねこのまど" as NSString')
+        ending = section(movie, "case .ending:", 'let mark = NSLocalizedString("ねこのまど", comment: "") as NSString')
         self.assertIn('"この季節も、ここまで"', ending)
 
 

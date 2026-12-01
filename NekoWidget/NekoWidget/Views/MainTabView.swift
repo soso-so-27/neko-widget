@@ -1238,7 +1238,7 @@ struct MainTabView: View {
     private var toolsView: some View {
         CatHomeView(presentation: catProfilesPresentation, actions: catProfilesActions,
                     tools: catHomeTools, openSettings: { showsSettings = true })
-            .alert(hasPhotoAccess ? NSLocalizedString("まだ猫の写真がありません", comment: "") : "写真へのアクセスが必要です", isPresented: $showsShowcaseNoPhotos) {
+            .alert(hasPhotoAccess ? NSLocalizedString("まだ猫の写真がありません", comment: "") : NSLocalizedString("写真へのアクセスが必要です", comment: ""), isPresented: $showsShowcaseNoPhotos) {
                 Button(hasPhotoAccess ? NSLocalizedString("「写真」タブを開く", comment: "") : NSLocalizedString("写真へのアクセスを許可", comment: "")) {
                     selectedTab = .photos
                     photoLibrarySelection.select(.all)

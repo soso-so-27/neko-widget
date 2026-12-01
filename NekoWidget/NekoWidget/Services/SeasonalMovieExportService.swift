@@ -767,7 +767,7 @@ actor SeasonalMovieExportService {
             case .ending:
                 UIColor.black.withAlphaComponent(0.62).setFill()
                 context.fill(CGRect(origin: .zero, size: Self.outputSize))
-                let text = "この季節も、ここまで" as NSString
+                let text = NSLocalizedString("この季節も、ここまで", comment: "") as NSString
                 let attributes: [NSAttributedString.Key: Any] = [
                     .font: UIFont.systemFont(ofSize: 38, weight: .bold),
                     .foregroundColor: UIColor.white
@@ -781,7 +781,7 @@ actor SeasonalMovieExportService {
                     withAttributes: attributes
                 )
                 // Where the movie was made, small, under the last line (11/6).
-                let mark = "ねこのまど" as NSString
+                let mark = NSLocalizedString("ねこのまど", comment: "") as NSString
                 let markAttributes: [NSAttributedString.Key: Any] = [
                     .font: UIFont.systemFont(ofSize: 22, weight: .medium),
                     .foregroundColor: UIColor.white.withAlphaComponent(0.6)

@@ -385,12 +385,12 @@ struct MomentZoomablePhoto: UIViewRepresentable {
             addGestureRecognizer(doubleTap)
             isAccessibilityElement = true
             accessibilityIdentifier = "photo-detail-zoom-surface"
-            accessibilityLabel = "写真"
+            accessibilityLabel = NSLocalizedString("写真", comment: "")
             accessibilityTraits = .image
             accessibilityHint = NSLocalizedString("拡大または元の大きさに戻す操作を選べます", comment: "")
             accessibilityCustomActions = [
-                UIAccessibilityCustomAction(name: "拡大", target: self, selector: #selector(enlargePhotoForAccessibility)),
-                UIAccessibilityCustomAction(name: "元の大きさに戻す", target: self, selector: #selector(resetPhotoForAccessibility))
+                UIAccessibilityCustomAction(name: NSLocalizedString("拡大", comment: ""), target: self, selector: #selector(enlargePhotoForAccessibility)),
+                UIAccessibilityCustomAction(name: NSLocalizedString("元の大きさに戻す", comment: ""), target: self, selector: #selector(resetPhotoForAccessibility))
             ]
         }
         required init?(coder: NSCoder) { fatalError("init(coder:) is unsupported") }

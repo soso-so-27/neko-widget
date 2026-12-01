@@ -151,7 +151,7 @@ enum GroupWindowPresentation {
     /// first named cat in この子. It goes only into the share sheet, where it
     /// can be changed; nothing of it is sent to the relay.
     static func inviteMessage(windowName: String, catName: String?) -> String {
-        let window = windowName.isEmpty ? "まど" : "「\(windowName)」"
+        let window = windowName.isEmpty ? NSLocalizedString("まど", comment: "") : String(format: NSLocalizedString("「%@」", comment: ""), windowName)
         let cat = catName.map { String(format: NSLocalizedString("うちの%@", comment: ""), "\($0)") } ?? NSLocalizedString("うちの子", comment: "")
         return String(format: NSLocalizedString("%@に席をとったよ。%@の写真を届け合おう。無料で入れるよ", comment: ""), "\(window)", "\(cat)")
     }

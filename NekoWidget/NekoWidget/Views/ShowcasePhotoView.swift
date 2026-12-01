@@ -714,7 +714,7 @@ enum BestNineComposer {
                                                     y: bandRect.midY - textSize.height / 2),
                                         withAttributes: attributes)
             }
-            let mark = "ねこのまど" as NSString
+            let mark = NSLocalizedString("ねこのまど", comment: "") as NSString
             let shadow = NSShadow()
             shadow.shadowColor = UIColor.black.withAlphaComponent(0.35)
             shadow.shadowBlurRadius = 6
@@ -1522,7 +1522,7 @@ private struct ShowcaseCandidatePicker: View {
                     }
                 }
             }
-            .alert(isReplacing ? NSLocalizedString("写真を入れ替えられませんでした", comment: "") : "写真を追加できませんでした",
+            .alert(isReplacing ? NSLocalizedString("写真を入れ替えられませんでした", comment: "") : NSLocalizedString("写真を追加できませんでした", comment: ""),
                    isPresented: $saveFailed) {
                 Button("閉じる", role: .cancel) {}
             } message: {

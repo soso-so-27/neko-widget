@@ -322,7 +322,7 @@ struct PhotoBookPDFExporter {
         let pageBounds = CGRect(origin: .zero, size: Self.pageSize)
         let documentInfo: [AnyHashable: Any] = [
             kCGPDFContextTitle as String: NSLocalizedString("ねこのまど 写真まとめ", comment: ""),
-            kCGPDFContextCreator as String: "ねこのまど"
+            kCGPDFContextCreator as String: NSLocalizedString("ねこのまど", comment: "")
         ]
         guard let consumer = CGDataConsumer(url: outputURL as CFURL) else {
             try? fileManager.removeItem(at: exportDirectory)

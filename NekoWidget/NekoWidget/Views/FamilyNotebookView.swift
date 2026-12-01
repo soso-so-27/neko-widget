@@ -2634,7 +2634,7 @@ struct FamilyNotebookCatSelectionView: View {
             .alert("追加できませんでした", isPresented: $failed) { Button("閉じる", role: .cancel) {} }
                 message: { Text("少し待ってから、もう一度お試しください。") }
             // 11/19 (UI/UX 整理): the same question as the この子 tab's.
-            .alert(sameNameQuestion.map { "家族の手帳の「" + $0.family.name + "」" } ?? "",
+            .alert(sameNameQuestion.map { String(format: NSLocalizedString("家族の手帳の「%@」", comment: ""), $0.family.name) } ?? "",
                    isPresented: Binding(get: { sameNameQuestion != nil }, set: { if !$0 { sameNameQuestion = nil } }),
                    presenting: sameNameQuestion) { question in
                 Button("同じ子") { answer(question, same: true) }
@@ -2805,7 +2805,7 @@ struct FamilyNotebookLinkQuestionView: View {
                         .accessibilityIdentifier("family-link-other")
                 }
             }
-            .navigationTitle("家族の手帳の「" + cat.name + "」")
+            .navigationTitle(String(format: NSLocalizedString("家族の手帳の「%@」", comment: ""), cat.name))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("閉じる") { dismiss() } } }
             .alert("このiPhoneに書いたことは、家族の手帳の内容に合わせます。",
@@ -2959,7 +2959,7 @@ enum FamilyNotebookWords {
     static let alreadyInThisFamily = NSLocalizedString("もう家族の手帳に入っています。", comment: "")
 
     /// 11/19: 「同じ子ですか」, asked the same way everywhere.
-    static let sameChildQuestion = "このiPhoneの子と同じですか。"
+    static let sameChildQuestion = NSLocalizedString("このiPhoneの子と同じですか。", comment: "")
     /// 11/19: linking to this iPhone's cat did not go (it used to say nothing).
     static let linkFailedTitle = NSLocalizedString("つなげませんでした", comment: "")
     static let linkFailedMessage = "少し待ってから、もう一度お試しください。"

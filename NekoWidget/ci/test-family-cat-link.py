@@ -45,7 +45,7 @@ class Words(unittest.TestCase):
     def test_the_question(self):
         view = block(NOTEBOOK, "struct FamilyNotebookLinkQuestionView: View {")
         # A heading, one sentence, the cats with photos, one other answer.
-        self.assertIn('.navigationTitle("家族の手帳の「" + cat.name + "」")', view)
+        self.assertIn('.navigationTitle(String(format: NSLocalizedString("家族の手帳の「%@」", comment: ""), cat.name))', view)
         self.assertIn('Text("このiPhoneの子と同じですか。")', view)
         self.assertIn("CatProfileThumbnail(photo: profile.coverPhoto)", view)
         self.assertIn('Button("べつの子") { other() }', view)
@@ -63,9 +63,9 @@ class Words(unittest.TestCase):
         selection = block(NOTEBOOK, "struct FamilyNotebookCatSelectionView: View {")
         # 11/19 (UI/UX 整理): the same heading, sentence and answers as the
         # この子 tab's question.
-        self.assertIn('"家族の手帳の「" + $0.family.name + "」"', selection)
+        self.assertIn('String(format: NSLocalizedString("家族の手帳の「%@」", comment: ""), $0.family.name)', selection)
         self.assertIn("Text(FamilyNotebookWords.sameChildQuestion)", selection)
-        self.assertIn('static let sameChildQuestion = "このiPhoneの子と同じですか。"', NOTEBOOK)
+        self.assertIn('static let sameChildQuestion = NSLocalizedString("このiPhoneの子と同じですか。", comment: "")', NOTEBOOK)
         self.assertIn('Button("同じ子") { answer(question, same: true) }', selection)
         self.assertIn('Button("べつの子") { answer(question, same: false) }', selection)
         for old in ("と同じ子ですか。", "同じ子（つなぐ）", "べつの子（手帳に足す）"):

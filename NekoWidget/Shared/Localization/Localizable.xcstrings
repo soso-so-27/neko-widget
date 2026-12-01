@@ -3197,6 +3197,23 @@
         }
       }
     },
+    "%@：%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@：%@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: %2$@"
+          }
+        }
+      }
+    },
     "%@：%@年%@月%@日%@": {
       "extractionState": "manual",
       "localizations": {
@@ -5488,6 +5505,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "、表示しない"
+          }
+        }
+      }
+    },
+    "「%@」": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”"
           }
         }
       }
@@ -36105,6 +36139,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "家族の手帳の「"
+          }
+        }
+      }
+    },
+    "家族の手帳の「%@」": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "家族の手帳の「%@」"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” in Family Notebook"
           }
         }
       }

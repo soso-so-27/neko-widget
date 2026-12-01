@@ -54,7 +54,7 @@ class InviteMessageTests(unittest.TestCase):
         # 11/23: fits a family まど too; it does not assume the invitee has a cat.
         self.assertNotIn('そっちの子', message)
         self.assertIn('catName.map { String(format: NSLocalizedString("うちの%@", comment: ""), "\\($0)") } ?? NSLocalizedString("うちの子", comment: "")', message)
-        self.assertIn('windowName.isEmpty ? "まど"', message)
+        self.assertIn('windowName.isEmpty ? NSLocalizedString("まど", comment: "")', message)
         cat = section(PRESENTATION, "@MainActor static var ownCatName: String? {", "static func openSeats(")
         self.assertIn("CatCareStore.shared.state?.cats", cat)
         # Only the share sheet carries it: the link stays the URL alone.

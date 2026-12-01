@@ -2046,10 +2046,10 @@ private enum VeterinaryMemoExporter {
             switch block {
             case .fields(let fields):
                 for (title, text) in fields {
-                    body.append(label(title)); body.append(line(text, size: font))
+                    body.append(label(NSLocalizedString(title, comment: ""))); body.append(line(text, size: font))
                 }
             case .heading(let title):
-                body.append(line(title, size: font + 1, bold: true))
+                body.append(line(NSLocalizedString(title, comment: ""), size: font + 1, bold: true))
             case .photos(let photos):
                 guard !photos.isEmpty else { continue }
                 try flush()
@@ -2067,8 +2067,8 @@ private enum VeterinaryMemoExporter {
                 y += 6
             }
         }
-        body.append(line("作った日：" + Date().nekoExportText(time: .shortened), size: font - 2))
-        body.append(line("このメモは作った時点の内容です。変わったところは飼い主に確かめてください。", size: font - 2))
+        body.append(line(NSLocalizedString("作った日：", comment: "") + Date().nekoExportText(time: .shortened), size: font - 2))
+        body.append(line(NSLocalizedString("このメモは作った時点の内容です。変わったところは飼い主に確かめてください。", comment: ""), size: font - 2))
         try flush()
         if pages.last?.isEmpty == true, pages.count > 1 { pages.removeLast() }
 

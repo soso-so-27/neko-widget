@@ -55,7 +55,7 @@ struct CareCat: Codable, Equatable, Identifiable {
         for meal in meals {
             let fields = [("時間", meal.time), ("フード", meal.food), (NSLocalizedString("量", comment: ""), meal.amount)]
                 .filter { !$0.1.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-            if !fields.isEmpty { parts.append(fields.map { "\($0.0)：\($0.1)" }.joined(separator: "\n")) }
+            if !fields.isEmpty { parts.append(fields.map { String(format: NSLocalizedString("%@：%@", comment: ""), NSLocalizedString($0.0, comment: ""), $0.1) }.joined(separator: "\n")) }
         }
         return parts.joined(separator: "\n\n")
     }
@@ -469,7 +469,7 @@ struct CareHandoffDisclosure {
             let parts = [("時間", meal.time), ("フード", meal.food), (NSLocalizedString("量", comment: ""), meal.amount)]
                 .filter { !Self.trimmed($0.1).isEmpty }
             if parts.isEmpty { continue }
-            fields.append((String(format: NSLocalizedString("ごはん %@", comment: ""), "\(index + 1)"), parts.map { "\($0.0)：\($0.1)" }.joined(separator: "\n")))
+            fields.append((String(format: NSLocalizedString("ごはん %@", comment: ""), "\(index + 1)"), parts.map { String(format: NSLocalizedString("%@：%@", comment: ""), NSLocalizedString($0.0, comment: ""), $0.1) }.joined(separator: "\n")))
         }
         fields += [(NSLocalizedString("水", comment: ""), cat.water), ("トイレ", cat.toilet), ("接し方・苦手なこと", cat.handling)]
         if health && cat.healthStatus != .unknown { fields.append((NSLocalizedString("薬・アレルギー", comment: ""), cat.healthText)) }
