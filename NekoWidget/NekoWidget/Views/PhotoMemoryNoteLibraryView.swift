@@ -92,9 +92,9 @@ private struct MemoryReadingItem: Identifiable {
     var updatedAt: Date { local.note.updatedAt }
     var savedIdentifiers: Set<String> { Set(local.note.context?.cats.map { $0.id.uuidString } ?? []) }
     var dateLabel: String {
-        if local.note.context?.capturedAt != nil { return "撮影" }
-        if local.note.writtenAt != nil { return "メモ" }
-        return "更新"
+        if local.note.context?.capturedAt != nil { return NSLocalizedString("撮影", comment: "") }
+        if local.note.writtenAt != nil { return NSLocalizedString("メモ", comment: "") }
+        return NSLocalizedString("更新", comment: "")
     }
 }
 
@@ -200,8 +200,8 @@ struct PhotoMemoryNotesListView: View {
                 } else if visible.isEmpty && !library.failed {
                     ContentUnavailableView {
                         // 11/7: name the chosen cat, so a filtered list does not read as empty.
-                        Label(selectedProfileIdentifier.map { "\(currentProfileNames[$0] ?? "未分類")のメモはまだありません" }
-                              ?? "メモを付けた写真が並びます", systemImage: "note.text")
+                        Label(selectedProfileIdentifier.map { String(format: NSLocalizedString("%@のメモはまだありません", comment: ""), "\(currentProfileNames[$0] ?? NSLocalizedString("未分類", comment: ""))") }
+                              ?? NSLocalizedString("メモを付けた写真が並びます", comment: ""), systemImage: "note.text")
                     } description: {
                         Text("写真を開いて、鉛筆のボタンから書けます。")
                     } actions: {
@@ -231,7 +231,7 @@ struct PhotoMemoryNotesListView: View {
             let endsYear = index == visible.count - 1 || Calendar.nekoGregorian.component(.year, from: sortingDate(visible[index + 1])) != year
             VStack(alignment: .leading, spacing: 0) {
                 if startsYear {
-                    Text(String(year) + "年")
+                    Text(String(year) + NSLocalizedString("年", comment: ""))
                         .font(.headline).foregroundStyle(.secondary)
                         .accessibilityAddTraits(.isHeader)
                         .padding(.horizontal, 16).padding(.top, index == 0 ? 0 : 24).padding(.bottom, 10)
@@ -277,7 +277,7 @@ struct PhotoMemoryNotesListView: View {
                         }
                     }
                 } label: { Label(sort.title, systemImage: "arrow.up.arrow.down") }
-                .accessibilityLabel("メモの並び、\(sort.title)")
+                .accessibilityLabel(String(format: NSLocalizedString("メモの並び、%@", comment: ""), "\(sort.title)"))
                 .accessibilityIdentifier("memory-notes-sort")
                 .padding(.trailing, 8)
             }
@@ -285,7 +285,7 @@ struct PhotoMemoryNotesListView: View {
             .background(Color(.systemGroupedBackground))
         }
         .refreshable { await library.reload(reportsFailure: true) }
-        .navigationTitle(isEmbedded ? "写真" : "メモあり")
+        .navigationTitle(isEmbedded ? NSLocalizedString("写真", comment: "") : NSLocalizedString("メモあり", comment: ""))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { readingToolbar }
         .task {
@@ -311,7 +311,7 @@ struct PhotoMemoryNotesListView: View {
                 Menu {
                     Button("迷子のとき", systemImage: "magnifyingglass", action: openCatPreparedness)
                 } label: { Image(systemName: "ellipsis") }
-                .accessibilityLabel(isEmbedded ? "写真のその他の操作" : "その他の操作")
+                .accessibilityLabel(isEmbedded ? NSLocalizedString("写真のその他の操作", comment: "") : NSLocalizedString("その他の操作", comment: ""))
                 .accessibilityIdentifier(isEmbedded ? "photos-more" : "memory-notes-menu")
             }
         }
@@ -335,16 +335,16 @@ struct PhotoMemoryNotesListView: View {
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 8) {
-                Text(item.text.isEmpty ? "写真の記録" : item.text)
+                Text(item.text.isEmpty ? NSLocalizedString("写真の記録", comment: "") : item.text)
                     .lineLimit(typeSize.isAccessibilitySize ? nil : 4).foregroundStyle(.primary)
                 if let weight = item.weight { Label("\(weight.kilogramsText) kg", systemImage: "scalemass").font(.subheadline).foregroundStyle(.secondary) }
                 let currentNames = identifiers(for: item).sorted().compactMap { currentProfileNames[$0] }
                 if !currentNames.isEmpty {
-                    Text(currentNames.joined(separator: "・")).font(.subheadline).foregroundStyle(.secondary)
+                    Text(currentNames.joined(separator: NSLocalizedString("・", comment: ""))).font(.subheadline).foregroundStyle(.secondary)
                 } else if !item.cats.isEmpty {
-                    Text("メモを書いたとき：" + item.cats.joined(separator: "・")).font(.subheadline).foregroundStyle(.secondary)
+                    Text("メモを書いたとき：" + item.cats.joined(separator: NSLocalizedString("・", comment: ""))).font(.subheadline).foregroundStyle(.secondary)
                 }
-                Text("\(sort == .updated ? "更新" : item.dateLabel) \(sortingDate(item).formatted(.dateTime.month().day()))")
+                Text("\(sort == .updated ? NSLocalizedString("更新", comment: "") : item.dateLabel) \(sortingDate(item).formatted(.dateTime.month().day()))")
                     .font(.caption).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -366,7 +366,7 @@ private struct MemoryNotesSearchBar: UIViewRepresentable {
     func makeUIView(context: Context) -> UISearchBar {
         let bar = UISearchBar()
         bar.searchBarStyle = .minimal
-        bar.placeholder = "メモを検索"
+        bar.placeholder = NSLocalizedString("メモを検索", comment: "")
         bar.autocapitalizationType = .none
         bar.autocorrectionType = .no
         bar.searchTextField.accessibilityIdentifier = "memory-notes-search"
@@ -615,7 +615,7 @@ struct PhotoMemoryNoteDetailView: View {
                                      weightChange: .set(nil))
             dismiss()
         } catch {
-            self.error = "メモを削除できませんでした。一覧に戻ってから、もう一度お試しください。"
+            self.error = NSLocalizedString("メモを削除できませんでした。一覧に戻ってから、もう一度お試しください。", comment: "")
         }
     }
 }

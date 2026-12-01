@@ -110,7 +110,8 @@ export async function route(request: Request, services: Services, context?: Pick
     const verified = await services.verifier.verifyNativeAuthorization({ challengeId: string(input.challengeId),
       challengeProof: string(input.challengeProof), identityToken: string(input.identityToken), authorizationCode: string(input.authorizationCode),
       origin: url.origin, ...(input.deviceProof === undefined ? {} : { deviceProof: string(input.deviceProof) }) });
-    return response(await services.auth.establish(verified));
+    const language = request.headers.get('X-Neko-Notice-Language');
+    return response(await services.auth.establish(verified, language === 'en' || language === 'ja' ? language : undefined));
   }
   if (request.method === 'POST' && path === '/v1/auth/session-challenges') {
     const input = await body(request, 1024);

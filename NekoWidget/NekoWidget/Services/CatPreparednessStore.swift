@@ -443,6 +443,13 @@ struct LostCatPublicDraft {
     let faceImage: UIImage
     let bodyImage: UIImage?
 
+    var displayedCollar: String {
+        switch collar {
+        case "あり", "なし", "不明": return NSLocalizedString(collar, comment: "")
+        default: return collar
+        }
+    }
+
     /// 「11月8日（日）18時ごろ」. Nil when the day is not known: the row is left out.
     var lastSeenDescription: String? {
         lastSeenAt.map(Self.lastSeenText)
@@ -450,6 +457,7 @@ struct LostCatPublicDraft {
 
     /// Fixed Japanese wording, whatever the iPhone's region: no year, the hour only.
     static func lastSeenText(_ date: Date) -> String {
+        if NekoDisplayLocale.usesEnglish { return date.nekoExportText(time: .shortened) }
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "ja_JP")
         formatter.calendar = Calendar(identifier: .gregorian)
@@ -466,14 +474,14 @@ struct LostCatPublicDraft {
             let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
             return trimmed.isEmpty ? nil : trimmed
         }
-        var parts = ["猫を探しています。"]
+        var parts = [NSLocalizedString("猫を探しています。", comment: "")]
         if let name = filled(name) { parts.append(name) }
-        if let features = filled(features) { parts.append("特徴：\(features)") }
-        if let collar = filled(collar) { parts.append("首輪：\(collar)") }
-        if let place = filled(lastSeenNear) { parts.append("最後に見かけた場所：\(place)") }
-        if let lastSeenDescription { parts.append("最後に見かけた日時：\(lastSeenDescription)") }
+        if let features = filled(features) { parts.append(String(format: NSLocalizedString("特徴：%@", comment: ""), features)) }
+        if let collar = filled(displayedCollar) { parts.append(String(format: NSLocalizedString("首輪：%@", comment: ""), collar)) }
+        if let place = filled(lastSeenNear) { parts.append(String(format: NSLocalizedString("最後に見かけた場所：%@", comment: ""), place)) }
+        if let lastSeenDescription { parts.append(String(format: NSLocalizedString("最後に見かけた日時：%@", comment: ""), lastSeenDescription)) }
         if let advice = filled(approachAdvice) { parts.append(advice) }
-        if let contact = filled(contact) { parts.append("連絡先：\(contact)") }
+        if let contact = filled(contact) { parts.append(String(format: NSLocalizedString("連絡先：%@", comment: ""), contact)) }
         parts.append(Self.hashtags)
         return parts.joined(separator: "\n")
     }
@@ -499,14 +507,14 @@ enum LostCatFlyerRenderer {
 
     static func lengthIssue(_ value: String, label: String, limit: Int) -> String? {
         let excess = value.count - limit
-        return excess > 0 ? "\(label)は\(limit)文字までです。あと\(excess)文字減らしてください。" : nil
+        return excess > 0 ? String(format: NSLocalizedString("%@は%@文字までです。あと%@文字減らしてください。", comment: ""), NSLocalizedString(label, comment: ""), "\(limit)", "\(excess)") : nil
     }
 
     /// Round 2 (11/8): the story and the small flyer are outputs too.
     private typealias Format = LostCatOutput
     private static let socialSize = CGSize(width: 1080, height: 1350)
     private static let storySize = LostCatOutput.story.canvas
-    private static let paperSize = CGSize(width: 595.2, height: 841.8)
+    private static let paperSize = LostCatOutput.paper.canvas
 
     private struct TextBlock {
         let value: String
@@ -535,7 +543,7 @@ enum LostCatFlyerRenderer {
         for (key, label, value, limit) in [
             ("features", "見分ける特徴", draft.features, featuresLimit),
             ("collar", "首輪", draft.collar, collarLimit),
-            ("advice", "見かけた方へ", draft.approachAdvice, adviceLimit)
+            ("advice", NSLocalizedString("見かけた方へ", comment: ""), draft.approachAdvice, adviceLimit)
         ] {
             lengths[key] = lengthIssue(value, label: label, limit: limit)
         }
@@ -598,7 +606,7 @@ enum LostCatFlyerRenderer {
 
     static func createImage(_ draft: LostCatPublicDraft) throws -> URL {
         let data = try imageData(draft)
-        return try writeExport(data, fileName: "迷子の猫.png")
+        return try writeExport(data, fileName: NSLocalizedString("迷子の猫.png", comment: ""))
     }
 
     private static func imageData(_ draft: LostCatPublicDraft) throws -> Data {
@@ -614,7 +622,7 @@ enum LostCatFlyerRenderer {
 
     static func createPDF(_ draft: LostCatPublicDraft) throws -> URL {
         let data = try pdfData(draft)
-        return try writeExport(data, fileName: "迷子の猫.pdf")
+        return try writeExport(data, fileName: NSLocalizedString("迷子の猫.pdf", comment: ""))
     }
 
     private static func pdfData(_ draft: LostCatPublicDraft) throws -> Data {
@@ -706,12 +714,12 @@ enum LostCatFlyerRenderer {
     #if DEBUG
     static func createFixtureImage(_ draft: LostCatPublicDraft,
         verify: @escaping (URL, ExportProtectionFailure.Target, FileProtectionType) throws -> [FileAttributeKey: Any]) throws -> URL {
-        try writeExport(imageData(draft), fileName: "迷子の猫.png", verification: .fixture(verify))
+        try writeExport(imageData(draft), fileName: NSLocalizedString("迷子の猫.png", comment: ""), verification: .fixture(verify))
     }
 
     static func createFixturePDF(_ draft: LostCatPublicDraft,
         verify: @escaping (URL, ExportProtectionFailure.Target, FileProtectionType) throws -> [FileAttributeKey: Any]) throws -> URL {
-        try writeExport(pdfData(draft), fileName: "迷子の猫.pdf", verification: .fixture(verify))
+        try writeExport(pdfData(draft), fileName: NSLocalizedString("迷子の猫.pdf", comment: ""), verification: .fixture(verify))
     }
 
     static func createFixture(_ draft: LostCatPublicDraft, output: LostCatOutput,
@@ -839,12 +847,12 @@ enum LostCatFlyerRenderer {
             let limit = ceil(UIFont.systemFont(ofSize: size, weight: weight).lineHeight * lines)
             if height > limit {
                 issues[id] = [
-                    "name": "名前を少し短くしてください。",
-                    "place": "場所を少し短くしてください。",
-                    "features": "特徴を少し短くしてください。",
-                    "collar": "首輪の説明を少し短くしてください。",
-                    "advice": "「見かけた方へ」を少し短くしてください。",
-                    "contact": "連絡先を少し短くしてください。"
+                    "name": NSLocalizedString("名前を少し短くしてください。", comment: ""),
+                    "place": NSLocalizedString("場所を少し短くしてください。", comment: ""),
+                    "features": NSLocalizedString("特徴を少し短くしてください。", comment: ""),
+                    "collar": NSLocalizedString("首輪の説明を少し短くしてください。", comment: ""),
+                    "advice": NSLocalizedString("「見かけた方へ」を少し短くしてください。", comment: ""),
+                    "contact": NSLocalizedString("連絡先を少し短くしてください。", comment: "")
                 ][id]
             }
             heights[id] = min(height, limit)
@@ -855,8 +863,8 @@ enum LostCatFlyerRenderer {
         // The title is white on a red band, so it is seen from afar.
         let titleBand = CGRect(x: margin, y: margin + insets.top, width: width, height: paper ? 66 : 124)
         let titleSize: CGFloat = paper ? 44 : 78
-        let titleHeight = measuredHeight("猫を探しています", width: width, size: titleSize, weight: .black)
-        let title = TextBlock(value: "猫を探しています", size: titleSize, weight: .black,
+        let titleHeight = measuredHeight(NSLocalizedString("猫を探しています", comment: ""), width: width, size: titleSize, weight: .black)
+        let title = TextBlock(value: NSLocalizedString("猫を探しています", comment: ""), size: titleSize, weight: .black,
                               height: titleHeight, color: .white, centered: true)
         texts.append(PositionedText(block: title,
                                     rect: CGRect(x: margin, y: titleBand.midY - titleHeight / 2,
@@ -875,9 +883,9 @@ enum LostCatFlyerRenderer {
 
         var bottom = canvas.height - margin - insets.bottom
         let contactValue = draft.contact.trimmingCharacters(in: .whitespacesAndNewlines)
-        if contactValue.isEmpty { issues["contact"] = "画像とチラシに載せる連絡先を入れてください。" }
+        if contactValue.isEmpty { issues["contact"] = NSLocalizedString("画像とチラシに載せる連絡先を入れてください。", comment: "") }
         // A4: 32pt or larger, the second largest letters after the title.
-        let contact = field("連絡先  \(contactValue)", id: "contact",
+        let contact = field(String(format: NSLocalizedString("連絡先  %@", comment: ""), contactValue), id: "contact",
                             maxSize: paper ? (compact ? 32 : 40) : (compact ? 48 : 58), minSize: paper ? 32 : 37,
                             lines: 3, weight: .bold,
                             measuredWidth: width - 2 * pad)!
@@ -904,24 +912,24 @@ enum LostCatFlyerRenderer {
                       id: "advice", maxSize: paper ? (compact ? 14 : 20) : (compact ? 33 : 36),
                       minSize: paper ? 14 : 27, lines: 4,
                       weight: .regular, measuredWidth: width))
-        prepend(field(draft.collar.isEmpty ? "" : "首輪：\(draft.collar)",
+        prepend(field(draft.collar.isEmpty ? "" : String(format: NSLocalizedString("首輪：%@", comment: ""), draft.displayedCollar),
                       id: "collar", maxSize: paper ? (compact ? 14 : 22) : (compact ? 33 : 40),
                       minSize: paper ? 14 : 29, lines: 3,
                       weight: .regular, measuredWidth: width))
         prepend(field(draft.features.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                      ? "" : "特徴：\(draft.features)",
+                      ? "" : String(format: NSLocalizedString("特徴：%@", comment: ""), draft.features),
                       id: "features", maxSize: paper ? (compact ? 14 : 22) : (compact ? 36 : 40),
                       minSize: paper ? 14 : 29, lines: 8,
                       weight: .regular, measuredWidth: width))
         // An unknown day is left out, never printed as 「不明」.
         if let lastSeen = draft.lastSeenDescription {
-            prepend(field("最後に見かけた日時：\(lastSeen)", id: "date",
+            prepend(field(String(format: NSLocalizedString("最後に見かけた日時：%@", comment: ""), lastSeen), id: "date",
                           maxSize: paper ? (compact ? 18 : 20) : (compact ? 33 : 36), minSize: paper ? 18 : 33,
                           lines: 1, weight: .regular, measuredWidth: width))
         }
         let placeValue = draft.lastSeenNear.trimmingCharacters(in: .whitespacesAndNewlines)
-        if placeValue.isEmpty { issues["place"] = "最後に見かけた場所を入力してください。" }
-        prepend(field("最後に見かけた場所：\(placeValue)", id: "place",
+        if placeValue.isEmpty { issues["place"] = NSLocalizedString("最後に見かけた場所を入力してください。", comment: "") }
+        prepend(field(String(format: NSLocalizedString("最後に見かけた場所：%@", comment: ""), placeValue), id: "place",
                       maxSize: paper ? (compact ? 17 : 32) : (compact ? 43 : 54), minSize: paper ? 17 : 34,
                       lines: 3, weight: .bold, measuredWidth: width))
 
@@ -940,14 +948,14 @@ enum LostCatFlyerRenderer {
             }
             if !compact { return layout(draft, format: format, compact: true) }
             // Still too long: name the field to shorten, beside that field.
-            let labels = ["features": "特徴", "advice": "「見かけた方へ」", "place": "場所",
-                          "collar": "首輪の説明", "contact": "連絡先"]
+            let labels = ["features": NSLocalizedString("特徴", comment: ""), "advice": NSLocalizedString("「見かけた方へ」", comment: ""), "place": NSLocalizedString("場所", comment: ""),
+                          "collar": NSLocalizedString("首輪の説明", comment: ""), "contact": NSLocalizedString("連絡先", comment: "")]
             var tallest: String?
             for id in ["features", "advice", "place", "collar", "contact"] {
                 if let height = heights[id], height > (tallest.flatMap { heights[$0] } ?? 0) { tallest = id }
             }
             if let tallest, issues[tallest] == nil, let label = labels[tallest] {
-                issues[tallest] = "\(format.issueName)に入りきりません。\(label)を短くしてください。"
+                issues[tallest] = String(format: NSLocalizedString("%@に入りきりません。%@を短くしてください。", comment: ""), "\(format.issueName)", "\(label)")
             }
         }
         let photoRect = CGRect(x: margin, y: top, width: width,
@@ -1007,7 +1015,7 @@ enum LostCatFlyerRenderer {
         var issues: [String: String] = [:]
         var heights: [String: CGFloat] = [:]
         var texts: [PositionedText] = []
-        let labels = ["name": "名前", "place": "場所", "contact": "連絡先"]
+        let labels = ["name": NSLocalizedString("名前", comment: ""), "place": NSLocalizedString("場所", comment: ""), "contact": NSLocalizedString("連絡先", comment: "")]
         func field(_ original: String, id: String, maxSize: CGFloat, minSize: CGFloat, lines: CGFloat,
                    weight: UIFont.Weight, measuredWidth: CGFloat) -> TextBlock? {
             let value = original.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
@@ -1015,15 +1023,15 @@ enum LostCatFlyerRenderer {
             let result = fitted(value, maxSize: maxSize, minSize: minSize, lines: lines,
                                 weight: weight, width: measuredWidth)
             if result.overflows, let label = labels[id] {
-                issues[id] = "\(LostCatOutput.smallPaper.issueName)に入りきりません。\(label)を短くしてください。"
+                issues[id] = String(format: NSLocalizedString("%@に入りきりません。%@を短くしてください。", comment: ""), "\(LostCatOutput.smallPaper.issueName)", "\(label)")
             }
             heights[id] = result.block.height
             return result.block
         }
 
         let titleBand = CGRect(x: margin, y: margin, width: width, height: 34)
-        let titleHeight = measuredHeight("猫を探しています", width: width, size: 22, weight: .black)
-        texts.append(PositionedText(block: TextBlock(value: "猫を探しています", size: 22, weight: .black,
+        let titleHeight = measuredHeight(NSLocalizedString("猫を探しています", comment: ""), width: width, size: 22, weight: .black)
+        texts.append(PositionedText(block: TextBlock(value: NSLocalizedString("猫を探しています", comment: ""), size: 22, weight: .black,
                                                      height: titleHeight, color: .white, centered: true),
                                     rect: CGRect(x: margin, y: titleBand.midY - titleHeight / 2,
                                                  width: width, height: titleHeight)))
@@ -1036,9 +1044,9 @@ enum LostCatFlyerRenderer {
 
         var bottom = cell.height - margin
         let contactValue = draft.contact.trimmingCharacters(in: .whitespacesAndNewlines)
-        if contactValue.isEmpty { issues["contact"] = "画像とチラシに載せる連絡先を入れてください。" }
+        if contactValue.isEmpty { issues["contact"] = NSLocalizedString("画像とチラシに載せる連絡先を入れてください。", comment: "") }
         // The contact is the largest letters after the title.
-        let contact = field("連絡先  \(contactValue)", id: "contact", maxSize: compact ? 18 : 22, minSize: 16,
+        let contact = field(String(format: NSLocalizedString("連絡先  %@", comment: ""), contactValue), id: "contact", maxSize: compact ? 18 : 22, minSize: 16,
                             lines: 2, weight: .bold, measuredWidth: width - 2 * pad)!
         bottom -= contact.height + 2 * pad
         let contactBackground = CGRect(x: margin, y: bottom, width: width, height: contact.height + 2 * pad)
@@ -1053,12 +1061,12 @@ enum LostCatFlyerRenderer {
         }
         // An unknown day is left out, as on the A4 flyer.
         if let lastSeen = draft.lastSeenDescription {
-            prepend(field("最後に見かけた日時：\(lastSeen)", id: "date", maxSize: compact ? 10 : 11, minSize: 9, lines: 2,
+            prepend(field(String(format: NSLocalizedString("最後に見かけた日時：%@", comment: ""), lastSeen), id: "date", maxSize: compact ? 10 : 11, minSize: 9, lines: 2,
                           weight: .regular, measuredWidth: width))
         }
         let placeValue = draft.lastSeenNear.trimmingCharacters(in: .whitespacesAndNewlines)
-        if placeValue.isEmpty { issues["place"] = "最後に見かけた場所を入力してください。" }
-        prepend(field("最後に見かけた場所：\(placeValue)", id: "place", maxSize: compact ? 11 : 16, minSize: 9,
+        if placeValue.isEmpty { issues["place"] = NSLocalizedString("最後に見かけた場所を入力してください。", comment: "") }
+        prepend(field(String(format: NSLocalizedString("最後に見かけた場所：%@", comment: ""), placeValue), id: "place", maxSize: compact ? 11 : 16, minSize: 9,
                       lines: 3, weight: .bold, measuredWidth: width))
 
         let photoHeight = bottom - top
@@ -1070,7 +1078,7 @@ enum LostCatFlyerRenderer {
                 if let height = heights[id], height > (tallest.flatMap { heights[$0] } ?? 0) { tallest = id }
             }
             if let tallest, issues[tallest] == nil, let label = labels[tallest] {
-                issues[tallest] = "\(LostCatOutput.smallPaper.issueName)に入りきりません。\(label)を短くしてください。"
+                issues[tallest] = String(format: NSLocalizedString("%@に入りきりません。%@を短くしてください。", comment: ""), "\(LostCatOutput.smallPaper.issueName)", "\(label)")
             }
         }
         let photoRect = CGRect(x: margin, y: top, width: width, height: max(1, photoHeight))
@@ -1151,11 +1159,11 @@ enum LostCatFlyerRenderer {
         let message = found.message.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
         if !message.isEmpty {
             let result = fitted(message, maxSize: 36, minSize: 27, lines: 4, weight: .regular, width: width)
-            if result.overflows { issue = "ひとことを短くしてください。" }
+            if result.overflows { issue = NSLocalizedString("ひとことを短くしてください。", comment: "") }
             prepend(result.block)
         }
         prepend(fitted(LostCatText.foundThanks, maxSize: 46, minSize: 36, lines: 1, weight: .bold, width: width).block)
-        if bottom - top < 455 { issue = "ひとことを短くしてください。" }
+        if bottom - top < 455 { issue = NSLocalizedString("ひとことを短くしてください。", comment: "") }
         let photoRect = CGRect(x: margin, y: top, width: width, height: max(1, bottom - top))
         return (Layout(size: canvas, titleBand: band, photoRect: photoRect,
                        contactBackground: .zero, texts: texts), issue)

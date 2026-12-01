@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import worker, { validateProgram } from '../src/program.js';
-import { BLACK_CAT_CREDIT, blackCatDay, validateBlackCatLoop } from '../src/black-cat-loop.js';
+import { BLACK_CAT_CREDIT, blackCatDay, localBlackCatDay, validateBlackCatLoop } from '../src/black-cat-loop.js';
 import { prepareBlackCatLoop } from '../tools/prepare_black_cat_days.mjs';
 import { activeFiles } from '../src/index.js';
 import { hash } from '../tools/schedule_bundle.mjs';
@@ -266,4 +266,23 @@ test('caption-only refresh serves hash-matched text across midnight and preserve
   }
   const legacy = { ...index, schemaVersion: 3 };
   assert.throws(() => validateProgram(legacy), 'legacy schema cannot silently acquire a caption');
+});
+
+test('Los Angeles publishes at local midnight across both DST transitions', async t => {
+  const f = await fixture(t);
+  for (const [first, next] of [
+    ['2027-03-14T08:00:00Z', '2027-03-15T07:00:00Z'],
+    ['2027-11-07T07:00:00Z', '2027-11-08T08:00:00Z'],
+  ]) {
+    const at = Date.parse(first), end = Date.parse(next);
+    const local = time => localBlackCatDay(f.index, time, 'America/Los_Angeles');
+    assert.equal(local(at).start, at);
+    assert.equal(local(at).end, end);
+    assert.equal(local(end - 1).catalog.photos[0].id, local(at).catalog.photos[0].id);
+    assert.notEqual(local(end).catalog.photos[0].id, local(at).catalog.photos[0].id);
+    for (const time of [at, at + 3600000, end - 1]) {
+      const catalog = local(time).catalog;
+      assert.deepEqual([...activeFiles(catalog, time, 'black-cats')], catalog.photos.map(photo => photo.imageFilename));
+    }
+  }
 });

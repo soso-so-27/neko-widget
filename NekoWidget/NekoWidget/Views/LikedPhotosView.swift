@@ -27,7 +27,7 @@ struct AlbumScopedContent<Content: View>: View {
                 if !profiles.isEmpty || selectedScope != .everyone {
                     HStack {
                         Menu {
-                            scopeButton(.everyone, title: "すべての猫", identifier: "everyone")
+                            scopeButton(.everyone, title: NSLocalizedString("すべての猫", comment: ""), identifier: "everyone")
                             ForEach(profiles) { profile in
                                 scopeButton(.profile(profile.identifier), title: profile.displayName,
                                             identifier: profile.identifier)
@@ -55,8 +55,8 @@ struct AlbumScopedContent<Content: View>: View {
     }
 
     private var scopeTitle: String {
-        guard case let .profile(identifier) = selectedScope else { return "すべての猫" }
-        return profiles.first { $0.identifier == identifier }?.displayName ?? "選択した猫"
+        guard case let .profile(identifier) = selectedScope else { return NSLocalizedString("すべての猫", comment: "") }
+        return profiles.first { $0.identifier == identifier }?.displayName ?? NSLocalizedString("選択した猫", comment: "")
     }
 
     private func scopeButton(
@@ -190,7 +190,7 @@ struct AlbumView: View {
         // 成長 is for each cat (情報設計 4章): the album root lists every cat.
         let showsCatGrowth = selectedProfileIdentifier == nil && !profiles.isEmpty
         return VStack(alignment: .leading, spacing: 16) {
-            Text(!comparisons.isEmpty ? "成長" : showsCatGrowth ? "猫ごとのアルバム" : "探す")
+            Text(!comparisons.isEmpty ? NSLocalizedString("成長", comment: "") : showsCatGrowth ? NSLocalizedString("猫ごとのアルバム", comment: "") : NSLocalizedString("探す", comment: ""))
                 .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
             if showsCatGrowth {
                 CatProfileNavigationStrip {
@@ -199,7 +199,7 @@ struct AlbumView: View {
                             CatProfileNavigationLabel(profile: profile)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("\(profile.displayName)のアルバム")
+                        .accessibilityLabel(String(format: NSLocalizedString("%@のアルバム", comment: ""), "\(profile.displayName)"))
                         .accessibilityIdentifier("albums-cat-growth-\(profile.identifier)")
                     }
                 } more: { EmptyView() }
@@ -226,12 +226,12 @@ struct AlbumView: View {
             }
             if !periods.isEmpty || !dates.isEmpty {
                 NavigationLink(value: AlbumCatalogRoute.years(profileIdentifier: selectedProfileIdentifier)) {
-                    AlbumNavigationRow(title: "日付から探す", subtitle: "", symbol: "calendar")
+                    AlbumNavigationRow(title: NSLocalizedString("日付から探す", comment: ""), subtitle: "", symbol: "calendar")
                         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
                 }.buttonStyle(.plain).accessibilityIdentifier("albums-years-toggle")
             }
             if !lifePeriods.isEmpty {
-                periodShelf(lifePeriods, title: "年齢・暮らした時期", compact: true)
+                periodShelf(lifePeriods, title: NSLocalizedString("年齢・暮らした時期", comment: ""), compact: true)
             }
             if !secondary.isEmpty {
                 DisclosureGroup {
@@ -275,9 +275,9 @@ struct AlbumView: View {
                     ContentUnavailableView("この範囲の写真はありません", systemImage: "calendar")
                         .accessibilityIdentifier("album-scope-empty")
                 }
-                if !lifePeriods.isEmpty { periodShelf(lifePeriods, title: "時期ごと") }
+                if !lifePeriods.isEmpty { periodShelf(lifePeriods, title: NSLocalizedString("時期ごと", comment: "")) }
                 ForEach(years) { album in albumLink(album, isPrimary: false) }
-                if !dates.isEmpty { periodShelf(dates, title: "日付", compact: true) }
+                if !dates.isEmpty { periodShelf(dates, title: NSLocalizedString("日付", comment: ""), compact: true) }
             }.padding(16)
         }
         .navigationTitle("日付から探す")
@@ -338,7 +338,7 @@ struct AlbumView: View {
         .accessibilityValue(album.id.isGrowthComparison
             ? GrowthAlbumOverviewCard.dateRange(for: album) : "")
         .accessibilityHint(album.id.isGrowthComparison
-            ? "時期ごとの写真を開きます" : "写真の一覧を開きます")
+            ? NSLocalizedString("時期ごとの写真を開きます", comment: "") : NSLocalizedString("写真の一覧を開きます", comment: ""))
     }
 
     private func isPrimaryAlbumSection(
@@ -373,13 +373,13 @@ struct AlbumView: View {
     private func sectionTitle(for group: CuratedAlbumGroup) -> String {
         switch group {
         case .all:
-            "すべて"
+            NSLocalizedString("すべて", comment: "")
         case .time:
-            "成長・年ごと"
+            NSLocalizedString("成長・年ごと", comment: "")
         case .cuteness:
-            "近くで撮れた写真"
+            NSLocalizedString("近くで撮れた写真", comment: "")
         case .special:
-            showsAllPhotos ? "いっしょ・特別な日" : "テーマ"
+            showsAllPhotos ? NSLocalizedString("いっしょ・特別な日", comment: "") : NSLocalizedString("テーマ", comment: "")
         }
     }
 
@@ -424,8 +424,8 @@ struct AlbumView: View {
 
             HStack {
                 Text(scan.isPaused
-                    ? "一時停止中。アプリに戻ると続きから再開します。"
-                    : "\(scan.scannedAssets.formatted()) / \(scan.totalAssets.formatted())枚")
+                    ? NSLocalizedString("一時停止中。アプリに戻ると続きから再開します。", comment: "")
+                    : String(format: NSLocalizedString("%@ / %@枚", comment: ""), "\(scan.scannedAssets.formatted())", "\(scan.totalAssets.formatted())"))
                 Spacer()
                 Text(scan.progress, format: .percent.precision(.fractionLength(0)))
                     .monospacedDigit()
@@ -442,21 +442,21 @@ struct AlbumView: View {
     private var emptyState: some View {
         if scan.hasFailed {
             ContentUnavailableView(
-                "アルバムを表示できません",
+                NSLocalizedString("アルバムを表示できません", comment: ""),
                 systemImage: "exclamationmark.triangle",
                 description: Text("写真を探し終えられませんでした。「この子」右上の設定→「写真の表示と整理」→「写真を最初から探し直す」で、もう一度探してください。")
             )
             .frame(maxWidth: .infinity, minHeight: isEmbedded ? 160 : 320)
         } else if scan.isPreparingGroupedAlbums || scan.isScanning {
             ContentUnavailableView(
-                "アルバムを準備しています",
+                NSLocalizedString("アルバムを準備しています", comment: ""),
                 systemImage: "rectangle.stack.badge.plus",
                 description: Text("準備できた写真から、ここにまとまって表示されます。")
             )
             .frame(maxWidth: .infinity, minHeight: isEmbedded ? 160 : 320)
         } else {
             ContentUnavailableView(
-                "猫のアルバムがまだありません",
+                NSLocalizedString("猫のアルバムがまだありません", comment: ""),
                 systemImage: "photo.on.rectangle",
                 description: Text("猫の写真が見つかると、成長や撮影年ごとにまとまります。")
             )
@@ -508,7 +508,7 @@ private struct GrowthAlbumOverviewCard: View {
     }
 
     static func dateLabel(_ photo: PhotoPresentation) -> String {
-        photo.creationDate?.formatted(.dateTime.year().month()) ?? "撮影日不明"
+        photo.creationDate?.formatted(.dateTime.year().month()) ?? NSLocalizedString("撮影日不明", comment: "")
     }
 
     static func dateRange(for album: CuratedAlbumPresentation) -> String {
@@ -702,7 +702,7 @@ struct CuratedAlbumDetailView: View {
     private var navigationTitleText: String {
         if album.id == .allCatPhotos, let profileIdentifier,
            let name = profiles.first(where: { $0.identifier == profileIdentifier })?.displayName {
-            return "\(name)の写真"
+            return String(format: NSLocalizedString("%@の写真", comment: ""), "\(name)")
         }
         return album.title
     }
@@ -734,7 +734,7 @@ struct CuratedAlbumDetailView: View {
         .background(Color(.systemGroupedBackground))
         .safeAreaInset(edge: .top, spacing: 0) {
             HStack {
-                Text("\(album.photos.count.formatted())枚")
+                Text(NekoDisplayLocale.photoCount(album.photos.count.formatted()))
                     .font(.caption.weight(.semibold).monospacedDigit())
                     .foregroundStyle(.secondary)
                 Spacer()
@@ -769,14 +769,14 @@ struct CuratedAlbumDetailView: View {
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button(isSelecting ? "完了" : "選択") {
+                Button(isSelecting ? NSLocalizedString("完了", comment: "") : NSLocalizedString("選択", comment: "")) {
                     isSelecting.toggle()
                     if !isSelecting { selectedIdentifiers.removeAll() }
                 }
             }
         }
         .confirmationDialog(
-            "猫の写真から外しますか？",
+            NSLocalizedString("猫の写真から外しますか？", comment: ""),
             isPresented: $showsExclusionConfirmation,
             titleVisibility: .visible
         ) {
@@ -828,7 +828,7 @@ struct CuratedAlbumDetailView: View {
             .buttonStyle(.plain)
             .accessibilityLabel(photoAccessibilityLabel(photo))
             .accessibilityValue(
-                selectedIdentifiers.contains(photo.localIdentifier) ? "選択中" : "未選択"
+                selectedIdentifiers.contains(photo.localIdentifier) ? NSLocalizedString("選択中", comment: "") : NSLocalizedString("未選択", comment: "")
             )
         } else {
             NavigationLink(
@@ -909,12 +909,12 @@ struct CuratedAlbumDetailView: View {
 
     private func photoAccessibilityLabel(_ photo: PhotoPresentation) -> String {
         let date = photo.creationDate?.formatted(.dateTime.year().month().day().hour().minute())
-            ?? "撮影日時不明"
+            ?? NSLocalizedString("撮影日時不明", comment: "")
         // The cats this photo is given to, from what the page already holds.
         let assigned = assignmentsByPhotoIdentifier[photo.localIdentifier] ?? []
         let names = profiles.filter { assigned.contains($0.identifier) }.map(\.displayName)
-        let subject = names.isEmpty ? "\(date)の猫の写真" : "\(names.joined(separator: "と"))、\(date)の写真"
-        return photo.isLiked ? "\(subject)、お気に入りの写真" : subject
+        let subject = names.isEmpty ? String(format: NSLocalizedString("%@の猫の写真", comment: ""), "\(date)") : String(format: NSLocalizedString("%@、%@の写真", comment: ""), "\(names.joined(separator: NSLocalizedString("と", comment: "")))", "\(date)")
+        return photo.isLiked ? String(format: NSLocalizedString("%@、お気に入りの写真", comment: ""), "\(subject)") : subject
     }
 }
 
@@ -1216,7 +1216,7 @@ struct LikedPhotosView: View {
         .membershipFeature(.browseAlbums, hasContent: hasPhotoAccess && !isPreparingAlbums
             && (!months.isEmpty || !seasonalMovies.isEmpty || albumSections.contains(where: { $0.id != .all })))
         }
-        .navigationTitle(showsHighlightArchive ? "おすすめ" : showsReflectionArchive ? Self.reflectionsTitle : navigationTitleOverride ?? "アルバム")
+        .navigationTitle(showsHighlightArchive ? NSLocalizedString("おすすめ", comment: "") : showsReflectionArchive ? Self.reflectionsTitle : navigationTitleOverride ?? NSLocalizedString("アルバム", comment: ""))
         // The same small title as every other tab.
         .navigationBarTitleDisplayMode(.inline)
         .background(Color(.systemGroupedBackground))
@@ -1285,7 +1285,7 @@ struct LikedPhotosView: View {
             CatProfileNavigationLabel(profile: profile)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(profile.displayName)のアルバム")
+        .accessibilityLabel(String(format: NSLocalizedString("%@のアルバム", comment: ""), "\(profile.displayName)"))
         .accessibilityIdentifier("albums-cat-\(profile.identifier)")
     }
     private var catAlbumMenu: some View {
@@ -1329,8 +1329,8 @@ struct LikedPhotosView: View {
                         .frame(width: 64, height: 64).clipped()
                         .background(Color.secondary.opacity(0.2), in: RoundedRectangle(cornerRadius: 10))
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("\(movie.effectivePresentation.periodTitle)の季節のムービー").font(.headline)
-                            Text("\(movie.effectivePresentation.scenes.count)場面").font(.caption).foregroundStyle(.secondary)
+                            Text(String(format: NSLocalizedString("%@の季節のムービー", comment: ""), "\(movie.effectivePresentation.periodTitle)")).font(.headline)
+                            Text(String(format: NSLocalizedString("%@場面", comment: ""), "\(movie.effectivePresentation.scenes.count)")).font(.caption).foregroundStyle(.secondary)
                         }
                         if summaryNeedsPlus { plusMark }
                         if latestSeasonalMovieIsNew && !summaryNeedsPlus {
@@ -1349,7 +1349,7 @@ struct LikedPhotosView: View {
                 Label("季節のムービーは、いろいろな日の写真が2か月分たまるとできます。", systemImage: "film")
                     .font(.subheadline).foregroundStyle(.secondary)
             }
-            NavigationLink("これまでの" + Self.reflectionsTitle, value: MemoriesRoute.reflectionsArchive)
+            NavigationLink(NSLocalizedString("これまでの", comment: "") + Self.reflectionsTitle, value: MemoriesRoute.reflectionsArchive)
                 .font(.subheadline).frame(minHeight: 44)
         }
         .accessibilityIdentifier("memories-summaries-section")
@@ -1370,7 +1370,7 @@ struct LikedPhotosView: View {
                 if summaryNeedsPlus {
                     HStack(spacing: 6) {
                         plusMark
-                        Text(SeasonalMovieRelease.isAvailable ? "月の作品と季節のムービーは、Plusで見られます。" : "月の作品は、Plusで見られます。")
+                        Text(SeasonalMovieRelease.isAvailable ? NSLocalizedString("月の作品と季節のムービーは、Plusで見られます。", comment: "") : NSLocalizedString("月の作品は、Plusで見られます。", comment: ""))
                     }
                 }
             }
@@ -1384,7 +1384,7 @@ struct LikedPhotosView: View {
     }
 
     /// 11/22: names the movie only while it ships (SeasonalMovieRelease).
-    static let reflectionsTitle = SeasonalMovieRelease.isAvailable ? "月の作品・季節のムービー" : "月の作品"
+    static let reflectionsTitle = SeasonalMovieRelease.isAvailable ? NSLocalizedString("月の作品・季節のムービー", comment: "") : NSLocalizedString("月の作品", comment: "")
 
     private var plusMark: some View {
         Text("Plus").font(.caption2.bold())
@@ -1403,7 +1403,7 @@ struct LikedPhotosView: View {
                 }
             }.padding(16)
         }
-        .navigationTitle(showsMovies ? "ムービー" : "月の作品")
+        .navigationTitle(showsMovies ? NSLocalizedString("ムービー", comment: "") : NSLocalizedString("月の作品", comment: ""))
         .navigationBarTitleDisplayMode(.inline)
     }
     private var featuredPhotoRecommendation: AlbumRecommendationItem? {
@@ -1442,11 +1442,11 @@ struct LikedPhotosView: View {
         let date = photo.creationDate.map { $0.formatted(.dateTime.year().month().day()) }
         return NavigationLink(value: MemoriesRoute.memoryNote(record.id)) {
             AlbumOverviewCard(identifier: photo.localIdentifier, catBoundingBox: photo.catBoundingBox,
-                title: record.note.text, subtitle: ["メモ", date].compactMap { $0 }.joined(separator: " · "),
+                title: record.note.text, subtitle: [NSLocalizedString("メモ", comment: ""), date].compactMap { $0 }.joined(separator: " · "),
                 isMovie: false, isNew: false, networkAccessAllowed: true, isCompact: true)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("メモ、\(record.note.text)")
+        .accessibilityLabel(String(format: NSLocalizedString("メモ、%@", comment: ""), "\(record.note.text)"))
         .accessibilityHint("写真とメモを開きます")
         .accessibilityIdentifier("albums-memo-featured")
     }
@@ -1462,7 +1462,7 @@ struct LikedPhotosView: View {
     }
     private var reflectionArchive: some View {
         LazyVStack(alignment: .leading, spacing: 12) {
-            if !hasPeriodCollections { ContentUnavailableView(SeasonalMovieRelease.isAvailable ? "月の作品・ムービーはありません" : "月の作品はありません", systemImage: "photo.stack") }
+            if !hasPeriodCollections { ContentUnavailableView(SeasonalMovieRelease.isAvailable ? NSLocalizedString("月の作品・ムービーはありません", comment: "") : NSLocalizedString("月の作品はありません", comment: ""), systemImage: "photo.stack") }
             if hasPeriodCollections {
                 ForEach(months) { monthLink($0, isLatest: $0.id == months.first?.id, showsCover: false) }
                 ForEach(seasonalMovies) { movieLink($0, isLatest: $0.id == seasonalMovies.first?.id, showsCover: false) }
@@ -1498,11 +1498,11 @@ struct LikedPhotosView: View {
         return NavigationLink(value: MemoriesRoute.monthlyWindow(month)) {
             if showsCover {
                 AlbumOverviewCard(identifier: month.coverPhoto?.localIdentifier, catBoundingBox: month.coverPhoto?.catBoundingBox,
-                    title: "\(month.monthNumber)月の作品", subtitle: "\(month.yearNumber)年 · \(month.photos.count.formatted())枚",
+                    title: String(format: NSLocalizedString("%@月の作品", comment: ""), "\(month.monthNumber)"), subtitle: String(format: NSLocalizedString("%@年 · %@枚", comment: ""), "\(month.yearNumber)", "\(month.photos.count.formatted())"),
                     isMovie: false, isNew: isLatest && latestMonthlyWindowIsUnread && !summaryNeedsPlus,
                     networkAccessAllowed: true, previewPhotos: month.previewPhotos, isCompact: false, isWide: isWide)
             } else {
-                AlbumNavigationRow(title: "\(month.yearNumber)年\(month.monthNumber)月", subtitle: "\(month.photos.count.formatted())枚",
+                AlbumNavigationRow(title: String(format: NSLocalizedString("%@年%@月", comment: ""), "\(month.yearNumber)", NekoDisplayLocale.monthName(month.monthNumber)), subtitle: NekoDisplayLocale.photoCount(month.photos.count.formatted()),
                     newBadgeIdentifier: isLatest && latestMonthlyWindowIsUnread && !summaryNeedsPlus
                         ? "monthly-window-new-badge" : nil)
                     .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
@@ -1510,25 +1510,25 @@ struct LikedPhotosView: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(isLatest ? "memories-monthly-window" : "albums-month-\(month.periodIdentifier)")
-        .accessibilityLabel("\(month.accessibilityTitle)、\(month.photos.count.formatted())枚")
+        .accessibilityLabel(String(format: NSLocalizedString("%@、%@枚", comment: ""), "\(month.accessibilityTitle)", "\(month.photos.count.formatted())"))
     }
     private func movieLink(_ movie: SeasonalMovieArchiveRecord, isLatest: Bool, showsCover: Bool = true) -> some View {
         let presentation = movie.effectivePresentation
         return NavigationLink(value: MemoriesRoute.seasonalMovie(movie.periodID)) {
             if showsCover {
                 AlbumOverviewCard(identifier: presentation.coverScene?.localIdentifier, catBoundingBox: presentation.coverScene?.catBoundingBox,
-                    title: presentation.periodTitle, subtitle: "季節のムービー",
+                    title: presentation.periodTitle, subtitle: NSLocalizedString("季節のムービー", comment: ""),
                     isMovie: true, isNew: isLatest && latestSeasonalMovieIsNew,
                     networkAccessAllowed: true, isCompact: true)
             } else {
-                AlbumNavigationRow(title: presentation.periodTitle, subtitle: "季節のムービー", symbol: "play.fill",
+                AlbumNavigationRow(title: presentation.periodTitle, subtitle: NSLocalizedString("季節のムービー", comment: ""), symbol: "play.fill",
                     newBadgeIdentifier: isLatest && latestSeasonalMovieIsNew ? "seasonal-movie-new-badge" : nil)
                     .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
             }
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(isLatest ? "albums-seasonal-movie" : "albums-movie-\(movie.id)")
-        .accessibilityLabel("\(presentation.periodTitle)の季節のムービー、\(presentation.scenes.count)場面")
+        .accessibilityLabel(String(format: NSLocalizedString("%@の季節のムービー、%@場面", comment: ""), "\(presentation.periodTitle)", "\(presentation.scenes.count)"))
         .accessibilityHint("開くと再生します")
     }
 }
@@ -1549,7 +1549,10 @@ private enum PhotoRediscoveryContext {
         guard years >= 1 else { return nil }
         let original = calendar.dateComponents([.month, .day], from: start)
         let today = calendar.dateComponents([.month, .day], from: end)
-        return original == today ? "\(years)年前の今日" : "\(years)年前"
+        if years == 1, NekoDisplayLocale.usesEnglish {
+            return original == today ? NSLocalizedString("1年前のきょう", comment: "") : "1 year ago"
+        }
+        return original == today ? String(format: NSLocalizedString("%@年前の今日", comment: ""), "\(years)") : String(format: NSLocalizedString("%@年前", comment: ""), "\(years)")
     }
 }
 
@@ -1725,9 +1728,9 @@ private struct MemoryPhotoThumbnail: View {
 private func memoryPhotoAccessibilityLabel(_ photo: PhotoPresentation) -> String {
     if let likedAt = photo.likedAt {
         let date = likedAt.formatted(.dateTime.year().month().day())
-        return "\(date)にお気に入りへ追加した猫の写真"
+        return String(format: NSLocalizedString("%@にお気に入りへ追加した猫の写真", comment: ""), "\(date)")
     }
-    return "お気に入りへ追加した猫の写真"
+    return NSLocalizedString("お気に入りへ追加した猫の写真", comment: "")
 }
 
 struct SavedMemoriesGalleryView: View {
@@ -1778,7 +1781,7 @@ struct SavedMemoriesGalleryView: View {
             Text("お気に入り")
                 .font(.title3.bold())
                 .accessibilityAddTraits(.isHeader)
-            Text("\(visiblePhotos.count.formatted())枚")
+            Text(NekoDisplayLocale.photoCount(visiblePhotos.count.formatted()))
                 .font(.subheadline.monospacedDigit())
                 .foregroundStyle(.secondary)
             Spacer(minLength: 8)
@@ -1806,7 +1809,7 @@ struct SavedMemoriesGalleryView: View {
                     .frame(minHeight: 44)
                 }
                 .disabled(isExportingPhotoBook)
-                .accessibilityLabel("絞り込み、\(originFilter.title)")
+                .accessibilityLabel(String(format: NSLocalizedString("絞り込み、%@", comment: ""), "\(originFilter.title)"))
                 .accessibilityIdentifier("favorites-origin-menu")
             }
         }
@@ -1908,7 +1911,7 @@ struct SavedMemoriesGalleryView: View {
             }
         }
         }
-        .navigationTitle(isSelectingForExport ? "写真を選ぶ" : isEmbedded ? "写真" : "お気に入り")
+        .navigationTitle(isSelectingForExport ? NSLocalizedString("写真を選ぶ", comment: "") : isEmbedded ? NSLocalizedString("写真", comment: "") : NSLocalizedString("お気に入り", comment: ""))
         .navigationBarTitleDisplayMode(.inline)
         .background(Color(.systemGroupedBackground))
         .accessibilityElement(children: .contain)
@@ -1943,7 +1946,7 @@ struct SavedMemoriesGalleryView: View {
         }
 #endif
         .alert(
-            "PDFを作れませんでした",
+            NSLocalizedString("PDFを作れませんでした", comment: ""),
             isPresented: Binding(
                 get: { photoBookErrorMessage != nil },
                 set: { isPresented in
@@ -1961,7 +1964,7 @@ struct SavedMemoriesGalleryView: View {
                 photoBookErrorMessage = nil
             }
         } message: {
-            Text(photoBookErrorMessage ?? "時間をおいて、もう一度お試しください。")
+            Text(photoBookErrorMessage ?? NSLocalizedString("時間をおいて、もう一度お試しください。", comment: ""))
         }
         .alert(
             photoBookOmittedNotice ?? "",
@@ -2012,7 +2015,7 @@ struct SavedMemoriesGalleryView: View {
                 description: Text("上の切り替えで、ほかのお気に入りを見られます。"))
         } else if let catFilterName {
             // 11/7: say it is one cat's favorites, not that there are none.
-            ContentUnavailableView("\(catFilterName)のお気に入りはまだありません", systemImage: "bookmark",
+            ContentUnavailableView(String(format: NSLocalizedString("%@のお気に入りはまだありません", comment: ""), "\(catFilterName)"), systemImage: "bookmark",
                 description: Text("上で「すべての猫」にすると、ほかのお気に入りを見られます。"))
                 .accessibilityIdentifier("saved-memories-empty")
         } else {
@@ -2028,7 +2031,7 @@ struct SavedMemoriesGalleryView: View {
                 Label("お気に入りの一部を読み込めませんでした", systemImage: "exclamationmark.triangle")
                 Text("少し待ってから、もう一度お試しください。")
             } else {
-                Label("表示できないお気に入りが\(unavailableSavedPhotoCount.formatted())枚あります", systemImage: "photo")
+                Label(String(format: NSLocalizedString("表示できないお気に入りが%@枚あります", comment: ""), "\(unavailableSavedPhotoCount.formatted())"), systemImage: "photo")
                 Text("写真へのアクセスや、元の写真が残っているかを確かめてください。")
             }
         }
@@ -2042,7 +2045,7 @@ struct SavedMemoriesGalleryView: View {
         MemoryPhotoThumbnail(photo: photo, selectionState: selectionState)
             .overlay(alignment: .bottomLeading) {
                 if receivedPhotoIdentifiers.contains(photo.localIdentifier) {
-                    Text(receivedPhotoSourceLabels[photo.localIdentifier] ?? "まどから")
+                    Text(receivedPhotoSourceLabels[photo.localIdentifier] ?? NSLocalizedString("まどから", comment: ""))
                         .font(.caption2.weight(.medium)).foregroundStyle(.white)
                         .lineLimit(2).padding(.horizontal, 6).padding(.vertical, 4)
                         .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 5))
@@ -2053,12 +2056,12 @@ struct SavedMemoriesGalleryView: View {
     }
 
     private var galleryAccessibilityValue: String {
-        guard hasPhotoAccess else { return "お気に入り、写真へのアクセスが必要です" }
-        if savedStateReadFailed { return "お気に入り、表示できる写真\(visiblePhotos.count.formatted())枚、一部を読み込めませんでした" }
+        guard hasPhotoAccess else { return NSLocalizedString("お気に入り、写真へのアクセスが必要です", comment: "") }
+        if savedStateReadFailed { return String(format: NSLocalizedString("お気に入り、表示できる写真%@枚、一部を読み込めませんでした", comment: ""), "\(visiblePhotos.count.formatted())") }
         if unavailableSavedPhotoCount > 0 {
-            return "お気に入り、表示できる写真\(visiblePhotos.count.formatted())枚、表示できない写真\(unavailableSavedPhotoCount.formatted())枚"
+            return String(format: NSLocalizedString("お気に入り、表示できる写真%@枚、表示できない写真%@枚", comment: ""), "\(visiblePhotos.count.formatted())", "\(unavailableSavedPhotoCount.formatted())")
         }
-        return "お気に入り、\(visiblePhotos.count.formatted())枚"
+        return String(format: NSLocalizedString("お気に入り、%@枚", comment: ""), "\(visiblePhotos.count.formatted())")
     }
 
     @ViewBuilder
@@ -2078,7 +2081,7 @@ struct SavedMemoriesGalleryView: View {
                             >= (creationOutput?.maximumPhotoCount ?? 0))
             )
             .accessibilityLabel(memoryPhotoAccessibilityLabel(photo))
-            .accessibilityValue(isSelected ? "選択中" : "未選択")
+            .accessibilityValue(isSelected ? NSLocalizedString("選択中", comment: "") : NSLocalizedString("未選択", comment: ""))
         } else {
             NavigationLink(value: MemoriesRoute.photo(photo.localIdentifier)) {
                 originThumbnail(photo)
@@ -2100,7 +2103,7 @@ struct SavedMemoriesGalleryView: View {
 #if DEBUG || INTERNAL_PRESENTATION
         if creationOutput == .bookPreview { return bookDemandSelectionGuide }
 #endif
-        return "1〜30枚を選んで、PDFとして共有します。"
+        return NSLocalizedString("1〜30枚を選んで、PDFとして共有します。", comment: "")
     }
 
     private var exportActionBar: some View {
@@ -2109,7 +2112,7 @@ struct SavedMemoriesGalleryView: View {
                 Text(creationTitle)
                     .font(.headline)
                 Spacer()
-                Text("\(selectedExportIdentifiers.count.formatted())枚を選択")
+                Text(String(format: NSLocalizedString("%@枚を選択", comment: ""), "\(selectedExportIdentifiers.count.formatted())"))
                     .font(.subheadline.weight(.semibold))
             }
 
@@ -2132,7 +2135,7 @@ struct SavedMemoriesGalleryView: View {
                         } else {
                             Image(systemName: "square.and.arrow.up")
                         }
-                        Text(isExportingPhotoBook ? "作成をキャンセル" : "PDFとして共有")
+                        Text(isExportingPhotoBook ? NSLocalizedString("作成をキャンセル", comment: "") : NSLocalizedString("PDFとして共有", comment: ""))
                     }
                     .font(.headline)
                     .frame(maxWidth: .infinity)
@@ -2197,7 +2200,7 @@ struct SavedMemoriesGalleryView: View {
 #if DEBUG || INTERNAL_PRESENTATION
         return isSelectingForExport ? "キャンセル" : "本のイメージ"
 #else
-        return "キャンセル"
+        return NSLocalizedString("キャンセル", comment: "")
 #endif
     }
 
@@ -2262,9 +2265,9 @@ struct SavedMemoriesGalleryView: View {
                 photoBookErrorCanRetry = (error as? PhotoBookPDFExportError) == .photosNotReadable
                 if let exportError = error as? PhotoBookPDFExportError {
                     photoBookErrorMessage = exportError.errorDescription
-                        ?? "写真のPDFを作れませんでした。写真へのアクセスを確かめて、もう一度お試しください。"
+                        ?? NSLocalizedString("写真のPDFを作れませんでした。写真へのアクセスを確かめて、もう一度お試しください。", comment: "")
                 } else {
-                    photoBookErrorMessage = "写真のPDFを作れませんでした。写真へのアクセスとiPhoneの空き容量を確かめて、もう一度お試しください。"
+                    photoBookErrorMessage = NSLocalizedString("写真のPDFを作れませんでした。写真へのアクセスとiPhoneの空き容量を確かめて、もう一度お試しください。", comment: "")
                 }
             }
         }
@@ -2277,7 +2280,7 @@ struct SavedMemoriesGalleryView: View {
         photoBookExportDirectory = nil
         photoBookExport = nil
         if pendingPhotoBookOmittedCount > 0 {
-            photoBookOmittedNotice = "読み込めなかった写真が\(pendingPhotoBookOmittedCount.formatted())枚あります。"
+            photoBookOmittedNotice = String(format: NSLocalizedString("読み込めなかった写真が%@枚あります。", comment: ""), "\(pendingPhotoBookOmittedCount.formatted())")
         }
         pendingPhotoBookOmittedCount = 0
     }
@@ -2715,7 +2718,7 @@ struct PhotoBrowserView: View {
         dayCollectionDate: Date? = nil,
         rediscoveryStore: PersonalRediscoveryStore? = nil,
         memoryNoteStore: PhotoMemoryNoteStore = .shared,
-        navigationTitle: String = "写真",
+        navigationTitle: String = NSLocalizedString("写真", comment: ""),
         legacyBirthday: Date? = nil
     ) {
         let constructionStartedAtUptime = ProcessInfo.processInfo.systemUptime
@@ -2843,7 +2846,7 @@ struct PhotoBrowserView: View {
                 quickActions(selectedPhoto)
                 if navigationTitleText == "この1枚", let date = selectedPhoto.creationDate,
                    photos(onSameDayAs: date).count > 1 {
-                    sameDayLink(for: selectedPhoto, date: date, dateText: "同じ日の写真")
+                    sameDayLink(for: selectedPhoto, date: date, dateText: NSLocalizedString("同じ日の写真", comment: ""))
                         .frame(minHeight: 44)
                         .accessibilityIdentifier("cloudy-photo-same-day")
                 }
@@ -2913,7 +2916,7 @@ struct PhotoBrowserView: View {
     /// VoiceOver still hears the position, in the date's hint.
     @ViewBuilder
     private func titleDate(_ photo: PhotoPresentation) -> some View {
-        let spokenDate = photo.creationDate?.formatted(.dateTime.year().month().day()) ?? "撮影日不明"
+        let spokenDate = photo.creationDate?.formatted(.dateTime.year().month().day()) ?? NSLocalizedString("撮影日不明", comment: "")
         let context = PhotoRediscoveryContext.yearsAgo(for: photo.creationDate)
         let position = browserPhotos.count > 1 ? pagePositionText : nil
         VStack(spacing: 0) {
@@ -2963,7 +2966,7 @@ struct PhotoBrowserView: View {
         let saved = confirmedMemorySavedStates[photo.localIdentifier] ?? photo.isLiked
         let noteState = personalNote.state(for: photo.localIdentifier)
         return HStack(spacing: 0) {
-            quickAction(saved ? "bookmark.fill" : "bookmark", "お気に入り", tinted: saved,
+            quickAction(saved ? "bookmark.fill" : "bookmark", NSLocalizedString("お気に入り", comment: ""), tinted: saved,
                         identifier: "photo-browser-bookmark") {
                 // The requested state, never a toggle of a stale display.
                 if !saved {
@@ -2975,7 +2978,7 @@ struct PhotoBrowserView: View {
                     setMemorySaved(photo.localIdentifier, false)
                 }
             }
-            .accessibilityLabel(saved ? "お気に入りから外す" : "お気に入りに追加")
+            .accessibilityLabel(saved ? NSLocalizedString("お気に入りから外す", comment: "") : NSLocalizedString("お気に入りに追加", comment: ""))
             .accessibilityHint("自分のお気に入りです。相手には共有されません")
             .accessibilityIdentifier("photo-browser-memory-saved-state")
             .disabled(isExportingMemoryPhoto)
@@ -2984,7 +2987,7 @@ struct PhotoBrowserView: View {
             .symbolEffect(.bounce, value: favoriteAddedTaps)
             .sensoryFeedback(.impact(weight: .light), trigger: favoriteAddedTaps)
 
-            quickAction("square.and.pencil", "メモ", tinted: personalNote.note(for: photo.localIdentifier) != nil,
+            quickAction("square.and.pencil", NSLocalizedString("メモ", comment: ""), tinted: personalNote.note(for: photo.localIdentifier) != nil,
                         identifier: "photo-memory-note-open") {
                 personalNotePhoto = photo
             }
@@ -3103,7 +3106,7 @@ struct PhotoBrowserView: View {
                     if rediscoveryEnabled, navigationTitleText != "この1枚",
                        let photo = selectedPhoto, let date = photo.creationDate,
                        dayCollectionDate.map({ Calendar.current.isDate($0, inSameDayAs: date) }) != true {
-                        sameDayLink(for: photo, date: date, dateText: "同じ日の写真")
+                        sameDayLink(for: photo, date: date, dateText: NSLocalizedString("同じ日の写真", comment: ""))
                             .accessibilityIdentifier("photo-browser-same-day")
                     }
                     Menu {
@@ -3176,7 +3179,7 @@ struct PhotoBrowserView: View {
                 ForEach(PhotoRelatedAlbumLink.Group.allCases, id: \.self) { group in
                     let groupLinks = links.filter { $0.group == group }
                     if !groupLinks.isEmpty {
-                        Section(group.rawValue) {
+                        Section(NSLocalizedString(group.rawValue, comment: "")) {
                             ForEach(groupLinks) { link in
                                 Button {
                                     openRelatedAlbum(.album(
@@ -3187,7 +3190,7 @@ struct PhotoBrowserView: View {
                                     Text(link.title)
                                 }
                                 .accessibilityIdentifier(link.accessibilityIdentifier)
-                                .accessibilityLabel("\(group.rawValue)、\(link.title)")
+                                .accessibilityLabel(String(format: NSLocalizedString("%@、%@", comment: ""), NSLocalizedString(group.rawValue, comment: ""), link.title))
                                 .accessibilityHint("関連する写真の一覧を開きます。閉じると元の写真に戻ります")
                             }
                         }
@@ -3216,7 +3219,7 @@ struct PhotoBrowserView: View {
                     .accessibilityIdentifier("photo-browser-showcase-added")
                     .id(noticeID)
                     // 11/14: it goes in three seconds, so VoiceOver reads it as it shows.
-                    .onAppear { AccessibilityNotification.Announcement("見せる写真に追加しました").post() }
+                    .onAppear { AccessibilityNotification.Announcement(NSLocalizedString("見せる写真に追加しました", comment: "")).post() }
                     .task {
                         try? await Task.sleep(for: .seconds(3))
                         if !Task.isCancelled { showcaseNoticeID = nil }
@@ -3251,7 +3254,7 @@ struct PhotoBrowserView: View {
             Text(widgetTimingMessage)
         }
         .confirmationDialog(
-            "猫の写真から外しますか？",
+            NSLocalizedString("猫の写真から外しますか？", comment: ""),
             isPresented: $showsExclusionConfirmation,
             titleVisibility: .visible
         ) {
@@ -3321,7 +3324,7 @@ struct PhotoBrowserView: View {
             confirmedMemorySavedStates[change.localIdentifier] = change.isSaved
         }
         .alert(
-            "写真を書き出せませんでした",
+            NSLocalizedString("写真を書き出せませんでした", comment: ""),
             isPresented: Binding(
                 get: { memoryPhotoExportErrorMessage != nil },
                 set: { isPresented in
@@ -3333,7 +3336,7 @@ struct PhotoBrowserView: View {
         ) {
             Button("閉じる", role: .cancel) {}
         } message: {
-            Text(memoryPhotoExportErrorMessage ?? "もう一度お試しください。")
+            Text(memoryPhotoExportErrorMessage ?? NSLocalizedString("もう一度お試しください。", comment: ""))
         }
         .onAppear {
             performanceProbe.recordContainerAppearance()
@@ -3385,7 +3388,7 @@ struct PhotoBrowserView: View {
             guard date >= birthday else { return nil }
             let components = CloudyWindowStore.calendar.dateComponents([.year, .month], from: birthday, to: date)
             let years = components.year ?? 0, months = components.month ?? 0
-            return years == 0 ? "生後\(months)か月ごろ" : "\(years)歳ごろ"
+            return years == 0 ? String(format: NSLocalizedString("生後%@か月ごろ", comment: ""), NekoDisplayLocale.usesEnglish ? NekoDisplayLocale.monthCount(months) : String(months)) : String(format: NSLocalizedString("%@歳ごろ", comment: ""), "\(years)")
         }
         if profiles.isEmpty, let legacyBirthday { return ageText(since: legacyBirthday) }
         let assigned = assignmentsByPhotoIdentifier[photo.localIdentifier] ?? []
@@ -3393,7 +3396,7 @@ struct PhotoBrowserView: View {
             let birthday = profile.lifeDates.birthday
                 ?? (profile.lifeReference?.kind == .birthday ? profile.lifeReference : nil)
             guard let birthday, let age = ageText(since: birthday.date) else { return nil }
-            return "\(profile.displayName)・\(age)"
+            return String(format: NSLocalizedString("%@・%@", comment: ""), "\(profile.displayName)", "\(age)")
         }
         return values.isEmpty ? nil : values.joined(separator: "　")
     }
@@ -3432,10 +3435,10 @@ struct PhotoBrowserView: View {
                 guard !Task.isCancelled else { return }
                 if let exportError = error as? MemoryPhotoJPEGExportError {
                     memoryPhotoExportErrorMessage = exportError.errorDescription
-                        ?? "写真を準備できませんでした。もう一度お試しください。"
+                        ?? NSLocalizedString("写真を準備できませんでした。もう一度お試しください。", comment: "")
                 } else {
                     memoryPhotoExportErrorMessage =
-                        "写真を準備できませんでした。もう一度お試しください。"
+                        NSLocalizedString("写真を準備できませんでした。もう一度お試しください。", comment: "")
                 }
             }
         }
@@ -3549,20 +3552,20 @@ struct PhotoBrowserView: View {
     }
 
     private var widgetTimingMessage: String {
-        var lines = ["ウィジェットの写真は時間とともに変わります"]
+        var lines = [NSLocalizedString("ウィジェットの写真は時間とともに変わります", comment: "")]
         if let widgetShownAt {
             lines.append(lastChangedText(since: widgetShownAt, now: .now))
         }
-        lines.append("切り替わる時刻は目安で、iPhoneの都合で前後します")
+        lines.append(NSLocalizedString("切り替わる時刻は目安で、iPhoneの都合で前後します", comment: ""))
         return lines.joined(separator: "\n")
     }
 
     private func lastChangedText(since date: Date, now: Date) -> String {
         let elapsedMinutes = max(Int(now.timeIntervalSince(date) / 60), 0)
         if elapsedMinutes == 0 {
-            return "最後に変わったのは約1分前"
+            return NSLocalizedString("最後に変わったのは約1分前", comment: "")
         }
-        return "最後に変わったのは約\(elapsedMinutes.formatted())分前"
+        return String(format: NSLocalizedString("最後に変わったのは約%@分前", comment: ""), "\(elapsedMinutes.formatted())")
     }
 }
 
@@ -3892,7 +3895,7 @@ struct DayPhotosView: View {
         ScrollView {
             if photos.isEmpty {
                 ContentUnavailableView(
-                    "この日の写真を表示できません",
+                    NSLocalizedString("この日の写真を表示できません", comment: ""),
                     systemImage: "photo.stack",
                     description: Text("写真へのアクセスや、使う写真を確かめてください。")
                 )
@@ -3905,8 +3908,8 @@ struct DayPhotosView: View {
                         .accessibilityIdentifier("day-photos-photo-\(photo.localIdentifier)")
                         .accessibilityLabel(
                             photo.creationDate.map {
-                                "\($0.formatted(.dateTime.hour().minute()))に撮影した写真"
-                            } ?? "撮影時刻不明の写真"
+                                String(format: NSLocalizedString("%@に撮影した写真", comment: ""), "\($0.formatted(.dateTime.hour().minute()))")
+                            } ?? NSLocalizedString("撮影時刻不明の写真", comment: "")
                         )
                         .accessibilityHint("写真を大きく表示します")
                     }

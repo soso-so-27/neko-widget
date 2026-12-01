@@ -31,7 +31,7 @@ enum CatCareSubject {
         switch self {
         case let .profile(profile): profile.displayName
         case let .toolCat(_, name):
-            name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "名前未設定の猫" : name
+            name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? NSLocalizedString("名前未設定の猫", comment: "") : name
         }
     }
 
@@ -237,7 +237,7 @@ enum CatFarewell {
     }
 
     static func text(_ day: CatCareDay) -> String {
-        "\(day.year)年\(day.month)月\(day.day)日"
+        String(format: NSLocalizedString("%@年%@月%@日", comment: ""), "\(day.year)", "\(day.month)", "\(day.day)")
     }
 
     /// The profiles whose day is recorded: they do not count toward the
@@ -446,8 +446,8 @@ struct CatCareDetailView: View {
                 // tools' records of this cat go too (CatProfileDeletionCleanup).
                 // A cat in the family notebook stays the family's cat.
                 Text(sharedWithFamily
-                     ? "このiPhoneの、この子のプロフィールが消えます。家族の手帳のこの子と、書いたことは残ります。元に戻せません。"
-                     : "この子の記録と、ツールに書いたことが消えます。写真アプリの写真は残ります。元に戻せません。")
+                     ? NSLocalizedString("このiPhoneの、この子のプロフィールが消えます。家族の手帳のこの子と、書いたことは残ります。元に戻せません。", comment: "")
+                     : NSLocalizedString("この子の記録と、ツールに書いたことが消えます。写真アプリの写真は残ります。元に戻せません。", comment: ""))
             }
             .confirmationDialog("家族の手帳とのつながりを外しますか？", isPresented: $confirmsUnlink, titleVisibility: .visible) {
                 Button("つながりを外す", role: .destructive) { unlinkFromFamily() }
@@ -567,7 +567,7 @@ struct CatCareDetailView: View {
                         selectedIdentifier: profile.keyPhotoIdentifier,
                         choose: { await chooseKeyPhoto($0, for: profile) },
                         otherPhotos: profile.otherKeyPhotoCandidates,
-                        otherHeading: "ほかの猫の写真"
+                        otherHeading: NSLocalizedString("ほかの猫の写真", comment: "")
                     )
                 }
             }
@@ -645,7 +645,7 @@ struct CatCareDetailView: View {
         }
     }
 
-    static func photoTitle(_ role: CatCarePhotoRole) -> String { role == .face ? "顔の写真" : "全身の写真" }
+    static func photoTitle(_ role: CatCarePhotoRole) -> String { role == .face ? NSLocalizedString("顔の写真", comment: "") : NSLocalizedString("全身の写真", comment: "") }
 
     private func photoFile(_ role: CatCarePhotoRole) -> URL? {
         guard let ref = currentRecord?.identifyingPhoto(role)?.value ?? nil,
@@ -674,7 +674,7 @@ struct CatCareDetailView: View {
                         if let file {
                             Button("切り取る", systemImage: "crop") { crop(role, file: file) }
                         }
-                        Button("\(title)を外す", systemImage: "minus.circle", role: .destructive) {
+                        Button(String(format: NSLocalizedString("%@を外す", comment: ""), "\(title)"), systemImage: "minus.circle", role: .destructive) {
                             setPhoto(nil, role)
                         }
                     }
@@ -796,7 +796,7 @@ struct CatCareDetailView: View {
                                filled: words != nil, problem: problem), item.note)
         }
         // The red value, in the words its page shows for it.
-        .accessibilityHint(problem ? "15桁の数字にすると保存されます。" : "")
+        .accessibilityHint(problem ? NSLocalizedString("15桁の数字にすると保存されます。", comment: "") : "")
         .accessibilityIdentifier(item.identifier + "-row")
     }
 
@@ -843,7 +843,7 @@ struct CatCareDetailView: View {
                 textRow(.microchip)
             }
         } header: {
-            partHeader("基本", progress.basics, key: "basics")
+            partHeader(NSLocalizedString("基本", comment: ""), progress.basics, key: "basics")
         } footer: {
             if !basicsFooter.isEmpty {
                 Text(basicsFooter)
@@ -856,46 +856,46 @@ struct CatCareDetailView: View {
     /// the album reads them from here.
     @ViewBuilder private var lifeDateRows: some View {
         if case let .profile(profile) = subject {
-            sheetRow("誕生日・迎えた日", "birthday.cake", value: profile.lifeDatesSummary,
+            sheetRow(NSLocalizedString("誕生日・迎えた日", comment: ""), "birthday.cake", value: profile.lifeDatesSummary,
                      filled: profile.lifeReference != nil || profile.lifeDates.birthday != nil
                         || profile.lifeDates.adoptionDay != nil,
                      identifier: "cat-care-life-dates") { showsLifeDatesEditor = true }
         }
         if let farewell {
-            sheetRow("旅立った日", "star", value: CatFarewell.text(farewell), filled: true,
+            sheetRow(NSLocalizedString("旅立った日", comment: ""), "star", value: CatFarewell.text(farewell), filled: true,
                      identifier: "cat-care-farewell") { showsFarewellEditor = true }
         }
         if let farewellSharing, farewell != nil || farewellSharing.sharedDay != nil {
-            sheetRow(farewell == nil ? "家族が記録した旅立った日" : "家族の手帳", "person.2",
+            sheetRow(farewell == nil ? NSLocalizedString("家族が記録した旅立った日", comment: "") : NSLocalizedString("家族の手帳", comment: ""), "person.2",
                      value: FamilyNotebookWords.farewellStatus(farewellSharing), filled: true,
                      identifier: "cat-care-farewell-family") { showsFarewellSharing = true }
         }
     }
 
     private var sexPicker: some View {
-        ToolChoiceRow(title: "性別", systemImage: "pawprint", selection: $draft.sex,
-                      choices: [(CatCareSex.unknown, ToolEmptyValue.unset), (CatCareSex.male, "オス"), (CatCareSex.female, "メス")])
+        ToolChoiceRow(title: NSLocalizedString("性別", comment: ""), systemImage: "pawprint", selection: $draft.sex,
+                      choices: [(CatCareSex.unknown, ToolEmptyValue.unset), (CatCareSex.male, NSLocalizedString("オス", comment: "")), (CatCareSex.female, NSLocalizedString("メス", comment: ""))])
         .familyNotebookNote(catID, .sex)
         .accessibilityIdentifier("cat-care-sex")
     }
 
     private var neuteredPicker: some View {
-        ToolChoiceRow(title: "去勢・避妊", systemImage: "checkmark.seal", selection: $draft.neutered,
-                      choices: [(CatCareTriState.unknown, ToolEmptyValue.unset), (CatCareTriState.yes, "済み"), (CatCareTriState.no, "まだ")])
+        ToolChoiceRow(title: NSLocalizedString("去勢・避妊", comment: ""), systemImage: "checkmark.seal", selection: $draft.neutered,
+                      choices: [(CatCareTriState.unknown, ToolEmptyValue.unset), (CatCareTriState.yes, NSLocalizedString("済み", comment: "")), (CatCareTriState.no, NSLocalizedString("まだ", comment: ""))])
         .familyNotebookNote(catID, .neutered)
         .accessibilityIdentifier("cat-care-neutered")
     }
 
     private var indoorPicker: some View {
-        ToolChoiceRow(title: "飼い方", systemImage: "house", selection: $draft.indoorOnly,
-                      choices: [(CatCareTriState.unknown, ToolEmptyValue.unset), (CatCareTriState.yes, "室内だけ"), (CatCareTriState.no, "外にも出る")])  // 11/20: was 「室内飼い」, a yes/no label
+        ToolChoiceRow(title: NSLocalizedString("飼い方", comment: ""), systemImage: "house", selection: $draft.indoorOnly,
+                      choices: [(CatCareTriState.unknown, ToolEmptyValue.unset), (CatCareTriState.yes, NSLocalizedString("室内だけ", comment: "")), (CatCareTriState.no, NSLocalizedString("外にも出る", comment: ""))])  // 11/20: was 「室内飼い」, a yes/no label
         .familyNotebookNote(catID, .indoorOnly)
         .accessibilityIdentifier("cat-care-indoor")
     }
 
     private var microchipPicker: some View {
-        ToolChoiceRow(title: "マイクロチップ", systemImage: "memorychip", selection: $draft.microchipStatus,
-                      choices: [(CatCareMicrochipStatus.unknown, ToolEmptyValue.unset), (CatCareMicrochipStatus.recorded, "入っている"), (CatCareMicrochipStatus.none, "入っていない")])
+        ToolChoiceRow(title: NSLocalizedString("マイクロチップ", comment: ""), systemImage: "memorychip", selection: $draft.microchipStatus,
+                      choices: [(CatCareMicrochipStatus.unknown, ToolEmptyValue.unset), (CatCareMicrochipStatus.recorded, NSLocalizedString("入っている", comment: "")), (CatCareMicrochipStatus.none, NSLocalizedString("入っていない", comment: ""))])
         .familyNotebookNote(catID, .microchip)
         .accessibilityIdentifier("cat-care-microchip-status")
     }
@@ -931,7 +931,7 @@ struct CatCareDetailView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(!hasPhotos)
-                .accessibilityLabel("\(profile.displayName)の代表写真を変更")
+                .accessibilityLabel(String(format: NSLocalizedString("%@の代表写真を変更", comment: ""), "\(profile.displayName)"))
                 .accessibilityIdentifier("cat-care-key-photo")
                 if !hasPhotos {
                     // No cat photo found at all yet: an honest one line.
@@ -984,7 +984,7 @@ struct CatCareDetailView: View {
         }
         .buttonStyle(.plain)
         .disabled(isSavingName)
-        .accessibilityLabel("\(profile.displayName)、名前を変更")
+        .accessibilityLabel(String(format: NSLocalizedString("%@、名前を変更", comment: ""), "\(profile.displayName)"))
         .accessibilityIdentifier("cat-profile-rename")
     }
 
@@ -1026,7 +1026,7 @@ struct CatCareDetailView: View {
     /// this 「…」, not a choice inside 「…を削除しますか？」 (a sad day was
     /// led to 「削除」 and 「元に戻せません」).
     private var moreMenu: some View {
-        ToolMoreMenu(destructiveTitle: "この子を削除", itemIdentifier: "cat-profile-delete",
+        ToolMoreMenu(destructiveTitle: NSLocalizedString("この子を削除", comment: ""), itemIdentifier: "cat-profile-delete",
                      menuIdentifier: "cat-care-more-menu") {
             deleteFailed = false
             showsDeleteConfirmation = true
@@ -1091,7 +1091,7 @@ struct CatCareDetailView: View {
         do { try familyNotebook.unlink(profile: profile.identifier) } catch { unlinkFailed = true }
     }
 
-    private var deleteTitle: String { "\(subject.displayName)を削除しますか？" }
+    private var deleteTitle: String { String(format: NSLocalizedString("%@を削除しますか？", comment: ""), "\(subject.displayName)") }
 
     @ViewBuilder private var deleteActions: some View {
         if case let .profile(profile) = subject {
@@ -1139,26 +1139,26 @@ struct CatCareDetailView: View {
             if draft.allergyStatus == .recorded {
                 textRow(.allergyText)
             }
-            listRow(title: "体重", systemImage: "scalemass", detail: weightSummary, kind: .weight)
-            listRow(title: "飲んでいる薬", systemImage: "pills", detail: medicationSummary, kind: .medication)
-            listRow(title: "ワクチン", systemImage: "syringe", detail: vaccinationSummary, kind: .vaccination)
+            listRow(title: NSLocalizedString("体重", comment: ""), systemImage: "scalemass", detail: weightSummary, kind: .weight)
+            listRow(title: NSLocalizedString("飲んでいる薬", comment: ""), systemImage: "pills", detail: medicationSummary, kind: .medication)
+            listRow(title: NSLocalizedString("ワクチン", comment: ""), systemImage: "syringe", detail: vaccinationSummary, kind: .vaccination)
             vaccinationNoneToggle
         } header: {
-            partHeader("健康", progress.health, key: "health")
+            partHeader(NSLocalizedString("健康", comment: ""), progress.health, key: "health")
         }
     }
 
     /// Like アレルギー: 「なし」 is an answer too, so a healthy cat's page can be all filled in.
     private var conditionsPicker: some View {
-        ToolChoiceRow(title: "持病", systemImage: "heart.text.square", selection: $draft.conditionsStatus,
-                      choices: [(CatCareConditionsStatus.unknown, ToolEmptyValue.unset), (CatCareConditionsStatus.none, "なし"), (CatCareConditionsStatus.recorded, "あり")])
+        ToolChoiceRow(title: NSLocalizedString("持病", comment: ""), systemImage: "heart.text.square", selection: $draft.conditionsStatus,
+                      choices: [(CatCareConditionsStatus.unknown, ToolEmptyValue.unset), (CatCareConditionsStatus.none, NSLocalizedString("なし", comment: "")), (CatCareConditionsStatus.recorded, NSLocalizedString("あり", comment: ""))])
         .familyNotebookNote(catID, .conditions)
         .accessibilityIdentifier("cat-care-conditions-status")
     }
 
     private var allergyPicker: some View {
-        ToolChoiceRow(title: "アレルギー", systemImage: "allergens", selection: $draft.allergyStatus,
-                      choices: [(CatCareAllergy.Status.unknown, ToolEmptyValue.unset), (CatCareAllergy.Status.none, "なし"), (CatCareAllergy.Status.recorded, "あり")])
+        ToolChoiceRow(title: NSLocalizedString("アレルギー", comment: ""), systemImage: "allergens", selection: $draft.allergyStatus,
+                      choices: [(CatCareAllergy.Status.unknown, ToolEmptyValue.unset), (CatCareAllergy.Status.none, NSLocalizedString("なし", comment: "")), (CatCareAllergy.Status.recorded, NSLocalizedString("あり", comment: ""))])
         .familyNotebookNote(catID, .allergyStatus)
         .accessibilityIdentifier("cat-care-allergy-status")
     }
@@ -1169,7 +1169,7 @@ struct CatCareDetailView: View {
             Toggle(isOn: Binding(
                 get: { draft.vaccinationStatus == CatCareVaccinationStatus.none },
                 set: { draft.vaccinationStatus = $0 ? CatCareVaccinationStatus.none : .unknown })) {
-                Self.rowLabel("ワクチンは受けていない", "minus.circle")
+                Self.rowLabel(NSLocalizedString("ワクチンは受けていない", comment: ""), "minus.circle")
             }
             .accessibilityIdentifier("cat-care-vaccination-none")
         }
@@ -1179,14 +1179,14 @@ struct CatCareDetailView: View {
 
     private var livingSection: some View {
         Section {
-            listRow(title: "ごはん", systemImage: "fork.knife",
+            listRow(title: NSLocalizedString("ごはん", comment: ""), systemImage: "fork.knife",
                     detail: CatCareFormat.meals(currentRecord?.activeMeals ?? []), kind: .meal)
             textRow(.specialDiet)
             textRow(.water)
             textRow(.litter)
             textRow(.temperament)
         } header: {
-            partHeader("暮らし", progress.living, key: "living")
+            partHeader(NSLocalizedString("暮らし", comment: ""), progress.living, key: "living")
         }
     }
 
@@ -1204,7 +1204,7 @@ struct CatCareDetailView: View {
             // 11/7: the family's meeting place is written only in 避難に備える
             // (one place); the stored value is kept and read there.
         } header: {
-            partHeader("家の情報", progress.household, key: "household")
+            partHeader(NSLocalizedString("家の情報", comment: ""), progress.household, key: "household")
         } footer: {
             // 11/23: only where there is another cat to share it with.
             if catCount >= 2 { Text("ほかの猫とも共通です。") }
@@ -1222,8 +1222,8 @@ struct CatCareDetailView: View {
     }
 
     private var vetPicker: some View {
-        ToolChoiceRow(title: "かかりつけ", systemImage: "cross.case", selection: $draft.vetStatus,
-                      choices: [(CatCareVetStatus.unknown, ToolEmptyValue.unset), (CatCareVetStatus.recorded, "決まっている"), (CatCareVetStatus.none, "まだない")])
+        ToolChoiceRow(title: NSLocalizedString("かかりつけ", comment: ""), systemImage: "cross.case", selection: $draft.vetStatus,
+                      choices: [(CatCareVetStatus.unknown, ToolEmptyValue.unset), (CatCareVetStatus.recorded, NSLocalizedString("決まっている", comment: "")), (CatCareVetStatus.none, NSLocalizedString("まだない", comment: ""))])
         .familyNotebookNote(catID, .vetName)
         .accessibilityIdentifier("cat-care-vet-status")
     }
@@ -1264,12 +1264,12 @@ struct CatCareDetailView: View {
 
     private var medicationSummary: String {
         let count = currentRecord?.activeMedications.count ?? 0
-        return count == 0 ? ToolEmptyValue.unwritten : "\(count)件"
+        return count == 0 ? ToolEmptyValue.unwritten : String(format: NSLocalizedString("%@件", comment: ""), "\(count)")
     }
 
     private var vaccinationSummary: String {
         guard let latest = currentRecord?.activeVaccinations.first else {
-            return draft.vaccinationStatus == CatCareVaccinationStatus.none ? CatCareVaccinationStatus.noneText : ToolEmptyValue.unwritten
+            return draft.vaccinationStatus == CatCareVaccinationStatus.none ? NSLocalizedString(CatCareVaccinationStatus.noneText, comment: "") : ToolEmptyValue.unwritten
         }
         return "\(latest.kind)（\(CatCareFormat.day(latest.givenOn))）"
     }
@@ -1380,59 +1380,59 @@ private struct CatCareTextItem {
 
     // 基本
     static var coat: Self {
-        Self(title: "毛色・柄", systemImage: "paintpalette", example: "例：キジトラ", path: \.coat,
+        Self(title: NSLocalizedString("毛色・柄", comment: ""), systemImage: "paintpalette", example: NSLocalizedString("例：キジトラ", comment: ""), path: \.coat,
              identifier: "cat-care-coat", note: .coat, lines: 2...6)
     }
     static var marks: Self {
-        Self(title: "見分ける特徴", systemImage: "eye", example: "例：しっぽが短い、右耳に切れ込み", path: \.marks,
+        Self(title: NSLocalizedString("見分ける特徴", comment: ""), systemImage: "eye", example: NSLocalizedString("例：しっぽが短い、右耳に切れ込み", comment: ""), path: \.marks,
              identifier: "cat-care-marks", note: .marks, lines: 3...8)
     }
     static var microchip: Self {
-        Self(title: "マイクロチップ番号", systemImage: "number", example: "15桁の数字", path: \.microchip,
+        Self(title: NSLocalizedString("マイクロチップ番号", comment: ""), systemImage: "number", example: NSLocalizedString("15桁の数字", comment: ""), path: \.microchip,
              identifier: "cat-care-microchip", keyboard: .numberPad, isMicrochip: true)
     }
     // 健康
     static var conditions: Self {
-        Self(title: "持病の内容", systemImage: "list.bullet.clipboard", example: "例：腎臓の療法食中",
+        Self(title: NSLocalizedString("持病の内容", comment: ""), systemImage: "list.bullet.clipboard", example: NSLocalizedString("例：腎臓の療法食中", comment: ""),
              path: \.conditions, identifier: "cat-care-conditions-text", lines: 3...8)
     }
     static var allergyText: Self {
-        Self(title: "アレルギーの内容", systemImage: "list.bullet.clipboard", example: "例：鶏肉", path: \.allergyText,
+        Self(title: NSLocalizedString("アレルギーの内容", comment: ""), systemImage: "list.bullet.clipboard", example: NSLocalizedString("例：鶏肉", comment: ""), path: \.allergyText,
              identifier: "cat-care-allergy-text", note: .allergyText, lines: 2...6)
     }
     // 暮らし
     static var specialDiet: Self {
-        Self(title: "食事の注意", systemImage: "leaf", example: "例：療法食、ほかの猫と分けてあげる",
+        Self(title: NSLocalizedString("食事の注意", comment: ""), systemImage: "leaf", example: NSLocalizedString("例：療法食、ほかの猫と分けてあげる", comment: ""),
              path: \.specialDiet, identifier: "cat-care-special-diet", note: .specialDiet, lines: 3...8)
     }
     static var water: Self {
-        Self(title: "水", systemImage: "drop", example: "例：1日2回とりかえる", path: \.water,
+        Self(title: NSLocalizedString("水", comment: ""), systemImage: "drop", example: NSLocalizedString("例：1日2回とりかえる", comment: ""), path: \.water,
              identifier: "cat-care-water", note: .water, lines: 2...6)
     }
     static var litter: Self {
-        Self(title: "トイレ", systemImage: "tray", example: "例：システムトイレ・1日2回そうじ", path: \.litter,
+        Self(title: NSLocalizedString("トイレ", comment: ""), systemImage: "tray", example: NSLocalizedString("例：システムトイレ・1日2回そうじ", comment: ""), path: \.litter,
              identifier: "cat-care-litter", note: .litter, lines: 2...6)
     }
     static var temperament: Self {
-        Self(title: "接し方・苦手なこと", systemImage: "hand.raised", example: "例：抱っこが苦手",
+        Self(title: NSLocalizedString("接し方・苦手なこと", comment: ""), systemImage: "hand.raised", example: NSLocalizedString("例：抱っこが苦手", comment: ""),
              path: \.temperament, identifier: "cat-care-temperament", note: .temperament, lines: 3...8)
     }
     // 家の情報
     static var ownerContact: Self {
-        Self(title: "飼い主の連絡先", systemImage: "phone", example: "例：090-1234-5678", path: \.ownerContact,
+        Self(title: NSLocalizedString("飼い主の連絡先", comment: ""), systemImage: "phone", example: NSLocalizedString("例：090-1234-5678", comment: ""), path: \.ownerContact,
              identifier: "cat-care-owner-contact")
     }
     static var backupContact: Self {
-        Self(title: "つながらないときの連絡先", systemImage: "person.crop.circle.badge.questionmark",
-             example: "例：家族の名前と電話番号", path: \.backupContact, identifier: "cat-care-backup-contact",
+        Self(title: NSLocalizedString("つながらないときの連絡先", comment: ""), systemImage: "person.crop.circle.badge.questionmark",
+             example: NSLocalizedString("例：家族の名前と電話番号", comment: ""), path: \.backupContact, identifier: "cat-care-backup-contact",
              lines: 2...6)
     }
     static var vetName: Self {
-        Self(title: "かかりつけ病院の名前", systemImage: "building.2", example: "例：みどり動物病院", path: \.vetName,
+        Self(title: NSLocalizedString("かかりつけ病院の名前", comment: ""), systemImage: "building.2", example: NSLocalizedString("例：みどり動物病院", comment: ""), path: \.vetName,
              identifier: "cat-care-vet-name")
     }
     static var vetPhone: Self {
-        Self(title: "かかりつけ病院の電話", systemImage: "phone.circle", example: "例：03-1234-5678", path: \.vetPhone,
+        Self(title: NSLocalizedString("かかりつけ病院の電話", comment: ""), systemImage: "phone.circle", example: NSLocalizedString("例：03-1234-5678", comment: ""), path: \.vetPhone,
              identifier: "cat-care-vet-phone", note: .vetPhone, keyboard: .phonePad, isPhone: true)
     }
 }
@@ -1504,7 +1504,7 @@ struct CatCareProgress {
         let next = tools.map { ($0.0, $0.1.filter { !$0 }.count, $0.1.count) }
             .filter { $0.1 > 0 }
             .min { ($0.1, $0.0) < ($1.1, $1.0) }
-        nextHint = next.map { "あと\($0.1)つで「\($0.0)」の項目がそろいます" }
+        nextHint = next.map { String(format: NSLocalizedString("あと%@つで「%@」の項目がそろいます", comment: ""), "\($0.1)", NSLocalizedString($0.0, comment: "")) }
         nextGroup = next.map { ($0.2 - $0.1, $0.2) }
     }
 }
@@ -1705,8 +1705,8 @@ struct CatCareListEditor: Identifiable {
     /// The record being changed; nil adds a new one.
     var entryID: UUID? = nil
 
-    static let saveFailedSentence = "保存できませんでした。もう一度お試しください。"
-    static let deletedMeanwhileSentence = "この記録は削除されています。"
+    static let saveFailedSentence = NSLocalizedString("保存できませんでした。もう一度お試しください。", comment: "")
+    static let deletedMeanwhileSentence = NSLocalizedString("この記録は削除されています。", comment: "")
 
     enum Result {
         case weight(grams: Int, day: CatCareDay, replacing: UUID? = nil)
@@ -1882,7 +1882,7 @@ struct CatCareListView: View {
                     row(entry.id) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(entry.name).font(.body.weight(.semibold))
-                            Text([entry.dose, entry.schedule].filter { !$0.isEmpty }.joined(separator: "・"))
+                            Text([entry.dose, entry.schedule].filter { !$0.isEmpty }.joined(separator: NSLocalizedString("・", comment: "")))
                                 .font(.subheadline).foregroundStyle(.secondary)
                         }
                     }
@@ -1901,7 +1901,7 @@ struct CatCareListView: View {
                 }
                 ForEach(record?.unmatchedVaccinationProofs ?? [], id: \.displayKey) { photo in
                     if let proof = photo.proof {
-                        DetachedToolPhotoRow(title: "証明の写真", load: {
+                        DetachedToolPhotoRow(title: NSLocalizedString("証明の写真", comment: ""), load: {
                             guard let url = store.photoURL(proof) else { return nil }
                             return try Data(contentsOf: url)
                         }, remove: {
@@ -1918,7 +1918,7 @@ struct CatCareListView: View {
             case .meal:
                 ForEach(record?.activeMeals ?? []) { entry in
                     row(entry.id) {
-                        LabeledContent(entry.time.isEmpty ? "時間は未記入" : entry.time,
+                        LabeledContent(entry.time.isEmpty ? NSLocalizedString("時間は未記入", comment: "") : entry.time,
                                        value: [entry.food, entry.amount].filter { !$0.isEmpty }.joined(separator: " "))
                     }
                 }
@@ -1935,7 +1935,7 @@ struct CatCareListView: View {
                     LimitNote(kind.limitSentence)
                 }
                 Button { editing = CatCareListEditor(kind: kind) } label: {
-                    Label(CatCareFormat.title(kind) + "を追加", systemImage: "plus")
+                    Label(String(format: NSLocalizedString("%@を追加", comment: ""), CatCareFormat.title(kind)), systemImage: "plus")
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.borderedProminent)
@@ -2093,7 +2093,7 @@ struct CatCareListEntrySheet: View {
             Form {
                 switch editor.kind {
                 case .weight:
-                    DatePicker("測った日", selection: $date, in: ...Date(), displayedComponents: .date)
+                    DatePicker(NSLocalizedString("測った日", comment: ""), selection: $date, in: ...Date(), displayedComponents: .date)
                     TextField("体重（kg）例：4.2", text: $gramsText).keyboardType(.decimalPad)
                         .accessibilityIdentifier("cat-care-weight-kg")
                 case .medication:
@@ -2105,9 +2105,9 @@ struct CatCareListEntrySheet: View {
                         .font(.footnote).foregroundStyle(.secondary)
                 case .vaccination:
                     TextField("種類（例：3種混合）", text: $name)
-                    DatePicker("接種した日", selection: $date, in: ...Date(), displayedComponents: .date)
+                    DatePicker(NSLocalizedString("接種した日", comment: ""), selection: $date, in: ...Date(), displayedComponents: .date)
                     PhotosPicker(selection: $proofItem, matching: .images) {
-                        Label(proof == nil ? "証明の写真を選ぶ" : "証明の写真を選び直す", systemImage: "photo")
+                        Label(proof == nil ? NSLocalizedString("証明の写真を選ぶ", comment: "") : NSLocalizedString("証明の写真を選び直す", comment: ""), systemImage: "photo")
                     }
                     if UIImagePickerController.isSourceTypeAvailable(.camera) {
                         Button {
@@ -2117,7 +2117,7 @@ struct CatCareListEntrySheet: View {
                                 if cameraBlocked == nil { showsCamera = true }
                             }
                         } label: {
-                            Label(proof == nil ? "証明をカメラで撮る" : "カメラで撮り直す", systemImage: "camera")
+                            Label(proof == nil ? NSLocalizedString("証明をカメラで撮る", comment: "") : NSLocalizedString("カメラで撮り直す", comment: ""), systemImage: "camera")
                         }
                         .accessibilityIdentifier("cat-care-proof-camera")
                         if let cameraBlocked {
@@ -2153,7 +2153,7 @@ struct CatCareListEntrySheet: View {
                     Text(message).font(.footnote).foregroundStyle(.red)
                 }
             }
-            .navigationTitle(CatCareFormat.title(editor.kind) + (editor.entryID == nil ? "を追加" : "を直す"))
+            .navigationTitle(editor.entryID == nil ? String(format: NSLocalizedString("%@を追加", comment: ""), CatCareFormat.title(editor.kind)) : String(format: NSLocalizedString("%@を直す", comment: ""), CatCareFormat.title(editor.kind)))
             .appRecordEditing(retainWhileHidden: true)
             .announcesWhenShown(message)
             .navigationBarTitleDisplayMode(.inline)
@@ -2162,7 +2162,7 @@ struct CatCareListEntrySheet: View {
                     Button("キャンセル") { if hasChanges { confirmsDiscard = true } else { close() } }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(editor.entryID == nil ? "追加" : "保存") { save() }.disabled(saved || loadingProof)
+                    Button(editor.entryID == nil ? NSLocalizedString("追加", comment: "") : NSLocalizedString("保存", comment: "")) { save() }.disabled(saved || loadingProof)
                 }
                 if editor.entryID != nil {
                     ToolbarItem(placement: .bottomBar) {
@@ -2201,9 +2201,9 @@ struct CatCareListEntrySheet: View {
                     if let data = image.jpegData(compressionQuality: 0.95), let jpeg = CatCareFormat.cleanJPEG(data) {
                         if let made = store.savePhoto(jpeg, sourceAssetID: nil, origin: .camera) {
                             pickedHere.append(made); replaceProof(made)
-                        } else { message = "写真を保存できませんでした。空き容量を確かめて、もう一度お試しください。" }
+                        } else { message = NSLocalizedString("写真を保存できませんでした。空き容量を確かめて、もう一度お試しください。", comment: "") }
                     } else {
-                        message = "写真を保存できませんでした。空き容量を確かめて、もう一度お試しください。"
+                        message = NSLocalizedString("写真を保存できませんでした。空き容量を確かめて、もう一度お試しください。", comment: "")
                     }
                 }
                 .ignoresSafeArea()
@@ -2217,9 +2217,9 @@ struct CatCareListEntrySheet: View {
                        let jpeg = CatCareFormat.cleanJPEG(data) {
                         if let made = store.savePhoto(jpeg, sourceAssetID: item.itemIdentifier, origin: .photos) {
                             pickedHere.append(made); replaceProof(made)
-                        } else { message = "写真を保存できませんでした。空き容量を確かめて、もう一度お試しください。" }
+                        } else { message = NSLocalizedString("写真を保存できませんでした。空き容量を確かめて、もう一度お試しください。", comment: "") }
                     } else {
-                        message = "写真を読み込めませんでした。別の写真を選んでください。"
+                        message = NSLocalizedString("写真を読み込めませんでした。別の写真を選んでください。", comment: "")
                     }
                 }
             }
@@ -2278,7 +2278,7 @@ struct CatCareListEntrySheet: View {
 
     private func save() {
         guard !saved else { return }
-        guard let day = CatCareDay(date: date) else { message = "日付を確かめてください。"; return }
+        guard let day = CatCareDay(date: date) else { message = NSLocalizedString("日付を確かめてください。", comment: ""); return }
         let replacing = editor.entryID
         let result: CatCareListEditor.Result
         switch editor.kind {
@@ -2286,23 +2286,23 @@ struct CatCareListEntrySheet: View {
             // kg, as in the photo memo. Full-width digits and a comma also work.
             let half = gramsText.applyingTransform(.fullwidthToHalfwidth, reverse: false) ?? gramsText
             // 11/21: 「-4」 is not 4 kg.
-            guard !half.contains("-") else { message = "体重はkgの数字で入れてください（例：4.2）。"; return }
+            guard !half.contains("-") else { message = NSLocalizedString("体重はkgの数字で入れてください（例：4.2）。", comment: ""); return }
             let number = half.replacingOccurrences(of: ",", with: ".").filter { $0.isASCII && ($0.isNumber || $0 == ".") }
             guard let kilograms = Double(number), kilograms > 0,
                   let today = CatCareDay(date: Date()),
                   case let grams = Int((kilograms * 1000).rounded()),
                   CatCareLimits.isValidWeight(grams: grams, on: day, today: today)
-            else { message = "体重はkgの数字で入れてください（例：4.2）。"; return }
+            else { message = NSLocalizedString("体重はkgの数字で入れてください（例：4.2）。", comment: ""); return }
             result = .weight(grams: grams, day: day, replacing: replacing)
         case .medication:
-            guard !name.trimmingCharacters(in: .whitespaces).isEmpty else { message = "薬の名前を入れてください。"; return }
+            guard !name.trimmingCharacters(in: .whitespaces).isEmpty else { message = NSLocalizedString("薬の名前を入れてください。", comment: ""); return }
             result = .medication(name: name, dose: dose, schedule: schedule, replacing: replacing)
         case .vaccination:
-            guard !name.trimmingCharacters(in: .whitespaces).isEmpty else { message = "種類を入れてください。"; return }
+            guard !name.trimmingCharacters(in: .whitespaces).isEmpty else { message = NSLocalizedString("種類を入れてください。", comment: ""); return }
             result = .vaccination(kind: name, day: day, proof: proof, replacing: replacing)
         case .meal:
             guard ![name, food, amount].allSatisfy({ $0.trimmingCharacters(in: .whitespaces).isEmpty }) else {
-                message = "時間・フード・量のどれかを入れてください。"; return
+                message = NSLocalizedString("時間・フード・量のどれかを入れてください。", comment: ""); return
             }
             result = .meal(time: name, food: food, amount: amount, replacing: replacing)
         }
@@ -2465,7 +2465,7 @@ private struct CatCareIdentifyingPhotoPicker: View {
     private func finish(_ jpeg: Data?, assetID: String?) {
         busy = false
         if let jpeg, save(jpeg, assetID) { dismiss() }
-        else { error = "この写真は使えませんでした。別の写真を選んでください。" }
+        else { error = NSLocalizedString("この写真は使えませんでした。別の写真を選んでください。", comment: "") }
     }
 }
 
@@ -2508,7 +2508,7 @@ struct ToolCatCareSection<Extra: View>: View {
 
     /// A line whose value only says it is not written yet.
     private static func isEmptyLine(_ line: (String, String)) -> Bool {
-        line.1.hasPrefix("未記入") || line.1.hasPrefix("未確認")
+        line.1.hasPrefix(NSLocalizedString("未記入", comment: "")) || line.1.hasPrefix(NSLocalizedString("未確認", comment: ""))
     }
 
     var body: some View {
@@ -2559,10 +2559,10 @@ struct ToolCatCareSection<Extra: View>: View {
     /// VoiceOver also hears which ones.
     private func foldedLabel(filled: [(String, String)], missing: [String], dated: Bool) -> some View {
         ToolValueRow(title: title, systemImage: "pawprint",
-                     value: missing.isEmpty ? "そろっています" : "あと\(missing.count)つ",
+                     value: missing.isEmpty ? NSLocalizedString("そろっています", comment: "") : String(format: NSLocalizedString("あと%@つ", comment: ""), "\(missing.count)"),
                      filled: missing.isEmpty)
             .accessibilityElement(children: .combine)
-            .accessibilityHint(missing.isEmpty ? "" : "まだ：" + missing.joined(separator: "・"))
+            .accessibilityHint(missing.isEmpty ? "" : NSLocalizedString("まだ：", comment: "") + missing.joined(separator: NSLocalizedString("・", comment: "")))
     }
 
     @ViewBuilder
@@ -2659,7 +2659,7 @@ struct ToolStepHeader: View {
         }
         .textCase(nil)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(number)、\(title)" + (state == .done ? "、済み" : ""))
+        .accessibilityLabel("\(number)、\(title)" + (state == .done ? NSLocalizedString("、済み", comment: "") : ""))
     }
 }
 
@@ -2683,7 +2683,7 @@ struct ToolMakeBar<Top: View, Action: View>: View {
         VStack(spacing: 6) {
             top
             if !missing.isEmpty {
-                Text("あと：" + missing.joined(separator: "・"))
+                Text("あと：" + missing.joined(separator: NSLocalizedString("・", comment: "")))
                     .font(.footnote).foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .accessibilityIdentifier("tool-make-missing")
@@ -2852,7 +2852,7 @@ struct ToolPhotoSlot<Actions: View>: View {
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
-        .accessibilityLabel("\(title)の操作")
+        .accessibilityLabel(String(format: NSLocalizedString("%@の操作", comment: ""), "\(title)"))
         .accessibilityIdentifier(actionsIdentifier)
     }
 
@@ -2878,13 +2878,13 @@ struct ToolPhotoSlot<Actions: View>: View {
             if readOnly {
                 tile
                     .accessibilityElement()
-                    .accessibilityLabel(title + (hasPhoto ? "" : "、まだありません"))
+                    .accessibilityLabel(title + (hasPhoto ? "" : NSLocalizedString("、まだありません", comment: "")))
                     .accessibilityIdentifier(identifier)
             } else {
                 ZStack(alignment: .topTrailing) {
                     Button(action: choose) { tile }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(chooseOnly && !hasPhoto ? title + "、まだありません" : title)
+                        .accessibilityLabel(chooseOnly && !hasPhoto ? title + NSLocalizedString("、まだありません", comment: "") : title)
                         .accessibilityIdentifier(identifier)
                         .disabled(disabled)
                     if hasPhoto && !chooseOnly {
@@ -2947,9 +2947,9 @@ struct ToolIdentifyingPhotos: View {
         } else {
             ToolPhotoGrid {
                 // 11/12 (round 2): the photos fill their squares, as in 「この子のこと」.
-                ToolPhotoSlot(readOnly: "顔の写真", file: faceFile, identifier: identifier + "-face").filledSquare()
+                ToolPhotoSlot(readOnly: NSLocalizedString("顔の写真", comment: ""), file: faceFile, identifier: identifier + "-face").filledSquare()
                 if showsBody {
-                    ToolPhotoSlot(readOnly: "全身の写真", file: bodyFile, identifier: identifier + "-body").filledSquare()
+                    ToolPhotoSlot(readOnly: NSLocalizedString("全身の写真", comment: ""), file: bodyFile, identifier: identifier + "-body").filledSquare()
                 }
             }
         }
@@ -3103,10 +3103,10 @@ private struct CatCareCameraView: UIViewControllerRepresentable {
 extension CatCareFormat {
     static func title(_ kind: CatCareListEditor.Kind) -> String {
         switch kind {
-        case .weight: "体重"
-        case .medication: "飲んでいる薬"
-        case .vaccination: "ワクチン"
-        case .meal: "ごはん"
+        case .weight: NSLocalizedString("体重", comment: "")
+        case .medication: NSLocalizedString("飲んでいる薬", comment: "")
+        case .vaccination: NSLocalizedString("ワクチン", comment: "")
+        case .meal: NSLocalizedString("ごはん", comment: "")
         }
     }
 
@@ -3243,7 +3243,7 @@ final class FamilyRepresentativePhotos: ObservableObject {
 #endif
 
     func name(of personID: String) -> String {
-        GroupDisplayName.withSan(backend?.displayName(of: personID) ?? "家族の人")
+        GroupDisplayName.withSan(backend?.displayName(of: personID) ?? NSLocalizedString("家族の人", comment: ""))
     }
 
     func isMine(_ personID: String?) -> Bool {
@@ -3627,13 +3627,13 @@ struct FamilyPhotoMenuItems: View {
                 reportTarget = FamilyPhotoReportTarget(cat: cat, assetID: shown.assetID)
             }
             .accessibilityIdentifier("family-photo-report")
-            Button(photos.name(of: shown.authorID) + "の写真を表示しない", systemImage: "eye.slash") {
+            Button(String(format: NSLocalizedString("%@の写真を表示しない", comment: ""), photos.name(of: shown.authorID)), systemImage: "eye.slash") {
                 question = .hide(personID: shown.authorID)
             }
             .accessibilityIdentifier("family-photo-hide")
         }
         if let hidden = photos.hiddenAuthors[cat] {
-            Button(photos.name(of: hidden) + "の写真を表示する", systemImage: "eye") {
+            Button(String(format: NSLocalizedString("%@の写真を表示する", comment: ""), photos.name(of: hidden)), systemImage: "eye") {
                 Task { await photos.unhide(hidden) }
             }
             .accessibilityIdentifier("family-photo-unhide")
@@ -3659,7 +3659,7 @@ struct FamilyPhotoDialogs: ViewModifier {
                     .accessibilityIdentifier("family-photo-hide-confirm")
                 Button("キャンセル", role: .cancel) {}
             } message: {
-                Text("この手帳で、" + hideName + "の写真がこのiPhoneに出なくなります。相手には知らせません。")
+                Text(String(format: NSLocalizedString("この手帳で、%@の写真がこのiPhoneに出なくなります。相手には知らせません。", comment: ""), hideName))
             }
             .sheet(item: $reportTarget) { target in
                 FamilyPhotoReportSheet(target: target)
@@ -3674,7 +3674,7 @@ struct FamilyPhotoDialogs: ViewModifier {
         Binding(get: { hiddenPerson != nil }, set: { if !$0, hiddenPerson != nil { question = nil } })
     }
     private var hideName: String { hiddenPerson.map { photos.name(of: $0) } ?? "" }
-    private var hideTitle: String { hideName + "の写真を表示しませんか" }
+    private var hideTitle: String { String(format: NSLocalizedString("%@の写真を表示しませんか", comment: ""), hideName) }
 
     private func hide() {
         guard let personID = hiddenPerson else { return }
@@ -3749,7 +3749,7 @@ struct FamilyPhotoReportSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(number != nil ? "閉じる" : "キャンセル") { dismiss() }
+                    Button(number != nil ? NSLocalizedString("閉じる", comment: "") : NSLocalizedString("キャンセル", comment: "")) { dismiss() }
                         .disabled(sending)
                 }
                 ToolbarItem(placement: .confirmationAction) {
@@ -3757,7 +3757,7 @@ struct FamilyPhotoReportSheet: View {
                         ProgressView()
                             .accessibilityLabel("送っています")
                     } else if number == nil {
-                        Button(failure == .unknownOutcome ? "もう一度送る" : "送る") { Task { await send() } }
+                        Button(failure == .unknownOutcome ? NSLocalizedString("もう一度送る", comment: "") : NSLocalizedString("送る", comment: "")) { Task { await send() } }
                             .disabled(reason == nil || failure == .disabled)
                             .accessibilityIdentifier("family-photo-report-send")
                     }

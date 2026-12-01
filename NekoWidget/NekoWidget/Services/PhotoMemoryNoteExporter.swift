@@ -60,12 +60,12 @@ enum PhotoMemoryNoteExportError: Error, LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .emptyRecords: "書き出すメモがありません。"
-        case .invalidMetadata: "メモの日付が読み取れず、書き出せませんでした。"
-        case .invalidJPEG: "保管した写真を読み込めず、書き出せませんでした。"
-        case .tooLarge: "書き出す内容が大きすぎます。元の写真とメモはそのまま残っています。"
-        case .storageUnavailable: "書き出せませんでした。iPhoneの空き容量を確かめてから、もう一度お試しください。"
-        case .cleanupFailed: "書き出しに使ったファイルを片づけられませんでした。"
+        case .emptyRecords: NSLocalizedString("書き出すメモがありません。", comment: "")
+        case .invalidMetadata: NSLocalizedString("メモの日付が読み取れず、書き出せませんでした。", comment: "")
+        case .invalidJPEG: NSLocalizedString("保管した写真を読み込めず、書き出せませんでした。", comment: "")
+        case .tooLarge: NSLocalizedString("書き出す内容が大きすぎます。元の写真とメモはそのまま残っています。", comment: "")
+        case .storageUnavailable: NSLocalizedString("書き出せませんでした。iPhoneの空き容量を確かめてから、もう一度お試しください。", comment: "")
+        case .cleanupFailed: NSLocalizedString("書き出しに使ったファイルを片づけられませんでした。", comment: "")
         }
     }
 }
@@ -424,12 +424,12 @@ enum PhotoMemoryNoteExporter {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         let json = try encoder.encode(document)
-        let readable = "ねこのまど — 保管したメモ\n書式バージョン: \(document.formatVersion)\n"
-            + (jpegData == nil ? "メモのみの書き出しです。写真は含まれません。\n"
-               : "保管した写真コピー: photo.jpg（写真アプリの原本ではありません）\n")
-            + "日時は世界標準時です（日本の時間は9時間あと）。\n書いた日: \(document.writtenAt ?? "不明")\n"
-            + "更新日: \(document.updatedAt ?? "不明")\n撮影日: \(document.capturedAt ?? "不明")\n"
-            + "猫: \(catNames.isEmpty ? "未指定" : catNames.joined(separator: "、"))\n" + weightText(weight) + "\n\(text)\n"
+        let readable = String(format: NSLocalizedString("ねこのまど — 保管したメモ\n書式バージョン: %@\n", comment: ""), "\(document.formatVersion)")
+            + (jpegData == nil ? NSLocalizedString("メモのみの書き出しです。写真は含まれません。\n", comment: "")
+               : NSLocalizedString("保管した写真コピー: photo.jpg（写真アプリの原本ではありません）\n", comment: ""))
+            + String(format: NSLocalizedString("日時は世界標準時です（日本の時間は9時間あと）。\n書いた日: %@\n", comment: ""), "\(document.writtenAt ?? NSLocalizedString("不明", comment: ""))")
+            + String(format: NSLocalizedString("更新日: %@\n撮影日: %@\n", comment: ""), "\(document.updatedAt ?? NSLocalizedString("不明", comment: ""))", "\(document.capturedAt ?? NSLocalizedString("不明", comment: ""))")
+            + String(format: NSLocalizedString("猫: %@\n", comment: ""), "\(catNames.isEmpty ? NSLocalizedString("未指定", comment: "") : catNames.joined(separator: NSLocalizedString("、", comment: "")))") + weightText(weight) + "\n\(text)\n"
         let txt = Data(readable.utf8)
         guard json.count + txt.count <= maximumMetadataBytes else { throw PhotoMemoryNoteExportError.tooLarge }
         var files = [(name: "memory.json", data: json), (name: "memory.txt", data: txt)]
@@ -552,14 +552,14 @@ enum PhotoMemoryNoteExporter {
     }
 
     private static func readableText(_ records: [PortableRecord]) throws -> String {
-        var result = "ねこのまど — 思い出のメモ\n書式バージョン: \(records.contains { $0.weight != nil } ? 2 : 1)\n"
-            + "メモと日時・猫名の書き出しです。写真は含まれません。日時は世界標準時です（日本の時間は9時間あと）。\n"
+        var result = String(format: NSLocalizedString("ねこのまど — 思い出のメモ\n書式バージョン: %@\n", comment: ""), "\(records.contains { $0.weight != nil } ? 2 : 1)")
+            + NSLocalizedString("メモと日時・猫名の書き出しです。写真は含まれません。日時は世界標準時です（日本の時間は9時間あと）。\n", comment: "")
         for (index, record) in records.enumerated() {
             try Task.checkCancellation()
-            result += "\n--- \(index + 1) ---\n書き出しID: \(record.exportID.uuidString)\n"
-            result += "書いた日: \(record.writtenAt ?? "不明")\n更新日: \(record.updatedAt)\n"
-            result += "撮影日: \(record.capturedAt ?? "不明")\n"
-            result += "猫: \(record.cats.isEmpty ? "未指定" : record.cats.map(\.name).joined(separator: "、"))\n\n"
+            result += String(format: NSLocalizedString("\n--- %@ ---\n書き出しID: %@\n", comment: ""), "\(index + 1)", "\(record.exportID.uuidString)")
+            result += String(format: NSLocalizedString("書いた日: %@\n更新日: %@\n", comment: ""), "\(record.writtenAt ?? NSLocalizedString("不明", comment: ""))", "\(record.updatedAt)")
+            result += String(format: NSLocalizedString("撮影日: %@\n", comment: ""), "\(record.capturedAt ?? NSLocalizedString("不明", comment: ""))")
+            result += String(format: NSLocalizedString("猫: %@\n\n", comment: ""), "\(record.cats.isEmpty ? NSLocalizedString("未指定", comment: "") : record.cats.map(\.name).joined(separator: NSLocalizedString("、", comment: "")))")
             result += weightText(record.weight) + record.text + "\n"
         }
         return result
@@ -567,7 +567,18 @@ enum PhotoMemoryNoteExporter {
 
     private static func weightText(_ weight: PhotoMemoWeightValue?) -> String {
         guard let weight else { return "" }
-        return "体重: \(weight.kilogramsText) kg\n測定日: \(weight.measuredOn ?? "不明")（現地の日付）\n測定対象: \(weight.catName ?? "未指定")\n"
+        let displayWeight: String
+#if canImport(UIKit)
+        if ReportUnits.weight == "lb" {
+            displayWeight = String(format: "%.2f lb", ReportUnits.weightValue(grams: weight.grams, unit: "lb"))
+        } else {
+            displayWeight = weight.kilogramsText + " kg"
+        }
+#else
+        displayWeight = weight.kilogramsText + " kg"
+#endif
+        return String(format: NSLocalizedString("体重: %@\n測定日: %@（現地の日付）\n測定対象: %@\n", comment: ""), displayWeight,
+                      weight.measuredOn ?? NSLocalizedString("不明", comment: ""), weight.catName ?? NSLocalizedString("未指定", comment: ""))
     }
 }
 

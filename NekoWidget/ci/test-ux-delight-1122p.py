@@ -43,7 +43,7 @@ class HeroDayMarkTests(unittest.TestCase):
         self.assertIn('case .birthday?: "birthday.cake"', facts)
         self.assertIn('case .adoption?: "house"', facts)
         # A departed cat returns before any day is worked out: no mark.
-        self.assertLess(facts.index('line: "旅立った日　" + day'), facts.index("daySymbol: symbol"))
+        self.assertLess(facts.index('line: NSLocalizedString("旅立った日　", comment: "") + day'), facts.index("daySymbol: symbol"))
         departed = section(facts, "if let farewell {", "let birthday: Date?")
         self.assertNotIn("daySymbol", departed)
 

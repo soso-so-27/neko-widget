@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { afterEach, describe, expect, it } from 'vitest';
 import { NoticeDispatch, NOTICE_SUBJECT, NOTICE_TEXT } from '../src/notice-dispatch';
-import { NoticeSubmissions } from '../src/notice-submissions';
+import { NoticeSubmissions, type VerifiedNoticeContact } from '../src/notice-submissions';
 import { RetentionLedger, type VerifiedMembershipObservation } from '../src/retention-ledger';
 import { reserveNoticeSend } from '../src/index';
 import type { NoticeEventSource } from '../src/notice-events';
@@ -46,7 +46,7 @@ async function fixture(reserveSend?: () => Promise<boolean>) {
   let contactCalls = 0;
   let failNextSend = false;
   let status: (call: number) => VerifiedMembershipObservation = () => 'expired';
-  let contact: (call: number) => { email: string; updatedAt: number } | null = () =>
+  let contact: (call: number) => VerifiedNoticeContact | null = () =>
     ({ email: 'owner@example.net', updatedAt });
   const dispatch = new NoticeDispatch({ ledger, submissions, source,
     mail: { send: async message => {
@@ -96,6 +96,16 @@ describe('gated final-notice dispatch, without external email', () => {
     expect((await f.dispatch.run()).submitted).toBe(0);
     expect(f.sent).toHaveLength(0);
   });
+  it('selects English from the verified recipient and preserves the export window', async () => {
+    const f = await fixture();
+    f.contact(() => ({ email: 'owner@example.net', updatedAt: f.updatedAt, language: 'en' }));
+    expect((await f.dispatch.run()).submitted).toBe(1);
+    expect(f.sent[0]?.to).toBe('owner@example.net');
+    expect(f.sent[0]?.subject).toBe('Whisker Window backup export reminder');
+    expect(f.sent[0]?.text).toContain('at least 30 days after this notice is delivered');
+    expect(f.sent[0]?.text).not.toContain(f.ownerId);
+  });
+
   it('sends a generic single notice, records submission but not delivery, and suppresses an immediate repeat', async () => {
     const f = await fixture();
     expect(await f.dispatch.run()).toEqual({ reviewed: 1, submitted: 1, skipped: 0, failed: 0 });

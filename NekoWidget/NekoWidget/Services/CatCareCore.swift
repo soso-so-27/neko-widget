@@ -1008,14 +1008,14 @@ enum CatCareLostCat {
                            today: CatCareDay? = CatCareDay(date: Date())) -> String? {
         var parts: [String] = []
         switch record?.sex?.value ?? .unknown {
-        case .male: parts.append("オス")
-        case .female: parts.append("メス")
+        case .male: parts.append(NSLocalizedString("オス", comment: ""))
+        case .female: parts.append(NSLocalizedString("メス", comment: ""))
         case .unknown: break
         }
         if let age = age(record?.birthday?.value, today: today) { parts.append(age) }
-        if record?.indoorOnly?.value == .yes { parts.append("室内飼い") }
-        if record?.microchipStatus == .recorded { parts.append("マイクロチップあり") }
-        return parts.isEmpty ? nil : parts.joined(separator: "・")
+        if record?.indoorOnly?.value == .yes { parts.append(NSLocalizedString("室内飼い", comment: "")) }
+        if record?.microchipStatus == .recorded { parts.append(NSLocalizedString("マイクロチップあり", comment: "")) }
+        return parts.isEmpty ? nil : parts.joined(separator: NSLocalizedString("・", comment: ""))
     }
 
     /// 「3歳」, or 「5か月」 under one year. Nil for an unknown or future birthday.
@@ -1023,7 +1023,7 @@ enum CatCareLostCat {
         guard let birthday, let today, birthday <= today else { return nil }
         var months = (today.year - birthday.year) * 12 + (today.month - birthday.month)
         if today.day < birthday.day { months -= 1 }
-        return months < 12 ? "\(max(months, 0))か月" : "\(months / 12)歳"
+        return months < 12 ? NekoDisplayLocale.monthCount(max(months, 0)) : String(format: NSLocalizedString("%@歳", comment: ""), "\(months / 12)")
     }
 }
 
@@ -1169,5 +1169,25 @@ enum CatCareDecoding {
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.sortedKeys]
         return try encoder.encode(state)
+    }
+}
+
+enum ReportUnits {
+    static let weightKey = "report.weightUnit.v1"
+    static let temperatureKey = "report.temperatureUnit.v1"
+    static var english: Bool {
+        Bundle.main.localizations.contains("en") && Bundle.main.preferredLocalizations.first == "en"
+    }
+    static var weight: String { UserDefaults.standard.string(forKey: weightKey) ?? (english ? "lb" : "kg") }
+    static var temperature: String { UserDefaults.standard.string(forKey: temperatureKey) ?? (english ? "°F" : "°C") }
+
+    static func weightValue(grams: Int, unit: String) -> Double {
+        Double(grams) / (unit == "lb" ? 453.59237 : 1000)
+    }
+    static func displayTemperature(_ celsius: Double, unit: String) -> Double {
+        unit == "°F" ? celsius * 9 / 5 + 32 : celsius
+    }
+    static func celsius(_ reading: Double, unit: String) -> Double {
+        unit == "°F" ? (reading - 32) * 5 / 9 : reading
     }
 }

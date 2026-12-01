@@ -18,7 +18,7 @@ struct CareCat: Codable, Equatable, Identifiable {
     enum HealthStatus: String, Codable, CaseIterable {
         case unknown, none, recorded
         var title: String {
-            switch self { case .unknown: "未確認"; case .none: "なし"; case .recorded: "あり" }
+            switch self { case .unknown: NSLocalizedString("未確認", comment: ""); case .none: NSLocalizedString("なし", comment: ""); case .recorded: NSLocalizedString("あり", comment: "") }
         }
     }
     var id = UUID()
@@ -49,13 +49,13 @@ struct CareCat: Codable, Equatable, Identifiable {
     /// 11/8: true after 「このメモの写真を外す」, so the face photo from
     /// 「この子のこと」 is not put back. Optional so older memos still open.
     var photoRemoved: Bool? = nil
-    var displayName: String { name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "名前未設定の猫" : name }
+    var displayName: String { name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? NSLocalizedString("名前未設定の猫", comment: "") : name }
     var reusableFood: String {
         var parts = [usualFood ?? ""].filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         for meal in meals {
-            let fields = [("時間", meal.time), ("フード", meal.food), ("量", meal.amount)]
+            let fields = [("時間", meal.time), ("フード", meal.food), (NSLocalizedString("量", comment: ""), meal.amount)]
                 .filter { !$0.1.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-            if !fields.isEmpty { parts.append(fields.map { "\($0.0)：\($0.1)" }.joined(separator: "\n")) }
+            if !fields.isEmpty { parts.append(fields.map { String(format: NSLocalizedString("%@：%@", comment: ""), NSLocalizedString($0.0, comment: ""), $0.1) }.joined(separator: "\n")) }
         }
         return parts.joined(separator: "\n\n")
     }
@@ -68,10 +68,10 @@ struct CareCat: Codable, Equatable, Identifiable {
     }
     var healthText: String {
         switch healthStatus {
-        case .unknown: "薬・アレルギーは書いていません。飼い主に聞いてください。"
-        case .none: "薬・アレルギーはなし"
+        case .unknown: NSLocalizedString("薬・アレルギーは書いていません。飼い主に聞いてください。", comment: "")
+        case .none: NSLocalizedString("薬・アレルギーはなし", comment: "")
         case .recorded: healthDetails.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            ? "薬・アレルギーがあります。くわしくは飼い主に聞いてください。" : healthDetails
+            ? NSLocalizedString("薬・アレルギーがあります。くわしくは飼い主に聞いてください。", comment: "") : healthDetails
         }
     }
 }
@@ -226,10 +226,10 @@ enum CareHandoffError: LocalizedError {
     case unreadable, photoUnavailable, tooLarge, noSelection
     var errorDescription: String? {
         switch self {
-        case .unreadable: "お世話メモを開けませんでした。書いた内容は消えていません。"
-        case .photoUnavailable: "写真を開けません。写真を選び直してください。"
-        case .tooLarge: "メモが長すぎます。長い欄を短くしてから、もう一度お試しください。"
-        case .noSelection: "渡す猫を選んでください。"
+        case .unreadable: NSLocalizedString("お世話メモを開けませんでした。書いた内容は消えていません。", comment: "")
+        case .photoUnavailable: NSLocalizedString("写真を開けません。写真を選び直してください。", comment: "")
+        case .tooLarge: NSLocalizedString("メモが長すぎます。長い欄を短くしてから、もう一度お試しください。", comment: "")
+        case .noSelection: NSLocalizedString("渡す猫を選んでください。", comment: "")
         }
     }
 }
@@ -372,7 +372,7 @@ struct CareHandoffDisclosure {
     /// A row with nothing written, or one that only says so (「未記入…」「未確認」).
     static func isUnwritten(_ text: String) -> Bool {
         let value = trimmed(text)
-        return value.isEmpty || value.hasPrefix("未記入") || value.hasPrefix("未確認")
+        return value.isEmpty || value.hasPrefix(NSLocalizedString("未記入", comment: "")) || value.hasPrefix(NSLocalizedString("未確認", comment: ""))
     }
     static func written(_ fields: [(String, String)]) -> [(String, String)] {
         fields.filter { !isUnwritten($0.1) }
@@ -383,8 +383,8 @@ struct CareHandoffDisclosure {
     func requestFields(cat: CareCat, plan: CareHandoffPlan) -> [(String, String)] {
         guard plan.cats.contains(where: { catIDs.contains($0.id) && $0.familyContext != nil }) else { return [] }
         let context = cat.familyContext ?? .init(recipient: plan.recipient, period: plan.period, request: plan.request)
-        return Self.written([("お願いする相手", context.recipient), ("お願いする期間", context.period),
-                             ("ほかにお願いしたいこと", context.request)])
+        return Self.written([(NSLocalizedString("お願いする相手", comment: ""), context.recipient), (NSLocalizedString("お願いする期間", comment: ""), context.period),
+                             (NSLocalizedString("ほかにお願いしたいこと", comment: ""), context.request)])
     }
 
     func commonFields(plan: CareHandoffPlan) -> [(String, String)] {
@@ -395,34 +395,34 @@ struct CareHandoffDisclosure {
         // Mixed requests belong beside their own cat, never in one common
         // heading that could disclose an unselected cat's recipient.
         if !plan.cats.contains(where: { catIDs.contains($0.id) && $0.familyContext != nil }) {
-            add("お願いする相手", plan.recipient)
-            add("お願いする期間", plan.period)
-            add("ほかにお願いしたいこと", plan.request)
+            add(NSLocalizedString("お願いする相手", comment: ""), plan.recipient)
+            add(NSLocalizedString("お願いする期間", comment: ""), plan.period)
+            add(NSLocalizedString("ほかにお願いしたいこと", comment: ""), plan.request)
         }
         // Round 2: the house, once on page 1, only what is written.
         fields += Self.houseFields(plan: plan)
         if contacts {
-            add("飼い主の連絡先", plan.contact)
-            add("つながらないときの連絡先", plan.backupContact)
-            add("かかりつけの動物病院", plan.veterinarian)
+            add(NSLocalizedString("飼い主の連絡先", comment: ""), plan.contact)
+            add(NSLocalizedString("つながらないときの連絡先", comment: ""), plan.backupContact)
+            add(NSLocalizedString("かかりつけの動物病院", comment: ""), plan.veterinarian)
         }
         return fields
     }
 
     /// Round 2 (11/8): 「家の中のこと」 as handed over, once for every cat.
     static func houseFields(plan: CareHandoffPlan) -> [(String, String)] {
-        written([("フードと砂の置き場所", trimmed(plan.houseFoodPlace)),
-                 ("キャリーの場所", trimmed(plan.houseCarrierPlace)),
-                 ("隠れる場所", trimmed(plan.houseHidingPlace)),
-                 ("家の中のこと", trimmed(plan.houseOther))])
+        written([(NSLocalizedString("フードと砂の置き場所", comment: ""), trimmed(plan.houseFoodPlace)),
+                 (NSLocalizedString("キャリーの場所", comment: ""), trimmed(plan.houseCarrierPlace)),
+                 (NSLocalizedString("隠れる場所", comment: ""), trimmed(plan.houseHidingPlace)),
+                 (NSLocalizedString("家の中のこと", comment: ""), trimmed(plan.houseOther))])
     }
 
     /// The closing lines of the handed memo when something was left out; the
     /// same words in the PDF, the image and the text.
     static func closingNotes(health: Bool, contacts: Bool) -> [String] {
         var notes: [String] = []
-        if !health { notes.append("薬・持病・アレルギーは載せていません。飼い主に聞いてください。") }
-        if !contacts { notes.append("連絡先は、このメモには載せていません。") }
+        if !health { notes.append(NSLocalizedString("薬・持病・アレルギーは載せていません。飼い主に聞いてください。", comment: "")) }
+        if !contacts { notes.append(NSLocalizedString("連絡先は、このメモには載せていません。", comment: "")) }
         return notes
     }
 
@@ -434,13 +434,17 @@ struct CareHandoffDisclosure {
         func lines(_ fields: [(String, String)]) -> [String] {
             written(fields).map { field -> String in
                 let value = trimmed(field.1)
+                if ReportUnits.english {
+                    let label = NSLocalizedString(field.0, comment: "")
+                    return label + (value.contains("\n") ? ":\n" : ": ") + value
+                }
                 return value.contains("\n") ? "\(field.0)：\n\(value)" : "\(field.0)：\(value)"
             }
         }
-        var blocks = [heading]
+        var blocks = [NSLocalizedString(heading, comment: "")]
         let commonLines = lines(common)
         if !commonLines.isEmpty { blocks.append(commonLines.joined(separator: "\n")) }
-        for cat in cats { blocks.append((["【\(cat.name)】"] + lines(cat.fields)).joined(separator: "\n")) }
+        for cat in cats { blocks.append(([ReportUnits.english ? cat.name : "【\(cat.name)】"] + lines(cat.fields)).joined(separator: "\n")) }
         if !notes.isEmpty { blocks.append(notes.joined(separator: "\n")) }
         return blocks.joined(separator: "\n\n")
     }
@@ -448,9 +452,9 @@ struct CareHandoffDisclosure {
     /// The first rows of a cat: this time's notes, written in the tool.
     private func notes(cat: CareCat) -> [(String, String)] {
         var fields: [(String, String)] = []
-        if !Self.trimmed(cat.important).isEmpty { fields.append(("まず伝えたいこと", cat.important)) }
+        if !Self.trimmed(cat.important).isEmpty { fields.append((NSLocalizedString("まず伝えたいこと", comment: ""), cat.important)) }
         if let callWhen = cat.callWhen, !callWhen.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            fields.append(("こんなときは連絡を", callWhen))
+            fields.append((NSLocalizedString("こんなときは連絡を", comment: ""), callWhen))
         }
         return fields
     }
@@ -458,17 +462,17 @@ struct CareHandoffDisclosure {
     func fields(cat: CareCat) -> [(String, String)] {
         var fields = notes(cat: cat)
         if let food = cat.usualFood, !food.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            fields.append(("いつものごはん", food))
+            fields.append((NSLocalizedString("いつものごはん", comment: ""), food))
         }
         for (index, meal) in cat.meals.enumerated() {
             // Only what was written; an empty meal is not printed.
-            let parts = [("時間", meal.time), ("フード", meal.food), ("量", meal.amount)]
+            let parts = [("時間", meal.time), ("フード", meal.food), (NSLocalizedString("量", comment: ""), meal.amount)]
                 .filter { !Self.trimmed($0.1).isEmpty }
             if parts.isEmpty { continue }
-            fields.append(("ごはん \(index + 1)", parts.map { "\($0.0)：\($0.1)" }.joined(separator: "\n")))
+            fields.append((String(format: NSLocalizedString("ごはん %@", comment: ""), "\(index + 1)"), parts.map { String(format: NSLocalizedString("%@：%@", comment: ""), NSLocalizedString($0.0, comment: ""), $0.1) }.joined(separator: "\n")))
         }
-        fields += [("水", cat.water), ("トイレ", cat.toilet), ("接し方・苦手なこと", cat.handling)]
-        if health && cat.healthStatus != .unknown { fields.append(("薬・アレルギー", cat.healthText)) }
+        fields += [(NSLocalizedString("水", comment: ""), cat.water), (NSLocalizedString("トイレ", comment: ""), cat.toilet), (NSLocalizedString("接し方・苦手なこと", comment: ""), cat.handling)]
+        if health && cat.healthStatus != .unknown { fields.append((NSLocalizedString("薬・アレルギー", comment: ""), cat.healthText)) }
         return Self.written(fields)
     }
 
@@ -503,8 +507,8 @@ struct CareHandoffDisclosure {
             return text.isEmpty ? trimmed(legacy) : text
         }
         return written([
-            ("飼い主の連絡先", pick(household?.ownerContact?.value, plan.contact)),
-            ("つながらないときの連絡先", pick(household?.backupContact?.value, plan.backupContact)),
+            (NSLocalizedString("飼い主の連絡先", comment: ""), pick(household?.ownerContact?.value, plan.contact)),
+            (NSLocalizedString("つながらないときの連絡先", comment: ""), pick(household?.backupContact?.value, plan.backupContact)),
         ])
     }
 
@@ -516,7 +520,7 @@ struct CareHandoffDisclosure {
         var lines: [String] = []
         if let vet {
             if vet.vetStatus == CatCareVetStatus.none {
-                lines.append("まだない")
+                lines.append(NSLocalizedString("まだない", comment: ""))
             } else {
                 let head = [vet.name, vet.phone].map { trimmed($0) }.filter { !$0.isEmpty }.joined(separator: " ")
                 if !head.isEmpty { lines.append(head) }
@@ -524,7 +528,7 @@ struct CareHandoffDisclosure {
             if !trimmed(vet.note).isEmpty { lines.append(trimmed(vet.note)) }
         }
         let text = lines.isEmpty ? trimmed(plan.veterinarian) : lines.joined(separator: "\n")
-        return text.isEmpty ? [] : [("かかりつけの動物病院", text)]
+        return text.isEmpty ? [] : [(NSLocalizedString("かかりつけの動物病院", comment: ""), text)]
     }
 }
 
@@ -555,7 +559,7 @@ struct CareCheckTable: Equatable {
     }
 
     static func columns(medicine: Bool) -> [String] {
-        medicine ? ["ごはん", "薬", "トイレ", "様子"] : ["ごはん", "トイレ", "様子"]
+        medicine ? [NSLocalizedString("ごはん", comment: ""), "薬", "トイレ", "様子"] : [NSLocalizedString("ごはん", comment: ""), "トイレ", "様子"]
     }
 
     /// A medicine written in 「この子のこと」: the same ones the memo prints
@@ -578,6 +582,7 @@ struct CareCheckTable: Equatable {
         let weekdays = ["日", "月", "火", "水", "木", "金", "土"]
         return (0...count).compactMap { offset in
             guard let day = calendar.date(byAdding: .day, value: offset, to: stay.start) else { return nil }
+            if ReportUnits.english { return day.formatted(.dateTime.locale(Locale(identifier: "en_US")).month(.twoDigits).day(.twoDigits).weekday(.abbreviated)) }
             return "\(calendar.component(.month, from: day))/\(calendar.component(.day, from: day))"
                 + "（\(weekdays[calendar.component(.weekday, from: day) - 1])）"
         }
@@ -586,7 +591,7 @@ struct CareCheckTable: Equatable {
     /// The first and the last day of the stay the period names (the start of
     /// each day), or nil when it names no range of up to a month.
     static func range(period: String, now: Date, calendar: Calendar) -> (start: Date, end: Date)? {
-        let text = String(String.UnicodeScalarView(period.unicodeScalars.map { scalar -> Unicode.Scalar in
+        var text = String(String.UnicodeScalarView(period.unicodeScalars.map { scalar -> Unicode.Scalar in
             switch scalar.value {
             case 0xFF10...0xFF19: return Unicode.Scalar(scalar.value - 0xFF10 + 0x30) ?? scalar
             case 0xFF0F: return "/"
@@ -594,6 +599,15 @@ struct CareCheckTable: Equatable {
             default: return scalar
             }
         }))
+        // Bring US-style dates into the same parser as existing saved periods.
+        let months = ["January", "February", "March", "April", "May", "June",
+                      "July", "August", "September", "October", "November", "December"]
+        for (index, month) in months.enumerated() where text.localizedCaseInsensitiveContains(String(month.prefix(3))) {
+            let pattern = #"(?i)\b(?:"# + month + "|" + String(month.prefix(3)) + #"\.?)\s+(\d{1,2})\b"#
+            text = text.replacingOccurrences(of: pattern, with: "\(index + 1)/$1", options: .regularExpression)
+        }
+        text = text.replacingOccurrences(of: #"\b(\d{1,2})/(\d{1,2})(?:/|,\s*)(\d{4})\b"#,
+                                         with: "$3/$1/$2", options: .regularExpression)
         guard let full = try? NSRegularExpression(pattern: #"(?:(\d{4})\s*[年/.\-]\s*)?(\d{1,2})\s*([月/.\-])\s*(\d{1,2})"#),
               // 「3日」 as the last day, never the 「3日」 of 「2泊3日」 or 「3日間」.
               let dayOnly = try? NSRegularExpression(pattern: #"(?<![泊\d.])(\d{1,2})\s*日(?!間)"#),

@@ -82,7 +82,7 @@ struct MomentPhotoDetailBody<Actions: View>: View {
                     .frame(minHeight: 44)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("メモ。\(caption)")
+                .accessibilityLabel(String(format: NSLocalizedString("メモ。%@", comment: ""), "\(caption)"))
                 .accessibilityHint("全文を開きます")
                 .accessibilityIdentifier("photo-detail-read-caption")
             }
@@ -310,7 +310,7 @@ struct DetachedToolPhotoRow: View {
         }
         .buttonStyle(.plain)
         // VoiceOver says how to open a button itself (11/14).
-        .accessibilityLabel(title == "証明の写真" ? "証明の写真" : "写真")
+        .accessibilityLabel(title == "証明の写真" ? NSLocalizedString("証明の写真", comment: "") : NSLocalizedString("写真", comment: ""))
         .contextMenu { Button("写真を外す", role: .destructive) { confirmsRemoval = true } }
         .confirmationDialog("写真を外しますか？", isPresented: $confirmsRemoval, titleVisibility: .visible) {
             Button("写真を外す", role: .destructive, action: remove)
@@ -385,12 +385,12 @@ struct MomentZoomablePhoto: UIViewRepresentable {
             addGestureRecognizer(doubleTap)
             isAccessibilityElement = true
             accessibilityIdentifier = "photo-detail-zoom-surface"
-            accessibilityLabel = "写真"
+            accessibilityLabel = NSLocalizedString("写真", comment: "")
             accessibilityTraits = .image
-            accessibilityHint = "拡大または元の大きさに戻す操作を選べます"
+            accessibilityHint = NSLocalizedString("拡大または元の大きさに戻す操作を選べます", comment: "")
             accessibilityCustomActions = [
-                UIAccessibilityCustomAction(name: "拡大", target: self, selector: #selector(enlargePhotoForAccessibility)),
-                UIAccessibilityCustomAction(name: "元の大きさに戻す", target: self, selector: #selector(resetPhotoForAccessibility))
+                UIAccessibilityCustomAction(name: NSLocalizedString("拡大", comment: ""), target: self, selector: #selector(enlargePhotoForAccessibility)),
+                UIAccessibilityCustomAction(name: NSLocalizedString("元の大きさに戻す", comment: ""), target: self, selector: #selector(resetPhotoForAccessibility))
             ]
         }
         required init?(coder: NSCoder) { fatalError("init(coder:) is unsupported") }
@@ -460,7 +460,7 @@ struct MomentZoomablePhoto: UIViewRepresentable {
                 + ";offsetX=\(contentOffset.x);offsetY=\(contentOffset.y)"
                 + ";visibleWidth=\(visible.isNull ? 0 : visible.width);visibleHeight=\(visible.isNull ? 0 : visible.height)"
             #else
-            accessibilityValue = zoomScale > 1.1 ? "拡大中" : "写真全体"
+            accessibilityValue = zoomScale > 1.1 ? NSLocalizedString("拡大中", comment: "") : NSLocalizedString("写真全体", comment: "")
             #endif
         }
         @objc private func enlargePhotoForAccessibility() -> Bool {

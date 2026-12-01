@@ -29,7 +29,10 @@ enum FamilyNotebookWriteContract {
 /// `{operationId}` to `.../push-subscription/remove`. IDs are lowercase.
 /// A まど subscription never stands for it.
 enum FamilyNotebookPushSubscription {
-    struct Registration: Encodable { let operationID: String; let token: Data; let environment: String }
+    static var language: String? {
+        Bundle.main.localizations.contains("en") && Bundle.main.preferredLocalizations.first == "en" ? "en" : nil
+    }
+    struct Registration: Encodable { let operationID: String; let token: Data; let environment: String; let language: String? }
     struct Removal: Encodable { let operationID: String }
     static func path(family: UUID, remove: Bool) -> String {
         "/v3/family-notebooks/" + family.uuidString.lowercased() + "/push-subscription" + (remove ? "/remove" : "")
@@ -37,7 +40,7 @@ enum FamilyNotebookPushSubscription {
     static func body(token: Data?, environment: String, operationID: UUID) throws -> Data {
         let id = operationID.uuidString.lowercased()
         guard let token else { return try GroupWire.encode(Removal(operationID: id)) }
-        return try GroupWire.encode(Registration(operationID: id, token: token, environment: environment))
+        return try GroupWire.encode(Registration(operationID: id, token: token, environment: environment, language: language))
     }
 }
 

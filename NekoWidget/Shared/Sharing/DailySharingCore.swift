@@ -33,31 +33,31 @@ enum DailySharingError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .featureDisabled:
-            return "このビルドでは写真の共有が有効になっていません。"
+            return NSLocalizedString("このビルドでは写真の共有が有効になっていません。", comment: "")
         case .notPaired:
-            return "写真を届けるには、先に相手とまどを作ってください。"
+            return NSLocalizedString("写真を届けるには、先に相手とまどを作ってください。", comment: "")
         case .invalidLocalManifest:
-            return "写真を準備できませんでした。もう一度お試しください。"
+            return NSLocalizedString("写真を準備できませんでした。もう一度お試しください。", comment: "")
         case .localPhotoUnavailable:
-            return "今日の写真を準備できませんでした。"
+            return NSLocalizedString("今日の写真を準備できませんでした。", comment: "")
         case .degradedPhoto:
-            return "写真をきれいに読み込めなかったため、前の写真のままにします。"
+            return NSLocalizedString("写真をきれいに読み込めなかったため、前の写真のままにします。", comment: "")
         case .insufficientPhotoResolution:
-            return "写真の画質が足りないため、前の写真のままにします。"
+            return NSLocalizedString("写真の画質が足りないため、前の写真のままにします。", comment: "")
         case .canonicalEncodingFailed:
-            return "写真を準備できませんでした。"
+            return NSLocalizedString("写真を準備できませんでした。", comment: "")
         case .invalidSharedManifest, .invalidCiphertext:
-            return "届いた写真を開けませんでした。"
+            return NSLocalizedString("届いた写真を開けませんでした。", comment: "")
         case .responseTooLarge:
-            return "うまく読み込めませんでした。少し待ってから、もう一度お試しください。"
+            return NSLocalizedString("うまく読み込めませんでした。少し待ってから、もう一度お試しください。", comment: "")
         case .retryableServer:
-            return "混み合っています。少し待ってから自動でもう一度試します。"
+            return NSLocalizedString("混み合っています。少し待ってから自動でもう一度試します。", comment: "")
         case .waitingForReconciliation:
-            return "少し待ってから、自動で続きを再開します。"
+            return NSLocalizedString("少し待ってから、自動で続きを再開します。", comment: "")
         case .stateUnavailable:
-            return "まどを読み込めませんでした。"
+            return NSLocalizedString("まどを読み込めませんでした。", comment: "")
         case .stateChanged:
-            return "ほかの変更が先に終わったため、最新の内容から続けます。"
+            return NSLocalizedString("ほかの変更が先に終わったため、最新の内容から続けます。", comment: "")
         }
     }
 }

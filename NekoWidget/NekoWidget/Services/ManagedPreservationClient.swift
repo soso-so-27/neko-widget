@@ -92,58 +92,58 @@ enum ManagedPreservationError: Error, LocalizedError, Equatable, Sendable {
 #if DEBUG || INTERNAL_PRESENTATION
         return "内部テストの登録確認待ちです。登録番号：\(reference)"
 #else
-        return "いまは新しく保存できません。保存した記録は開けます。"
+        return NSLocalizedString("いまは新しく保存できません。保存した記録は開けます。", comment: "")
 #endif
     }
 
     var errorDescription: String? {
         switch self {
-        case .toolPartReferenced: "この写真はほかのコピーでも使われているため、残しておきます。"
-        case .snapshotAbandoned: "途中で止まった保存を取り消しました。このiPhoneの記録から保存し直します。"
-        case .deletionNotReceived: "削除の依頼が届いたか、まだ確かめられません。「届いたか確かめる」か「もう一度削除を依頼する」を押してください。"
-        case .deletionPending: "このアカウントは削除の途中です。「削除状況を確認」で確かめてください。"
-        case .deletionNotAccepted: "削除できませんでした。アカウントと記録はそのままです。"
-        case .requestRejected: "保存できませんでした。元の写真とメモはこのiPhoneに残っています。"
-        case .uploadTimedOut: "通信に時間がかかりすぎました。保存できたか、読み込み直して確かめてください。"
-        case .servicePaused: "いまは新しく保存できません。保存した記録は開けます。"
-        case .disabled: "この機能はまだ使えません。"
-        case .authenticationRequired: "もう一度サインインしてください。"
-        case .authenticationFailed: "サインインできませんでした。もう一度お試しください。"
-        case .authenticationStepFailed(let step): "サインインできませんでした（\(step.rawValue)）。"
+        case .toolPartReferenced: NSLocalizedString("この写真はほかのコピーでも使われているため、残しておきます。", comment: "")
+        case .snapshotAbandoned: NSLocalizedString("途中で止まった保存を取り消しました。このiPhoneの記録から保存し直します。", comment: "")
+        case .deletionNotReceived: NSLocalizedString("削除の依頼が届いたか、まだ確かめられません。「届いたか確かめる」か「もう一度削除を依頼する」を押してください。", comment: "")
+        case .deletionPending: NSLocalizedString("このアカウントは削除の途中です。「削除状況を確認」で確かめてください。", comment: "")
+        case .deletionNotAccepted: NSLocalizedString("削除できませんでした。アカウントと記録はそのままです。", comment: "")
+        case .requestRejected: NSLocalizedString("保存できませんでした。元の写真とメモはこのiPhoneに残っています。", comment: "")
+        case .uploadTimedOut: NSLocalizedString("通信に時間がかかりすぎました。保存できたか、読み込み直して確かめてください。", comment: "")
+        case .servicePaused: NSLocalizedString("いまは新しく保存できません。保存した記録は開けます。", comment: "")
+        case .disabled: NSLocalizedString("この機能はまだ使えません。", comment: "")
+        case .authenticationRequired: NSLocalizedString("もう一度サインインしてください。", comment: "")
+        case .authenticationFailed: NSLocalizedString("サインインできませんでした。もう一度お試しください。", comment: "")
+        case .authenticationStepFailed(let step): String(format: NSLocalizedString("サインインできませんでした（%@）。", comment: ""), "\(step.rawValue)")
         // 1001 is ASAuthorizationError.canceled. The number itself is never shown.
         case .appleAuthorizationFailed(let code): code == 1001
-            ? "Appleでのサインインを途中でやめました。"
-            : "Appleでサインインできませんでした。もう一度お試しください。"
+            ? NSLocalizedString("Appleでのサインインを途中でやめました。", comment: "")
+            : NSLocalizedString("Appleでサインインできませんでした。もう一度お試しください。", comment: "")
         case .pilotRegistrationPending(let reference): Self.pilotRegistrationText(reference)
-        case .staleSession: "サインインの状況が変わりました。記録を読み込み直してください。"
-        case .secureStorage: "サインインの情報を保存できませんでした。iPhoneのロックを解除してから、もう一度お試しください。"
-        case .invalidRecord: "この写真かメモは保存できません。大きさや形式を確かめてください。"
-        case .invalidResponse: "保存できたか確認できませんでした。記録を読み込み直してください。"
-        case .responseTooLarge: "記録が大きすぎるため、読み込めませんでした。"
-        case .membershipRequired: "新しく保存するにはPlusが必要です。保存した記録はこれまでどおり使えます。"
-        case .consentRequired: "保存するには、内容を確認して同意してください。"
-        case .conflict: "記録が更新されています。最新の内容を読み込み直してください。"
-        case .notFound: "この記録は見つからないか、削除されています。"
-        case .exportUnsupported: "この書き出しには、まだ対応していません。"
+        case .staleSession: NSLocalizedString("サインインの状況が変わりました。記録を読み込み直してください。", comment: "")
+        case .secureStorage: NSLocalizedString("サインインの情報を保存できませんでした。iPhoneのロックを解除してから、もう一度お試しください。", comment: "")
+        case .invalidRecord: NSLocalizedString("この写真かメモは保存できません。大きさや形式を確かめてください。", comment: "")
+        case .invalidResponse: NSLocalizedString("保存できたか確認できませんでした。記録を読み込み直してください。", comment: "")
+        case .responseTooLarge: NSLocalizedString("記録が大きすぎるため、読み込めませんでした。", comment: "")
+        case .membershipRequired: NSLocalizedString("新しく保存するにはPlusが必要です。保存した記録はこれまでどおり使えます。", comment: "")
+        case .consentRequired: NSLocalizedString("保存するには、内容を確認して同意してください。", comment: "")
+        case .conflict: NSLocalizedString("記録が更新されています。最新の内容を読み込み直してください。", comment: "")
+        case .notFound: NSLocalizedString("この記録は見つからないか、削除されています。", comment: "")
+        case .exportUnsupported: NSLocalizedString("この書き出しには、まだ対応していません。", comment: "")
         // 11/24: the app's one line for no connection. It is also what
         // opening 自動保存 offline before signing in shows, where nothing changed.
-        case .unavailable: "接続できません。電波のあるところで、もう一度お試しください。"
-        case .interrupted: "途中で止まりました。変更が保存されているかもしれないので、記録を読み込み直してください。"
-        case .capacityReached: "保存できる容量か件数がいっぱいです。保存した記録はそのまま残っています。"
-        case .productQuotaExceeded(.storage): "容量がいっぱいのため、保存できませんでした。保存する写真やメモを減らすと、また保存できます。元の写真と記録は残っています。"
-        case .productQuotaExceeded(.records): "記録の件数がいっぱいのため、保存できませんでした。保存する写真やメモを減らすと、また保存できます。元の写真と記録は残っています。"
-        case .productQuotaExceeded(.both): "容量と記録の件数がいっぱいのため、保存できませんでした。保存する写真やメモを減らすと、また保存できます。元の写真と記録は残っています。"
-        case .accessUnconfirmed: "Plusを確認できないため、まだ新しく保存できません。保存した記録はこれまでどおり使えます。"
-        case .photoReplacement: "保存した写真は差し替えられません。別の写真は、新しく選んで保存してください。"
-        case .rateLimited, .exportThrottled: "操作が続いたため、いまは使えません。少し待ってから、もう一度お試しください。"
-        case .integrityFailure: "保存した記録の内容を確認できませんでした。元の写真やメモは消さずに、設定の「お問い合わせ」からご連絡ください。"
-        case .accountingUnavailable: "保存できる容量を確認できません。少し待ってから、もう一度お試しください。"
+        case .unavailable: NSLocalizedString("接続できません。電波のあるところで、もう一度お試しください。", comment: "")
+        case .interrupted: NSLocalizedString("途中で止まりました。変更が保存されているかもしれないので、記録を読み込み直してください。", comment: "")
+        case .capacityReached: NSLocalizedString("保存できる容量か件数がいっぱいです。保存した記録はそのまま残っています。", comment: "")
+        case .productQuotaExceeded(.storage): NSLocalizedString("容量がいっぱいのため、保存できませんでした。保存する写真やメモを減らすと、また保存できます。元の写真と記録は残っています。", comment: "")
+        case .productQuotaExceeded(.records): NSLocalizedString("記録の件数がいっぱいのため、保存できませんでした。保存する写真やメモを減らすと、また保存できます。元の写真と記録は残っています。", comment: "")
+        case .productQuotaExceeded(.both): NSLocalizedString("容量と記録の件数がいっぱいのため、保存できませんでした。保存する写真やメモを減らすと、また保存できます。元の写真と記録は残っています。", comment: "")
+        case .accessUnconfirmed: NSLocalizedString("Plusを確認できないため、まだ新しく保存できません。保存した記録はこれまでどおり使えます。", comment: "")
+        case .photoReplacement: NSLocalizedString("保存した写真は差し替えられません。別の写真は、新しく選んで保存してください。", comment: "")
+        case .rateLimited, .exportThrottled: NSLocalizedString("操作が続いたため、いまは使えません。少し待ってから、もう一度お試しください。", comment: "")
+        case .integrityFailure: NSLocalizedString("保存した記録の内容を確認できませんでした。元の写真やメモは消さずに、設定の「お問い合わせ」からご連絡ください。", comment: "")
+        case .accountingUnavailable: NSLocalizedString("保存できる容量を確認できません。少し待ってから、もう一度お試しください。", comment: "")
         // 11/24: no 「連携」, and no button the screen showing it may not have.
-        case .membershipLinkConsent: "このアカウントでPlusを使うことに同意してください。"
-        case .membershipLinkConflict: "このPlusはほかの保存で使われています。購入し直さずに、お問い合わせください。"
-        case .membershipLinkExpired: "時間がたったため、止まりました。もう一度お試しください。"
-        case .billingIdentityUnavailable: "Plusを確かめられません。購入し直さずに、お問い合わせください。"
-        case .billingIdentityChanged: "購入情報が変わったため、途中で止まりました。もう一度お試しください。"
+        case .membershipLinkConsent: NSLocalizedString("このアカウントでPlusを使うことに同意してください。", comment: "")
+        case .membershipLinkConflict: NSLocalizedString("このPlusはほかの保存で使われています。購入し直さずに、お問い合わせください。", comment: "")
+        case .membershipLinkExpired: NSLocalizedString("時間がたったため、止まりました。もう一度お試しください。", comment: "")
+        case .billingIdentityUnavailable: NSLocalizedString("Plusを確かめられません。購入し直さずに、お問い合わせください。", comment: "")
+        case .billingIdentityChanged: NSLocalizedString("購入情報が変わったため、途中で止まりました。もう一度お試しください。", comment: "")
         }
     }
 }
@@ -1653,6 +1653,9 @@ actor ManagedPreservationClient {
         guard let url = parts.url else { throw ManagedPreservationError.disabled }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData, timeoutInterval: 60)
         request.httpMethod = method; request.httpBody = body
+        if method == "POST", path == "/v1/auth/sessions" {
+            request.setValue(NekoDisplayLocale.usesEnglish ? "en" : "ja", forHTTPHeaderField: "X-Neko-Notice-Language")
+        }
         request.httpShouldHandleCookies = false
         request.setValue(ClientUpgradeRequirement.buildHeader, forHTTPHeaderField: "X-Neko-App-Build")
         request.setValue(expectedMIMEType, forHTTPHeaderField: "Accept")

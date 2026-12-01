@@ -56,9 +56,9 @@ struct PersonalRediscoveryHistoryView: View {
                         }
                     }
                 } else {
-                    ContentUnavailableView(loadFailed ? "履歴を読み込めませんでした" : "選び直した写真はまだありません",
+                    ContentUnavailableView(loadFailed ? NSLocalizedString("履歴を読み込めませんでした", comment: "") : NSLocalizedString("選び直した写真はまだありません", comment: ""),
                         systemImage: "photo.on.rectangle",
-                        description: Text(loadFailed ? "少し待ってから、もう一度お試しください。" : "選び直すと、前の写真と新しい写真がここに出ます。"))
+                        description: Text(loadFailed ? NSLocalizedString("少し待ってから、もう一度お試しください。", comment: "") : NSLocalizedString("選び直すと、前の写真と新しい写真がここに出ます。", comment: "")))
                         .accessibilityIdentifier("personal-rediscovery-empty")
                 }
             }
@@ -85,7 +85,7 @@ struct PersonalRediscoveryHistoryView: View {
     }
 
     private func unavailablePhoto(previous: Bool) -> some View {
-        Label(previous ? "直前の写真は表示できません" : "選び直した一枚は表示できません", systemImage: "photo")
+        Label(previous ? NSLocalizedString("直前の写真は表示できません", comment: "") : NSLocalizedString("選び直した一枚は表示できません", comment: ""), systemImage: "photo")
             .font(.footnote).foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, minHeight: 100)
             .accessibilityIdentifier("personal-rediscovery-\(previous ? "previous" : "result")-unavailable")
@@ -114,7 +114,7 @@ struct PersonalRediscoveryHistoryView: View {
 
     private func photoCard(grant: PersonalRediscoveryGrant, previous: Bool) -> some View {
         let identifier = previous ? grant.previousPhotoID : grant.photoID
-        let title = previous ? "直前の写真" : "選び直した一枚"
+        let title = previous ? NSLocalizedString("直前の写真", comment: "") : NSLocalizedString("選び直した一枚", comment: "")
         return Button { open(grant: grant, previous: previous) } label: {
             VStack(alignment: .leading, spacing: 8) {
                 Group {
@@ -149,8 +149,8 @@ struct PersonalRediscoveryHistoryView: View {
     }
 
     private func historyHeading(_ grant: PersonalRediscoveryGrant) -> String {
-        if Calendar.current.isDate(grant.committedAt, inSameDayAs: displayDate) { return "今日選び直した写真" }
-        return grant.committedAt.formatted(.dateTime.month().day()) + "に選び直した写真"
+        if Calendar.current.isDate(grant.committedAt, inSameDayAs: displayDate) { return NSLocalizedString("今日選び直した写真", comment: "") }
+        return grant.committedAt.formatted(.dateTime.month().day()) + NSLocalizedString("に選び直した写真", comment: "")
     }
 
     private func thumbnailKey(grant: PersonalRediscoveryGrant, previous: Bool) -> String {
@@ -199,14 +199,14 @@ struct PersonalRediscoveryHistoryView: View {
             let outcome = try store.perform(token: token, operationID: UUID().uuidString,
                                             operationCreatedAt: date, now: date)
             switch outcome {
-            case .committed: message = "別の一枚に選び直しました。"
-            case .existing: message = "今日はもう選び直しました。"
-            case .refreshRequired: message = "画面を新しくしました。もう一度お試しください。"
-            case .unavailable: message = "別の写真を選べませんでした。今日の1回はまだ残っています。"
+            case .committed: message = NSLocalizedString("別の一枚に選び直しました。", comment: "")
+            case .existing: message = NSLocalizedString("今日はもう選び直しました。", comment: "")
+            case .refreshRequired: message = NSLocalizedString("画面を新しくしました。もう一度お試しください。", comment: "")
+            case .unavailable: message = NSLocalizedString("別の写真を選べませんでした。今日の1回はまだ残っています。", comment: "")
             }
             WidgetCenter.shared.reloadTimelines(ofKind: "NekoWidget")
         } catch {
-            message = "別の写真を選べませんでした。少し待ってから、もう一度お試しください。"
+            message = NSLocalizedString("別の写真を選べませんでした。少し待ってから、もう一度お試しください。", comment: "")
         }
         reload()
     }

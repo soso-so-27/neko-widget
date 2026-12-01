@@ -147,11 +147,11 @@ enum ReceivedPhotoMemoryImportError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .permissionDenied:
-            "届いた写真をお気に入りに追加するには、写真へのアクセスが必要です。iPhoneの設定で「ねこのまど」に写真へのアクセスを許可してください。"
+            NSLocalizedString("届いた写真をお気に入りに追加するには、写真へのアクセスが必要です。iPhoneの設定で「ねこのまど」に写真へのアクセスを許可してください。", comment: "")
         case .recoveryRequiresFullAccess:
-            "写真が二重に保存されないよう、すべての写真へのアクセスを許可してから、もう一度お試しください。"
+            NSLocalizedString("写真が二重に保存されないよう、すべての写真へのアクセスを許可してから、もう一度お試しください。", comment: "")
         case .importFailed:
-            "写真をお気に入りに追加できませんでした。時間をおいて、もう一度お試しください。"
+            NSLocalizedString("写真をお気に入りに追加できませんでした。時間をおいて、もう一度お試しください。", comment: "")
         }
     }
 }

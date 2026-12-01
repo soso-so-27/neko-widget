@@ -99,9 +99,9 @@ enum PairingInstallationGuard {
             switch reason {
             case .privateWindowMigrationUnavailable:
                 let code = migrationRecoveryStage?.diagnosticCode ?? "PW-00"
-                return "まどのデータを更新できませんでした。写真や設定は消えていません。（コード：\(code)）"
+                return String(format: NSLocalizedString("まどのデータを更新できませんでした。写真や設定は消えていません。（コード：%@）", comment: ""), "\(code)")
             default:
-                return "まどを読み込めませんでした。iPhoneのロックを解除したまま、もう一度お試しください。"
+                return NSLocalizedString("まどを読み込めませんでした。iPhoneのロックを解除したまま、もう一度お試しください。", comment: "")
             }
         }
     }
@@ -242,7 +242,7 @@ enum PairingInstallationGuard {
                         )
                         _ = try performCleanupWhileLocked(
                             marker: record.installationMarker,
-                            message: "この相手との写真共有は終わりました。"
+                            message: NSLocalizedString("この相手との写真共有は終わりました。", comment: "")
                         )
                         _ = try PrivateWindowCatalogStore.activateWhileLifecycleLocked(
                             localWindowID: catalog.activeWindowID
@@ -402,7 +402,7 @@ enum PairingInstallationGuard {
             }
             let reset = try performCleanupWhileLocked(
                 marker: marker,
-                message: "共有の削除処理を完了しました。もう一度招待できます。",
+                message: NSLocalizedString("共有の削除処理を完了しました。もう一度招待できます。", comment: ""),
                 removeAllWindows: cleanupScope == nil
             )
             return BootstrapResult(
@@ -648,7 +648,7 @@ enum PairingInstallationGuard {
                         ]
                     )
                     resetMessage = error.errorDescription
-                        ?? "保存されている共有鍵を確認できません。再招待が必要です。"
+                        ?? NSLocalizedString("保存されている共有鍵を確認できません。再招待が必要です。", comment: "")
                 case .installationChanged:
                     SharedLog.app.warning(
                         "pairing",
@@ -658,7 +658,7 @@ enum PairingInstallationGuard {
                         ]
                     )
                     resetMessage = error.errorDescription
-                        ?? "保存されている共有鍵を確認できません。再招待が必要です。"
+                        ?? NSLocalizedString("保存されている共有鍵を確認できません。再招待が必要です。", comment: "")
                 default:
                     // A Keychain access failure is not proof that the item is
                     // absent. Preserve both the credential and PairingState.
@@ -1642,7 +1642,7 @@ enum PairingInstallationGuard {
             else { return }
             _ = try performCleanupWhileLocked(
                 marker: marker,
-                message: "共有が解除されたため、もう一度招待してください。"
+                message: NSLocalizedString("共有が解除されたため、もう一度招待してください。", comment: "")
             )
         }
     }

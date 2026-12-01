@@ -55,13 +55,13 @@ struct PhotoPermissionView: View {
     }
 
     private var title: String {
-        status == .restricted ? "写真へのアクセスが制限されています" : "写真へのアクセスがオフです"
+        status == .restricted ? NSLocalizedString("写真へのアクセスが制限されています", comment: "") : NSLocalizedString("写真へのアクセスがオフです", comment: "")
     }
 
     private var message: String {
         status == .restricted
-            ? "スクリーンタイムなどの制限で、写真を読み込めません。制限を変えると、読み込めます。"
-            : "設定で許可すると、猫の写真を探せます。"
+            ? NSLocalizedString("スクリーンタイムなどの制限で、写真を読み込めません。制限を変えると、読み込めます。", comment: "")
+            : NSLocalizedString("設定で許可すると、猫の写真を探せます。", comment: "")
     }
 }
 

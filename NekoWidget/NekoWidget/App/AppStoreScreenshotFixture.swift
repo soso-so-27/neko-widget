@@ -141,7 +141,9 @@ enum AppStoreScreenshotFixture {
         guard CommandLine.arguments.contains("--app-store-screenshot-album") else { return [] }
         var calendar = Calendar(identifier: .gregorian)
         calendar.locale = Locale(identifier: "en_US_POSIX")
-        guard let thisMonth = calendar.dateInterval(of: .month, for: Date())?.start,
+        let referenceDate = CommandLine.arguments.contains("--store-october-album")
+            ? date(year: 2026, month: 11, day: 15) : Date()
+        guard let thisMonth = calendar.dateInterval(of: .month, for: referenceDate)?.start,
               let lastMonth = calendar.date(byAdding: .month, value: -1, to: thisMonth) else { return [] }
         let latest = Array(identifiers[18...23])
         let datesAndPhotos = OwnerStoreCaptureFixture.isRequested && OwnerStoreCaptureFixture.screen == "album-refresh"
@@ -274,7 +276,7 @@ enum AppStoreScreenshotFixture {
     static func seedCatCareIfRequested() {
         guard showsProductionFamilyEntry,
               let profileID = UUID(uuidString: "11111111-1111-4111-8111-111111111111"),
-              let record = CatCareStore.shared.ensureRecord(profileID: profileID, name: OwnerStoreCaptureFixture.isRequested ? "むぎ" : "ミケ"),
+              let record = CatCareStore.shared.ensureRecord(profileID: profileID, name: OwnerStoreCaptureFixture.isRequested ? "むぎ" : (CommandLine.arguments.contains("--english-review-capture") ? "Milo" : "ミケ")),
               record.temperament == nil else { return }
         let suppliedFace = OwnerStoreCaptureFixture.isRequested ? OwnerStoreCaptureFixture.image(number: 25)?.jpegData(compressionQuality: 0.85) : nil
         let suppliedBody = OwnerStoreCaptureFixture.isRequested ? OwnerStoreCaptureFixture.image(number: 31)?.jpegData(compressionQuality: 0.85) : nil
@@ -322,7 +324,7 @@ enum AppStoreScreenshotFixture {
     static func seedCatHomeCareIfRequested() async {
         guard showsCatHomeCare,
               let catID = UUID(uuidString: "11111111-1111-4111-8111-111111111111") else { return }
-        let name = OwnerStoreCaptureFixture.isRequested ? "むぎ" : "ミケ"
+        let name = OwnerStoreCaptureFixture.isRequested ? "むぎ" : (CommandLine.arguments.contains("--english-review-capture") ? "Milo" : "ミケ")
         let calendar = Calendar.nekoGregorian, now = Date()
         CatCareStore.shared.update { state in
             guard let index = state.cats.firstIndex(where: { $0.profileID == catID && $0.deletedAt == nil }),
@@ -544,7 +546,7 @@ struct AppStoreScreenshotFixtureRootView: View {
                 : confirmed[0]
             let noKeyPhoto = ProcessInfo.processInfo.environment["NEKO_CAT_HOME_NO_PHOTO"] == "1"
             return CatProfilePresentation(
-                identifier: identifier, name: OwnerStoreCaptureFixture.isRequested ? (index == 0 ? "むぎ" : "あめ") : (index == 0 ? "ミケ" : "ソラ"),
+                identifier: identifier, name: OwnerStoreCaptureFixture.isRequested ? (index == 0 ? "むぎ" : "あめ") : (CommandLine.arguments.contains("--english-review-capture") ? (index == 0 ? "Milo" : "Luna") : (index == 0 ? "ミケ" : "ソラ")),
                 coverPhoto: noKeyPhoto ? nil : keyPhoto, confirmedPhotos: confirmed,
                 manualCandidatePhotos: all.filter { !assigned.contains($0.localIdentifier) }
             )
@@ -1305,7 +1307,7 @@ private struct SoloMemoriesFixtureView: View {
                 CatProfilePhotoPresentation(localIdentifier: $0.localIdentifier, creationDate: $0.creationDate,
                                             assignedProfileIdentifiers: [identifier])
             }
-            return CatProfilePresentation(identifier: identifier, name: OwnerStoreCaptureFixture.isRequested ? (index == 0 ? "むぎ" : "あめ") : (index == 0 ? "ミケ" : "ソラ"),
+            return CatProfilePresentation(identifier: identifier, name: OwnerStoreCaptureFixture.isRequested ? (index == 0 ? "むぎ" : "あめ") : (CommandLine.arguments.contains("--english-review-capture") ? (index == 0 ? "Milo" : "Luna") : (index == 0 ? "ミケ" : "ソラ")),
                 coverPhoto: photos.first, confirmedPhotos: photos)
         }
     }

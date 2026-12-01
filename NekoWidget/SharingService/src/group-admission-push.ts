@@ -1,3 +1,4 @@
+import { recipientLanguage } from './photo-notification';
 import {groupPushRevocationStatements} from './group-push-revocation';
 import { base64urlDecode,randomBase64url } from './encoding';
 import { ApiError,jsonResponse } from './errors';
@@ -29,7 +30,8 @@ export async function registerGroupJoinPush(env:Env,actor:GroupActor,windowId:st
   }
 }
 async function changeGroupJoinPush(env:Env,actor:GroupActor,windowId:string,body:JsonRecord,remove:boolean):Promise<Response> {
-  exactKeys(body,remove?['operationId']:['operationId','token','environment']);
+  exactKeys(body,remove?['operationId']:['operationId','token','environment',...(Object.hasOwn(body,'language')?['language']:[])]);
+  const language=recipientLanguage(body.language);
   const operationId=uuidField(body,'operationId');
   // A pending applicant can register ONLY its own device and request's window.
   // This does not insert a group_window_devices row or authorize media access.
@@ -67,7 +69,9 @@ async function changeGroupJoinPush(env:Env,actor:GroupActor,windowId:string,body
           generation=CASE WHEN group_join_push_subscriptions.expires_at>? AND group_join_push_subscriptions.token_digest=excluded.token_digest
             AND group_join_push_subscriptions.environment=excluded.environment THEN group_join_push_subscriptions.generation ELSE group_join_push_subscriptions.generation+1 END,
           expires_at=excluded.expires_at`)
-        .bind(windowId,actor.deviceId,sealed.ciphertext,sealed.nonce,sealed.digest,sealed.keyID,credential.environment,actor.now+APNS_SUBSCRIPTION_TTL_SECONDS,actor.now));
+        .bind(windowId,actor.deviceId,sealed.ciphertext,sealed.nonce,sealed.digest,sealed.keyID,credential.environment,actor.now+APNS_SUBSCRIPTION_TTL_SECONDS,actor.now),
+      env.DB.prepare(`INSERT INTO group_join_push_language (space_id,device_id,language) VALUES (?,?,?)
+        ON CONFLICT(space_id,device_id) DO UPDATE SET language=excluded.language`).bind(windowId,actor.deviceId,language));
   }
   statements.push(groupMutationStatement(env,actor,operationId,receipt));
   await env.DB.batch(statements);return jsonResponse(receipt);
@@ -76,11 +80,14 @@ interface Queued {
   event_id:string;device_id:string;token_digest:string;subscription_generation:number;attempts:number;
 }
 interface Current extends Queued {
+  language?:string|null;
   space_id:string;request_id:string;kind:'join_requested'|'join_approved';expires_at:number;
   token_ciphertext:string;token_nonce:string;encryption_key_id:string;environment:'production'|'development';
 }
-export function groupAdmissionNotificationPayload(row:Pick<Current,'kind'|'space_id'|'request_id'>):string {
-  return JSON.stringify({aps:{alert:{title:'ねこのまど',body:row.kind==='join_requested'?'みんなのまどに、入りたい人がいます。':'みんなのまどに入りました。'},
+export function groupAdmissionNotificationPayload(row:Pick<Current,'language'|'kind'|'space_id'|'request_id'>):string {
+  return JSON.stringify({aps:{alert:row.language==='en'
+    ? {title:'Whisker Window',body:row.kind==='join_requested'?'Someone asked to join your Shared Window.':'You joined the Shared Window.'}
+    : {title:'ねこのまど',body:row.kind==='join_requested'?'みんなのまどに、入りたい人がいます。':'みんなのまどに入りました。'},
     'content-available':1},neko:{v:3,kind:row.kind,windowId:row.space_id,requestId:row.request_id}});
 }
 async function finish(env:Env,row:Queued,leaseId:string,state:'accepted'|'skipped'|'invalid'|'pending',now:number):Promise<void> {
@@ -89,7 +96,9 @@ async function finish(env:Env,row:Queued,leaseId:string,state:'accepted'|'skippe
     .bind(state,now+Math.min(3600,30*2**Math.min(row.attempts,7)),row.event_id,row.device_id,row.token_digest,row.subscription_generation,leaseId).run();
 }
 async function current(env:Env,row:Queued,leaseId:string,generation:number):Promise<Current|null> {
-  return env.DB.prepare(`SELECT v.*,q.attempts FROM group_current_admission_recipients v
+  return env.DB.prepare(`SELECT v.*,q.attempts,CASE WHEN v.kind='join_requested' THEN member.language ELSE lang.language END AS language FROM group_current_admission_recipients v
+    LEFT JOIN group_join_push_language lang ON lang.space_id=v.space_id AND lang.device_id=v.device_id
+    LEFT JOIN group_push_language member ON member.space_id=v.space_id AND member.device_id=v.device_id
     JOIN group_admission_deliveries q ON q.event_id=v.event_id AND q.device_id=v.device_id
       AND q.token_digest=v.token_digest AND q.subscription_generation=v.subscription_generation
     JOIN group_person_devices recipient ON recipient.id=v.device_id

@@ -35,12 +35,12 @@ enum ToolBackupError: Error, LocalizedError {
     case invalid, changed, empty, capacity, storage, uncertain
     var errorDescription: String? {
         switch self {
-        case .invalid: "ツールの記録を読み込めませんでした。別の保存したコピーを選んでください。"
-        case .changed: "準備の途中で記録が変わりました。もう一度お試しください。"
-        case .empty: "保存するツールの記録がまだありません。"
-        case .capacity: "容量か件数が足りないため、保存できませんでした。元の記録はそのままです。"
-        case .storage: "ツールの保存・復元を完了できませんでした。元の記録はそのまま残っています。"
-        case .uncertain: "前回の保存が終わったか、まだ分かりません。「保存を再開する」で続けてから、取り消してください。"
+        case .invalid: NSLocalizedString("ツールの記録を読み込めませんでした。別の保存したコピーを選んでください。", comment: "")
+        case .changed: NSLocalizedString("準備の途中で記録が変わりました。もう一度お試しください。", comment: "")
+        case .empty: NSLocalizedString("保存するツールの記録がまだありません。", comment: "")
+        case .capacity: NSLocalizedString("容量か件数が足りないため、保存できませんでした。元の記録はそのままです。", comment: "")
+        case .storage: NSLocalizedString("ツールの保存・復元を完了できませんでした。元の記録はそのまま残っています。", comment: "")
+        case .uncertain: NSLocalizedString("前回の保存が終わったか、まだ分かりません。「保存を再開する」で続けてから、取り消してください。", comment: "")
         }
     }
 }
@@ -50,18 +50,18 @@ enum ToolBackupError: Error, LocalizedError {
 enum ToolBackupJournalError: String, Error, LocalizedError {
     case read = "J1", decode = "J2", index = "J3", identity = "J4"
     var errorDescription: String? {
-        "途中の片づけを確かめられませんでしたが、記録は残っています。"
+        NSLocalizedString("途中の片づけを確かめられませんでしたが、記録は残っています。", comment: "")
     }
 }
 
 enum ToolBackupProgress {
     static func message(_ operation: String, completed: Int, total: Int) -> String {
-        guard total > 0 else { return "\(operation)の準備中…" }
+        guard total > 0 else { return String(format: NSLocalizedString("%@の準備中…", comment: ""), "\(operation)") }
         // The last transferred piece still needs validation/local publication.
         // Only the operation's success message announces completion.
-        if completed >= total { return "\(operation)の結果を確認中…" }
+        if completed >= total { return String(format: NSLocalizedString("%@の結果を確認中…", comment: ""), "\(operation)") }
         let percent = Int(Double(max(0, completed)) / Double(total) * 100)
-        return "\(operation)中 \(percent)%"
+        return String(format: NSLocalizedString("%@中 %@%%", comment: ""), "\(operation)", "\(percent)")
     }
 }
 
@@ -90,7 +90,7 @@ struct ToolBackupIndex: Codable, Equatable, Sendable {
     }
     var contentsSummary: String {
         let photos = files.filter { $0.path.hasSuffix(".jpg") }.count
-        return "ツールの内容・写真\(photos)枚"
+        return String(format: NSLocalizedString("ツールの内容・写真%@枚", comment: ""), NekoDisplayLocale.photoQuantityArgument(String(photos)))
     }
     static func contentsSummary(for part: ToolBackupPart) -> String? {
         guard part.kind == "index", (try? part.validate(photo: false)) != nil,
@@ -1150,7 +1150,7 @@ enum ToolBackupTransfer {
     }
 
     private static func metadataDraft(_ part: ToolBackupPart, id: UUID, saved: ToolBackupFiles.Saved) -> ManagedPreservationDraft {
-        let document = ManagedPreservationDocument(formatVersion: 3, text: part.kind == "index" ? "ツールの保存" : "ツールの保存データ",
+        let document = ManagedPreservationDocument(formatVersion: 3, text: part.kind == "index" ? NSLocalizedString("ツールの保存", comment: "") : NSLocalizedString("ツールの保存データ", comment: ""),
             capturedAt: nil, writtenAt: saved.index.createdAt, updatedAt: saved.index.createdAt,
             catNames: [], photoFile: nil, toolBackup: part)
         return .init(recordID: id, document: document, jpegData: nil)
@@ -1310,7 +1310,7 @@ enum ToolBackupTransfer {
             }
             let jpeg = part.kind == "photo" ? try ToolBackupFiles.read(
                 ToolBackupFiles.directory(saved.id).appendingPathComponent(part.path), maximum: 20 * 1024 * 1024) : nil
-            let document = ManagedPreservationDocument(formatVersion: 3, text: part.kind == "index" ? "ツールの保存" : "ツールの保存データ",
+            let document = ManagedPreservationDocument(formatVersion: 3, text: part.kind == "index" ? NSLocalizedString("ツールの保存", comment: "") : NSLocalizedString("ツールの保存データ", comment: ""),
                 capturedAt: nil, writtenAt: saved.index.createdAt, updatedAt: saved.index.createdAt,
                 catNames: [], photoFile: jpeg == nil ? nil : "photo.jpg", toolBackup: part)
             // Stable IDs make even an uncertain PUT idempotent. No overwrite path.

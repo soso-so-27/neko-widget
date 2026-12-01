@@ -171,7 +171,7 @@ struct SettingsGearIcon: View {
                         .accessibilityHidden(true)
                 }
             }
-            .accessibilityValue(stopped ? "自動保存が止まっています" : "")
+            .accessibilityValue(stopped ? NSLocalizedString("自動保存が止まっています", comment: "") : "")
     }
 }
 
@@ -182,10 +182,10 @@ struct AutoSaveSettingsRow: View {
     @ObservedObject private var persistence = AppRecordPersistence.shared
     var body: some View {
         LabeledContent {
-            Text(persistence.settingsUnusable != nil ? "保存できていません"
-                : !persistence.enabled ? "オフ"
-                : persistence.planEnded ? "止まっています"
-                : persistence.needsAttention ? "保存できていません"
+            Text(persistence.settingsUnusable != nil ? NSLocalizedString("保存できていません", comment: "")
+                : !persistence.enabled ? NSLocalizedString("オフ", comment: "")
+                : persistence.planEnded ? NSLocalizedString("止まっています", comment: "")
+                : persistence.needsAttention ? NSLocalizedString("保存できていません", comment: "")
                 // 11/16: the save server's pause for everyone, not this iPhone's failure.
                 : persistence.showsIntakePaused ? AppRecordPersistence.intakePausedRowValue
                 // 11/24: with when it last saved, when that is known.
@@ -200,14 +200,28 @@ struct AutoSaveSettingsRow: View {
 /// 「オン」 when no save time is known (a value that cannot be had is not shown).
 enum AutoSaveRowWords {
     static func on(lastSaved: Date?, now: Date, calendar: Calendar) -> String {
-        guard let lastSaved, lastSaved <= now.addingTimeInterval(60) else { return "オン" }
-        let time = "\(calendar.component(.hour, from: lastSaved)):" + String(format: "%02d", calendar.component(.minute, from: lastSaved))
-        if calendar.isDate(lastSaved, inSameDayAs: now) { return "オン・今日 \(time)" }
+        guard let lastSaved, lastSaved <= now.addingTimeInterval(60) else { return NSLocalizedString("オン", comment: "") }
+        let time: String
+        if NekoDisplayLocale.usesEnglish {
+            let clock = DateFormatter()
+            clock.locale = Locale(identifier: "en_US_POSIX")
+            clock.timeZone = calendar.timeZone
+            clock.dateFormat = "h:mm a"
+            time = clock.string(from: lastSaved)
+        } else {
+            time = "\(calendar.component(.hour, from: lastSaved)):" + String(format: "%02d", calendar.component(.minute, from: lastSaved))
+        }
+        if calendar.isDate(lastSaved, inSameDayAs: now) { return String(format: NSLocalizedString("オン・今日 %@", comment: ""), "\(time)") }
         if let yesterday = calendar.date(byAdding: .day, value: -1, to: now),
-           calendar.isDate(lastSaved, inSameDayAs: yesterday) { return "オン・昨日 \(time)" }
+           calendar.isDate(lastSaved, inSameDayAs: yesterday) { return String(format: NSLocalizedString("オン・昨日 %@", comment: ""), "\(time)") }
         let year = calendar.component(.year, from: lastSaved)
-        let monthDay = "\(calendar.component(.month, from: lastSaved))月\(calendar.component(.day, from: lastSaved))日"
-        return year == calendar.component(.year, from: now) ? "オン・\(monthDay)" : "オン・\(year)年\(monthDay)"
+        if NekoDisplayLocale.usesEnglish {
+            let day = NekoDisplayLocale.englishDay(month: calendar.component(.month, from: lastSaved),
+                day: calendar.component(.day, from: lastSaved), year: year == calendar.component(.year, from: now) ? nil : year)
+            return String(format: NSLocalizedString("オン・%@", comment: ""), day)
+        }
+        let monthDay = String(format: NSLocalizedString("%@月%@日", comment: ""), "\(calendar.component(.month, from: lastSaved))", "\(calendar.component(.day, from: lastSaved))")
+        return year == calendar.component(.year, from: now) ? String(format: NSLocalizedString("オン・%@", comment: ""), "\(monthDay)") : String(format: NSLocalizedString("オン・%@年%@", comment: ""), "\(year)", "\(monthDay)")
     }
 }
 
@@ -289,7 +303,7 @@ struct SettingsView: View {
     }
 
     private var canOpenMembershipOffer: Bool {
-        PlusOfferAvailability.isConfigured
+        PlusOfferAvailability.isConfigured || PlusOfferAvailability.isLocalFirstRunTest
     }
 
     init(
@@ -465,8 +479,8 @@ struct SettingsView: View {
             } footer: {
                 // Read-only facts live in the footer, not in a row that looks tappable.
                 // 11/14: with the build number, so a question can name it.
-                Text("ねこのまど バージョン \(appVersion)（\(appBuild)）")
-                    .accessibilityLabel("ねこのまど バージョン \(appVersion)、ビルド \(appBuild)")
+                Text(String(format: NSLocalizedString("ねこのまど バージョン %@（%@）", comment: ""), "\(appVersion)", "\(appBuild)"))
+                    .accessibilityLabel(String(format: NSLocalizedString("ねこのまど バージョン %@、ビルド %@", comment: ""), "\(appVersion)", "\(appBuild)"))
                     .accessibilityIdentifier("settings-app-version")
             }
 
@@ -657,11 +671,11 @@ struct SettingsView: View {
     /// 11/23: only what differs from the start (all photos, every period);
     /// nothing for someone who changed nothing.
     private var photoSettingsSummary: String {
-        guard hasPhotoAccess else { return "許可していません" }
+        guard hasPhotoAccess else { return NSLocalizedString("許可していません", comment: "") }
         var changed: [String] = []
-        if isLimitedAccess { changed.append("選んだ写真だけ") }
-        if settings.range != .all { changed.append(settings.range.rawValue) }
-        return changed.joined(separator: "・")
+        if isLimitedAccess { changed.append(NSLocalizedString("選んだ写真だけ", comment: "")) }
+        if settings.range != .all { changed.append(settings.range.displayTitle) }
+        return changed.joined(separator: NSLocalizedString("・", comment: ""))
     }
 
     // 11/11: 使い方・通知, kept out of `body` (type-check time).
@@ -711,10 +725,10 @@ struct SettingsView: View {
             Section {
                 if hasPhotoAccess {
                     if isLimitedAccess {
-                        SettingsActionRow("写真を追加・変更", systemImage: "photo.badge.plus", action: chooseMorePhotos)
+                        SettingsActionRow(NSLocalizedString("写真を追加・変更", comment: ""), systemImage: "photo.badge.plus", action: chooseMorePhotos)
                     } else {
                         // 11/8: the section had a header and no row with full access.
-                        SettingsActionRow("iPhoneの設定で変える", systemImage: "gearshape") {
+                        SettingsActionRow(NSLocalizedString("iPhoneの設定で変える", comment: ""), systemImage: "gearshape") {
                             if let url = URL(string: UIApplication.openSettingsURLString) {
                                 UIApplication.shared.open(url)
                             }
@@ -722,7 +736,7 @@ struct SettingsView: View {
                         .accessibilityIdentifier("settings-photo-access-change")
                     }
                 } else {
-                    SettingsActionRow("写真へのアクセスを許可", systemImage: "photo", action: requestPhotoAccess)
+                    SettingsActionRow(NSLocalizedString("写真へのアクセスを許可", comment: ""), systemImage: "photo", action: requestPhotoAccess)
                         .accessibilityIdentifier("settings-photo-permission")
                 }
             } header: {
@@ -768,10 +782,10 @@ struct SettingsView: View {
                     )
                 } label: {
                     LabeledContent(
-                        "出さない写真",
+                        NSLocalizedString("出さない写真", comment: ""),
                         value: excludedCatPhotos.isEmpty
-                            ? "なし"
-                            : "\(excludedCatPhotos.count.formatted())枚"
+                            ? NSLocalizedString("なし", comment: "")
+                            : NekoDisplayLocale.photoCount(excludedCatPhotos.count.formatted())
                     )
                 }
                 .accessibilityIdentifier("settings-excluded-photos")
@@ -779,7 +793,7 @@ struct SettingsView: View {
                 // Which cat photos the Widget may show; the scan itself covers every photo.
                 Picker("ウィジェットに出す写真", selection: $draft.range) {
                     ForEach(PhotoRangePresentation.allCases) { range in
-                        Text(range.rawValue).tag(range)
+                        Text(range.displayTitle).tag(range)
                     }
                 }
             } header: {
@@ -787,7 +801,7 @@ struct SettingsView: View {
             }
 
             Section {
-                SettingsActionRow(isRescanning || isScanning ? "探しています…" : "写真を最初から探し直す",
+                SettingsActionRow(isRescanning || isScanning ? NSLocalizedString("探しています…", comment: "") : NSLocalizedString("写真を最初から探し直す", comment: ""),
                                   systemImage: "arrow.clockwise") {
                     Task {
                         isRescanning = true
@@ -1000,8 +1014,8 @@ struct SettingsView: View {
 
     private func lifeReferenceKindTitle(_ kind: CatLifeReferenceKind) -> String {
         switch kind {
-        case .birthday: "誕生日"
-        case .adoptionDay: "迎えた日"
+        case .birthday: NSLocalizedString("誕生日", comment: "")
+        case .adoptionDay: NSLocalizedString("迎えた日", comment: "")
         }
     }
 
@@ -1103,11 +1117,11 @@ struct SettingsView: View {
     private var sourceSummary: String {
         switch photoSourceStatus {
         case .allLibrary:
-            "すべての写真"
+            NSLocalizedString("すべての写真", comment: "")
         case .selected:
-            "選んだアルバム"
+            NSLocalizedString("選んだアルバム", comment: "")
         case .unavailable:
-            "見つかりません"
+            NSLocalizedString("見つかりません", comment: "")
         }
     }
 
@@ -1507,7 +1521,7 @@ struct ExternalLinkRow: View {
     let systemImage: String
 
     init(_ title: String, systemImage: String) {
-        self.title = title
+        self.title = NSLocalizedString(title, comment: "")
         self.systemImage = systemImage
     }
 
@@ -1560,7 +1574,7 @@ struct WidgetPlacementGuidePage: View {
 
     var body: some View {
         WidgetPlacementGuideView(onComplete: { dismiss() }, onSkip: { dismiss() },
-                                 closeTitle: "閉じる", showsCloseButton: false)
+                                 closeTitle: NSLocalizedString("閉じる", comment: ""), showsCloseButton: false)
             .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -1574,9 +1588,9 @@ enum AppAppearance: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .system: "自動"
-        case .light: "ライト"
-        case .dark: "ダーク"
+        case .system: NSLocalizedString("自動", comment: "")
+        case .light: NSLocalizedString("ライト", comment: "")
+        case .dark: NSLocalizedString("ダーク", comment: "")
         }
     }
 

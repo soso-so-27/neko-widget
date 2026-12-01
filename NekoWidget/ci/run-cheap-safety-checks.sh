@@ -29,6 +29,7 @@ xcrun --sdk macosx swiftc -D INTERNAL_PRESENTATION -parse-as-library -target "$(
 # ZIP64 writer with synthetic records only; no service or lease is contacted.
 python3 ci/prepare-readable-export-check.py "$RUNNER_TEMP/readable-export-models.swift"
 xcrun swiftc -O -parse-as-library \
+  Shared/Models/NekoCalendar.swift \
   NekoWidget/Services/PhotoMemoryNoteStore.swift \
   NekoWidget/Services/PhotoMemoryNoteExporter.swift \
   NekoWidget/Services/FamilyNotebookCore.swift \
@@ -158,7 +159,7 @@ xcrun --sdk macosx swiftc \
 xcrun --sdk macosx swiftc -parse-as-library -D PERSONAL_REDISCOVERY_CHECKS \
   Shared/Models/OfficialWindowCatalog.swift \
   Shared/Models/WidgetManifest.swift Shared/Models/WidgetRenderPlan.swift \
-  Shared/Storage/PersonalRediscoveryStore.swift Shared/Storage/CloudyWindowStore.swift \
+  Shared/Models/NekoCalendar.swift Shared/Storage/PersonalRediscoveryStore.swift Shared/Storage/CloudyWindowStore.swift \
   ci/verify-cloudy-window.swift -o "$RUNNER_TEMP/verify-cloudy-window"
 "$RUNNER_TEMP/verify-cloudy-window"
 

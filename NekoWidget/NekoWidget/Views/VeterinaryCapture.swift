@@ -45,7 +45,7 @@ enum VeterinaryCapture {
         var library = PHPhotoLibrary.authorizationStatus(for: .addOnly)
         if library == .notDetermined { library = await PHPhotoLibrary.requestAuthorization(for: .addOnly) }
         guard library == .authorized || library == .limited else {
-            return "撮った写真を残すには、設定で写真への追加を許可してください。"
+            return NSLocalizedString("撮った写真を残すには、設定で写真への追加を許可してください。", comment: "")
         }
         return nil
     }
@@ -57,10 +57,10 @@ enum VeterinaryCapture {
     static func cameraBlockedReason() async -> String? {
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .denied, .restricted:
-            return "カメラを使うには、設定でカメラを許可してください。"
+            return NSLocalizedString("カメラを使うには、設定でカメラを許可してください。", comment: "")
         case .notDetermined:
             guard await AVCaptureDevice.requestAccess(for: .video) else {
-                return "カメラを使うには、設定でカメラを許可してください。"
+                return NSLocalizedString("カメラを使うには、設定でカメラを許可してください。", comment: "")
             }
         default: break
         }
@@ -269,6 +269,6 @@ struct VeterinaryVideoBadge: View {
             .padding(.horizontal, 6).padding(.vertical, 3)
             .background(Color.black.opacity(0.6), in: Capsule())
             .padding(4)
-            .accessibilityLabel("動画 \(VeterinaryVisitEntry.durationText(seconds))")
+            .accessibilityLabel(String(format: NSLocalizedString("動画 %@", comment: ""), "\(VeterinaryVisitEntry.durationText(seconds))"))
     }
 }

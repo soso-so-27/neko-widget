@@ -85,7 +85,7 @@ final class CareHandoffStore: ObservableObject {
             saveError = nil; pendingPhotoCleanup = repository.pendingPhotoCleanup > 0
             return true
         } catch {
-            saveError = "保存できませんでした。空き容量やメモの長さを確かめて、もう一度お試しください。"
+            saveError = NSLocalizedString("保存できませんでした。空き容量やメモの長さを確かめて、もう一度お試しください。", comment: "")
             return false
         }
     }
@@ -115,7 +115,7 @@ final class CareHandoffStore: ObservableObject {
             plan = next; pendingPhotoCleanup = repository.pendingPhotoCleanup > 0
             return true
         } catch {
-            saveError = "猫を選べませんでした。「もう一度保存する」を押してから、選び直してください。"
+            saveError = NSLocalizedString("猫を選べませんでした。「もう一度保存する」を押してから、選び直してください。", comment: "")
             return false
         }
     }
@@ -174,7 +174,7 @@ final class CareHandoffStore: ObservableObject {
             return cat.id
         } catch {
             if error is MembershipActionDenied { return nil }
-            saveError = "この子を追加できませんでした。「もう一度保存する」を押してから、選び直してください。"
+            saveError = NSLocalizedString("この子を追加できませんでした。「もう一度保存する」を押してから、選び直してください。", comment: "")
             return nil
         }
     }

@@ -13,19 +13,19 @@ enum SeasonalMovieArchiveError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .unsupportedCatalogVersion:
-            return "これまでのムービーは新しい形式で保存されています。App Storeでアプリを最新にしてください。"
+            return NSLocalizedString("これまでのムービーは新しい形式で保存されています。App Storeでアプリを最新にしてください。", comment: "")
         case .invalidRecord:
-            return "これまでのムービーを読み込めませんでした。"
+            return NSLocalizedString("これまでのムービーを読み込めませんでした。", comment: "")
         case .periodNotFound:
-            return "この季節のムービーが見つかりませんでした。"
+            return NSLocalizedString("この季節のムービーが見つかりませんでした。", comment: "")
         case .sceneNotFound:
-            return "この場面はムービーに入っていません。"
+            return NSLocalizedString("この場面はムービーに入っていません。", comment: "")
         case .minimumSceneCount:
-            return "ムービーには8場面以上必要です。"
+            return NSLocalizedString("ムービーには8場面以上必要です。", comment: "")
         case .catalogLimit:
-            return "残せるムービーの数がいっぱいです。"
+            return NSLocalizedString("残せるムービーの数がいっぱいです。", comment: "")
         case .catalogTooLarge:
-            return "残しているムービーが多すぎて、保存できません。"
+            return NSLocalizedString("残しているムービーが多すぎて、保存できません。", comment: "")
         }
     }
 }
@@ -485,7 +485,7 @@ final class SeasonalMovieArchiveLibrary: ObservableObject {
         } catch {
             lastErrorDescription = archiveMessage(
                 for: error,
-                fallback: "これまでのムービーを読み込めませんでした。"
+                fallback: NSLocalizedString("これまでのムービーを読み込めませんでした。", comment: "")
             )
         }
     }
@@ -508,7 +508,7 @@ final class SeasonalMovieArchiveLibrary: ObservableObject {
         } catch {
             lastErrorDescription = archiveMessage(
                 for: error,
-                fallback: "ムービーを保存できませんでした。"
+                fallback: NSLocalizedString("ムービーを保存できませんでした。", comment: "")
             )
             // The Today card routes through the archive period ID. Showing an
             // unsaved draft would create a card that cannot be opened.
@@ -538,7 +538,7 @@ final class SeasonalMovieArchiveLibrary: ObservableObject {
             // failed enrichment must not hide or replace it in the UI.
             lastErrorDescription = archiveMessage(
                 for: error,
-                fallback: "動画入りのムービーにできませんでした。"
+                fallback: NSLocalizedString("動画入りのムービーにできませんでした。", comment: "")
             )
             return draft.presentation
         }
@@ -556,7 +556,7 @@ final class SeasonalMovieArchiveLibrary: ObservableObject {
         } catch {
             lastErrorDescription = archiveMessage(
                 for: error,
-                fallback: "ムービーをこのまま残せませんでした。"
+                fallback: NSLocalizedString("ムービーをこのまま残せませんでした。", comment: "")
             )
             throw error
         }
@@ -582,7 +582,7 @@ final class SeasonalMovieArchiveLibrary: ObservableObject {
         } catch {
             lastErrorDescription = archiveMessage(
                 for: error,
-                fallback: "ムービーを更新できませんでした。"
+                fallback: NSLocalizedString("ムービーを更新できませんでした。", comment: "")
             )
             throw error
         }

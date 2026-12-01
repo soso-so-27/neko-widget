@@ -53,7 +53,7 @@ struct ToolEmptyValueSpoken: ViewModifier {
     let word: String?
 
     func body(content: Content) -> some View {
-        if let word { content.accessibilityValue(word) } else { content }
+        if let word { content.accessibilityValue(NSLocalizedString(word, comment: "")) } else { content }
     }
 }
 
@@ -142,14 +142,14 @@ struct ToolChoiceRow<Value: Hashable>: View {
 /// 11/22: a row no longer shows these words when nothing is there (only its
 /// chevron); they stay as what VoiceOver hears (`isEmptyMarker`).
 enum ToolEmptyValue {
-    static let unwritten = "未記入"
-    static let unset = "未記入"
-    static let none = "なし"
+    static let unwritten = NSLocalizedString("未記入", comment: "")
+    static let unset = unwritten
+    static let none = NSLocalizedString("なし", comment: "")
 
     /// True when a row's value only says nothing is there yet: 「未記入」, or
     /// 「なし」 for nothing added. A chosen 「なし」 (首輪なし) is filled, so it stays.
     static func isEmptyMarker(_ value: String, filled: Bool, problem: Bool) -> Bool {
-        !filled && !problem && (value == unwritten || value == none)
+        !filled && !problem && (value == unwritten || value == none || value == "未記入" || value == "なし")
     }
 }
 
@@ -193,11 +193,11 @@ struct ToolFieldCounter: View {
     var body: some View {
         let over = count > limit
         if FieldCount.isShown(count, limit: limit) {
-            Text(verbatim: over ? "長すぎます　\(count) / \(limit)" : "\(count) / \(limit)")
+            Text(verbatim: over ? String(format: NSLocalizedString("長すぎます　%@ / %@", comment: ""), "\(count)", "\(limit)") : "\(count) / \(limit)")
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(over ? Color.red : Color.secondary)
                 .frame(maxWidth: .infinity, alignment: .trailing)
-                .accessibilityLabel(over ? "\(limit)文字を超えています、\(count)文字" : "\(count)文字、\(limit)文字まで")
+                .accessibilityLabel(over ? String(format: NSLocalizedString("%@文字を超えています、%@文字", comment: ""), "\(limit)", "\(count)") : String(format: NSLocalizedString("%@文字、%@文字まで", comment: ""), "\(count)", "\(limit)"))
         }
     }
 }
@@ -214,10 +214,13 @@ enum FieldCount {
 /// photos in 枚.
 enum AppLimitCopy {
     static func items(_ name: String, _ limit: Int, unit: String = "件") -> String {
-        "\(name)は\(limit.formatted())\(unit)までです。"
+        if Bundle.main.localizations.contains("en"), Bundle.main.preferredLocalizations.first == "en" {
+            return String(format: NSLocalizedString("%@の上限は%@です。", comment: ""), NSLocalizedString(name, comment: ""), limit.formatted())
+        }
+        return String(format: NSLocalizedString("%@は%@%@までです。", comment: ""), name, limit.formatted(), unit)
     }
-    static let catProfiles = "猫は\(CatProfileLimit.maximumLiving)匹まで登録できます。"
-    static let catProfilesImported = "\(CatProfileLimit.maximumLiving)匹まで読み込みました。"
+    static let catProfiles = String(format: NSLocalizedString("猫は%@匹まで登録できます。", comment: ""), "\(CatProfileLimit.maximumLiving)")
+    static let catProfilesImported = String(format: NSLocalizedString("%@匹まで読み込みました。", comment: ""), "\(CatProfileLimit.maximumLiving)")
     static let catsInTool = items("猫", CatProfileLimit.maximumLiving, unit: "匹")
 }
 

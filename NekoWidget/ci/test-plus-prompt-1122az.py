@@ -61,7 +61,7 @@ class FirstOfferRowOrderTests(unittest.TestCase):
         self.assertNotIn("letters", is_due)
 
     def test_first_work_line_unchanged(self):
-        self.assertIn('year.map { "\\(String($0))年の作品ができています。Plusで開けます。" }', ALBUM)
+        self.assertIn('year.map { String(format: NSLocalizedString("%@年の作品ができています。Plusで開けます。", comment: ""), "\\(String($0))") }', ALBUM)
 
 
 class MonthNoticeRestTests(unittest.TestCase):
@@ -84,7 +84,7 @@ class MonthNoticeRestTests(unittest.TestCase):
         self.assertNotIn("let year = resting ? nil : year", schedule)
         self.assertLess(rest, schedule.index("guard month != nil || year != nil"))
         # The words of the notice are unchanged.
-        self.assertIn('"\\(number)月の作品がとどきました。"', schedule)
+        self.assertIn('add(monthID, monthNotice(month.start)', schedule)
         self.assertIn("notePending(month?.at)", schedule)
 
     def test_writes_only_when_changed(self):

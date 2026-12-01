@@ -4,13 +4,13 @@ struct EvacuationCat: Codable, Equatable, Identifiable {
     enum MedicalStatus: String, Codable, CaseIterable {
         case unknown, none, recorded
         var title: String {
-            switch self { case .unknown: "不明・未確認"; case .none: "なし"; case .recorded: "あり" }
+            switch self { case .unknown: NSLocalizedString("不明・未確認", comment: ""); case .none: NSLocalizedString("なし", comment: ""); case .recorded: NSLocalizedString("あり", comment: "") }
         }
     }
     enum PhotoRole: String, CaseIterable, Identifiable { case reference, face, body, withOwner
         var id: String { rawValue }
         var title: String {
-            switch self { case .reference: "いつもの写真"; case .face: "顔が分かる写真"; case .body: "全身・柄が分かる写真"; case .withOwner: "飼い主と一緒の写真" }
+            switch self { case .reference: NSLocalizedString("いつもの写真", comment: ""); case .face: NSLocalizedString("顔が分かる写真", comment: ""); case .body: NSLocalizedString("全身・柄が分かる写真", comment: ""); case .withOwner: NSLocalizedString("飼い主と一緒の写真", comment: "") }
         }
     }
     var id = UUID()
@@ -29,13 +29,13 @@ struct EvacuationCat: Codable, Equatable, Identifiable {
     /// still decode (and an owner-checked record stays out of candidate
     /// refresh); no longer set or shown: the plan has one 「最後に見直した日」.
     var reviewedAt: Date?
-    var displayName: String { name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "名前未設定の猫" : name }
+    var displayName: String { name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? NSLocalizedString("名前未設定の猫", comment: "") : name }
     var medicalText: String {
         switch medicalStatus {
-        case .unknown: "病歴・薬は書いていません"
-        case .none: "病歴・薬はなし"
+        case .unknown: NSLocalizedString("病歴・薬は書いていません", comment: "")
+        case .none: NSLocalizedString("病歴・薬はなし", comment: "")
         case .recorded: medicalDetails.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            ? "病歴・薬があります。くわしくは飼い主に聞いてください。" : medicalDetails
+            ? NSLocalizedString("病歴・薬があります。くわしくは飼い主に聞いてください。", comment: "") : medicalDetails
         }
     }
 }
@@ -91,9 +91,9 @@ struct EvacuationSupply: Codable, Equatable, Identifiable {
     /// Food, water, medicine and 療法食 have a 期限. An item that already has
     /// one keeps the field, so it can be taken off after a rename.
     var canHaveExpiry: Bool {
-        expiresAt != nil || Self.expiryWords.contains { title.contains($0) }
+        expiresAt != nil || Self.expiryWords.contains { title.localizedCaseInsensitiveContains($0) }
     }
-    static let expiryWords = ["フード", "水", "薬", "療法食", "ごはん", "おやつ", "缶"]
+    static let expiryWords = ["フード", "水", "薬", "療法食", "ごはん", "おやつ", "缶", "food", "water", "medicine", "medication", "treat", "diet"]
     /// 「期限まであと〇日」 shows from 30 days before.
     static let expirySoonDays = 30
 
@@ -106,9 +106,9 @@ struct EvacuationSupply: Codable, Equatable, Identifiable {
     /// 「期限まであと〇日」 within 30 days, 「期限切れ」 after; nil otherwise.
     func expiryText(now: Date, calendar: Calendar = .current) -> String? {
         guard let days = daysUntilExpiry(now: now, calendar: calendar), days <= Self.expirySoonDays else { return nil }
-        if days < 0 { return "期限切れ" }
-        if days == 0 { return "期限は今日" }
-        return "期限まであと\(days)日"
+        if days < 0 { return NSLocalizedString("期限切れ", comment: "") }
+        if days == 0 { return NSLocalizedString("期限は今日", comment: "") }
+        return String(format: NSLocalizedString("期限まであと%@日", comment: ""), "\(days)")
     }
 }
 
@@ -117,7 +117,7 @@ struct EvacuationDestination: Codable, Equatable, Identifiable {
         case shelter, family, hotel
         var id: String { rawValue }
         var title: String {
-            switch self { case .shelter: "避難所"; case .family: "親戚・知人"; case .hotel: "ペットホテル・病院" }
+            switch self { case .shelter: NSLocalizedString("避難所", comment: ""); case .family: NSLocalizedString("親戚・知人", comment: ""); case .hotel: NSLocalizedString("ペットホテル・病院", comment: "") }
         }
     }
     var id = UUID()
@@ -170,7 +170,7 @@ struct EvacuationPlan: Codable, Equatable {
     var schemaVersion = 1
     var cats: [EvacuationCat] = []
     var supplies: [EvacuationSupply] = EvacuationPlan.recommendedSupplies.map {
-        EvacuationSupply(title: $0, quantity: EvacuationPlan.recommendedQuantity($0, cats: 1))
+        EvacuationSupply(title: NSLocalizedString($0, comment: ""), quantity: EvacuationPlan.recommendedQuantity($0, cats: 1))
     }
     var destinations: [EvacuationDestination] = []
     var contact = ""
@@ -207,9 +207,9 @@ struct EvacuationPlan: Codable, Equatable {
     /// Amounts scale with the number of cats: one carrier each, food for each.
     static func recommendedQuantity(_ title: String, cats: Int) -> String {
         switch title {
-        case "キャリー": cats > 1 ? "\(cats)個（1匹に1つ）" : "1個"
-        case "フード・水・食器": cats > 1 ? "5日分以上×\(cats)匹" : "5日分以上"
-        case "猫砂・ペットシーツ": "5日分以上"
+        case "キャリー": cats > 1 ? String(format: NSLocalizedString("%@個（1匹に1つ）", comment: ""), "\(cats)") : NSLocalizedString("1個", comment: "")
+        case "フード・水・食器": cats > 1 ? String(format: NSLocalizedString("5日分以上×%@匹", comment: ""), "\(cats)") : NSLocalizedString("5日分以上", comment: "")
+        case "猫砂・ペットシーツ": NSLocalizedString("5日分以上", comment: "")
         default: ""
         }
     }
@@ -221,8 +221,11 @@ struct EvacuationPlan: Codable, Equatable {
         let titles = Set(supplies.map { $0.title.trimmingCharacters(in: .whitespacesAndNewlines) })
         let count = max(livingCats(departed: departed).count, 1)
         var added = 0
-        for title in Self.recommendedSupplies where !titles.contains(title) && supplies.count < Self.maximumSupplies {
-            supplies.append(EvacuationSupply(title: title, quantity: Self.recommendedQuantity(title, cats: count)))
+        let english = Bundle.main.path(forResource: "en", ofType: "lproj").flatMap { Bundle(path: $0) }
+        for title in Self.recommendedSupplies where supplies.count < Self.maximumSupplies {
+            let englishTitle = english?.localizedString(forKey: title, value: title, table: nil) ?? title
+            guard !titles.contains(title), !titles.contains(englishTitle) else { continue }
+            supplies.append(EvacuationSupply(title: NSLocalizedString(title, comment: ""), quantity: Self.recommendedQuantity(title, cats: count)))
             added += 1
         }
         return added
@@ -264,10 +267,11 @@ struct EvacuationPlan: Codable, Equatable {
         let count = max(livingCats(departed: departed).count, 1)
         for index in supplies.indices where supplies[index].catID == nil {
             let title = supplies[index].title.trimmingCharacters(in: .whitespacesAndNewlines)
-            let current = Self.recommendedQuantity(title, cats: count)
+            let key = Self.recommendedSupplies.first { $0 == title || NSLocalizedString($0, comment: "") == title } ?? title
+            let current = Self.recommendedQuantity(key, cats: count)
             let quantity = supplies[index].quantity
             guard !current.isEmpty, quantity != current,
-                  (1...30).contains(where: { Self.recommendedQuantity(title, cats: $0) == quantity }) else { continue }
+                  (1...30).contains(where: { Self.recommendedQuantity(key, cats: $0) == quantity }) else { continue }
             supplies[index].quantity = current
             carriedIDs.remove(supplies[index].id)
         }
@@ -280,14 +284,16 @@ struct EvacuationPlan: Codable, Equatable {
         for cat in livingCats(departed: departed) {
             let names = (medicines[cat.id] ?? []).filter { !$0.isEmpty }
             guard !names.isEmpty else { continue }
-            let title = "薬：" + names.joined(separator: "・")
-            if let index = supplies.firstIndex(where: { $0.catID == cat.id && $0.title.hasPrefix("薬") }) {
-                if supplies[index].title.hasPrefix("薬："), supplies[index].title != title {
+            let english = Bundle.main.localizations.contains("en") && Bundle.main.preferredLocalizations.first == "en"
+            let title = String(format: NSLocalizedString("薬：%@", comment: ""), names.joined(separator: english ? ", " : "・"))
+            if let index = supplies.firstIndex(where: { $0.catID == cat.id && ($0.title.hasPrefix("薬") || $0.title.hasPrefix("Medication: ")) }) {
+                let stored = supplies[index].title
+                if (stored.hasPrefix("薬：") || stored.hasPrefix("Medication: ")), stored != title {
                     supplies[index].title = title
                     carriedIDs.remove(supplies[index].id)
                 }
             } else if supplies.count < Self.maximumSupplies {
-                supplies.append(EvacuationSupply(title: title, quantity: "5日分以上", catID: cat.id))
+                supplies.append(EvacuationSupply(title: title, quantity: NSLocalizedString("5日分以上", comment: ""), catID: cat.id))
             }
         }
     }
@@ -357,8 +363,8 @@ struct EvacuationPlan: Codable, Equatable {
         guard let item = nearestExpiry(now: now, calendar: calendar, departed: departed),
               let text = item.expiryText(now: now, calendar: calendar) else { return nil }
         let title = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        let name = title.isEmpty ? "持ち物" : title
-        return text == "期限切れ" ? name + "が期限切れ" : name + "の" + text
+        let name = title.isEmpty ? NSLocalizedString("持ち物", comment: "") : title
+        return text == NSLocalizedString("期限切れ", comment: "") ? String(format: NSLocalizedString("%@が期限切れ", comment: ""), name) : String(format: NSLocalizedString("%@の%@", comment: ""), name, text)
     }
 
     /// When the half-year review falls due, as `reviewIsDue` counts it (the
@@ -383,7 +389,7 @@ struct EvacuationPlan: Codable, Equatable {
         var result: [EvacuationScheduledNotice] = []
         if let due = reviewDueDate(dismissedAt: dismissedAt), let at = nineOClock(onOrAfter: due), at > now {
             result.append(EvacuationScheduledNotice(id: EvacuationScheduledNotice.reviewID, date: at,
-                                                    body: "避難の備えを見直す時期です。"))
+                                                    body: NSLocalizedString("避難の備えを見直す時期です。", comment: "")))
         }
         // 11/21: an item kept for a departed cat sets no notice (activeSupplies).
         // 14 days before each 期限, at 9:00. A 期限 set less than 14 days
@@ -411,7 +417,9 @@ struct EvacuationPlan: Codable, Equatable {
             let id = EvacuationScheduledNotice.expiryPrefix
                 + String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
             result.append(EvacuationScheduledNotice(id: id, date: value.at,
-                body: value.daysLeft == 0 ? "持ち出すものの期限は今日です。" : "持ち出すものの期限まであと\(value.daysLeft)日です。"))
+                body: value.daysLeft == 0 ? NSLocalizedString("持ち出すものの期限は今日です。", comment: "")
+                    : value.daysLeft == 1 ? NSLocalizedString("持ち出すものの期限まであと1日です。", comment: "")
+                    : String(format: NSLocalizedString("持ち出すものの期限まであと%d日です。", comment: ""), value.daysLeft)))
         }
         return result
     }
@@ -459,9 +467,9 @@ enum EvacuationStorageError: LocalizedError {
     case invalidRecord, unreadable, photoUnavailable, tooLarge
     var errorDescription: String? {
         switch self {
-        case .invalidRecord, .unreadable: "避難の備えを開けませんでした。書いた内容は消えていません。"
-        case .photoUnavailable: "写真を開けませんでした。もう一度選んでください。"
-        case .tooLarge: "内容が長すぎます。長い欄を短くしてください。"
+        case .invalidRecord, .unreadable: NSLocalizedString("避難の備えを開けませんでした。書いた内容は消えていません。", comment: "")
+        case .photoUnavailable: NSLocalizedString("写真を開けませんでした。もう一度選んでください。", comment: "")
+        case .tooLarge: NSLocalizedString("内容が長すぎます。長い欄を短くしてください。", comment: "")
         }
     }
 }
@@ -591,13 +599,13 @@ struct EvacuationDisclosure: Equatable {
         var result: [(String, String)] = []
         func add(_ title: String, _ value: String) {
             let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
-            result.append((title, text.isEmpty ? "未記入" : text))
+            result.append((title, text.isEmpty ? NSLocalizedString("未記入", comment: "") : text))
         }
-        add("見分ける特徴", cat.features)
-        if food { add("いつものごはん", cat.food) }
-        if handling { add("接し方・苦手なこと", cat.handling) }
-        if medical { add("病歴・薬", cat.medicalText) }
-        if contact { add("飼い主の連絡先", plan.contact) }
+        add(NSLocalizedString("見分ける特徴", comment: ""), cat.features)
+        if food { add(NSLocalizedString("いつものごはん", comment: ""), cat.food) }
+        if handling { add(NSLocalizedString("接し方・苦手なこと", comment: ""), cat.handling) }
+        if medical { add(NSLocalizedString("病歴・薬", comment: ""), cat.medicalText) }
+        if contact { add(NSLocalizedString("飼い主の連絡先", comment: ""), plan.contact) }
         return result
     }
 }

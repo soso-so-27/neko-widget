@@ -85,7 +85,8 @@ async function queue(env:GroupOperatorEnvironment,access:Access,actor:Actor,c:Ch
   WHERE n.receipt_number IS NULL AND c.rowid>? ORDER BY c.rowid LIMIT 100`).bind(c.queue_after).all<{report_id:string}>();
  for(const row of unnumbered.results)await groupReceiptNumber(env.db,row.report_id);
  const result=await env.db.batch([...current(env,access,actor,c),env.db.prepare(`SELECT c.rowid AS cursor,c.case_reference AS caseReference,c.revision,c.outcome,
- n.receipt_number AS receiptNumber,e.origin AS decisionOrigin,COALESCE(k.committed_at,c.created_at) AS receivedAt,k.evidence_expires_at AS evidenceExpiresAt,
+ n.receipt_number AS receiptNumber,
+ EXISTS(SELECT 1 FROM group_report_english_cases en WHERE en.report_id=c.report_id) AS englishReport,e.origin AS decisionOrigin,COALESCE(k.committed_at,c.created_at) AS receivedAt,k.evidence_expires_at AS evidenceExpiresAt,
  COALESCE((r.state='committed' AND r.content_expires_at>unixepoch() AND NOT EXISTS(SELECT 1 FROM group_report_object_deletions d WHERE d.report_id=r.id)),0) AS evidenceAvailable
  FROM group_moderation_cases c JOIN group_report_records k ON k.report_id=c.report_id
  JOIN group_report_numbers n ON n.report_id=c.report_id

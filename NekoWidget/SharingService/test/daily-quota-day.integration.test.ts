@@ -1,3 +1,4 @@
+import { familyDayBoundary, familyQuotaClock } from '../src/family-notebook-quota';
 import {describe,expect,it} from 'vitest';
 import {plusOwner} from './group-billing-fixture';
 import {create,db} from './group-fixture';
@@ -28,4 +29,24 @@ describe('daily quota migration boundaries',()=>{
       .bind(boundary,boundary).first<{day:number}>();
     expect(row!.day).toBe(await dailyQuotaDay({DB:db},boundary));
   });
+});
+
+it('counts family writes by the device day, preserves Japanese days, and does not reset on a second phone',async()=>{
+  const instant=(date:string)=>Date.parse(date)/1000;
+  for(const [now,end] of [['2027-03-14T08:00:00Z','2027-03-15T07:00:00Z'],
+                          ['2027-11-07T07:00:00Z','2027-11-08T08:00:00Z']]) {
+    const at=instant(now!),boundary=instant(end!);
+    expect(familyDayBoundary(at,'America/Los_Angeles').end).toBe(boundary);
+    expect(familyDayBoundary(boundary-1,'America/Los_Angeles').day+1).toBe(familyDayBoundary(boundary,'America/Los_Angeles').day);
+    expect(familyDayBoundary(at,null).day).toBe(Math.floor((at+32400)/86400));
+  }
+  const owner=await plusOwner(), now=instant('2027-03-14T18:00:00Z');
+  const tick=(at:number,zone:string|null)=>familyQuotaClock(db,'person',owner.id,at,zone).run();
+  const clock=()=>db.prepare('SELECT day,resets_at FROM family_person_quota_clock WHERE person_id=?').bind(owner.id).first<{day:number;resets_at:number}>();
+  await tick(now,'America/Los_Angeles');
+  const first=(await clock())!;
+  await tick(now+1,null);
+  expect(await clock()).toEqual(first);
+  await tick(first.resets_at,'America/Los_Angeles');
+  expect((await clock())!.day).toBe(first.day+1);
 });

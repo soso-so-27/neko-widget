@@ -1,3 +1,4 @@
+import { recipientLanguage } from './photo-notification';
 import {authenticateGroupRequest,groupAuthorizationStatements} from './group-auth';
 import {familyUUID} from './family-notebook-crypto';
 import {currentModerationReportKey} from './moderation-report-key-policy';
@@ -37,7 +38,8 @@ export async function familyPhotoReportAPI(request:Request,env:Env,familyValue:s
  const runtime=await loadRuntimeGate(env);
  if(!runtime||(!trial&&!reportIngestionGateOpen(runtime)))fail('report_ingestion_runtime_disabled',503);
  const b=parseJsonBody(request,bytes);
- exactKeys(b,['schemaVersion','operationId','assetId','reasonCode','moderationKeyId','ciphertext','ciphertextSHA256','consentedAt']);
+ exactKeys(b,['schemaVersion','operationId','assetId','reasonCode','moderationKeyId','ciphertext','ciphertextSHA256','consentedAt',...(Object.hasOwn(b,'language')?['language']:[])]);
+  const language=recipientLanguage(b.language);
  if(b.schemaVersion!==1)fail('invalid_report',400);
  // Verify the signed body as sent, then use the canonical UUIDs for lookups.
  const operation=familyUUID(b.operationId),asset=familyUUID(b.assetId),reason=stringField(b,'reasonCode');
@@ -68,7 +70,8 @@ export async function familyPhotoReportAPI(request:Request,env:Env,familyValue:s
    (report_id,family_id,asset_id,reporter_person_id,reporter_device_id,author_id,operation_id,request_hash,
    reason_code,moderation_key_id,ciphertext_size,ciphertext_sha256,object_key,state,created_at,upload_expires_at)
    VALUES(?,?,?,?,?,?,?,?,?,'moderation-v2',?,?,?,'reserved',unixepoch(),unixepoch()+3600)`)
-   .bind(id,family,asset,actor.personId,actor.deviceId,delivery.author_id,operation,actor.requestHash,reason,cipher.length,hash,object)]);
+   .bind(id,family,asset,actor.personId,actor.deviceId,delivery.author_id,operation,actor.requestHash,reason,cipher.length,hash,object),
+   ...(language==='en'?[env.DB.prepare('INSERT INTO family_photo_report_english_intake(report_id) VALUES (?)').bind(id)]:[])]);
   row=await load();
  }
  if(!row||row.family_id!==family||row.asset_id!==asset)fail('report_not_found',404);

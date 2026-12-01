@@ -69,7 +69,7 @@ struct ToolRecentPhotoSection: View {
         }
         .buttonStyle(.plain)
         .disabled(disabled)
-        .accessibilityLabel(ToolPhotoLabel.text("この写真を使う", date: photo.creationDate))
+        .accessibilityLabel(ToolPhotoLabel.text(NSLocalizedString("この写真を使う", comment: ""), date: photo.creationDate))
         .accessibilityIdentifier(identifierPrefix + photo.localIdentifier)
     }
 }

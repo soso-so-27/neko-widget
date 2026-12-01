@@ -240,6 +240,8 @@ struct ToolOutputVerifier {
         try check(days("11月10日 夜〜11月12日 朝") == ["11/10（火）", "11/11（水）", "11/12（木）"],
                   "the example on the make page is a range of three days")
         try check(days("12/30〜1/2") == ["12/30（水）", "12/31（木）", "1/1（金）", "1/2（土）"], "a range over New Year")
+        try check(days("November 3 in the evening to November 5 in the morning") == days("11/3〜11/5"), "US dates with month names")
+        try check(days("11/3/2026 to 11/5/2026") == days("2026/11/3〜2026/11/5"), "US dates with explicit years")
         try check(days("１１／３〜５日") == ["11/3（火）", "11/4（水）", "11/5（木）"], "full-width digits and an end without its month")
         try check(days("1月3日〜1月5日") == ["1/3（日）", "1/4（月）", "1/5（火）"], "a date half a year back is next year's")
         try check(days("2027年2月27日〜3月1日") == ["2/27（土）", "2/28（日）", "3/1（月）"], "a year written is used")

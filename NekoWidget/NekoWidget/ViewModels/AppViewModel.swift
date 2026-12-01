@@ -1542,7 +1542,7 @@ final class AppViewModel: ObservableObject {
         guard let curationStore else {
             if legacyCurationIsCanonical {
                 errorMessage = curationStoreInitializationError
-                    ?? "設定を保存できませんでした。アプリを開き直して、もう一度お試しください。"
+                    ?? NSLocalizedString("設定を保存できませんでした。アプリを開き直して、もう一度お試しください。", comment: "")
                 return
             }
             // In profiled mode the identity ledger is canonical. Continue to
@@ -1616,7 +1616,7 @@ final class AppViewModel: ObservableObject {
         guard let curationStore else {
             if legacyCurationIsCanonical {
                 errorMessage = curationStoreInitializationError
-                    ?? "設定を保存できませんでした。アプリを開き直して、もう一度お試しください。"
+                    ?? NSLocalizedString("設定を保存できませんでした。アプリを開き直して、もう一度お試しください。", comment: "")
                 return
             }
             if catHouseholdIdentity != nil {
@@ -2572,7 +2572,7 @@ final class AppViewModel: ObservableObject {
         if GroupInvitationLink.isCandidate(url) {
             guard let invitation = GroupInvitationLink(url: url) else {
                 SharedLog.app.warning("deeplink", "Rejected malformed group invitation link")
-                linkErrorMessage = "この招待リンクは開けませんでした。招待した人に、新しいリンクを送ってもらってください。"
+                linkErrorMessage = NSLocalizedString("この招待リンクは開けませんでした。招待した人に、新しいリンクを送ってもらってください。", comment: "")
                 return
             }
             GroupInvitationInbox.shared.receive(invitation)
@@ -2600,7 +2600,7 @@ final class AppViewModel: ObservableObject {
             )
         case .familyWindow:
             // Installed legacy Widget URLs must not activate a different window.
-            linkErrorMessage = "このまどは終わりました。「まど」タブから、ほかのまどを開けます。"
+            linkErrorMessage = NSLocalizedString("このまどは終わりました。「まど」タブから、ほかのまどを開けます。", comment: "")
             return
         }
         guard let readyRoute = candidatePhotoRouteGate.receive(
@@ -4593,43 +4593,43 @@ final class AppViewModel: ObservableObject {
         if let value = error as? NekoWidgetError {
             switch value {
             case .appGroupUnavailable:
-                return "データを保存できませんでした。アプリを開き直しても変わらないときは、設定の「お問い合わせ」からお知らせください。"
+                return NSLocalizedString("データを保存できませんでした。アプリを開き直しても変わらないときは、設定の「お問い合わせ」からお知らせください。", comment: "")
             case .photoAccessDenied:
-                return "写真へのアクセスが許可されていません。iPhoneの「設定」で、「ねこのまど」に写真へのアクセスを許可してください。"
+                return NSLocalizedString("写真へのアクセスが許可されていません。iPhoneの「設定」で、「ねこのまど」に写真へのアクセスを許可してください。", comment: "")
             case .albumCreationFailed:
-                return "写真アルバムを更新できませんでした。もう一度お試しください。"
+                return NSLocalizedString("写真アルバムを更新できませんでした。もう一度お試しください。", comment: "")
             case .noCatPhotos:
-                return "表示できる猫の写真がまだありません。"
+                return NSLocalizedString("表示できる猫の写真がまだありません。", comment: "")
             case .exportFailed:
-                return "データを書き出せませんでした。空き容量を確認して、もう一度お試しください。"
+                return NSLocalizedString("データを書き出せませんでした。空き容量を確認して、もう一度お試しください。", comment: "")
             }
         }
         if let value = error as? CatCandidateCurationError {
             return value.errorDescription
-                ?? "使う写真を読み込めませんでした。設定を開き直してください。"
+                ?? NSLocalizedString("使う写真を読み込めませんでした。設定を開き直してください。", comment: "")
         }
         if let value = error as? CatProfilePhotoAlbumError {
             return value.errorDescription
-                ?? "選んだアルバムを開けませんでした。もう一度お試しください。"
+                ?? NSLocalizedString("選んだアルバムを開けませんでした。もう一度お試しください。", comment: "")
         }
         if let value = error as? CatHouseholdIdentityStoreError {
             return value.errorDescription
-                ?? "猫の名前と日付を保存できませんでした。もう一度お試しください。"
+                ?? NSLocalizedString("猫の名前と日付を保存できませんでした。もう一度お試しください。", comment: "")
         }
         if let value = error as? SharedLikeStoreError {
             switch value {
             case .appGroupUnavailable:
-                return "「お気に入り」を保存できませんでした。アプリを開き直しても変わらないときは、設定の「お問い合わせ」からお知らせください。"
+                return NSLocalizedString("「お気に入り」を保存できませんでした。アプリを開き直しても変わらないときは、設定の「お問い合わせ」からお知らせください。", comment: "")
             case .lockOpenFailed, .lockFailed:
-                return "「お気に入り」を保存できませんでした。少し待って、もう一度お試しください。"
+                return NSLocalizedString("「お気に入り」を保存できませんでした。少し待って、もう一度お試しください。", comment: "")
             case .measurementNotInitialized:
-                return "アプリを一度開き直してから、もう一度お試しください。"
+                return NSLocalizedString("アプリを一度開き直してから、もう一度お試しください。", comment: "")
             }
         }
         if error is URLError {
-            return "接続できません。電波のあるところで、もう一度お試しください。"
+            return NSLocalizedString("接続できません。電波のあるところで、もう一度お試しください。", comment: "")
         }
-        return "うまくいきませんでした。もう一度お試しください。"
+        return NSLocalizedString("うまくいきませんでした。もう一度お試しください。", comment: "")
     }
 
     private func logCandidateAuthorityUnavailable(operation: String) {

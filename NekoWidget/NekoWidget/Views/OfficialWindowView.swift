@@ -5,8 +5,13 @@ import UIKit
 import WidgetKit
 
 private extension OfficialCatPhoto {
+    func displayCaption(in windowID: String) -> String? {
+        guard windowID == "black-cats", let caption else { return caption }
+        return NSLocalizedString(caption, comment: "Curated Nowa caption")
+    }
+
     func displayCredit(in windowID: String) -> String {
-        windowID == "black-cats" ? "ねこのまど" : credit
+        windowID == "black-cats" ? NSLocalizedString("ねこのまど", comment: "") : credit
     }
 }
 
@@ -116,30 +121,30 @@ struct OfficialWindowStatusPresentation {
 
     var title: String {
         switch kind {
-        case .preparing: "公式のまどを準備しています"
-        case .stopped: "受け取りをやめました"
-        case .checking: "写真を読み込んでいます…"
-        case .paused: "いまは写真が届きません"
-        case .verificationExpired: "写真を読み込み直してください"
-        case .photosExpired: "写真の公開が終わりました"
-        case .failed: "写真を読み込めませんでした"
-        case .noPublication: "いまは見られる写真がありません"
-        case .imageUnavailable: "写真を表示できません"
-        case .notChecked: "どんな写真が届くか見られます"
+        case .preparing: NSLocalizedString("公式のまどを準備しています", comment: "")
+        case .stopped: NSLocalizedString("受け取りをやめました", comment: "")
+        case .checking: NSLocalizedString("写真を読み込んでいます…", comment: "")
+        case .paused: NSLocalizedString("いまは写真が届きません", comment: "")
+        case .verificationExpired: NSLocalizedString("写真を読み込み直してください", comment: "")
+        case .photosExpired: NSLocalizedString("写真の公開が終わりました", comment: "")
+        case .failed: NSLocalizedString("写真を読み込めませんでした", comment: "")
+        case .noPublication: NSLocalizedString("いまは見られる写真がありません", comment: "")
+        case .imageUnavailable: NSLocalizedString("写真を表示できません", comment: "")
+        case .notChecked: NSLocalizedString("どんな写真が届くか見られます", comment: "")
         }
     }
 
     var detail: String {
         switch kind {
-        case .preparing: "写真の準備ができたら、このまどに届きます。"
-        case .stopped: "あとでまた受け取れます。"
-        case .checking: "少しお待ちください。"
-        case .paused: "また届くようになったら、ここで見られます。"
-        case .verificationExpired: "「もう一度確認」を押してください。"
-        case .photosExpired: "少し待ってから、もう一度お試しください。"
-        case .failed, .imageUnavailable: "少し待ってから、もう一度お試しください。"
-        case .noPublication: "新しい写真が出たら、このまどに届きます。"
-        case .notChecked: "受け取るかどうかは、見てから決められます。"
+        case .preparing: NSLocalizedString("写真の準備ができたら、このまどに届きます。", comment: "")
+        case .stopped: NSLocalizedString("あとでまた受け取れます。", comment: "")
+        case .checking: NSLocalizedString("少しお待ちください。", comment: "")
+        case .paused: NSLocalizedString("また届くようになったら、ここで見られます。", comment: "")
+        case .verificationExpired: NSLocalizedString("「もう一度確認」を押してください。", comment: "")
+        case .photosExpired: NSLocalizedString("少し待ってから、もう一度お試しください。", comment: "")
+        case .failed, .imageUnavailable: NSLocalizedString("少し待ってから、もう一度お試しください。", comment: "")
+        case .noPublication: NSLocalizedString("新しい写真が出たら、このまどに届きます。", comment: "")
+        case .notChecked: NSLocalizedString("受け取るかどうかは、見てから決められます。", comment: "")
         }
     }
 
@@ -148,7 +153,7 @@ struct OfficialWindowStatusPresentation {
     }
 
     /// 11/22 (1122n): the app's one sentence for no connection (as the まど).
-    static let offlineMessage = "接続できません。電波のあるところで、もう一度お試しください。"
+    static let offlineMessage = NSLocalizedString("接続できません。電波のあるところで、もう一度お試しください。", comment: "")
 
     /// Only a request that never reached the feed; a bad answer keeps its own words.
     static func isOffline(_ error: Error) -> Bool {
@@ -368,12 +373,12 @@ struct OfficialWindowEntryCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(store.windowID == OfficialWindowCatalog.sourceID ? "official-window-entry" : "public-window-entry-\(store.windowID)")
-        .accessibilityLabel("\(store.displayName)、写真を受け取るまど、公式")
-        .accessibilityValue([state.isSubscribed ? "受け取り中" : "まだ受け取っていません",
+        .accessibilityLabel(String(format: NSLocalizedString("%@、写真を受け取るまど、公式", comment: ""), "\(store.displayName)"))
+        .accessibilityValue([state.isSubscribed ? NSLocalizedString("受け取り中", comment: "") : NSLocalizedString("まだ受け取っていません", comment: ""),
                              photo?.displayCredit(in: store.windowID) ?? status.title,
-                             showsNewMark ? "新着あり" : nil]
+                             showsNewMark ? NSLocalizedString("新着あり", comment: "") : nil]
             .compactMap { $0 }.joined(separator: "。"))
-        .accessibilityHint(state.isSubscribed ? "受け取っている写真を開きます" : "どんな写真か見られます")
+        .accessibilityHint(state.isSubscribed ? NSLocalizedString("受け取っている写真を開きます", comment: "") : NSLocalizedString("どんな写真か見られます", comment: ""))
         .task {
             guard presentation != .list, !state.isSubscribed, store.endpoint != nil else { return }
             await preview.load(using: previewFeed)
@@ -459,7 +464,7 @@ struct OfficialWindowWidgetGuide: View {
 
     var body: some View {
         WidgetPlacementGuideView(onComplete: { dismiss() }, onSkip: { dismiss() },
-                                 closeTitle: "閉じる", windowName: displayName)
+                                 closeTitle: NSLocalizedString("閉じる", comment: ""), windowName: displayName)
     }
 }
 
@@ -511,7 +516,7 @@ struct OfficialWindowView: View {
     private var isChecking: Bool { isRefreshing || (isPreviewing && preview.isLoading) }
     private var hasRefreshFailure: Bool { refreshFailed || (isPreviewing && preview.failed) }
     private var feedbackText: String? {
-        message ?? (isPreviewing && preview.failed ? "写真を読み込めませんでした。もう一度お試しください。" : nil)
+        message ?? (isPreviewing && preview.failed ? NSLocalizedString("写真を読み込めませんでした。もう一度お試しください。", comment: "") : nil)
     }
     private var currentCatalog: OfficialWindowCatalog? { state.isSubscribed ? state.catalog : preview.content?.catalog }
     private var nextPhotoDeadline: Date? {
@@ -577,7 +582,7 @@ struct OfficialWindowView: View {
                 .environment(\.dynamicTypeSize, dynamicTypeSize)
         }
         .sheet(isPresented: $showsAbout) { about.environment(\.dynamicTypeSize, dynamicTypeSize) }
-        .alert("「\(store.displayName)」の受け取りをやめますか？",
+        .alert(String(format: NSLocalizedString("「%@」の受け取りをやめますか？", comment: ""), "\(store.displayName)"),
                isPresented: $confirmsStop) {
             Button("受け取りをやめる", role: .destructive) { changeSubscription(false) }
                 .accessibilityIdentifier("official-window-stop-confirm")
@@ -613,8 +618,8 @@ struct OfficialWindowView: View {
                 ProgressView("写真を読み込んでいます…")
             } else {
                 ContentUnavailableView("この写真は表示できません", systemImage: "photo",
-                                       description: Text(message ?? "「\(store.displayName)」で、いま届いている写真を見られます。"))
-                Button("\(store.displayName)を見る") {
+                                       description: Text(message ?? String(format: NSLocalizedString("「%@」で、いま届いている写真を見られます。", comment: ""), "\(store.displayName)")))
+                Button(String(format: NSLocalizedString("%@を見る", comment: ""), "\(store.displayName)")) {
                     showsOverview = true
                     Task { await refresh() }
                 }
@@ -712,7 +717,7 @@ struct OfficialWindowView: View {
                     // 11/8: one short line. のわのまど is one cat, so the
                     // generic 「運営が選んだ猫」 line does not apply to it.
                     Text(store.windowID == "black-cats"
-                         ? "のわは、ねこのまどの黒猫です。毎日0時（日本時間）に新しい1枚に変わります。"
+                         ? NSLocalizedString("のわは、ねこのまどの黒猫です。毎日0時（日本時間）に新しい1枚に変わります。", comment: "")
                          : store.definition.subtitle)
                 }
                 .padding(24)
@@ -787,8 +792,8 @@ struct OfficialWindowView: View {
                     .id("\(photo.imageFilename)-\(state.imageRevision?.uuidString ?? "")")
                     .aspectRatio(latest ? CGFloat(photo.width) / CGFloat(photo.height) : 1, contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: 20))
-                Text(photo.catName).font(.headline)
-                if latest, let caption = photo.caption {
+                Text(photo.displayCatName).font(.headline)
+                if latest, let caption = photo.displayCaption(in: store.windowID) {
                     Text(caption).font(.subheadline).foregroundStyle(.secondary).lineLimit(3)
                 }
             }
@@ -796,8 +801,8 @@ struct OfficialWindowView: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("official-window-photo-\(photo.id)")
-        .accessibilityLabel("\(photo.catName)の写真。掲載日、\(photo.publishedAt.formatted(date: .abbreviated, time: .omitted))")
-        .accessibilityValue("提供元、\(photo.displayCredit(in: store.windowID))。\(photo.caption ?? "")")
+        .accessibilityLabel(String(format: NSLocalizedString("%@の写真。掲載日、%@", comment: ""), "\(photo.displayCatName)", "\(photo.publishedAt.formatted(date: .abbreviated, time: .omitted))"))
+        .accessibilityValue(String(format: NSLocalizedString("提供元、%@。%@", comment: ""), "\(photo.displayCredit(in: store.windowID))", "\(photo.displayCaption(in: store.windowID) ?? "")"))
         .accessibilityHint("写真を拡大します")
     }
 
@@ -826,9 +831,9 @@ struct OfficialWindowView: View {
                 offersWidgetSetup = false
                 stoppedHere = true
                 preview.clear()
-                setFeedback("受け取りをやめました。")
+                setFeedback(NSLocalizedString("受け取りをやめました。", comment: ""))
             } else {
-                setFeedback("うまく切り替えられませんでした。もう一度お試しください。")
+                setFeedback(NSLocalizedString("うまく切り替えられませんでした。もう一度お試しください。", comment: ""))
             }
         }
     }
@@ -869,9 +874,9 @@ struct OfficialWindowView: View {
             guard isPreviewing else { return }
             dismissUnavailablePhoto()
             if preview.failed {
-                setFeedback("写真を読み込めませんでした。もう一度お試しください。", failed: true)
+                setFeedback(NSLocalizedString("写真を読み込めませんでした。もう一度お試しください。", comment: ""), failed: true)
             } else if interactive {
-                setFeedback(hasSamePublishedPhotos(as: previousPhotos) ? "新しい写真はありませんでした" : "写真を更新しました", transient: true)
+                setFeedback(hasSamePublishedPhotos(as: previousPhotos) ? NSLocalizedString("新しい写真はありませんでした", comment: "") : NSLocalizedString("写真を更新しました", comment: ""), transient: true)
             }
             return
         }
@@ -881,7 +886,7 @@ struct OfficialWindowView: View {
             guard store.snapshot().subscriptionID == requestedSubscription else { return }
             state = store.snapshot()
             displayDate = Date()
-            setFeedback(interactive ? (hasSamePublishedPhotos(as: previousPhotos) ? "新しい写真はありませんでした" : "写真を更新しました") : nil,
+            setFeedback(interactive ? (hasSamePublishedPhotos(as: previousPhotos) ? NSLocalizedString("新しい写真はありませんでした", comment: "") : NSLocalizedString("写真を更新しました", comment: "")) : nil,
                         transient: interactive)
         } catch is CancellationError {
             return
@@ -889,7 +894,7 @@ struct OfficialWindowView: View {
             if store.snapshot().subscriptionID == requestedSubscription {
                 setFeedback(OfficialWindowStatusPresentation.isOffline(error)
                             ? OfficialWindowStatusPresentation.offlineMessage
-                            : "新しい写真を読み込めませんでした。少し待ってから、もう一度お試しください。", failed: true)
+                            : NSLocalizedString("新しい写真を読み込めませんでした。少し待ってから、もう一度お試しください。", comment: ""), failed: true)
             }
         }
         state = store.snapshot()
@@ -985,7 +990,7 @@ private struct OfficialPhotoDetailView: View {
         .accessibilityIdentifier("official-photo-detail-\(store.windowID)")
         .background(.black)
         .preferredColorScheme(.dark)
-        .navigationTitle(photo.catName)
+        .navigationTitle(photo.displayCatName)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -1007,10 +1012,10 @@ private struct OfficialPhotoDetailView: View {
             NavigationStack {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
-                        if let caption = photo.caption { Text(verbatim: caption).font(.body) }
-                        Text("提供元：\(photo.displayCredit(in: store.windowID))")
-                        if let date = photo.photographedOn { Text("撮影日：\(DayText.japanese(date))") }
-                        Text("掲載日：\(photo.publishedAt.formatted(date: .abbreviated, time: .omitted))")
+                        if let caption = photo.displayCaption(in: store.windowID) { Text(verbatim: caption).font(.body) }
+                        Text(String(format: NSLocalizedString("提供元：%@", comment: ""), "\(photo.displayCredit(in: store.windowID))"))
+                        if let date = photo.photographedOn { Text(String(format: NSLocalizedString("撮影日：%@", comment: ""), "\(DayText.japanese(date))")) }
+                        Text(String(format: NSLocalizedString("掲載日：%@", comment: ""), "\(photo.publishedAt.formatted(date: .abbreviated, time: .omitted))"))
                     }
                     .frame(maxWidth: .infinity, alignment: .leading).padding(20)
                     .textSelection(.enabled)
@@ -1052,7 +1057,7 @@ private struct OfficialPhotoDetailView: View {
                 }
                 .buttonStyle(.plain)
                 .fixedSize(horizontal: false, vertical: true)
-                .accessibilityLabel("\(source.store.displayName)を見る")
+                .accessibilityLabel(String(format: NSLocalizedString("%@を見る", comment: ""), "\(source.store.displayName)"))
                 .accessibilityHint("この猫の写真を見て、受け取るか選べます")
                 .accessibilityIdentifier("official-photo-cat-window")
             }
@@ -1063,7 +1068,7 @@ private struct OfficialPhotoDetailView: View {
         Button { showsInformation = true } label: {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 6) {
-                    if let caption = photo.caption {
+                    if let caption = photo.displayCaption(in: store.windowID) {
                         Text(verbatim: caption).font(.subheadline).lineLimit(2)
                     }
                     // Keep the display credit next to the photo. Full caption
@@ -1115,7 +1120,7 @@ private struct OfficialPhotoImage: View {
                     }
                 }
                 .accessibilityElement(children: .contain)
-                .accessibilityLabel("\(photo.catName)の写真")
+                .accessibilityLabel(String(format: NSLocalizedString("%@の写真", comment: ""), "\(photo.displayCatName)"))
                 .accessibilityIdentifier("official-window-image-loaded")
             } else if isLoading {
                 ProgressView().padding().accessibilityLabel("写真を読み込んでいます")

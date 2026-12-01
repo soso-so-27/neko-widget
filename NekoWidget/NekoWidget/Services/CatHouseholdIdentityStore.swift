@@ -12,12 +12,12 @@ enum CatHouseholdIdentityStoreError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .unsupportedSchema:
-            "猫の名前と日付を読み込めません。App Storeでアプリを最新にしてください。"
+            NSLocalizedString("猫の名前と日付を読み込めません。App Storeでアプリを最新にしてください。", comment: "")
         case .missingState:
-            "猫の名前と日付がまだありません。"
+            NSLocalizedString("猫の名前と日付がまだありません。", comment: "")
         case .lockUnavailable, .cannotCreateTemporaryFile, .atomicCommitFailed,
              .securityAttributesUnavailable:
-            "猫の名前と日付を保存できませんでした。もう一度お試しください。"
+            NSLocalizedString("猫の名前と日付を保存できませんでした。もう一度お試しください。", comment: "")
         }
     }
 }

@@ -52,7 +52,7 @@ final class GroupShareComposerModel: ObservableObject {
         } catch is CancellationError {
             return
         } catch {
-            message = "まどを読み込めませんでした。ねこのまどを開いて、もう一度お試しください。"
+            message = NSLocalizedString("まどを読み込めませんでした。ねこのまどを開いて、もう一度お試しください。", comment: "")
         }
         upgradeRequired = ClientUpgradeRequirement.shared.isRequired
         loading = false
@@ -126,25 +126,25 @@ final class GroupShareComposerModel: ObservableObject {
         switch error {
         case is ClientUpgradeRequiredError: return ClientUpgradeRequirement.message
         case MomentSharingError.invalidPayload, MomentSharingError.payloadTooLarge:
-            return "この写真は読み込めませんでした。別の写真を選んでください。"
+            return NSLocalizedString("この写真は読み込めませんでした。別の写真を選んでください。", comment: "")
         case GroupSubscriptionError.windowPaused, GroupSubscriptionError.ownerPlusRequired:
-            return "このまどは止まっています。アプリでまどを確かめてください。"
+            return NSLocalizedString("このまどは止まっています。アプリでまどを確かめてください。", comment: "")
         case GroupClientError.notMember, GroupClientError.authenticationRequired,
              GroupClientError.staleEpoch, GroupClientError.rotationPending:
-            return "このまどには届けられません。アプリでまどを確かめてください。"
+            return NSLocalizedString("このまどには届けられません。アプリでまどを確かめてください。", comment: "")
         case GroupClientError.dailyLimit:
             // 11/14: the same words as the app (GroupWindowPresentation).
-            return "きょうはここまでです。あした、また届けられます。"
+            return NSLocalizedString("きょうはここまでです。あした、また届けられます。", comment: "")
         case MomentSharingError.sensitiveContent:
-            return "センシティブな内容が含まれている可能性があります。別の写真を選んでください。"
+            return NSLocalizedString("センシティブな内容が含まれている可能性があります。別の写真を選んでください。", comment: "")
         case MomentSharingError.moderationUnavailable:
-            return "写真を確かめられませんでした。少し待ってから、もう一度お試しください。"
+            return NSLocalizedString("写真を確かめられませんでした。少し待ってから、もう一度お試しください。", comment: "")
         case GroupClientError.offline:
             // 11/22 (1122n): the same words as the app for no connection. The
             // same operation is kept, so trying again never sends it twice.
-            return "接続できません。電波のあるところで、もう一度お試しください。"
+            return NSLocalizedString("接続できません。電波のあるところで、もう一度お試しください。", comment: "")
         default:
-            return "届けられたか確認できませんでした。少し待ってから、もう一度お試しください。"
+            return NSLocalizedString("届けられたか確認できませんでした。少し待ってから、もう一度お試しください。", comment: "")
         }
     }
 }
@@ -196,7 +196,7 @@ struct GroupShareComposer: View {
                             .accessibilityIdentifier("group-share-caption-footer")
                         if let error = model.captionError { Text(error).foregroundStyle(.secondary) }
                         if let message = model.message { Text(message).foregroundStyle(.secondary) }
-                        Button(model.sending ? "届けています" : "届ける") { Task { await model.send() } }
+                        Button(model.sending ? NSLocalizedString("届けています", comment: "") : NSLocalizedString("届ける", comment: "")) { Task { await model.send() } }
                             .disabled(model.sending || model.captionError != nil)
                             .accessibilityIdentifier("group-share-send")
                     }

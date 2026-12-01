@@ -446,7 +446,7 @@ enum GroupDisplayName {
     static func withSan(_ name: String) -> String {
         let trimmed = plain(name)
         if trimmed == unnamed { return trimmed }
-        return endings.contains(where: { trimmed.hasSuffix($0) }) ? trimmed : trimmed + "さん"
+        return endings.contains(where: { trimmed.hasSuffix($0) }) ? trimmed : String(format: NSLocalizedString("%@さん", comment: ""), trimmed)
     }
 
     /// The name exactly as the person chose it. Names are nicknames, so the
@@ -457,7 +457,7 @@ enum GroupDisplayName {
     }
 
     /// The sender line of a まど photo: 「ママから」.
-    static func from(_ name: String) -> String { plain(name) + "から" }
+    static func from(_ name: String) -> String { String(format: NSLocalizedString("%@から", comment: ""), plain(name)) }
 
-    private static let unnamed = "名前のない人"
+    private static var unnamed: String { NSLocalizedString("名前のない人", comment: "") }
 }

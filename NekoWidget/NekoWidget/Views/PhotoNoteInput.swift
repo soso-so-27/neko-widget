@@ -24,7 +24,7 @@ struct PhotoNoteInput: View {
                 Text(audience)
                 Spacer(minLength: 8)
                 if FieldCount.isShown(text.count, limit: maximumCharacters) {
-                    Text("\(text.count) / \(maximumCharacters)文字")
+                    Text(String(format: NSLocalizedString("%@ / %@文字", comment: ""), "\(text.count)", "\(maximumCharacters)"))
                         .foregroundStyle(text.count > maximumCharacters ? Color.red : Color.secondary)
                 }
             }

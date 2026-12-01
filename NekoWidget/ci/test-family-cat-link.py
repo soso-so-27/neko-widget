@@ -45,11 +45,11 @@ class Words(unittest.TestCase):
     def test_the_question(self):
         view = block(NOTEBOOK, "struct FamilyNotebookLinkQuestionView: View {")
         # A heading, one sentence, the cats with photos, one other answer.
-        self.assertIn('.navigationTitle("家族の手帳の「" + cat.name + "」")', view)
+        self.assertIn('.navigationTitle(String(format: NSLocalizedString("家族の手帳の「%@」", comment: ""), cat.name))', view)
         self.assertIn('Text("このiPhoneの子と同じですか。")', view)
         self.assertIn("CatProfileThumbnail(photo: profile.coverPhoto)", view)
         self.assertIn('Button("べつの子") { other() }', view)
-        self.assertIn('.accessibilityLabel(profile.displayName + "と同じ子")', view)
+        self.assertIn('.accessibilityLabel(String(format: NSLocalizedString("%@と同じ子", comment: ""), profile.displayName))', view)
         self.assertIn('Button("閉じる") { dismiss() }', view)
 
     def test_adding_a_cat_starts_with_the_family_cats(self):
@@ -63,9 +63,9 @@ class Words(unittest.TestCase):
         selection = block(NOTEBOOK, "struct FamilyNotebookCatSelectionView: View {")
         # 11/19 (UI/UX 整理): the same heading, sentence and answers as the
         # この子 tab's question.
-        self.assertIn('"家族の手帳の「" + $0.family.name + "」"', selection)
+        self.assertIn('String(format: NSLocalizedString("家族の手帳の「%@」", comment: ""), $0.family.name)', selection)
         self.assertIn("Text(FamilyNotebookWords.sameChildQuestion)", selection)
-        self.assertIn('static let sameChildQuestion = "このiPhoneの子と同じですか。"', NOTEBOOK)
+        self.assertIn('static let sameChildQuestion = NSLocalizedString("このiPhoneの子と同じですか。", comment: "")', NOTEBOOK)
         self.assertIn('Button("同じ子") { answer(question, same: true) }', selection)
         self.assertIn('Button("べつの子") { answer(question, same: false) }', selection)
         for old in ("と同じ子ですか。", "同じ子（つなぐ）", "べつの子（手帳に足す）"):
@@ -86,7 +86,7 @@ class Words(unittest.TestCase):
         button = block(HOME, "private struct CatHomeChoosePhotoButton: View {")
         # 11/19 (UI/UX 整理): named for what it does, not 「写真を選ぶ」.
         # 11/26: registering says where: 「このiPhoneにも登録」.
-        self.assertIn('private var title: String { linksHere ? "このiPhoneの子とつなぐ" : "このiPhoneにも登録" }', button)
+        self.assertIn('private var title: String { linksHere ? NSLocalizedString("このiPhoneの子とつなぐ", comment: "") : NSLocalizedString("このiPhoneにも登録", comment: "") }', button)
         self.assertIn("if choosesPhoto && !facts.departed {", HOME)
         self.assertIn("Label(title, systemImage: linksHere ? \"link\" : \"plus\")", button)
         self.assertNotIn("写真を選ぶ", button)
@@ -132,8 +132,8 @@ class AskedOnce(unittest.TestCase):
         self.assertNotIn("try?", link)
         self.assertIn("catch { linkFailed = true }", link)
         self.assertIn(".alert(FamilyNotebookWords.linkFailedTitle, isPresented: $linkFailed)", HOME)
-        self.assertIn('static let linkFailedTitle = "つなげませんでした"', NOTEBOOK)
-        self.assertIn('static let linkFailedMessage = "少し待ってから、もう一度お試しください。"', NOTEBOOK)
+        self.assertIn('static let linkFailedTitle = NSLocalizedString("つなげませんでした", comment: "")', NOTEBOOK)
+        self.assertIn('static let linkFailedMessage = NSLocalizedString("少し待ってから、もう一度お試しください。", comment: "")', NOTEBOOK)
 
     def test_an_answer_is_kept_and_written_once(self):
         remember = block(NOTEBOOK, "func rememberLinkAnswer(_ cat: UUID, linked: Bool = false) {")
@@ -298,12 +298,12 @@ class SendingFailures(unittest.TestCase):
         self.assertIn("} else if sharing.showsUnsentLine {\n                unsentSection", notebook)
         section = block(NOTEBOOK, "private var unsentSection: some View {")
         self.assertIn('Label("家族に届けられていない書き込みがあります。"', section)
-        self.assertIn('WorkingLabel(title: "もう一度", workingTitle: "もう一度", working: resending)', section)
+        self.assertIn('WorkingLabel(title: NSLocalizedString("もう一度", comment: ""), workingTitle: NSLocalizedString("もう一度", comment: ""), working: resending)', section)
         self.assertIn("await sharing.resendUnsent()", section)
         words = {w for w in __import__("re").findall(r'"([^"]*)"', section) if any(ord(c) > 127 for c in w)}
         # 「コード」 is the VoiceOver action for the long press (11/20), not a shown word.
         self.assertEqual(words, {"家族に届けられていない書き込みがあります。", "もう一度", "コード：", "コード"})
-        self.assertIn('.accessibilityAction(named: "コード") { showsSendCode = true }', section)
+        self.assertIn('.accessibilityAction(named: NSLocalizedString("コード", comment: "")) { showsSendCode = true }', section)
         # The code only when asked: the line held, or もう一度 did not get it sent.
         self.assertIn(".onLongPressGesture { showsSendCode = true }", section)
         self.assertIn("if sharing.showsUnsentLine { showsSendCode = true }", section)

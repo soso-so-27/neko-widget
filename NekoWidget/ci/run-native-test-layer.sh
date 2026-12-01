@@ -38,6 +38,7 @@ runtime=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; r=[x for 
 # No test is skipped or retried: execute the same xctestrun on a fresh device.
 if [[ "$layer" == unit ]]; then
   xcodebuild -project NekoWidget.xcodeproj -scheme NekoWidgetTests \
+    -testLanguage ja -testRegion JP \
     -configuration Debug -sdk iphonesimulator -destination "generic/platform=iOS Simulator" \
     -derivedDataPath "$RUNNER_TEMP/Native-$layer-$shard" \
     CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- AD_HOC_CODE_SIGNING_ALLOWED=YES \
@@ -73,6 +74,9 @@ if [[ "$layer" == ui ]]; then
 fi
 status=0
 if [[ "$layer" == unit ]]; then
+  # The hosted app reads its language at launch, independently of XCTest's reporting language.
+  xcrun simctl spawn "$device" defaults write NSGlobalDomain AppleLanguages -array ja
+  xcrun simctl spawn "$device" defaults write NSGlobalDomain AppleLocale -string ja_JP
   runs=("$RUNNER_TEMP/Native-$layer-$shard/Build/Products/"*.xctestrun)
   [[ ${#runs[@]} == 1 && -f "${runs[0]}" ]]
   xcodebuild test-without-building -xctestrun "${runs[0]}" \

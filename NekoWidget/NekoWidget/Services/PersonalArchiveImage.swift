@@ -50,8 +50,8 @@ enum PersonalArchiveImage {
         case unreadable, tooLarge
         var errorDescription: String? {
             switch self {
-            case .unreadable: "写真を読み込めませんでした。もう一度選んでください。"
-            case .tooLarge: "この写真を保存できませんでした。別の写真でお試しください。"
+            case .unreadable: NSLocalizedString("写真を読み込めませんでした。もう一度選んでください。", comment: "")
+            case .tooLarge: NSLocalizedString("この写真を保存できませんでした。別の写真でお試しください。", comment: "")
             }
         }
     }

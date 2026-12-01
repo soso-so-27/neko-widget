@@ -75,12 +75,12 @@ struct EvacuationPreparationView: View {
                         NavigationLink {
                             EvacuationCatsView(profiles: profiles, otherPhotos: allPhotos, store: store, reuseStore: reuseStore)
                         } label: {
-                            ToolValueRow(title: "この子のこと", systemImage: "cat", value: catsState,
+                            ToolValueRow(title: NSLocalizedString("この子のこと", comment: ""), systemImage: "cat", value: catsState,
                                          filled: !livingCats.isEmpty)
                         }
                         .accessibilityIdentifier("evacuation-cats-open")
                         NavigationLink { EvacuationDestinationsView(profiles: profiles, store: store) } label: {
-                            ToolValueRow(title: "行き先と連絡先", systemImage: "mappin.and.ellipse", value: destinationsState,
+                            ToolValueRow(title: NSLocalizedString("行き先と連絡先", comment: ""), systemImage: "mappin.and.ellipse", value: destinationsState,
                                          filled: !store.plan.destinations.isEmpty)
                         }
                         .accessibilityIdentifier("evacuation-destinations-open")
@@ -89,7 +89,7 @@ struct EvacuationPreparationView: View {
                         // 11/8: the show screen in one tap, for each cat.
                         Section {
                             ForEach(livingCats) { cat in
-                                Button("\(name(of: cat))を見せる") { show(cat) }
+                                Button(String(format: NSLocalizedString("%@を見せる", comment: ""), "\(name(of: cat))")) { show(cat) }
                                 .disabled(store.saveError != nil)
                                 .accessibilityIdentifier("evacuation-show-\(cat.id.uuidString)")
                             }
@@ -111,7 +111,7 @@ struct EvacuationPreparationView: View {
                         }
                     }
                     Section {
-                        ToolImportantInformation(text: "災害のときは、まず自分と家族の安全を守ってください。")
+                        ToolImportantInformation(text: NSLocalizedString("災害のときは、まず自分と家族の安全を守ってください。", comment: ""))
                             .quietRow()
                     }
                 }
@@ -166,7 +166,7 @@ struct EvacuationPreparationView: View {
             bookError = nil
         } catch {
             bookError = (error as? EvacuationStorageError)?.errorDescription
-                ?? "PDFを作れませんでした。空き容量や記録の長さを確かめてください。"
+                ?? NSLocalizedString("PDFを作れませんでした。空き容量や記録の長さを確かめてください。", comment: "")
         }
     }
 
@@ -190,7 +190,7 @@ struct EvacuationPreparationView: View {
             showing = EvacuationPreviewItem(record: try store.shareRecord(catID: cat.id, disclosure: store.disclosure(for: cat.id)))
             showError = nil
         } catch {
-            showError = (error as? EvacuationStorageError)?.errorDescription ?? "表示できませんでした。もう一度お試しください。"
+            showError = (error as? EvacuationStorageError)?.errorDescription ?? NSLocalizedString("表示できませんでした。もう一度お試しください。", comment: "")
         }
     }
 
@@ -206,7 +206,7 @@ struct EvacuationPreparationView: View {
         let departed = CatFarewell.departedIdentifiers()
         let needed = store.plan.activeSupplies(departed: departed)
         if needed.isEmpty { return (ToolEmptyValue.none, false, false) }
-        if let expiry = store.plan.expiryState(departed: departed) { return (expiry, true, expiry.contains("期限切れ")) }
+        if let expiry = store.plan.expiryState(departed: departed) { return (expiry, true, expiry.contains(NSLocalizedString("期限切れ", comment: ""))) }
         let ready = needed.filter { store.plan.carriedIDs.contains($0.id) }.count
         return ("\(ready) / \(needed.count)", true, false)
     }
@@ -221,14 +221,14 @@ struct EvacuationPreparationView: View {
         let cats = livingCats
         if cats.isEmpty { return ToolEmptyValue.unwritten }
         let noPhoto = cats.filter { $0.identificationPhoto(store: store) == nil }.map { name(of: $0) }
-        if !noPhoto.isEmpty { return "写真なし：" + noPhoto.joined(separator: "、") }
+        if !noPhoto.isEmpty { return NSLocalizedString("写真なし：", comment: "") + noPhoto.joined(separator: "、") }
         return cats.map { name(of: $0) }.joined(separator: "、")
     }
 
     /// 「行き先と連絡先」's value: 「未記入」 or how many places are written.
     private var destinationsState: String {
         let count = store.plan.destinations.count
-        return count == 0 ? ToolEmptyValue.unwritten : "\(count)件"
+        return count == 0 ? ToolEmptyValue.unwritten : String(format: NSLocalizedString("%@件", comment: ""), "\(count)")
     }
 
     /// 11/12 (round 2): filled like every tool's bottom button whenever it can
@@ -240,7 +240,7 @@ struct EvacuationPreparationView: View {
         Button { confirmBook = true } label: {
             Group {
                 if makingBook {
-                    WorkingLabel(title: "避難メモを作る", workingTitle: "作っています…", working: true)
+                    WorkingLabel(title: NSLocalizedString("避難メモを作る", comment: ""), workingTitle: NSLocalizedString("作っています…", comment: ""), working: true)
                 } else {
                     Label("避難メモを作る", systemImage: "doc.text")
                 }
@@ -314,7 +314,7 @@ private struct EvacuationExpiryLine: View {
     var body: some View {
         if let text = item.expiryText(now: Date()) {
             Text(text).font(.subheadline.weight(.semibold))
-                .foregroundStyle(text == "期限切れ" ? Color.red : Color.orange)
+                .foregroundStyle(text == NSLocalizedString("期限切れ", comment: "") ? Color.red : Color.orange)
         }
     }
 }
@@ -349,12 +349,12 @@ private struct EvacuationNowView: View {
                             Image(systemName: store.plan.carriedIDs.contains(item.id) ? "checkmark.circle.fill" : "circle")
                                 .font(.title2).foregroundStyle(Color.accentColor)
                             VStack(alignment: .leading, spacing: 5) {
-                                Text(item.title.isEmpty ? "名前のない持ち物" : item.title).foregroundStyle(.primary)
+                                Text(item.title.isEmpty ? NSLocalizedString("名前のない持ち物", comment: "") : item.title).foregroundStyle(.primary)
                                 if let cat = store.plan.cats.first(where: { $0.id == item.catID }) {
                                     Text(name(of: cat)).font(.caption).foregroundStyle(.secondary)
                                 }
                                 // The place and the amount, only what is written.
-                                let detail = [item.location, item.quantity].filter { !$0.isEmpty }.joined(separator: "・")
+                                let detail = [item.location, item.quantity].filter { !$0.isEmpty }.joined(separator: NSLocalizedString("・", comment: ""))
                                 if !detail.isEmpty { Text(detail).font(.subheadline).foregroundStyle(.secondary) }
                                 EvacuationExpiryLine(item: item)
                             }
@@ -362,21 +362,21 @@ private struct EvacuationNowView: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityValue(store.plan.carriedIDs.contains(item.id) ? "そろっている" : "まだ")
+                    .accessibilityValue(store.plan.carriedIDs.contains(item.id) ? NSLocalizedString("そろっている", comment: "") : NSLocalizedString("まだ", comment: ""))
                     .accessibilityIdentifier("evacuation-now-supply-\(item.id.uuidString)")
                 }
             } header: {
-                Text("持ち出すもの  \(carriedCount) / \(needed.count)")
+                Text(String(format: NSLocalizedString("持ち出すもの  %@ / %@", comment: ""), "\(carriedCount)", "\(needed.count)"))
                     .accessibilityIdentifier("evacuation-now-count")
             } footer: {
                 // 11/8: the one date of this tool (the half-year review counts from it).
                 if let date = store.plan.lastReadyDate {
-                    Text("最後に見直した日：\(date.formatted(date: .numeric, time: .omitted))")
+                    Text(String(format: NSLocalizedString("最後に見直した日：%@", comment: ""), "\(date.formatted(date: .numeric, time: .omitted))"))
                         .accessibilityIdentifier("evacuation-last-reviewed")
                 }
             }
             Section {
-                NavigationLink("リストと置き場所を編集") { EvacuationSuppliesEditor(store: store) }
+                NavigationLink(NSLocalizedString("リストと置き場所を編集", comment: "")) { EvacuationSuppliesEditor(store: store) }
                     .accessibilityIdentifier("evacuation-supplies-edit")
                 Button("チェックをやり直す") { resetRequested = true }
                     .disabled(store.plan.carriedIDs.isEmpty)
@@ -385,7 +385,7 @@ private struct EvacuationNowView: View {
             if !livingCats.isEmpty {
                 Section {
                     ForEach(livingCats) { cat in
-                        Button("\(name(of: cat))を見せる") { show(cat) }
+                        Button(String(format: NSLocalizedString("%@を見せる", comment: ""), "\(name(of: cat))")) { show(cat) }
                             .disabled(store.saveError != nil)
                             .accessibilityIdentifier("evacuation-now-show-\(cat.id.uuidString)")
                     }
@@ -396,7 +396,7 @@ private struct EvacuationNowView: View {
                 if store.plan.destinations.isEmpty { Text("行き先はまだありません。").foregroundStyle(.secondary) }
                 ForEach(store.plan.destinations) { place in
                     VStack(alignment: .leading, spacing: 5) {
-                        Text(place.name.isEmpty ? "行き先の候補" : place.name).font(.headline)
+                        Text(place.name.isEmpty ? NSLocalizedString("行き先の候補", comment: "") : place.name).font(.headline)
                         if let kind = place.kind { Text(kind.title).font(.subheadline).foregroundStyle(.secondary) }
                     }
                     if let url = place.telephoneURL {
@@ -410,7 +410,7 @@ private struct EvacuationNowView: View {
                 }
             } header: { Text("行き先") }
             Section {
-                ToolImportantInformation(text: "まず自分と家族の安全を守ってください。")
+                ToolImportantInformation(text: NSLocalizedString("まず自分と家族の安全を守ってください。", comment: ""))
                     .quietRow()
             }
         }
@@ -435,7 +435,7 @@ private struct EvacuationNowView: View {
             showing = EvacuationPreviewItem(record: try store.shareRecord(catID: cat.id, disclosure: store.disclosure(for: cat.id)))
             showError = nil
         } catch {
-            showError = (error as? EvacuationStorageError)?.errorDescription ?? "表示できませんでした。もう一度お試しください。"
+            showError = (error as? EvacuationStorageError)?.errorDescription ?? NSLocalizedString("表示できませんでした。もう一度お試しください。", comment: "")
         }
     }
 
@@ -448,7 +448,7 @@ private struct EvacuationNowView: View {
 private struct EvacuationGuidelineLink: View {
     var body: some View {
         Link(destination: URL(string: "https://www.env.go.jp/nature/dobutsu/aigo/2_data/pamph/h3002.html")!) {
-            ExternalLinkRow("環境省「人とペットの災害対策ガイドライン」（通信が必要）", systemImage: "safari")
+            ExternalLinkRow(NSLocalizedString("環境省「人とペットの災害対策ガイドライン」（通信が必要）", comment: ""), systemImage: "safari")
         }
         .accessibilityIdentifier("evacuation-guideline-link")
     }
@@ -464,8 +464,8 @@ private struct EvacuationSuppliesEditor: View {
                 ForEach(shownSupplies) { item in
                     NavigationLink { EvacuationSupplyEditor(id: item.id, store: store) } label: {
                         VStack(alignment: .leading) {
-                            Text(item.title.isEmpty ? "名前のない持ち物" : item.title)
-                            Text(item.isNeeded ? (item.location.isEmpty ? "置き場所を追加" : item.location) : "チェックリストに入れていない")
+                            Text(item.title.isEmpty ? NSLocalizedString("名前のない持ち物", comment: "") : item.title)
+                            Text(item.isNeeded ? (item.location.isEmpty ? NSLocalizedString("置き場所を追加", comment: "") : item.location) : NSLocalizedString("チェックリストに入れていない", comment: ""))
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }
@@ -658,7 +658,7 @@ private struct EvacuationCatsView: View {
                                 Text("上の猫を選ぶと作れます。").foregroundStyle(.secondary)
                             }
                             ForEach(openableCats.count == 1 ? openableCats : []) { cat in
-                                Button("\(cat.name)の記録を作る") { select(cat) }
+                                Button(String(format: NSLocalizedString("%@の記録を作る", comment: ""), "\(cat.name)")) { select(cat) }
                                     .accessibilityIdentifier("evacuation-create-\(cat.id)")
                             }
                         }
@@ -809,13 +809,13 @@ private struct EvacuationCatView: View {
                             otherPhotos: otherPhotos, store: store, reuseStore: reuseStore, profiles: profiles)
                     } label: {
                         // 11/22: 「あり」 once chosen; nothing at the side before.
-                        LabeledContent(isGuest ? "名前と飼い主と一緒の写真" : "飼い主と一緒の写真") {
+                        LabeledContent(isGuest ? NSLocalizedString("名前と飼い主と一緒の写真", comment: "") : NSLocalizedString("飼い主と一緒の写真", comment: "")) {
                             if cat.photos["withOwner"] != nil { Text("あり") }
                         }
                         .modifier(ToolEmptyValueSpoken(word: cat.photos["withOwner"] == nil ? ToolEmptyValue.none : nil))
                     }
                         .accessibilityIdentifier("evacuation-cat-edit")
-                } header: { ToolStepHeader(number: 1, title: "見分ける写真", state: states[0]) }
+                } header: { ToolStepHeader(number: 1, title: NSLocalizedString("見分ける写真", comment: ""), state: states[0]) }
                 Section {
                     Toggle("いつものごはん", isOn: disclosure.food)
                     Toggle("接し方・苦手なこと", isOn: disclosure.handling)
@@ -824,10 +824,10 @@ private struct EvacuationCatView: View {
                     if cat.photos["withOwner"] != nil { Toggle("飼い主と一緒の写真", isOn: disclosure.withOwnerPhoto) }
                     Toggle("ワクチン・マイクロチップ番号", isOn: disclosure.catCare)
                         .accessibilityIdentifier("evacuation-disclose-cat-care")
-                } header: { ToolStepHeader(number: 2, title: "見せる内容", state: states[1]) }
+                } header: { ToolStepHeader(number: 2, title: NSLocalizedString("見せる内容", comment: ""), state: states[1]) }
                 // Read from 「この子のこと」, folded right after the steps.
                 ToolCatCareSection(
-                    title: "この子のこと",
+                    title: NSLocalizedString("この子のこと", comment: ""),
                     lines: CatCareSummary.evacuationShareFields(catCareRecord(cat), legacy: cat,
                         household: catCare.state?.household, planContact: store.plan.contact,
                         disclosure: EvacuationDisclosure(food: true, handling: true, medical: true, contact: true,
@@ -839,7 +839,7 @@ private struct EvacuationCatView: View {
                 // Not steps (11/8 型): the note, then delete alone, last. The memo
                 // carries the plan's one 「最後に見直した日」 (11/8), not a date per cat.
                 Section {
-                    ToolImportantInformation(text: "病歴・連絡先・ワクチンの証明・マイクロチップ番号は、必要な相手にだけ見せてください。")
+                    ToolImportantInformation(text: NSLocalizedString("病歴・連絡先・ワクチンの証明・マイクロチップ番号は、必要な相手にだけ見せてください。", comment: ""))
                         .quietRow()
                 }
                 Section {
@@ -859,7 +859,7 @@ private struct EvacuationCatView: View {
                         do { preview = EvacuationPreviewItem(record: try store.shareRecord(catID: id, disclosure: disclosure.wrappedValue)); error = nil }
                         catch {
                             self.error = (error as? EvacuationStorageError)?.errorDescription
-                                ?? "表示できませんでした。もう一度お試しください。"
+                                ?? NSLocalizedString("表示できませんでした。もう一度お試しください。", comment: "")
                         }
                     } label: {
                         Label("避難メモを見せる", systemImage: "rectangle.portrait.on.rectangle.portrait").frame(maxWidth: .infinity)
@@ -914,7 +914,7 @@ private struct EvacuationCatEditor: View {
                                           actionsIdentifier: "evacuation-photo-actions-\(role.rawValue)",
                                           choose: { photoRole = role }) {
                                 Button("写真を選び直す", systemImage: "photo") { photoRole = role }
-                                Button("\(role.title)を外す", systemImage: "minus.circle", role: .destructive) {
+                                Button(String(format: NSLocalizedString("%@を外す", comment: ""), "\(role.title)"), systemImage: "minus.circle", role: .destructive) {
                                     store.editCat(id) { $0.photos.removeValue(forKey: role.rawValue) }
                                 }
                             }
@@ -979,7 +979,7 @@ private struct EvacuationPhotoPicker: View {
                     guard let data = try await value.loadTransferable(type: Data.self) else { throw EvacuationStorageError.photoUnavailable }
                     try store.replacePhoto(data, catID: catID, role: role)
                     busy = false; dismiss()
-                } catch { self.error = "写真を保存できませんでした。通信や空き容量を確かめて、もう一度選んでください。"; busy = false; item = nil }
+                } catch { self.error = NSLocalizedString("写真を保存できませんでした。通信や空き容量を確かめて、もう一度選んでください。", comment: ""); busy = false; item = nil }
             }
         }
     }
@@ -990,7 +990,7 @@ private struct EvacuationPhotoPicker: View {
                 let data = try await PhotoLibraryJPEGExporter().export(localIdentifier: photo.localIdentifier)
                 try store.replacePhoto(data.jpeg, catID: catID, role: role)
                 busy = false; dismiss()
-            } catch { self.error = "この写真は使えませんでした。「写真アプリから選ぶ」から選び直せます。"; busy = false }
+            } catch { self.error = NSLocalizedString("この写真は使えませんでした。「写真アプリから選ぶ」から選び直せます。", comment: ""); busy = false }
         }
     }
 }
@@ -1019,7 +1019,7 @@ private struct EvacuationDisplayView: View {
             VStack(alignment: .leading, spacing: 12) {
                 // 11/12: the memo sheet shared with 診察メモ and お世話メモ. The face
                 // is among the photos below, shown large, so the header has none.
-                ToolMemoSheet(kind: "避難メモ", name: record.name, date: made) {
+                ToolMemoSheet(kind: NSLocalizedString("避難メモ", comment: ""), name: record.name, date: made) {
                     sheetBody
                 }
                 if let error { Text(error).foregroundStyle(.red) }
@@ -1044,11 +1044,11 @@ private struct EvacuationDisplayView: View {
         .accessibilityIdentifier("evacuation-share-preview")
         .disabled(busy)
         .confirmationDialog("この内容で作りますか？", isPresented: $confirmShare, titleVisibility: .visible) {
-            Button(wantsPrint == true ? "PDFを作って渡す" : "画像を作って渡す") { Task { await createExport() } }
+            Button(wantsPrint == true ? NSLocalizedString("PDFを作って渡す", comment: "") : NSLocalizedString("画像を作って渡す", comment: "")) { Task { await createExport() } }
         } message: {
             Text(record.includesPrivateInformation
-                 ? "選んだ病歴や連絡先が載るので、渡す相手を確かめてください。"
-                 : "渡したあとに書き直しても、相手の手元の内容は変わりません。")
+                 ? NSLocalizedString("選んだ病歴や連絡先が載るので、渡す相手を確かめてください。", comment: "")
+                 : NSLocalizedString("渡したあとに書き直しても、相手の手元の内容は変わりません。", comment: ""))
         }
         .sheet(item: $export, onDismiss: {
             if let retainedDirectory { EvacuationExporter.remove(retainedDirectory) }
@@ -1062,7 +1062,7 @@ private struct EvacuationDisplayView: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: singlePhoto ? 1 : 2),
                       alignment: .leading, spacing: 10) {
                 ForEach(Array(record.photos.enumerated()), id: \.offset) { _, photo in
-                    ToolMemoPhoto(image: photo, label: "載せる写真", aspect: singlePhoto ? 4.0 / 3.0 : 1)
+                    ToolMemoPhoto(image: photo, label: NSLocalizedString("載せる写真", comment: ""), aspect: singlePhoto ? 4.0 / 3.0 : 1)
                 }
             }
         }
@@ -1086,7 +1086,7 @@ private struct EvacuationDisplayView: View {
         Button { wantsPrint = true; confirmShare = true } label: {
             Group {
                 if busy && wantsPrint == true {
-                    WorkingLabel(title: "PDFで渡す", workingTitle: "作っています…", working: true)
+                    WorkingLabel(title: NSLocalizedString("PDFで渡す", comment: ""), workingTitle: NSLocalizedString("作っています…", comment: ""), working: true)
                 } else {
                     Label("PDFで渡す", systemImage: "doc.richtext")
                 }
@@ -1097,7 +1097,7 @@ private struct EvacuationDisplayView: View {
         Button { wantsPrint = false; confirmShare = true } label: {
             Group {
                 if busy && wantsPrint == false {
-                    WorkingLabel(title: "画像で渡す", workingTitle: "作っています…", working: true)
+                    WorkingLabel(title: NSLocalizedString("画像で渡す", comment: ""), workingTitle: NSLocalizedString("作っています…", comment: ""), working: true)
                 } else {
                     Label("画像で渡す", systemImage: "photo")
                 }
@@ -1120,7 +1120,7 @@ private struct EvacuationDisplayView: View {
                 ? EvacuationExporter.createBook([record])
                 : EvacuationExporter.create(record, printCopy: false))
             retainedDirectory = made.directory; export = made; error = nil
-        } catch { self.error = "作れませんでした。空き容量や記録の長さを確かめてください。" }
+        } catch { self.error = NSLocalizedString("作れませんでした。空き容量や記録の長さを確かめてください。", comment: "") }
     }
 }
 
@@ -1153,7 +1153,7 @@ private struct EvacuationDestinationsView: View {
                 Section {
                     NavigationLink { EvacuationDestinationEditor(id: place.id, store: store) } label: {
                         VStack(alignment: .leading, spacing: 7) {
-                            Text(place.name.isEmpty ? "行き先の候補" : place.name).font(.headline)
+                            Text(place.name.isEmpty ? NSLocalizedString("行き先の候補", comment: "") : place.name).font(.headline)
                             if let kind = place.kind { Text(kind.title).font(.subheadline).foregroundStyle(.secondary) }
                             if !place.conditions.isEmpty { Text(place.conditions).font(.subheadline) }
                         }
@@ -1178,7 +1178,7 @@ private struct EvacuationDestinationsView: View {
                 }
             } footer: { Text("猫を受け入れてもらえるか、前もって自治体や施設に確かめてください。") }
             // 11/8: shown here as on paper; written only in 「この子のこと」.
-            ToolCatCareSection(title: "連絡先と病院", lines: store.contactLines(includeEmpty: true),
+            ToolCatCareSection(title: NSLocalizedString("連絡先と病院", comment: ""), lines: store.contactLines(includeEmpty: true),
                                subject: contactSubject, identifier: "evacuation-contact-lines",
                                editIdentifier: "evacuation-open-contacts", profiles: profiles,
                                showsLifeDates: false)

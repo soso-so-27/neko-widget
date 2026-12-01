@@ -26,11 +26,14 @@ struct MonthlyWindowPresentation: Identifiable, Hashable, Sendable {
     }
 
     var title: String {
-        "\(monthNumber)月の作品"
+        if Bundle.main.preferredLocalizations.first == "en", Bundle.main.localizations.contains("en") {
+            return String(format: NSLocalizedString("%@の月の作品", comment: ""), monthStart.formatted(.dateTime.locale(Locale(identifier: "en_US")).month(.wide)))
+        }
+        return "\(monthNumber)月の作品"
     }
 
     var accessibilityTitle: String {
-        "\(yearNumber)年\(monthNumber)月の作品"
+        String(format: NSLocalizedString("%@年%@月の作品", comment: ""), "\(yearNumber)", "\(monthNumber)")
     }
 
     /// 11/14: the earliest 確かな猫 (CatPickTier), else the earliest photo.

@@ -59,7 +59,7 @@ class PageDots(unittest.TestCase):
 
     def test_voiceover_reads_each_dot(self):
         self.assertIn(".accessibilityLabel(label(dot.index))", self.dots)
-        self.assertIn('if index == count - 1 { return "この子を追加" }', self.dots)
+        self.assertIn('if index == count - 1 { return NSLocalizedString("この子を追加", comment: "") }', self.dots)
         self.assertIn("return names[index]", self.dots)
         self.assertIn(".accessibilityAddTraits(dot.index == current ? .isSelected : [])", self.dots)
         hero = section(HOME, "private struct CatHomeHero: View {", "private func nameRow(")

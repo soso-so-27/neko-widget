@@ -104,7 +104,7 @@ class DeliveryTests(unittest.TestCase):
         # 11/26: one 「閉じる」, the toolbar's; the done page is 「届けました」
         # with a green check, no second 「閉じる」 in its body.
         self.assertNotIn('Button("閉じる", action: close).buttonStyle(.borderedProminent)', step)
-        self.assertIn('Button(model.sendCompleted ? "閉じる" : "キャンセル", action: close)', step)
+        self.assertIn('Button(model.sendCompleted ? NSLocalizedString("閉じる", comment: "") : NSLocalizedString("キャンセル", comment: ""), action: close)', step)
         done = section(step, "if model.sendCompleted {", '"group-library-delivery-done"')
         self.assertIn('Text("届けました")', done)
         self.assertIn('Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)', done)

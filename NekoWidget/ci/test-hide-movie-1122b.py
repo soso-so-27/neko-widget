@@ -128,29 +128,29 @@ class NoBackgroundWorkTests(unittest.TestCase):
 
 class CopyTests(unittest.TestCase):
     def test_plus_names_the_year_work_instead_of_the_movie(self):
-        self.assertIn('(SeasonalMovieRelease.isAvailable ? "月の作品、季節のムービー" : "月の作品、1年の作品", "rectangle.stack"),',
+        self.assertIn('(SeasonalMovieRelease.isAvailable && !NekoDisplayLocale.usesEnglish ? "月の作品、季節のムービー" : "月の作品、1年の作品", "rectangle.stack"),',
                       OFFER_VIEW)
         self.assertEqual(OFFER_VIEW.count("ムービー"), 1)
-        self.assertIn('case .monthlySummary: SeasonalMovieRelease.isAvailable ? "Plusで作品とムービーを見る" : "Plusで作品を見る"',
+        self.assertIn('case .monthlySummary: SeasonalMovieRelease.isAvailable && !NekoDisplayLocale.usesEnglish ? NSLocalizedString("Plusで作品とムービーを見る", comment: "") : NSLocalizedString("Plusで作品を見る", comment: "")',
                       OFFER_MODEL)
-        self.assertIn('case .monthlySummary: SeasonalMovieRelease.isAvailable\n'
-                      '            ? "季節のムービーができています。Plusで見られます。" : "作品ができています。Plusで開けます。"',
+        self.assertIn('case .monthlySummary: SeasonalMovieRelease.isAvailable && !NekoDisplayLocale.usesEnglish\n'
+                      '            ? NSLocalizedString("季節のムービーができています。Plusで見られます。", comment: "") : NSLocalizedString("作品ができています。Plusで開けます。", comment: "")',
                       OFFER_MODEL)
         for line in re.findall(r'^.*ムービー.*$', OFFER_MODEL, re.M):
             if line.lstrip().startswith("//") or line.lstrip().startswith("///"):
                 continue
-            self.assertTrue(SWITCH in line or "? \"季節のムービー" in line, line)
+            self.assertTrue(SWITCH in line or "? NSLocalizedString(\"季節のムービー" in line, line)
 
     def test_album_lines_name_the_movie_only_while_it_ships(self):
-        self.assertIn('static let reflectionsTitle = SeasonalMovieRelease.isAvailable ? "月の作品・季節のムービー" : "月の作品"', LIKED)
+        self.assertIn('static let reflectionsTitle = SeasonalMovieRelease.isAvailable ? NSLocalizedString("月の作品・季節のムービー", comment: "") : NSLocalizedString("月の作品", comment: "")', LIKED)
         self.assertIn('showsReflectionArchive ? Self.reflectionsTitle :', LIKED)
-        self.assertIn('NavigationLink("これまでの" + Self.reflectionsTitle, value: MemoriesRoute.reflectionsArchive)', LIKED)
+        self.assertIn('NavigationLink(NSLocalizedString("これまでの", comment: "") + Self.reflectionsTitle, value: MemoriesRoute.reflectionsArchive)', LIKED)
         self.assertIn('if seasonalMovies.isEmpty && SeasonalMovieRelease.isAvailable {\n'
                       '                Label("季節のムービーは、いろいろな日の写真が2か月分たまるとできます。"', LIKED)
         self.assertIn('if SeasonalMovieRelease.isAvailable {\n'
                       '                    Text("いろいろな日の写真が2か月分たまると、季節のムービーができます。")', LIKED)
-        self.assertIn('Text(SeasonalMovieRelease.isAvailable ? "月の作品と季節のムービーは、Plusで見られます。" : "月の作品は、Plusで見られます。")', LIKED)
-        self.assertIn('ContentUnavailableView(SeasonalMovieRelease.isAvailable ? "月の作品・ムービーはありません" : "月の作品はありません"', LIKED)
+        self.assertIn('Text(SeasonalMovieRelease.isAvailable ? NSLocalizedString("月の作品と季節のムービーは、Plusで見られます。", comment: "") : NSLocalizedString("月の作品は、Plusで見られます。", comment: ""))', LIKED)
+        self.assertIn('ContentUnavailableView(SeasonalMovieRelease.isAvailable ? NSLocalizedString("月の作品・ムービーはありません", comment: "") : NSLocalizedString("月の作品はありません", comment: "")', LIKED)
 
     def test_membership_cost_is_unchanged(self):
         # No movie-only action exists; opening a work stays the same Plus action.

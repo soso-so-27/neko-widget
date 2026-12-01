@@ -92,14 +92,14 @@ private enum GroupPhotoModeration {
         switch verdict {
         case .safe: return nil
         // 11/22 (1122n): the share sheet's words; trying the same photo again cannot help.
-        case .hidden: return "センシティブな内容が含まれている可能性があります。別の写真を選んでください。"
-        case .retryLater: return "写真を確かめられませんでした。少し待ってから、もう一度お試しください。"
+        case .hidden: return NSLocalizedString("センシティブな内容が含まれている可能性があります。別の写真を選んでください。", comment: "")
+        case .retryLater: return NSLocalizedString("写真を確かめられませんでした。少し待ってから、もう一度お試しください。", comment: "")
         }
     }
 
     /// Why arrived photos are not shown yet. They wait on the relay until then.
     static func receiveMessage(_ verdict: Verdict) -> String {
-        "届いた写真を、まだ表示できません。少し待ってから、画面を下に引いて更新してください。"
+        NSLocalizedString("届いた写真を、まだ表示できません。少し待ってから、画面を下に引いて更新してください。", comment: "")
     }
 
     static func check(_ jpeg: Data, with moderation: any MomentModerating) async -> Verdict {
@@ -271,7 +271,7 @@ final class GroupWindowScreenModel: ObservableObject {
     /// iPhone's person is 「あなた」; someone who left has no name (nil).
     func heartGiver(_ heart: GroupHeart) -> (avatarName: String, shownName: String?) {
         if let me, heart.participantID == me {
-            return (memberName(me, fallback: heart.displayName), "あなた")
+            return (memberName(me, fallback: heart.displayName), NSLocalizedString("あなた", comment: ""))
         }
         let name = memberName(heart.participantID, fallback: heart.displayName)
         let left = shownWindow?.members.contains { $0.id == heart.participantID } == false
@@ -625,7 +625,7 @@ final class GroupWindowScreenModel: ObservableObject {
         sendCompleted = false
         defer { isPreparing = false }
         guard let picked = try? await item.loadTransferable(type: PickedGroupPhoto.self) else {
-            message = "写真を読み込めませんでした。別の写真でお試しください。"
+            message = NSLocalizedString("写真を読み込めませんでした。別の写真でお試しください。", comment: "")
             return nil
         }
         if let reason = GroupPhotoModeration.sendMessage(
@@ -676,7 +676,7 @@ final class GroupWindowScreenModel: ObservableObject {
                 // 11/25: never 「届けています…」 and a sentence at once.
                 isSending = false
                 failedDelivery = FailedDelivery(photo: prepared, memo: memo, confirmationPhotoID: pending.photoID)
-                message = "届いたか確かめています。"
+                message = NSLocalizedString("届いたか確かめています。", comment: "")
                 await sync()
             } catch {
                 // The same operation resends safely, unless the window's key changed.
@@ -740,7 +740,7 @@ final class GroupWindowScreenModel: ObservableObject {
         } else if window?.state == .rotationRequired {
             message = GroupWindowPresentation.message(for: GroupClientError.rotationPending)
         } else {
-            message = "このまどには、いま写真を届けられません。"
+            message = NSLocalizedString("このまどには、いま写真を届けられません。", comment: "")
         }
         failedDelivery = FailedDelivery(photo: prepared, memo: memo)
     }
@@ -749,9 +749,9 @@ final class GroupWindowScreenModel: ObservableObject {
     static func deliveryMessage(for error: Error) -> String {
         switch error as? GroupClientError {
         case .some(.offline):
-            return "インターネットにつながらず、届けられませんでした。つながったら「もう一度届ける」を押してください。"
+            return NSLocalizedString("インターネットにつながらず、届けられませんでした。つながったら「もう一度届ける」を押してください。", comment: "")
         case .some(.unavailable), .some(.staleRevision), .some(.reservationExpired):
-            return "うまく届けられませんでした。少し待ってから「もう一度届ける」を押してください。"
+            return NSLocalizedString("うまく届けられませんでした。少し待ってから「もう一度届ける」を押してください。", comment: "")
         default:
             return GroupWindowPresentation.message(for: error)
         }
@@ -838,7 +838,7 @@ final class GroupWindowScreenModel: ObservableObject {
                 if identifier == nil {
                     guard let url = await store.imageURL(photoID: entry.id, windowID: windowID),
                           let jpeg = try? Data(contentsOf: url) else {
-                        actionMessage = "写真を読み込めませんでした。"
+                        actionMessage = NSLocalizedString("写真を読み込めませんでした。", comment: "")
                         return
                     }
                     try await service.requestMemoryImportAuthorization()
@@ -864,11 +864,11 @@ final class GroupWindowScreenModel: ObservableObject {
                 try SharedLikeStore.set(localIdentifier: favorite, isLiked: true, source: "received-memory")
                 NotificationCenter.default.post(name: .receivedMemoryImportNeedsRefresh, object: favorite)
                 entries = await store.entries(windowID: windowID)
-                actionMessage = "お気に入りに追加しました。写真アプリにも保存しました。"
+                actionMessage = NSLocalizedString("お気に入りに追加しました。写真アプリにも保存しました。", comment: "")
             } catch {
                 entries = await store.entries(windowID: windowID)
                 actionMessage = (error as? LocalizedError)?.errorDescription
-                    ?? "お気に入りに追加できませんでした。少し待ってから、もう一度お試しください。"
+                    ?? NSLocalizedString("お気に入りに追加できませんでした。少し待ってから、もう一度お試しください。", comment: "")
             }
         }
     }
@@ -880,7 +880,7 @@ final class GroupWindowScreenModel: ObservableObject {
             do {
                 try await store.remove(photoID: entry.id, windowID: windowID)
             } catch {
-                actionMessage = "消せませんでした。もう一度お試しください。"
+                actionMessage = NSLocalizedString("消せませんでした。もう一度お試しください。", comment: "")
                 return
             }
             Self.withdrawSavedCopies([entry])
@@ -916,7 +916,7 @@ final class GroupWindowScreenModel: ObservableObject {
             entries = await store.entries(windowID: windowID)
             await updateHomeScreenPhoto()
             // 11/8: where to undo it is said here only, once.
-            actionMessage = "\(GroupDisplayName.withSan(entry.senderDisplayName))をブロックしました。設定の「ブロックした人」から戻せます。"
+            actionMessage = String(format: NSLocalizedString("%@をブロックしました。設定の「ブロックした人」から戻せます。", comment: ""), "\(GroupDisplayName.withSan(entry.senderDisplayName))")
         }
     }
 
@@ -959,7 +959,7 @@ final class GroupWindowScreenModel: ObservableObject {
 #endif
             jpeg = try MomentShareIngressService().prepare(fromFileURL: file).canonicalJPEG
         } catch {
-            message = "写真を読み込めませんでした。別の写真でお試しください。"
+            message = NSLocalizedString("写真を読み込めませんでした。別の写真でお試しください。", comment: "")
             return nil
         }
         if let reason = GroupPhotoModeration.sendMessage(
@@ -1036,7 +1036,7 @@ final class GroupWindowScreenModel: ObservableObject {
         if let index = current.firstIndex(where: { $0.participantID == me }) {
             current[index].active = active
         } else {
-            let name = window?.activeMembers.first { $0.id == me }?.displayName ?? "あなた"
+            let name = window?.activeMembers.first { $0.id == me }?.displayName ?? NSLocalizedString("あなた", comment: "")
             current.append(GroupHeart(participantID: me, displayName: name, active: active, updatedAt: Date()))
         }
         hearts[photoID] = current
@@ -1162,7 +1162,7 @@ struct GroupFirstPhotoChoiceRow: View {
                     .clipShape(RoundedRectangle(cornerRadius: 8))
                     .accessibilityHidden(true)
             }
-            Text(chosen == nil ? "うちの子を1枚えらぶ" : "参加できたら、この1枚を届けられます")
+            Text(chosen == nil ? NSLocalizedString("うちの子を1枚えらぶ", comment: "") : NSLocalizedString("参加できたら、この1枚を届けられます", comment: ""))
                 .font(.subheadline.weight(.semibold))
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -1247,7 +1247,7 @@ struct GroupWindowScreen: View {
             // keeps its own 「もう一度届ける」 bar.
             if model.messageOffersReload {
                 Button { Task { await model.sync() } } label: {
-                    WorkingLabel(title: "もう一度", workingTitle: "読み込んでいます…", working: model.isSyncing)
+                    WorkingLabel(title: NSLocalizedString("もう一度", comment: ""), workingTitle: NSLocalizedString("読み込んでいます…", comment: ""), working: model.isSyncing)
                 }
                     .font(.footnote)
                     .frame(minHeight: 44)
@@ -1323,11 +1323,11 @@ struct GroupWindowScreen: View {
                     // red line and its 「もう一度」 above say it alone.
                     if !model.messageOffersReload {
                         ContentUnavailableView(
-                            "まだ写真はありません",
+                            NSLocalizedString("まだ写真はありません", comment: ""),
                             systemImage: "photo.on.rectangle",
                             description: Text(model.isFormer
-                                ? "このiPhoneに残っている写真はありません。"
-                                : "届けた写真と届いた写真が、ここに並びます。")
+                                ? NSLocalizedString("このiPhoneに残っている写真はありません。", comment: "")
+                                : NSLocalizedString("届けた写真と届いた写真が、ここに並びます。", comment: ""))
                         )
                         .frame(minHeight: 240)
                     }
@@ -1353,7 +1353,7 @@ struct GroupWindowScreen: View {
             .padding(.vertical, 12)
         }
         .background(Color(uiColor: .systemGroupedBackground))
-        .navigationTitle(model.shownName ?? "まど")
+        .navigationTitle(model.shownName ?? NSLocalizedString("まど", comment: ""))
         .navigationBarTitleDisplayMode(.inline)
         // 11/24 (F5): inside a まど, 「写真を届ける」 is the one bar at the
         // bottom; the tabs come back with the list (as お気に入り・月のまど).
@@ -1467,7 +1467,7 @@ struct GroupWindowScreen: View {
             Task { prepared = await model.prepare(item) }
         }
         .sheet(item: $prepared) { photo in
-            GroupSendConfirmSheet(photo: photo, windowName: model.window?.name ?? "まど") { memo in
+            GroupSendConfirmSheet(photo: photo, windowName: model.window?.name ?? NSLocalizedString("まど", comment: "")) { memo in
                 prepared = nil
                 Task { await model.deliver(photo, memo: memo) }
             }
@@ -1532,7 +1532,7 @@ struct GroupWindowScreen: View {
                 // for the same press again. This iPhone has Plus: check it
                 // again right here, as elsewhere (11/7), not a restore sheet.
                 if membershipAccess.hasPersonalPlus() {
-                    MembershipRestoreButton(title: "Plusをもう一度確かめる", look: .wide,
+                    MembershipRestoreButton(title: NSLocalizedString("Plusをもう一度確かめる", comment: ""), look: .wide,
                                             identifier: "group-window-screen-restore-plus") {
                         Task { await model.sync() }
                     }
@@ -1549,7 +1549,7 @@ struct GroupWindowScreen: View {
                 }
             } else {
                 // A member can do nothing here: one sentence, not a button.
-                Text("\(GroupWindowPresentation.pausedOwnerPhrase(window))がPlusを続けると、また届くようになります。")
+                Text(String(format: NSLocalizedString("%@がPlusを続けると、また届くようになります。", comment: ""), "\(GroupWindowPresentation.pausedOwnerPhrase(window))"))
                     .font(.subheadline)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -1569,7 +1569,7 @@ struct GroupWindowScreen: View {
                         .clipShape(RoundedRectangle(cornerRadius: 8))
                         .accessibilityHidden(true)
                 }
-                Text(failed.confirmationPhotoID == nil ? "届けられなかった写真があります" : "届いたか確かめています")
+                Text(failed.confirmationPhotoID == nil ? NSLocalizedString("届けられなかった写真があります", comment: "") : NSLocalizedString("届いたか確かめています", comment: ""))
                     .font(.footnote.weight(.semibold))
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -1580,11 +1580,11 @@ struct GroupWindowScreen: View {
                     .confirmationDialog("この写真を届けるのをやめますか？", isPresented: $confirmsDiscardFailedDelivery,
                                         titleVisibility: .visible) {
                         Button("届けるのをやめる", role: .destructive) { model.discardFailedDelivery() }
-                    } message: { Text(failed.confirmationPhotoID == nil ? "この写真はまどに届きません。iPhoneの写真はそのままです。" : "このiPhoneでの確認をやめます。すでに届いた写真はまどに残ります。iPhoneの写真はそのままです。") }
+                    } message: { Text(failed.confirmationPhotoID == nil ? NSLocalizedString("この写真はまどに届きません。iPhoneの写真はそのままです。", comment: "") : NSLocalizedString("このiPhoneでの確認をやめます。すでに届いた写真はまどに残ります。iPhoneの写真はそのままです。", comment: "")) }
                 Button {
                     Task { await model.retryFailedDelivery() }
                 } label: {
-                    Label(failed.confirmationPhotoID == nil ? "もう一度届ける" : "届いたか確かめる", systemImage: "arrow.clockwise")
+                    Label(failed.confirmationPhotoID == nil ? NSLocalizedString("もう一度届ける", comment: "") : NSLocalizedString("届いたか確かめる", comment: ""), systemImage: "arrow.clockwise")
                         .font(.headline)
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
@@ -1602,7 +1602,7 @@ struct GroupWindowScreen: View {
             if model.isPreparing || model.isSending {
                 HStack(spacing: 8) {
                     ProgressView()
-                    Text(model.isPreparing ? "写真を確かめています…" : "届けています…")
+                    Text(model.isPreparing ? NSLocalizedString("写真を確かめています…", comment: "") : NSLocalizedString("届けています…", comment: ""))
                         .font(.footnote.weight(.semibold))
                 }
                 .accessibilityElement(children: .combine)
@@ -1728,13 +1728,13 @@ enum GroupPhotoTileDate {
         let calendar = Calendar.nekoGregorian
         let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: date),
                                            to: calendar.startOfDay(for: now)).day ?? 0
-        if days == 0 { return "今日" }
-        if days == 1 { return "昨日" }
-        if days > 1 && days < 7 { return "\(days)日前" }
+        if days == 0 { return NSLocalizedString("今日", comment: "") }
+        if days == 1 { return NSLocalizedString("昨日", comment: "") }
+        if days > 1 && days < 7 { return String(format: NSLocalizedString("%@日前", comment: ""), "\(days)") }
         let day = calendar.dateComponents([.year, .month, .day], from: date)
         if let year = day.year, let month = day.month, let dayOfMonth = day.day,
            year != calendar.component(.year, from: now) {
-            return "\(year)年\(month)月\(dayOfMonth)日"
+            return String(format: NSLocalizedString("%@年%@月%@日", comment: ""), "\(year)", "\(month)", "\(dayOfMonth)")
         }
         return date.formatted(.dateTime.month().day())
     }
@@ -1745,25 +1745,25 @@ enum GroupPhotoTileSpeech {
     /// The photo, which opens it: 「ママからの写真、3日前」, or
     /// 「自分が届けた写真、今日」.
     static func photo(sender: String, isOwn: Bool, day: String, reported: Bool, hidden: Bool) -> String {
-        var parts = [isOwn ? "自分が届けた写真" : GroupDisplayName.from(sender) + "の写真", day]
-        if reported { parts.append("通報した写真") } else if hidden { parts.append("表示していない写真") }
-        return parts.joined(separator: "、")
+        var parts = [isOwn ? NSLocalizedString("自分が届けた写真", comment: "") : String(format: NSLocalizedString("%@からの写真", comment: ""), GroupDisplayName.plain(sender)), day]
+        if reported { parts.append(NSLocalizedString("通報した写真", comment: "")) } else if hidden { parts.append(NSLocalizedString("表示していない写真", comment: "")) }
+        return parts.joined(separator: NSLocalizedString("、", comment: ""))
     }
 
     /// The heart, as in the photo's own page: whether this person sent one.
     static func heart(mine: Bool, canHeart: Bool) -> String {
-        mine ? "ハートを送りました" : canHeart ? "ハートを送る" : "ハート"
+        mine ? NSLocalizedString("ハートを送りました", comment: "") : canHeart ? NSLocalizedString("ハートを送る", comment: "") : NSLocalizedString("ハート", comment: "")
     }
 
     /// 11/24: a heart that is only shown, not pressed: on this person's own
     /// photo (「もらったハート」), or after the days for hearts are over.
     static func shownHearts(isOwn: Bool, mine: Bool) -> String {
-        isOwn ? "もらったハート" : heart(mine: mine, canHeart: false)
+        isOwn ? NSLocalizedString("もらったハート", comment: "") : heart(mine: mine, canHeart: false)
     }
 
     /// 11/24 (V3): who sent the hearts, read after the heart itself.
     static func givers(_ names: [String]) -> String {
-        names.isEmpty ? "" : "ハートを送った人：" + names.joined(separator: "、")
+        names.isEmpty ? "" : NSLocalizedString("ハートを送った人：", comment: "") + names.joined(separator: "、")
     }
 }
 
@@ -1793,7 +1793,7 @@ enum GroupHeartLook: Equatable {
 enum GroupHeartGivers {
     /// The relay's word for someone no longer in the まど
     /// (ProductionGroupWindowClient): shown as a plain person circle.
-    static let formerMemberName = "以前のメンバー"
+    static let formerMemberName = NSLocalizedString("以前のメンバー", comment: "")
     /// 11/24: up to this many people are named in words; more are circles.
     static let namedLimit = 3
     /// With more people than `namedLimit`, this many circles, then 「ほか◯人」.
@@ -1803,12 +1803,12 @@ enum GroupHeartGivers {
     /// circles with the same first letter cannot be told apart. nil for more.
     static func names(_ shownNames: [String?]) -> String? {
         guard (1...namedLimit).contains(shownNames.count) else { return nil }
-        return shownNames.map { $0 ?? formerMemberName }.joined(separator: "・")
+        return shownNames.map { $0 ?? formerMemberName }.joined(separator: NSLocalizedString("・", comment: ""))
     }
 
     /// 「ほか◯人」 after the circles, or nil when every person has a circle.
     static func othersLabel(count: Int) -> String? {
-        count > circleLimit ? "ほか\(count - circleLimit)人" : nil
+        count > circleLimit ? String(format: NSLocalizedString("ほか%@人", comment: ""), "\(count - circleLimit)") : nil
     }
 }
 
@@ -1984,7 +1984,7 @@ private struct GroupPhotoTile: View {
         model.memberName(entry.senderParticipantID, fallback: entry.senderDisplayName)
     }
 
-    private var shownName: String { entry.isOwn ? "あなた" : entry.senderDisplayName }
+    private var shownName: String { entry.isOwn ? NSLocalizedString("あなた", comment: "") : entry.senderDisplayName }
 
     private var caption: String? {
         entry.isHidden || reported ? nil : entry.caption
@@ -2183,7 +2183,7 @@ struct GroupLibraryDeliverySheet: View {
                         let last = window.id == highlightedWindowID && !paused
                         NavigationLink(value: window.id) {
                             LabeledContent(window.name,
-                                           value: paused ? "止まっています" : GroupWindowPresentation.memberCountText(window))
+                                           value: paused ? NSLocalizedString("止まっています", comment: "") : GroupWindowPresentation.memberCountText(window))
                                 .frame(minHeight: 44)
                         }
                         .disabled(paused)
@@ -2260,7 +2260,7 @@ private struct GroupWindowCatPhotoDelivery: View {
 private struct GroupWindowSendingSheetFixture: ViewModifier {
     @ObservedObject var model: GroupWindowScreenModel
     @State private var photo: GroupWindowScreenModel.PreparedPhoto?
-    @State private var memo = "おなかを見せて寝ていた"
+    @State private var memo = NSLocalizedString("おなかを見せて寝ていた", comment: "")
 
     func body(content: Content) -> some View {
 #if DEBUG
@@ -2312,7 +2312,7 @@ private struct GroupLibraryDeliveryStep: View {
 
     private var unavailableReason: String {
         model.isPaused ? GroupWindowPresentation.message(for: GroupSubscriptionError.windowPaused)
-            : "このまどには、いま写真を届けられません。"
+            : NSLocalizedString("このまどには、いま写真を届けられません。", comment: "")
     }
 
     var body: some View {
@@ -2348,7 +2348,7 @@ private struct GroupLibraryDeliveryStep: View {
                             }
                             .buttonStyle(.plain)
                             .disabled(model.isSending)
-                            .accessibilityLabel("届け先 \(name)")
+                            .accessibilityLabel(String(format: NSLocalizedString("届け先 %@", comment: ""), "\(name)"))
                             .accessibilityHint("届けるまどを選び直します")
                             .accessibilityIdentifier("group-library-delivery-destination")
                         }
@@ -2426,19 +2426,19 @@ private struct GroupLibraryDeliveryStep: View {
                 ProgressView("写真を確かめています…").frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .navigationTitle(model.window.map { "「\($0.name)」に届ける" } ?? "まどに届ける")
+        .navigationTitle(model.window.map { String(format: NSLocalizedString("「%@」に届ける", comment: ""), "\($0.name)") } ?? NSLocalizedString("まどに届ける", comment: ""))
         // 11/26 (96e): the title in the middle of the bar, on one line.
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Text(model.window.map { "「\($0.name)」に届ける" } ?? "まどに届ける")
+                Text(model.window.map { String(format: NSLocalizedString("「%@」に届ける", comment: ""), "\($0.name)") } ?? NSLocalizedString("まどに届ける", comment: ""))
                     .font(.headline)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .accessibilityAddTraits(.isHeader)
             }
             ToolbarItem(placement: pushed ? .topBarTrailing : .cancellationAction) {
-                Button(model.sendCompleted ? "閉じる" : "キャンセル", action: close)
+                Button(model.sendCompleted ? NSLocalizedString("閉じる", comment: "") : NSLocalizedString("キャンセル", comment: ""), action: close)
                     .disabled(model.isSending)
             }
         }
@@ -2515,7 +2515,7 @@ private struct GroupSendConfirmSheet: View {
                 }
                 GroupCaptionField(text: $memo)
             }
-            .navigationTitle("「\(windowName)」に届ける")
+            .navigationTitle(String(format: NSLocalizedString("「%@」に届ける", comment: ""), "\(windowName)"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("キャンセル") { dismiss() } }
@@ -2673,7 +2673,7 @@ private struct GroupPhotoDetail: View {
                                 }
                                 .accessibilityIdentifier("group-photo-report")
                             }
-                            Button("\(GroupDisplayName.withSan(current.senderDisplayName))をブロック", systemImage: "hand.raised") {
+                            Button(String(format: NSLocalizedString("%@をブロック", comment: ""), "\(GroupDisplayName.withSan(current.senderDisplayName))"), systemImage: "hand.raised") {
                                 showsBlockConfirmation = true
                             }
                             .accessibilityIdentifier("group-photo-block")
@@ -2769,12 +2769,12 @@ private struct GroupPhotoDetail: View {
     /// お気に入り at its end on someone else's photo.
     private func details(_ entry: GroupWindowLocalPhotoStore.Entry) -> some View {
         let day = GroupPhotoTileDate.text(entry.createdAt)
-        let spokenDay = entry.isOwn ? "\(day)に届けました" : "\(day)に届きました"
+        let spokenDay = entry.isOwn ? String(format: NSLocalizedString("%@に届けました", comment: ""), "\(day)") : String(format: NSLocalizedString("%@に届きました", comment: ""), "\(day)")
         return GroupSenderRow(
             avatarName: model.memberName(entry.senderParticipantID, fallback: entry.senderDisplayName),
-            name: entry.isOwn ? "あなた" : GroupDisplayName.plain(entry.senderDisplayName),
+            name: entry.isOwn ? NSLocalizedString("あなた", comment: "") : GroupDisplayName.plain(entry.senderDisplayName),
             day: day,
-            spokenLabel: entry.isOwn ? "あなたの写真、\(spokenDay)"
+            spokenLabel: entry.isOwn ? String(format: NSLocalizedString("あなたの写真、%@", comment: ""), "\(spokenDay)")
                 : "\(GroupDisplayName.from(entry.senderDisplayName))、\(spokenDay)"
         ) {
             if isShown(entry) && !entry.isOwn { favoriteButton(entry) }
@@ -2807,7 +2807,7 @@ private struct GroupPhotoDetail: View {
                     }
                     .buttonStyle(.plain)
                     .sensoryFeedback(.impact(weight: .light), trigger: mine) { _, sent in sent }
-                    .accessibilityLabel(mine ? "ハートを送りました" : "ハートを送る")
+                    .accessibilityLabel(mine ? NSLocalizedString("ハートを送りました", comment: "") : NSLocalizedString("ハートを送る", comment: ""))
                     .accessibilityValue(spoken)
                     .accessibilityIdentifier("group-photo-heart")
                 } else {
@@ -2863,7 +2863,7 @@ private struct GroupPhotoDetail: View {
             }
             .buttonStyle(.plain)
             .disabled(model.addingFavoriteID != nil)
-            .accessibilityLabel(model.addingFavoriteID == entry.id ? "追加しています…" : "自分のお気に入りに追加")
+            .accessibilityLabel(model.addingFavoriteID == entry.id ? NSLocalizedString("追加しています…", comment: "") : NSLocalizedString("自分のお気に入りに追加", comment: ""))
             .accessibilityIdentifier("group-photo-favorite")
         }
     }
@@ -2921,7 +2921,7 @@ private struct GroupPhotoPage: View {
                     description: Text("センシティブな内容が含まれている可能性があります。"))
             } else if let image {
                 Image(uiImage: image).resizable().scaledToFit()
-                    .accessibilityLabel(entry.isOwn ? "自分が届けた写真" : "\(GroupDisplayName.from(entry.senderDisplayName))届いた写真")
+                    .accessibilityLabel(entry.isOwn ? NSLocalizedString("自分が届けた写真", comment: "") : String(format: NSLocalizedString("%@届いた写真", comment: ""), "\(GroupDisplayName.from(entry.senderDisplayName))"))
             } else {
                 ProgressView()
             }
@@ -3120,12 +3120,12 @@ final class GroupWindowListModel: ObservableObject {
             }
         } catch is CancellationError {
 #if DEBUG || INTERNAL_PRESENTATION
-            outcome = "中断"
+            outcome = NSLocalizedString("中断", comment: "")
 #endif
             // The screen went away mid-request: nothing to tell.
         } catch {
 #if DEBUG || INTERNAL_PRESENTATION
-            outcome = "失敗"
+            outcome = NSLocalizedString("失敗", comment: "")
 #endif
             message = GroupWindowPresentation.message(for: error)
             lastFailure = "一覧: " + ProductionGroupWindowClient.reasonCode(error)
@@ -3302,7 +3302,7 @@ struct GroupWindowCreateScreen: View {
                     .accessibilityIdentifier("group-window-create-owner-name")
             } header: { Text("あなたの名前") }
               footer: {
-                  Text(tooLong ? GroupDisplayName.tooLongMessage : "メンバーには、この名前で表示されます。")
+                  Text(tooLong ? GroupDisplayName.tooLongMessage : NSLocalizedString("メンバーには、この名前で表示されます。", comment: ""))
                       .foregroundStyle(tooLong ? .red : .secondary)
               }
             if let message = model.message {
@@ -3323,7 +3323,7 @@ struct GroupWindowCreateScreen: View {
                         create()
                     } label: {
                         // While the relay makes it, the button says so instead of only graying out.
-                        WorkingLabel(title: "作る", workingTitle: "作っています…", working: model.isWorking)
+                        WorkingLabel(title: NSLocalizedString("作る", comment: ""), workingTitle: NSLocalizedString("作っています…", comment: ""), working: model.isWorking)
                             .font(.headline).frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .buttonStyle(.borderedProminent)
@@ -3331,7 +3331,7 @@ struct GroupWindowCreateScreen: View {
                     .accessibilityIdentifier("group-window-create-confirm")
                 }
             } footer: {
-                GroupWindowStandardsAgreement(action: "作る")
+                GroupWindowStandardsAgreement(action: NSLocalizedString("作る", comment: ""))
             }
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets())
@@ -3367,8 +3367,8 @@ struct GroupWindowStandardsAgreement: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(isFamilyNotebook
-                 ? "「\(action)」を押すと、コミュニティ基準に同意したことになります。人を傷つける言葉や、写っている人の同意がない写真は載せられません。"
-                 : "「\(action)」を押すと、コミュニティ基準に同意したことになります。人を傷つける写真や、写っている人の同意がない写真は届けられません。")
+                 ? String(format: NSLocalizedString("「%@」を押すと、コミュニティ基準に同意したことになります。人を傷つける言葉や、写っている人の同意がない写真は載せられません。", comment: ""), "\(action)")
+                 : String(format: NSLocalizedString("「%@」を押すと、コミュニティ基準に同意したことになります。人を傷つける写真や、写っている人の同意がない写真は届けられません。", comment: ""), "\(action)"))
             if let url = SharingAPIConfiguration.current.communityStandardsURL {
                 Link("コミュニティ基準を読む", destination: url)
             }
@@ -3459,7 +3459,11 @@ struct WorkingLabel: View {
     let workingTitle: String
     let working: Bool
     var body: some View {
-        if working { HStack(spacing: 8) { ProgressView(); Text(workingTitle) } } else { Text(title) }
+        if working {
+            HStack(spacing: 8) { ProgressView(); Text(LocalizedStringKey(workingTitle)) }
+        } else {
+            Text(LocalizedStringKey(title))
+        }
     }
 }
 
@@ -3556,7 +3560,7 @@ struct GroupWindowListSection: View {
                             .frame(minHeight: 44)
                         }
                         .accessibilityLabel(FamilyNotebookPlusMark.isShown(for: membershipAccess)
-                            ? "まどを作る、Plus" : "まどを作る")
+                            ? NSLocalizedString("まどを作る、Plus", comment: "") : NSLocalizedString("まどを作る", comment: ""))
                         .accessibilityIdentifier("group-window-empty-create")
                     }
                 }
@@ -3570,7 +3574,7 @@ struct GroupWindowListSection: View {
                     VStack(spacing: 12) {
                         Text(message).font(.footnote).foregroundStyle(.secondary)
                         Button { reloading = true; Task { defer { reloading = false }; await SharingPersonAction.run { await model.load() } } } label: {
-                            WorkingLabel(title: "もう一度", workingTitle: "読み込んでいます…", working: reloading)
+                            WorkingLabel(title: NSLocalizedString("もう一度", comment: ""), workingTitle: NSLocalizedString("読み込んでいます…", comment: ""), working: reloading)
                         }
                             .disabled(model.isWorking || reloading)
                     }
@@ -3752,6 +3756,12 @@ struct GroupWindowListSection: View {
 /// newest photo kept on this iPhone; the list's own pass keeps the newest
 /// one, 11/22), the name over it, and who is in it.
 private struct GroupWindowCard: View {
+    private func memberSummary(paused: Bool) -> String {
+        if paused { return NSLocalizedString("止まっています", comment: "") }
+        if window.memberCount == 1 { return NSLocalizedString("1人", comment: "") }
+        return String(format: NSLocalizedString("%lld人", comment: ""), Int64(window.memberCount))
+    }
+
     let window: GroupWindow
     @State private var cover: UIImage?
     @State private var senderName: String?
@@ -3783,7 +3793,7 @@ private struct GroupWindowCard: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(window.name)
                         .font(.title3.bold())
-                    Text(paused ? "止まっています" : "\(window.memberCount)人")
+                    Text(memberSummary(paused: paused))
                         .font(.footnote)
                 }
                 .foregroundStyle(cover != nil ? Color.white : paused ? Color.orange : NekoPalette.ink)
@@ -3807,7 +3817,7 @@ private struct GroupWindowCard: View {
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(window.name)、\(paused ? "止まっています" : GroupWindowPresentation.memberCountText(window))\(hasNew ? "、新着あり" : "")")
+        .accessibilityLabel("\(window.name)、\(paused ? NSLocalizedString("止まっています", comment: "") : GroupWindowPresentation.memberCountText(window))\(hasNew ? NSLocalizedString("、新着あり", comment: "") : "")")
         .task(id: window.id) { await loadCover(); await loadNewMark() }
         .onReceive(NotificationCenter.default.publisher(for: .groupWindowNewPhotosDidChange)) { _ in
             // 11/22 (A4): the list's pass just kept this まど's newest photo.
@@ -3874,8 +3884,8 @@ private struct KnownWindowCard: View {
 
     /// A window known to be paused says so offline too, as a loaded card does (11/7).
     private var detail: String {
-        [entry.isPaused ? "止まっています" : nil, subtitle.isEmpty ? nil : subtitle]
-            .compactMap { $0 }.joined(separator: "・")
+        [entry.isPaused ? NSLocalizedString("止まっています", comment: "") : nil, subtitle.isEmpty ? nil : subtitle]
+            .compactMap { $0 }.joined(separator: NSLocalizedString("・", comment: ""))
     }
 
     var body: some View {
@@ -3963,7 +3973,7 @@ struct GroupSeatsInviteButton<Content: View>: View {
                 sharing = invitation
             } else {
                 problem = model.actionErrorMessage ?? model.loadFailureMessage
-                    ?? "いまは招待できません。"
+                    ?? NSLocalizedString("いまは招待できません。", comment: "")
             }
         }
     }
@@ -4044,7 +4054,7 @@ struct GroupWindowFirstInviteScreen: View {
                 Button(action: sendInvitation) {
                     Group {
                         if preparing {
-                            WorkingLabel(title: "招待する", workingTitle: "用意しています…", working: true)
+                            WorkingLabel(title: NSLocalizedString("招待する", comment: ""), workingTitle: NSLocalizedString("用意しています…", comment: ""), working: true)
                         } else {
                             Text("招待する")
                         }
@@ -4153,7 +4163,7 @@ struct GroupHiddenMembersView: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(GroupDisplayName.withSan(item.member.name))")
-                        Text(item.member.blocked == true ? item.window.name + "・ブロック中" : item.window.name)
+                        Text(item.member.blocked == true ? item.window.name + NSLocalizedString("・ブロック中", comment: "") : item.window.name)
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
@@ -4162,8 +4172,8 @@ struct GroupHiddenMembersView: View {
                         // Cleared here, not on safety.isWorking: 「表示する」 never sets it.
                         Task { await restore(item); running = nil }
                     } label: {
-                        WorkingLabel(title: item.member.blocked == true ? "ブロックを解除" : "表示する",
-                                     workingTitle: item.member.blocked == true ? "解除しています…" : "表示しています…",
+                        WorkingLabel(title: item.member.blocked == true ? NSLocalizedString("ブロックを解除", comment: "") : NSLocalizedString("表示する", comment: ""),
+                                     workingTitle: item.member.blocked == true ? NSLocalizedString("解除しています…", comment: "") : NSLocalizedString("表示しています…", comment: ""),
                                      working: running == item.id)
                     }
                     .buttonStyle(.bordered)
@@ -4237,7 +4247,7 @@ struct GroupIdentityDeletionView: View {
             Section {
                 if readFailed {
                     Button { Task { await load() } } label: {
-                        WorkingLabel(title: "確かめる", workingTitle: "確かめています…", working: working)
+                        WorkingLabel(title: NSLocalizedString("確かめる", comment: ""), workingTitle: NSLocalizedString("確かめています…", comment: ""), working: working)
                     }
                         .frame(minHeight: 44)
                         .disabled(working)
@@ -4248,7 +4258,7 @@ struct GroupIdentityDeletionView: View {
                     Label("消しています", systemImage: "hourglass")
                     Text("終わるまで少しかかることがあります。").foregroundStyle(.secondary)
                     Button { Task { await refresh() } } label: {
-                        WorkingLabel(title: "確かめる", workingTitle: "確かめています…", working: working)
+                        WorkingLabel(title: NSLocalizedString("確かめる", comment: ""), workingTitle: NSLocalizedString("確かめています…", comment: ""), working: working)
                     }
                         .frame(minHeight: 44)
                         .disabled(working)
@@ -4257,7 +4267,7 @@ struct GroupIdentityDeletionView: View {
                     // here; that is said once, on 「アカウントとデータを消す」 (29).
                     Text("まどと家族の手帳から抜けて、あなたが届けた写真・ひとこと・ハートを消します。")
                     Button(role: .destructive) { confirms = true } label: {
-                        WorkingLabel(title: "まどと家族の手帳のデータを消す", workingTitle: "消しています…", working: working)
+                        WorkingLabel(title: NSLocalizedString("まどと家族の手帳のデータを消す", comment: ""), workingTitle: NSLocalizedString("消しています…", comment: ""), working: working)
                     }
                         .frame(minHeight: 44)
                         .disabled(working || !loaded)
@@ -4372,7 +4382,7 @@ actor GroupWindowScreenFixture: GroupWindowMediaClient {
             let id = "fixture-group-photo-\(index)"
             return GroupPhoto(id: id, windowID: window.id,
                               senderParticipantID: sender?.id ?? window.myParticipantID,
-                              senderDisplayName: sender?.displayName ?? "自分",
+                              senderDisplayName: sender?.displayName ?? NSLocalizedString("自分", comment: ""),
                               createdAt: now.addingTimeInterval(Double(-index) * 86_400),
                               fixtureAssetName: "app-store-screenshot-fixture-\(index)",
                               hearts: hearts[id] ?? (Self.showsHearts
@@ -4502,7 +4512,7 @@ actor GroupWindowScreenFixture: GroupWindowMediaClient {
         let caption = try GroupPhotoCaption.normalized(caption)
         let window = try await members.window(id: windowID)
         let photo = GroupPhoto(id: "fixture-sent-" + operationID.uuidString.lowercased(), windowID: windowID,
-                               senderParticipantID: window.myParticipantID, senderDisplayName: "自分",
+                               senderParticipantID: window.myParticipantID, senderDisplayName: NSLocalizedString("自分", comment: ""),
                                createdAt: Date(), fixtureAssetName: "app-store-screenshot-fixture-7", hearts: [], caption: caption)
         sent.insert(photo, at: 0)
         return photo
@@ -4577,7 +4587,7 @@ struct GroupReportSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(record?.progress == .received ? "閉じる" : "キャンセル") { dismiss() }
+                    Button(record?.progress == .received ? NSLocalizedString("閉じる", comment: "") : NSLocalizedString("キャンセル", comment: "")) { dismiss() }
                         .disabled(safety.isWorking)
                 }
                 ToolbarItem(placement: .confirmationAction) {
@@ -4586,7 +4596,7 @@ struct GroupReportSheet: View {
                         ProgressView()
                             .accessibilityLabel("送っています")
                     } else if record?.progress != .received {
-                        Button(record?.progress == .retryable ? "もう一度送る" : "送る") { Task { await send() } }
+                        Button(record?.progress == .retryable ? NSLocalizedString("もう一度送る", comment: "") : NSLocalizedString("送る", comment: "")) { Task { await send() } }
                             .disabled(reason == nil || safety.isWorking)
                             .accessibilityIdentifier("group-report-send")
                     }
@@ -4663,7 +4673,7 @@ struct GroupReportsView: View {
                     }
                     Text(Self.text(record)).font(.footnote).foregroundStyle(.secondary)
                     if let number = record.receiptNumber, record.progress == .received {
-                        Text("通報番号 \(number)")
+                        Text(String(format: NSLocalizedString("通報番号 %@", comment: ""), "\(number)"))
                             .font(.footnote.monospaced())
                             .foregroundStyle(.secondary)
                             .textSelection(.enabled)
@@ -4678,7 +4688,7 @@ struct GroupReportsView: View {
                                 }
                             }
                         } label: {
-                            WorkingLabel(title: "もう一度送る", workingTitle: "送っています…", working: running == record.id)
+                            WorkingLabel(title: NSLocalizedString("もう一度送る", comment: ""), workingTitle: NSLocalizedString("送っています…", comment: ""), working: running == record.id)
                         }
                         .font(.footnote)
                         .disabled(safety.isWorking)
@@ -4713,12 +4723,12 @@ struct GroupReportsView: View {
             return replyText(record.reply)
         }
         switch record.progress {
-        case .preparing, .sending: return "送っています。"
+        case .preparing, .sending: return NSLocalizedString("送っています。", comment: "")
         // 11/21s: not sent yet (offline, the app closed): said as such, with 「もう一度送る」.
-        case .retryable: return "未送信です。"
-        case .expired: return "時間がたったため、送れませんでした。"
-        case .alreadyReported: return "この写真はもう通報しています。"
-        case .authenticationRequired, .unavailable: return "送れませんでした。"
+        case .retryable: return NSLocalizedString("未送信です。", comment: "")
+        case .expired: return NSLocalizedString("時間がたったため、送れませんでした。", comment: "")
+        case .alreadyReported: return NSLocalizedString("この写真はもう通報しています。", comment: "")
+        case .authenticationRequired, .unavailable: return NSLocalizedString("送れませんでした。", comment: "")
         case .received: break
         }
         return replyText(record.reply)
@@ -4727,11 +4737,11 @@ struct GroupReportsView: View {
     /// The same words whether a person or the 7-day rule stopped the photo.
     private static func replyText(_ reply: GroupReportReply) -> String {
         switch reply {
-        case .none: return "通報しました。運営からの返答はまだありません。"
-        case .noAction: return "運営が確かめました。今回は、この写真はほかのメンバーには見えたままです。"
-        case .restricted: return "この写真を、このまどで見られないようにしました。"
-        case .released: return "止めていた写真を、また見られるようにしました。"
-        case .unknown: return "運営から返答があります。アプリを最新にすると読めます。"
+        case .none: return NSLocalizedString("通報しました。運営からの返答はまだありません。", comment: "")
+        case .noAction: return NSLocalizedString("運営が確かめました。今回は、この写真はほかのメンバーには見えたままです。", comment: "")
+        case .restricted: return NSLocalizedString("この写真を、このまどで見られないようにしました。", comment: "")
+        case .released: return NSLocalizedString("止めていた写真を、また見られるようにしました。", comment: "")
+        case .unknown: return NSLocalizedString("運営から返答があります。アプリを最新にすると読めます。", comment: "")
         }
     }
 }
@@ -4758,7 +4768,7 @@ enum GroupReportUnavailableText {
             return "この内部版では通報の受付を停止しています。"
         }
 #endif
-        return "通信を確かめて、もう一度お試しください。急ぐときは、設定の「お問い合わせ」からご連絡ください。"
+        return NSLocalizedString("通信を確かめて、もう一度お試しください。急ぐときは、設定の「お問い合わせ」からご連絡ください。", comment: "")
     }
 }
 
@@ -4800,7 +4810,7 @@ private struct GroupPhotoSafetyDialogs: ViewModifier {
 
     private var blockQuestion: String {
         guard let current else { return "" }
-        return GroupDisplayName.withSan(current.senderDisplayName) + "をブロックしますか？"
+        return String(format: NSLocalizedString("%@をブロックしますか？", comment: ""), GroupDisplayName.withSan(current.senderDisplayName))
     }
 
     private var failureShown: Binding<Bool> {

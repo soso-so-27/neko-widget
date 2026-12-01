@@ -460,8 +460,8 @@ private struct OnboardingPhotoPermissionPage: View {
                     .accessibilityIdentifier("onboarding-photo-permission-allow")
                     .accessibilityHint(
                         isRequestReady
-                            ? "写真へのアクセス方法を選びます"
-                            : "アプリの準備が終わると操作できます"
+                            ? NSLocalizedString("写真へのアクセス方法を選びます", comment: "")
+                            : NSLocalizedString("アプリの準備が終わると操作できます", comment: "")
                     )
                 }
 
@@ -573,7 +573,7 @@ private struct OnboardingScanPage: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("onboarding-partial-scan-error")
                     } else if scan.hasDeferredAssets, scan.hasFinalResult {
-                        Text("読み込めなかった写真が\(scan.deferredAssets.formatted())枚あります。")
+                        Text(String(format: NSLocalizedString("読み込めなかった写真が%@枚あります。", comment: ""), "\(scan.deferredAssets.formatted())"))
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
@@ -628,7 +628,7 @@ private struct OnboardingScanPage: View {
     /// 「32枚」, with 「まだ探しています」 under it until the scan is final.
     private var countLabel: some View {
         VStack(alignment: .trailing, spacing: 2) {
-            Text("\(scan.displayedCatCount.formatted())枚")
+            Text(NekoDisplayLocale.photoCount(scan.displayedCatCount.formatted()))
                 .font(.title2.monospacedDigit().weight(.semibold))
                 .foregroundStyle(.secondary)
                 .contentTransition(.numericText())
@@ -655,7 +655,7 @@ private struct OnboardingScanPage: View {
             // 11/20: zero found can mean many photos could not be read; say
             // so with the same line the result with cats shows.
             if scan.hasDeferredAssets {
-                Text("読み込めなかった写真が\(scan.deferredAssets.formatted())枚あります。")
+                Text(String(format: NSLocalizedString("読み込めなかった写真が%@枚あります。", comment: ""), "\(scan.deferredAssets.formatted())"))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

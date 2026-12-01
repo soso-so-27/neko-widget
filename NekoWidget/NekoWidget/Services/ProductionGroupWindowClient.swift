@@ -132,7 +132,7 @@ actor ProductionGroupWindowClient: GroupWindowClient {
         }
     }
 
-    init(endpoint: URL, namespace: String, ownerDisplayName: String = "自分", outboxDirectory: URL? = nil, recoveryEnabled: Bool = false) throws {
+    init(endpoint: URL, namespace: String, ownerDisplayName: String = NSLocalizedString("自分", comment: ""), outboxDirectory: URL? = nil, recoveryEnabled: Bool = false) throws {
         self.endpoint = endpoint; self.recoveryEnabled = recoveryEnabled
         let privateStore = try GroupKeychainStore(namespace: namespace)
         self.revocations = privateStore
@@ -164,7 +164,7 @@ actor ProductionGroupWindowClient: GroupWindowClient {
     // Test injection uses the same production signing/verification state machine.
     // 11/20: `revocations` nil keeps the marks next to `secrets`; a client over
     // a 機種変更 store passes the usual one, so every pair is looked up in one place.
-    init(endpoint: URL, secrets: any GroupSecretStore, transport: any GroupHTTPTransport, ownerDisplayName: String = "自分", outboxDirectory: URL, billingSigner: any GroupBillingSigner = GroupHostBillingSigner(), recoveryEnabled: Bool = false,
+    init(endpoint: URL, secrets: any GroupSecretStore, transport: any GroupHTTPTransport, ownerDisplayName: String = NSLocalizedString("自分", comment: ""), outboxDirectory: URL, billingSigner: any GroupBillingSigner = GroupHostBillingSigner(), recoveryEnabled: Bool = false,
          revocations: (any GroupSecretStore)? = nil) throws {
         self.endpoint = endpoint; self.recoveryEnabled = recoveryEnabled; self.secrets = secrets; self.transport = transport
         self.revocations = revocations ?? secrets
@@ -799,7 +799,7 @@ actor ProductionGroupWindowClient: GroupWindowClient {
             members.append(.init(id: member.participantID, personID: member.personID, displayName: name, role: row.role, state: row.state,
                 devices: member.devices.enumerated().map { index, device in
                     let isThisDevice = device.id == myDeviceID
-                    return .init(id: device.id, displayName: isThisDevice ? "このiPhone" : "iPhone \(index + 1)", isThisDevice: isThisDevice)
+                    return .init(id: device.id, displayName: isThisDevice ? NSLocalizedString("このiPhone", comment: "") : "iPhone \(index + 1)", isThisDevice: isThisDevice)
                 }))
         }
         let name = try GroupNameCrypto.open(reply.window.encryptedName, slot: "window", key: key, roster: head)
@@ -1056,7 +1056,7 @@ extension ProductionGroupWindowClient {
         guard reply.operationID == operation.id.uuidString.lowercased(), reply.revision == operation.expectedRevision else { throw GroupClientError.invalidResponse }
         var capability = GroupInvitationCapability(windowID: windowID, invitationID: reply.invitationID, privateKey: secret.privateKey,
             ownerRoot: try local(windowID).anchor.ownerIdentityPublicKey, expiresAt: Date(timeIntervalSince1970: TimeInterval(reply.expiresAt)))
-        let inviter = current.members.first { $0.id == current.myParticipantID }?.displayName ?? "まどを作った人"
+        let inviter = current.members.first { $0.id == current.myParticipantID }?.displayName ?? NSLocalizedString("まどを作った人", comment: "")
         capability.contextCiphertext = try GroupInvitationContext(windowName: current.name, inviterName: inviter)
             .seal(secret: capability.privateKey, windowID: windowID, invitationID: capability.invitationID, owner: capability.ownerRoot)
         secret.invitationID = reply.invitationID; secret.expiresAt = capability.expiresAt
@@ -1312,7 +1312,7 @@ extension ProductionGroupWindowClient {
         return kind != "join_requested" || member.role == .owner
     }
     func updatePushSubscriptions(deviceToken: Data?, environment: String) async throws {
-        struct Registration: Codable { let digest: Data; let environment: String; let renewAt: Date }
+        struct Registration: Codable { let digest: Data; let environment: String; let renewAt: Date; var language: String? }
         // 1115s: the admission check just read the list; use that read.
         let windows = try await recentOrFreshWindows()
         var scopes = Set(windows.map { $0.id + "/push-subscription" })
@@ -1327,13 +1327,14 @@ extension ProductionGroupWindowClient {
             do {
                 let cache = "push-registration:" + scope
                 if let deviceToken {
+                    let language = Bundle.main.localizations.contains("en") && Bundle.main.preferredLocalizations.first == "en" ? "en" : nil
                     let digest = GroupCanonical.hash(deviceToken)
                     if let saved = try load(Registration.self, cache), saved.digest == digest,
-                       saved.environment == environment, saved.renewAt > Date() { continue }
+                       saved.environment == environment, saved.language == language, saved.renewAt > Date() { continue }
                     let op = UUID()
                     _ = try await signed("/v3/group-windows/" + scope,
-                        GroupAPIModel.PushInput(operationID: op.uuidString.lowercased(), token: deviceToken, environment: environment))
-                    try save(Registration(digest: digest, environment: environment, renewAt: Date().addingTimeInterval(3600)), cache)
+                        GroupAPIModel.PushInput(operationID: op.uuidString.lowercased(), token: deviceToken, environment: environment, language: language))
+                    try save(Registration(digest: digest, environment: environment, renewAt: Date().addingTimeInterval(3600), language: language), cache)
                 } else {
                     _ = try await signed("/v3/group-windows/" + scope + "/remove", GroupAPIModel.PushRemoval(operationID: UUID().uuidString.lowercased()))
                     try secrets.remove(cache)
@@ -1769,11 +1770,11 @@ extension ProductionGroupWindowClient {
                       active: heart.active, operationID: heart.operationID, epoch: heart.keyEpoch, rosterHash: heart.rosterHash))
             else { throw GroupProtocolError.invalidSignature }
             hearts.append(.init(participantID: heart.reactorParticipantID,
-                displayName: current.members.first(where: { $0.id == heart.reactorParticipantID })?.displayName ?? "以前のメンバー",
+                displayName: current.members.first(where: { $0.id == heart.reactorParticipantID })?.displayName ?? NSLocalizedString("以前のメンバー", comment: ""),
                 active: heart.active, updatedAt: Date(timeIntervalSince1970: TimeInterval(heart.updatedAt))))
         }
         return .init(id: row.id, windowID: current.id, senderParticipantID: row.senderParticipantID,
-            senderDisplayName: current.members.first(where: { $0.id == row.senderParticipantID })?.displayName ?? "以前のメンバー",
+            senderDisplayName: current.members.first(where: { $0.id == row.senderParticipantID })?.displayName ?? NSLocalizedString("以前のメンバー", comment: ""),
             createdAt: Date(timeIntervalSince1970: TimeInterval(row.createdAt)), fixtureAssetName: nil, hearts: hearts)
     }
     /// Relay inventory only. Claude's app repository merges it with durable
@@ -2130,7 +2131,7 @@ extension ProductionGroupWindowClient {
         // Commit is authoritative. A later list/download failure cannot undo it.
         return GroupPhoto(id: receipt.momentID, windowID: windowID,
             senderParticipantID: current.myParticipantID,
-            senderDisplayName: current.members.first { $0.id == current.myParticipantID }?.displayName ?? "自分",
+            senderDisplayName: current.members.first { $0.id == current.myParticipantID }?.displayName ?? NSLocalizedString("自分", comment: ""),
             createdAt: Date(timeIntervalSince1970: TimeInterval(receipt.createdAt)),
             fixtureAssetName: nil, hearts: [], caption: caption)
     }

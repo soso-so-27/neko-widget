@@ -80,7 +80,7 @@ class CatLimitTests(unittest.TestCase):
         self.assertLess(create.index(guard), create.index("state.upsertProfile(profile)"))
 
     def test_every_add_screen_says_the_limit_without_a_form(self):
-        self.assertIn('static let catProfiles = "猫は\\(CatProfileLimit.maximumLiving)匹まで登録できます。"', ROWS)
+        self.assertIn('static let catProfiles = String(format: NSLocalizedString("猫は%@匹まで登録できます。", comment: ""), "\\(CatProfileLimit.maximumLiving)")', ROWS)
         flow = section(PROFILES, "private struct CatProfileCreationFlow: ViewModifier {", "extension View {")
         check = flow.index("guard CatProfileLimit.canAdd(presentation.profiles.map(\\.identifier),")
         self.assertLess(check, flow.index("creationPhotoIdentifier = nil"))
@@ -108,7 +108,7 @@ class CatLimitTests(unittest.TestCase):
                       VIEW_MODEL)
         self.assertIn("wasLimited: wasLimited || !plan.leftOut.isEmpty,", VIEW_MODEL)
         self.assertIn("if item.wasLimited { LimitNote(AppLimitCopy.catProfilesImported) }", TRANSFER_VIEW)
-        self.assertIn('static let catProfilesImported = "\\(CatProfileLimit.maximumLiving)匹まで読み込みました。"', ROWS)
+        self.assertIn('static let catProfilesImported = String(format: NSLocalizedString("%@匹まで読み込みました。", comment: ""), "\\(CatProfileLimit.maximumLiving)")', ROWS)
 
     def test_restore_is_untouched_and_lossless(self):
         # Restore writes the saved household whole; its check stays as it was.
@@ -177,7 +177,7 @@ class ToolCatTests(unittest.TestCase):
 class LimitSentenceTests(unittest.TestCase):
     def test_one_shared_sentence(self):
         copy = section(ROWS, "enum AppLimitCopy {", "\n}\n")
-        self.assertIn('"\\(name)は\\(limit.formatted())\\(unit)までです。"', copy)
+        self.assertIn('String(format: NSLocalizedString("%@は%@%@までです。", comment: ""), name, limit.formatted(), unit)', copy)
         self.assertIn("struct LimitNote: View {", ROWS)
 
     def test_cat_care_lists_say_their_limit(self):
@@ -198,7 +198,7 @@ class LimitSentenceTests(unittest.TestCase):
         self.assertNotIn("count >= 200", EVAC_VIEW)
         self.assertNotIn("count >= 30", EVAC_VIEW)
         self.assertIn('LimitNote(AppLimitCopy.items("見せる写真", ShowcasePhotoStore.maximumCount, unit: "枚"))', SHOWCASE)
-        self.assertIn('static let entries = AppLimitCopy.items("見せる写真・記録", VeterinaryVisitStore.maximumEntries)', VET_VIEW)
+        self.assertIn('static let entries = AppLimitCopy.items(NSLocalizedString("見せる写真・記録", comment: ""), VeterinaryVisitStore.maximumEntries)', VET_VIEW)
         self.assertIn("if full { LimitNote(VeterinaryVisitLimit.entries) }", VET_VIEW)
         self.assertIn("LimitNote(PhotoMemoryNoteStoreError.limitReached.errorDescription ?? \"\")", MEMO_VIEW)
 
@@ -208,8 +208,8 @@ class WindowDailyLimitTests(unittest.TestCase):
         self.assertIn("['group_photo_daily_limit',409,'daily_limit'],['group_heart_daily_limit',409,'daily_limit']", SERVER)
         self.assertIn('case "daily_limit": throw GroupClientError.dailyLimit', TRANSPORT)
         self.assertIn("    case dailyLimit\n", CONTRACT)
-        self.assertIn('static let dailyPhotoLimitMessage = "きょうはここまでです。あした、また届けられます。"', WINDOW_SETUP)
-        self.assertIn('static let dailyHeartLimitMessage = "きょうのハートはここまでです。"', WINDOW_SETUP)
+        self.assertIn('static let dailyPhotoLimitMessage = NSLocalizedString("きょうはここまでです。あした、また届けられます。", comment: "")', WINDOW_SETUP)
+        self.assertIn('static let dailyHeartLimitMessage = NSLocalizedString("きょうのハートはここまでです。", comment: "")', WINDOW_SETUP)
         self.assertIn("case .dailyLimit:\n            return dailyPhotoLimitMessage", WINDOW_SETUP)
         heart = section(WINDOW, "func toggleHeart(_ photoID: String) async {", "private func applyMyHeart(")
         self.assertIn("error as? GroupClientError == .dailyLimit\n                            ? GroupWindowPresentation.dailyHeartLimitMessage", heart)
@@ -251,7 +251,7 @@ class VetAndMemoTests(unittest.TestCase):
         self.assertIn("if state.unreadPhotoFiles.contains(file) { continue }", VET_STORE)
         self.assertIn(".union(state.unreadEntryIDs)", VET_STORE)
         self.assertIn("nonisolated static let maximumFinishedPerCat = 1_000", VET_STORE)
-        self.assertIn('case .visitLimit: "診察メモは1,000件までです。"', VET_STORE)
+        self.assertIn('case .visitLimit: NSLocalizedString("診察メモは1,000件までです。", comment: "")', VET_STORE)
 
     def test_photo_memos_stop_at_three_thousand_new_ones(self):
         self.assertIn("nonisolated static let maximumNotes = 3_000", MEMO_STORE)

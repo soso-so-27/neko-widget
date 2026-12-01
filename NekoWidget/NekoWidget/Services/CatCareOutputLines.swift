@@ -8,21 +8,33 @@ enum CatCareFormat {
     /// 「去勢済み」 for a male, 「避妊済み」 for a female, both words when the sex
     /// is not written; nil when it is not known (347: 「去勢・避妊 済み」 read oddly).
     static func neutered(_ value: CatCareTriState?, sex: CatCareSex?) -> String? {
+        if ReportUnits.english {
+            guard let value, value != .unknown else { return nil }
+            switch sex ?? .unknown {
+            case .male: return value == .yes ? "Neutered" : "Not neutered"
+            case .female: return value == .yes ? "Spayed" : "Not spayed"
+            case .unknown: return value == .yes ? "Spayed or neutered" : "Not spayed or neutered"
+            }
+        }
         let word: String = switch sex ?? .unknown {
-        case .male: "去勢"
-        case .female: "避妊"
-        case .unknown: "去勢・避妊"
+        case .male: NSLocalizedString("去勢", comment: "")
+        case .female: NSLocalizedString("避妊", comment: "")
+        case .unknown: NSLocalizedString("去勢・避妊", comment: "")
         }
         switch value ?? .unknown {
-        case .yes: return word + "済み"
+        case .yes: return word + NSLocalizedString("済み", comment: "")
         case .no: return word + "はまだ"
         case .unknown: return nil
         }
     }
-    static func day(_ day: CatCareDay) -> String { "\(day.year)/\(day.month)/\(day.day)" }
+    static func day(_ day: CatCareDay) -> String {
+        if ReportUnits.english { return String(format: "%02d/%02d/%04d", day.month, day.day, day.year) }
+        return "\(day.year)/\(day.month)/\(day.day)"
+    }
 
     static func weight(_ grams: Int) -> String {
-        grams >= 1000 ? String(format: "%.2fkg", Double(grams) / 1000) : "\(grams)g"
+        if ReportUnits.weight == "lb" { return String(format: "%.2f lb", ReportUnits.weightValue(grams: grams, unit: "lb")) }
+        return grams >= 1000 ? String(format: "%.2fkg", Double(grams) / 1000) : "\(grams)g"
     }
 
     /// The ごはん row: 「朝7時・夜7時」 in list order (an entry without a time
@@ -34,9 +46,9 @@ enum CatCareFormat {
                 .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
                 .first { !$0.isEmpty }
         }
-        guard !labels.isEmpty else { return "未記入" }
-        let shown = labels.prefix(3).joined(separator: "・")
-        return labels.count > 3 ? shown + " ほか" : shown
+        guard !labels.isEmpty else { return NSLocalizedString("未記入", comment: "") }
+        let shown = labels.prefix(3).joined(separator: NSLocalizedString("・", comment: ""))
+        return labels.count > 3 ? shown + NSLocalizedString(" ほか", comment: "") : shown
     }
 }
 
@@ -48,54 +60,54 @@ enum CatCareSummary {
     /// What is shown or printed for others: rows that only say 「未記入」 or
     /// 「未確認」 are left out (347).
     static func shown(_ lines: [(String, String)]) -> [(String, String)] {
-        lines.filter { !$0.1.hasPrefix("未記入") && !$0.1.hasPrefix("未確認") }
+        lines.filter { !$0.1.hasPrefix(NSLocalizedString("未記入", comment: "")) && !$0.1.hasPrefix(NSLocalizedString("未確認", comment: "")) }
     }
 
     /// For 「病院で見せる」: what a vet usually asks first.
     static func veterinaryFields(_ record: CatCareRecord?, household: CatCareHousehold?) -> [(String, String)] {
-        let empty = "未記入"
+        let empty = NSLocalizedString("未記入", comment: "")
         func text(_ value: String?) -> String {
             let trimmed = (value ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             return trimmed.isEmpty ? empty : trimmed
         }
         var fields: [(String, String)] = []
         let sex: String = switch record?.sex?.value ?? .unknown {
-        case .male: "オス"
-        case .female: "メス"
-        case .unknown: "未記入"
+        case .male: NSLocalizedString("オス", comment: "")
+        case .female: NSLocalizedString("メス", comment: "")
+        case .unknown: NSLocalizedString("未記入", comment: "")
         }
-        let neutered: String = CatCareFormat.neutered(record?.neutered?.value, sex: record?.sex?.value) ?? "去勢・避妊 未記入"
+        let neutered: String = CatCareFormat.neutered(record?.neutered?.value, sex: record?.sex?.value) ?? NSLocalizedString("去勢・避妊 未記入", comment: "")
         // Both unknown: one 「未記入」, not 「未記入・去勢・避妊 未記入」.
         let bothUnknown = (record?.sex?.value ?? .unknown) == .unknown && (record?.neutered?.value ?? .unknown) == .unknown
-        fields.append(("性別", bothUnknown ? empty : sex + "・" + neutered))
-        fields.append(("年齢", CatCareLostCat.age(record?.birthday?.value, today: CatCareDay(date: Date())) ?? empty))
-        fields.append(("マイクロチップ", record?.microchipStatus == CatCareMicrochipStatus.none
-                       ? "入っていない" : text(record?.microchip?.value)))
-        fields.append(("持病", record?.conditionsStatus == CatCareConditionsStatus.none
-                       ? "なし" : text(record?.conditions?.value)))
+        fields.append((NSLocalizedString("性別", comment: ""), bothUnknown ? empty : sex + NSLocalizedString("・", comment: "") + neutered))
+        fields.append((NSLocalizedString("年齢", comment: ""), CatCareLostCat.age(record?.birthday?.value, today: CatCareDay(date: Date())) ?? empty))
+        fields.append((NSLocalizedString("マイクロチップ", comment: ""), record?.microchipStatus == CatCareMicrochipStatus.none
+                       ? NSLocalizedString("入っていない", comment: "") : text(record?.microchip?.value)))
+        fields.append((NSLocalizedString("持病", comment: ""), record?.conditionsStatus == CatCareConditionsStatus.none
+                       ? NSLocalizedString("なし", comment: "") : text(record?.conditions?.value)))
         let allergy: String = switch record?.allergy?.value.status ?? .unknown {
-        case .none: "なし"
+        case .none: NSLocalizedString("なし", comment: "")
         case .recorded: text(record?.allergy?.value.text)
-        case .unknown: "未確認"
+        case .unknown: NSLocalizedString("未確認", comment: "")
         }
-        fields.append(("アレルギー", allergy))
+        fields.append((NSLocalizedString("アレルギー", comment: ""), allergy))
         let medications = (record?.activeMedications ?? []).map { medication in
-            [medication.name, medication.dose, medication.schedule].filter { !$0.isEmpty }.joined(separator: "・")
+            [medication.name, medication.dose, medication.schedule].filter { !$0.isEmpty }.joined(separator: NSLocalizedString("・", comment: ""))
         }
-        fields.append(("飲んでいる薬", medications.isEmpty ? empty : medications.joined(separator: "\n")))
+        fields.append((NSLocalizedString("飲んでいる薬", comment: ""), medications.isEmpty ? empty : medications.joined(separator: "\n")))
         let vaccinations = (record?.activeVaccinations ?? []).prefix(3).map {
-            "\($0.kind)（\(CatCareFormat.day($0.givenOn))）" + (record?.vaccinationProof($0.id) != nil ? " 証明あり" : "")
+            "\($0.kind)（\(CatCareFormat.day($0.givenOn))）" + (record?.vaccinationProof($0.id) != nil ? NSLocalizedString(" 証明あり", comment: "") : "")
         }
-        fields.append(("ワクチン", vaccinations.isEmpty
-                       ? (record?.vaccinationStatus == CatCareVaccinationStatus.none ? "受けていない" : empty)
+        fields.append((NSLocalizedString("ワクチン", comment: ""), vaccinations.isEmpty
+                       ? (record?.vaccinationStatus == CatCareVaccinationStatus.none ? NSLocalizedString("受けていない", comment: "") : empty)
                        : vaccinations.joined(separator: "\n")))
-        fields.append(("体重の推移", weightTrend(record).map { $0.isEmpty ? empty : $0.joined(separator: "\n") } ?? empty))
-        if let diet = record?.specialDiet?.value, !diet.isEmpty { fields.append(("療法食など", diet)) }
+        fields.append((NSLocalizedString("体重の推移", comment: ""), weightTrend(record).map { $0.isEmpty ? empty : $0.joined(separator: "\n") } ?? empty))
+        if let diet = record?.specialDiet?.value, !diet.isEmpty { fields.append((NSLocalizedString("療法食など", comment: ""), diet)) }
         let vet = record?.vetOverride?.value ?? household?.vet?.value
         if let vet, vet.vetStatus == CatCareVetStatus.none {
-            fields.append(("かかりつけ病院", "まだない"))
+            fields.append((NSLocalizedString("かかりつけ病院", comment: ""), NSLocalizedString("まだない", comment: "")))
         } else if let vet, !vet.isEmpty {
-            fields.append(("かかりつけ病院", [vet.name, vet.phone].filter { !$0.isEmpty }.joined(separator: " ")))
+            fields.append((NSLocalizedString("かかりつけ病院", comment: ""), [vet.name, vet.phone].filter { !$0.isEmpty }.joined(separator: " ")))
         }
         return fields
     }
@@ -107,7 +119,7 @@ enum CatCareSummary {
         if let latest = record?.activeWeights.first {
             parts.append(CatCareFormat.weight(latest.grams) + "（\(CatCareFormat.day(latest.measuredOn))）")
         }
-        return parts.isEmpty ? nil : parts.joined(separator: "・")
+        return parts.isEmpty ? nil : parts.joined(separator: NSLocalizedString("・", comment: ""))
     }
 
     /// For 「預けるとき」 when health is shared: each medicine on its own line with
@@ -117,14 +129,14 @@ enum CatCareSummary {
         let medicines = (record?.activeMedications ?? []).map { medicine in
             [medicine.name, medicine.dose, medicine.schedule, medicine.note]
                 .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-                .filter { !$0.isEmpty }.joined(separator: "・")
+                .filter { !$0.isEmpty }.joined(separator: NSLocalizedString("・", comment: ""))
         }.filter { !$0.isEmpty }
-        if !medicines.isEmpty { fields.append(("飲んでいる薬（量・時間）", medicines.joined(separator: "\n"))) }
+        if !medicines.isEmpty { fields.append((NSLocalizedString("飲んでいる薬（量・時間）", comment: ""), medicines.joined(separator: "\n"))) }
         switch record?.allergy?.value.status ?? .unknown {
-        case .none: fields.append(("アレルギー", "なし"))
+        case .none: fields.append((NSLocalizedString("アレルギー", comment: ""), NSLocalizedString("なし", comment: "")))
         case .recorded:
             let text = (record?.allergy?.value.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            fields.append(("アレルギー", text.isEmpty ? "あり（くわしくは飼い主に聞いてください）" : text))
+            fields.append((NSLocalizedString("アレルギー", comment: ""), text.isEmpty ? NSLocalizedString("あり（くわしくは飼い主に聞いてください）", comment: "") : text))
         case .unknown: break
         }
         return fields
@@ -156,7 +168,7 @@ enum CatCareSummary {
     static func features(_ record: CatCareRecord?, legacy: String?) -> String? {
         if record?.coat != nil || record?.marks != nil {
             let parts = [record?.coat?.value, record?.marks?.value].compactMap(nonEmpty)
-            return parts.isEmpty ? nil : parts.joined(separator: "・")
+            return parts.isEmpty ? nil : parts.joined(separator: NSLocalizedString("・", comment: ""))
         }
         return nonEmpty(legacy)
     }
@@ -164,18 +176,18 @@ enum CatCareSummary {
     /// For 「預けるとき」: everyday care, all from 「この子のこと」.
     /// 「未記入」 rows are shown in the app only; the handed memo leaves them out.
     static func careHandoffLines(_ record: CatCareRecord?, legacy cat: CareCat) -> [(String, String)] {
-        let empty = "未記入（飼い主に聞いてください）"
+        let empty = NSLocalizedString("未記入（飼い主に聞いてください）", comment: "")
         var lines: [(String, String)] = []
         // 11/8: an indoor cat must not be let out; said right under the first notes.
-        if record?.indoorOnly?.value == .yes { lines.append(("暮らし", "外に出さない（室内飼い）")) }
-        if let about = ageAndWeight(record) { lines.append(("年齢・体重", about)) }
+        if record?.indoorOnly?.value == .yes { lines.append((NSLocalizedString("暮らし", comment: ""), NSLocalizedString("外に出さない（室内飼い）", comment: ""))) }
+        if let about = ageAndWeight(record) { lines.append((NSLocalizedString("年齢・体重", comment: ""), about)) }
         let neverHadMeals = record?.meals.isEmpty ?? true
         let food = mealsText(record) ?? (neverHadMeals ? nonEmpty(cat.reusableFood) : nil)
-        lines.append(("ごはん", food ?? empty))
-        if let diet = nonEmpty(record?.specialDiet?.value) { lines.append(("療法食など", diet)) }
-        lines.append(("水", pick(record?.water, cat.water, empty: empty)))
-        lines.append(("トイレ", pick(record?.litter, cat.toilet, empty: empty)))
-        lines.append(("接し方・苦手なこと", pick(record?.temperament, cat.handling, empty: empty)))
+        lines.append((NSLocalizedString("ごはん", comment: ""), food ?? empty))
+        if let diet = nonEmpty(record?.specialDiet?.value) { lines.append((NSLocalizedString("療法食など", comment: ""), diet)) }
+        lines.append((NSLocalizedString("水", comment: ""), pick(record?.water, cat.water, empty: empty)))
+        lines.append((NSLocalizedString("トイレ", comment: ""), pick(record?.litter, cat.toilet, empty: empty)))
+        lines.append((NSLocalizedString("接し方・苦手なこと", comment: ""), pick(record?.temperament, cat.handling, empty: empty)))
         return lines
     }
 
@@ -183,11 +195,11 @@ enum CatCareSummary {
     /// A note written in the tool before is shown until 「この子のこと」 has them.
     static func careHandoffHealthLines(_ record: CatCareRecord?, legacy cat: CareCat) -> [(String, String)] {
         var fields = careHandoffHealthFields(record)
-        if let conditions = nonEmpty(record?.conditions?.value) { fields.append(("持病", conditions)) }
+        if let conditions = nonEmpty(record?.conditions?.value) { fields.append((NSLocalizedString("持病", comment: ""), conditions)) }
         if fields.isEmpty, cat.healthStatus != .unknown {
-            fields.append(("薬・アレルギー", cat.healthText))
+            fields.append((NSLocalizedString("薬・アレルギー", comment: ""), cat.healthText))
         }
-        if fields.isEmpty { fields.append(("薬・アレルギー", "未記入（飼い主に聞いてください）")) }
+        if fields.isEmpty { fields.append((NSLocalizedString("薬・アレルギー", comment: ""), NSLocalizedString("未記入（飼い主に聞いてください）", comment: ""))) }
         return fields
     }
 
@@ -196,30 +208,30 @@ enum CatCareSummary {
     static func evacuationShareFields(_ record: CatCareRecord?, legacy cat: EvacuationCat,
                                       household: CatCareHousehold?, planContact: String,
                                       disclosure: EvacuationDisclosure) -> [(String, String)] {
-        let empty = "未記入"
-        var fields: [(String, String)] = [("見分ける特徴", features(record, legacy: cat.features) ?? empty)]
+        let empty = NSLocalizedString("未記入", comment: "")
+        var fields: [(String, String)] = [(NSLocalizedString("見分ける特徴", comment: ""), features(record, legacy: cat.features) ?? empty)]
         fields.append(evacuationFields(record)[0])
         if disclosure.food {
             let neverHadMeals = record?.meals.isEmpty ?? true
             let food = [mealsText(record), nonEmpty(record?.specialDiet?.value)].compactMap { $0 }
             let text = food.isEmpty ? (neverHadMeals ? nonEmpty(cat.food) : nil) : food.joined(separator: "\n")
-            fields.append(("いつものごはん", text ?? empty))
+            fields.append((NSLocalizedString("いつものごはん", comment: ""), text ?? empty))
         }
         if disclosure.handling {
-            fields.append(("接し方・苦手なこと", pick(record?.temperament, cat.handling, empty: empty)))
+            fields.append((NSLocalizedString("接し方・苦手なこと", comment: ""), pick(record?.temperament, cat.handling, empty: empty)))
         }
         if disclosure.medical {
             var health: [(String, String)] = []
-            if let conditions = nonEmpty(record?.conditions?.value) { health.append(("持病", conditions)) }
+            if let conditions = nonEmpty(record?.conditions?.value) { health.append((NSLocalizedString("持病", comment: ""), conditions)) }
             health += careHandoffHealthFields(record)
             if health.isEmpty {
                 // Older entry from this tool only when it says something.
-                health.append(cat.medicalStatus == .unknown ? ("病歴・薬", empty) : ("病歴・薬", cat.medicalText))
+                health.append(cat.medicalStatus == .unknown ? (NSLocalizedString("病歴・薬", comment: ""), empty) : (NSLocalizedString("病歴・薬", comment: ""), cat.medicalText))
             }
             fields += health
         }
         if disclosure.contact {
-            fields.append(("飼い主の連絡先", pick(household?.ownerContact, planContact, empty: empty)))
+            fields.append((NSLocalizedString("飼い主の連絡先", comment: ""), pick(household?.ownerContact, planContact, empty: empty)))
         }
         if disclosure.catCare { fields += evacuationFields(record).dropFirst() }
         return fields
@@ -228,28 +240,28 @@ enum CatCareSummary {
     /// For 「避難に備える」: what a shelter asks to see.
     static func evacuationFields(_ record: CatCareRecord?,
                                  today: CatCareDay? = CatCareDay(date: Date())) -> [(String, String)] {
-        let empty = "未記入"
+        let empty = NSLocalizedString("未記入", comment: "")
         var about: [String] = []
         switch record?.sex?.value ?? .unknown {
-        case .male: about.append("オス")
-        case .female: about.append("メス")
+        case .male: about.append(NSLocalizedString("オス", comment: ""))
+        case .female: about.append(NSLocalizedString("メス", comment: ""))
         case .unknown: break
         }
         if let neutered = CatCareFormat.neutered(record?.neutered?.value, sex: record?.sex?.value) { about.append(neutered) }
         if let age = CatCareLostCat.age(record?.birthday?.value, today: today) { about.append(age) }
         if let latest = record?.activeWeights.first { about.append(CatCareFormat.weight(latest.grams)) }
-        var fields: [(String, String)] = [("性別・年齢・体重", about.isEmpty ? empty : about.joined(separator: "・"))]
+        var fields: [(String, String)] = [(NSLocalizedString("性別・年齢・体重", comment: ""), about.isEmpty ? empty : about.joined(separator: NSLocalizedString("・", comment: "")))]
         let chip = (record?.microchip?.value ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        fields.append(("マイクロチップ番号", chip.isEmpty
-                       ? (record?.microchipStatus == CatCareMicrochipStatus.none ? "入っていない" : empty) : chip))
+        fields.append((NSLocalizedString("マイクロチップ番号", comment: ""), chip.isEmpty
+                       ? (record?.microchipStatus == CatCareMicrochipStatus.none ? NSLocalizedString("入っていない", comment: "") : empty) : chip))
         let vaccinations = (record?.activeVaccinations ?? []).prefix(4).map { entry in
             var line = "\(entry.kind)（\(CatCareFormat.day(entry.givenOn))）"
-            if let next = entry.nextDueOn { line += " 次回 \(CatCareFormat.day(next))" }
-            if record?.vaccinationProof(entry.id) != nil { line += " 証明あり" }
+            if let next = entry.nextDueOn { line += String(format: NSLocalizedString(" 次回 %@", comment: ""), "\(CatCareFormat.day(next))") }
+            if record?.vaccinationProof(entry.id) != nil { line += NSLocalizedString(" 証明あり", comment: "") }
             return line
         }
-        fields.append(("ワクチン", vaccinations.isEmpty
-                       ? (record?.vaccinationStatus == CatCareVaccinationStatus.none ? "受けていない" : empty)
+        fields.append((NSLocalizedString("ワクチン", comment: ""), vaccinations.isEmpty
+                       ? (record?.vaccinationStatus == CatCareVaccinationStatus.none ? NSLocalizedString("受けていない", comment: "") : empty)
                        : vaccinations.joined(separator: "\n")))
         return fields
     }
@@ -258,35 +270,35 @@ enum CatCareSummary {
     /// Shown in the app for reporting; none of it goes on the flyer by itself.
     static func lostCatReportFields(_ record: CatCareRecord?,
                                     today: CatCareDay? = CatCareDay(date: Date())) -> [(String, String)] {
-        let empty = "未記入"
+        let empty = NSLocalizedString("未記入", comment: "")
         func text(_ value: String?) -> String {
             let trimmed = (value ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             return trimmed.isEmpty ? empty : trimmed
         }
         var fields: [(String, String)] = []
         let sex: String = switch record?.sex?.value ?? .unknown {
-        case .male: "オス"
-        case .female: "メス"
+        case .male: NSLocalizedString("オス", comment: "")
+        case .female: NSLocalizedString("メス", comment: "")
         case .unknown: empty
         }
-        let neutered: String = CatCareFormat.neutered(record?.neutered?.value, sex: record?.sex?.value).map { "・" + $0 } ?? ""
-        fields.append(("性別", sex + neutered))
-        fields.append(("年齢", CatCareLostCat.age(record?.birthday?.value, today: today) ?? empty))
+        let neutered: String = CatCareFormat.neutered(record?.neutered?.value, sex: record?.sex?.value).map { NSLocalizedString("・", comment: "") + $0 } ?? ""
+        fields.append((NSLocalizedString("性別", comment: ""), sex + neutered))
+        fields.append((NSLocalizedString("年齢", comment: ""), CatCareLostCat.age(record?.birthday?.value, today: today) ?? empty))
         if let latest = record?.activeWeights.first {
-            fields.append(("体重", CatCareFormat.weight(latest.grams) + "（\(CatCareFormat.day(latest.measuredOn))）"))
+            fields.append((NSLocalizedString("体重", comment: ""), CatCareFormat.weight(latest.grams) + "（\(CatCareFormat.day(latest.measuredOn))）"))
         }
-        fields.append(("毛色", text(record?.coat?.value)))
-        fields.append(("見分ける特徴", text(record?.marks?.value)))
-        fields.append(("マイクロチップ番号", record?.microchipStatus == CatCareMicrochipStatus.none
-                       ? "入っていない" : text(record?.microchip?.value)))
+        fields.append((NSLocalizedString("毛色", comment: ""), text(record?.coat?.value)))
+        fields.append((NSLocalizedString("見分ける特徴", comment: ""), text(record?.marks?.value)))
+        fields.append((NSLocalizedString("マイクロチップ番号", comment: ""), record?.microchipStatus == CatCareMicrochipStatus.none
+                       ? NSLocalizedString("入っていない", comment: "") : text(record?.microchip?.value)))
         let indoor: String = switch record?.indoorOnly?.value ?? .unknown {
-        case .yes: "室内飼い（外に慣れていない）"
-        case .no: "外にも出る"
+        case .yes: NSLocalizedString("室内飼い（外に慣れていない）", comment: "")
+        case .no: NSLocalizedString("外にも出る", comment: "")
         case .unknown: empty
         }
-        fields.append(("暮らし", indoor))
+        fields.append((NSLocalizedString("暮らし", comment: ""), indoor))
         let medications = (record?.activeMedications ?? []).map(\.name).filter { !$0.isEmpty }
-        if !medications.isEmpty { fields.append(("飲んでいる薬", medications.joined(separator: "・"))) }
+        if !medications.isEmpty { fields.append((NSLocalizedString("飲んでいる薬", comment: ""), medications.joined(separator: NSLocalizedString("・", comment: "")))) }
         return fields
     }
 
@@ -300,7 +312,13 @@ enum CatCareSummary {
             if index + 1 < recent.count {
                 let diff = entry.grams - recent[index + 1].grams
                 let sign = diff > 0 ? "＋" : diff < 0 ? "−" : "±"
-                line += "（前回から \(sign)\(String(format: "%.2f", Double(abs(diff)) / 1000))kg）"
+                if ReportUnits.english || ReportUnits.weight == "lb" {
+                    let unit = ReportUnits.weight
+                    let delta = String(format: "%.2f", ReportUnits.weightValue(grams: abs(diff), unit: unit))
+                    line += String(format: NSLocalizedString("（前回から %@%@%@）", comment: ""), sign, delta, unit)
+                } else {
+                    line += "（前回から \(sign)\(String(format: "%.2f", Double(abs(diff)) / 1000))kg）"
+                }
             }
             return line
         }

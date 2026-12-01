@@ -36,6 +36,190 @@ final class ReviewScreenshotUITests: XCTestCase {
         executionTimeAllowance = 900
     }
 
+    @MainActor
+    func testLocalizedJourney() {
+        let systemLanguage = ProcessInfo.processInfo.environment["REVIEW_JOURNEY_LANGUAGE"]
+        let languages = systemLanguage == "en" ? [true] : systemLanguage == "ja" ? [false] : [true, false]
+        for english in languages {
+            let prefix = english ? "locale_en_" : "locale_ja_"
+            func capture(_ name: String, _ app: XCUIApplication, _ anchor: XCUIElement) {
+                shot(prefix + name, app) {
+                    anchor.waitForExistence(timeout: 15) ? nil : "Screen anchor missing: \(name)"
+                }
+            }
+            let intro = launch([], environment: ["NEKO_RESET_ONBOARDING_FOR_UI_TESTS": "1"], english: english)
+            capture("onboarding", intro, intro.buttons["onboarding-purpose-start"])
+            intro.terminate()
+
+            let scan = launch(["--app-store-screenshot-fixture"],
+                              environment: ["NEKO_MAINLINE_ACCEPTANCE_CASE": "one"], english: english)
+            let guide = scan.buttons["initial-scan-widget-guide"]
+            if guide.waitForExistence(timeout: 15) { guide.tap() }
+            capture("widget", scan, scan.buttons["widget-placement-skip"])
+            scan.terminate()
+
+            let app = launch(fixture + ["--group-window-screens-fixture", "--app-store-screenshot-nowa"], english: english)
+            _ = tapTab(app, "main-tab-photos", english ? "Photos" : "写真")
+            tapIfPresent(app.buttons["photos-section-all"])
+            let grid = app.descendants(matching: .any)["photo-hub-detected-grid"]
+            _ = grid.waitForExistence(timeout: 20)
+            _ = waitForFixturePhotos(app, [1, 2, 3])
+            capture("photos", app, grid)
+            _ = tapTab(app, "main-tab-windows", english ? "Window" : "まど")
+            let room = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", english ? "Family window" : "実家のまど")).firstMatch
+            capture("window", app, room)
+            app.terminate()
+
+            let settings = launch(fixture + ["--family-report-replies-fixture"], tools: true, english: english)
+            _ = tapTab(settings, "main-tab-tools", english ? "Your cat" : "この子")
+            let gear = settings.buttons["tools-settings-button"]
+            capture("cat", settings, gear)
+            if reveal(gear, settings) { gear.tap() }
+            capture("settings", settings, settings.navigationBars[english ? "Settings" : "設定"])
+            let family = settings.buttons["settings-family-notebook"]
+            if reveal(family, settings, maximumSwipes: 14) { family.tap() }
+            capture("notebook", settings, settings.navigationBars[english ? "Family Notebook" : "家族の手帳"])
+            settings.terminate()
+
+            let plus = launch(["--membership-offer-ui-fixture"], english: english)
+            let open = plus.buttons["membership-preview-open"]
+            if reveal(open, plus) { open.tap() }
+            capture("plus", plus, plus.staticTexts["membership-offer-heading"])
+            if english {
+                XCTAssertEqual(plus.staticTexts["membership-offer-heading"].label, "Keep more")
+                let benefits = plus.descendants(matching: .any)["membership-offer-values"].firstMatch.label
+                XCTAssertTrue(benefits.contains("Monthly and yearly collections"))
+                XCTAssertFalse(benefits.localizedCaseInsensitiveContains("movie"))
+                let price = plus.staticTexts["membership-offer-price"]
+                let renewal = plus.staticTexts["membership-offer-renewal"]
+                XCTAssertTrue(price.isHittable)
+                XCTAssertTrue(renewal.isHittable)
+                XCTAssertTrue(price.label.contains("$4.99"))
+                XCTAssertNotNil(renewal.label.range(of: #"Trial ends [A-Z][a-z]{2} [0-9]{1,2}"#, options: .regularExpression))
+                XCTAssertTrue(renewal.label.contains("Renews automatically"))
+                XCTAssertTrue(renewal.label.contains("Subscriptions"))
+            }
+            plus.terminate()
+        }
+    }
+
+    @MainActor
+    func testUSStoreAlbum() {
+        let album = launch(fixture + ["--app-store-screenshot-album", "--store-october-album", "--seasonal-movie-hidden"], english: true)
+        shot("locale_en_album", album) {
+            let cover = album.buttons["album-prototype-latest"]
+            guard tapTab(album, "main-tab-memories", "Albums"),
+                  cover.waitForExistence(timeout: 15),
+                  waitForAnyFixturePhoto(album, Array(19...24)) else { return "Album cover missing" }
+            guard cover.label.contains("10/2026") else { return "Unexpected cover: " + cover.label }
+            return nil
+        }
+        album.terminate()
+    }
+
+    @MainActor
+    func testUSDetails() {
+        let window = launch(fixture + ["--group-window-screens-fixture", "--group-window-hearts-fixture"], english: true)
+        shot("locale_en_received", window) {
+            guard openFixtureWindow(window, name: "Family window", tabLabel: "Window") else { return "Window did not open" }
+            let photo = window.descendants(matching: .any).matching(identifier: "group-photo-tile-photo").firstMatch
+            guard photo.waitForExistence(timeout: 15), reveal(photo, window) else { return "Received photo missing" }
+            guard window.buttons["group-window-open-members"].exists else { return "Received photo feed missing" }
+            return nil
+        }
+        window.terminate()
+        let family = launch(fixture + ["--app-store-screenshot-cat-care", "--family-report-replies-fixture", "--localized-family-entry"], tools: true, english: true)
+        shot("locale_en_family_entry", family) {
+            guard tapTab(family, "main-tab-tools", "Your cat") else { return "Your cat missing" }
+            guard chooseHomeCat(family, Self.mike) else { return "Cat profile missing" }
+            let card = family.descendants(matching: .any)["tools-cat-" + Self.mike].firstMatch
+            guard reveal(card, family) else { return "Cat care entry missing" }
+            card.tap()
+            let row = family.descendants(matching: .any)["cat-care-temperament-row"].firstMatch
+            guard reveal(row, family, maximumSwipes: 14) else { return "Family entry missing" }
+            row.tap()
+            let field = family.descendants(matching: .any)["cat-care-temperament"].firstMatch
+            guard field.waitForExistence(timeout: 10),
+                  (field.value as? String)?.contains("Milo likes short cuddles") == true else { return "Written family entry missing" }
+            return nil
+        }
+        family.terminate()
+        let vet = launch(fixture + ["--app-store-screenshot-cat-care"], tools: true, english: true)
+        shot("locale_en_vet", vet) {
+            guard tapTab(vet, "main-tab-tools", "Your cat") else { return "Your cat missing" }
+            let tool = vet.buttons["tools-vet-open"].firstMatch
+            guard tool.waitForExistence(timeout: 15), tool.isHittable else { return "Vet button missing" }
+            tool.tap()
+            guard vet.buttons["vet-step-noticed"].waitForExistence(timeout: 15) else { return "Vet notes missing" }
+            return nil
+        }
+        vet.terminate()
+        let flyer = launch(["--lost-cat-draft-ui-fixture"], environment: [
+            "NEKO_LOST_CAT_DRAFT_FIXTURE_KEY": "guest-fixture-review-us-flyer", "NEKO_LOST_CAT_PREPARED_PHOTOS": "1",
+            "NEKO_ENGLISH_FLYER_REVIEW": "1"], english: true)
+        shot("locale_en_flyer", flyer) {
+            let create = flyer.buttons["lost-cat-create-flyer"]
+            guard create.waitForExistence(timeout: 15), reveal(create, flyer), create.isEnabled else { return "Flyer draft incomplete" }
+            create.tap()
+            guard flyer.navigationBars["Preview"].waitForExistence(timeout: 15) else { return "Flyer preview missing" }
+            XCTAssertTrue(flyer.buttons["Letter flyer"].isSelected)
+            XCTAssertTrue(flyer.buttons["lost-cat-share-pdf"].isEnabled)
+            return nil
+        }
+        flyer.terminate()
+        let member = launch(["--membership-offer-ui-fixture", "--membership-settings-section", "--membership-settings-member", "--membership-settings-trial"],
+                            environment: ["NEKO_REVIEW_DISPLAY_PRICE": "$4.99"], english: true)
+        shot("locale_en_trial", member) {
+            member.descendants(matching: .any)["settings-membership-active"].firstMatch.waitForExistence(timeout: 15) ? nil : "Trial header missing"
+        }
+        member.terminate()
+        let save = launch(["--app-records-ui-fixture", "--autosave-state-p01"], english: true)
+        shot("locale_en_backup", save) {
+            let open = save.buttons["review-backup-entry"]
+            guard open.waitForExistence(timeout: 15) else { return "Backup entry missing" }
+            open.tap()
+            return save.staticTexts["app-record-save-status"].waitForExistence(timeout: 15) ? nil : "Backup status missing"
+        }
+        save.terminate()
+    }
+
+    @MainActor
+    func testUSFirstRun() {
+        let app = launch(["--us-first-run-preview"], environment: ["NEKO_RESET_ONBOARDING_FOR_UI_TESTS": "1"], english: true)
+        func tap(_ id: String) -> Bool {
+            let button = app.buttons[id].firstMatch
+            // A row below the SE viewport can be absent from a lazy Settings list until it scrolls.
+            _ = button.waitForExistence(timeout: 2)
+            guard reveal(button, app, maximumSwipes: 15) else {
+                XCTFail("Could not reach " + id); return false
+            }
+            button.tap()
+            return true
+        }
+        guard tap("onboarding-purpose-start"), tap("onboarding-photo-permission-skip") else { return }
+        XCTAssertTrue(tapTab(app, "main-tab-photos", "Photos"))
+        XCTAssertTrue(tapTab(app, "main-tab-tools", "Your cat"))
+        guard tap("tools-settings-button") else { return }
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
+        guard tap("settings-guide"), tap("settings-widget-placement-guide") else { return }
+        XCTAssertTrue(app.descendants(matching: .any)["widget-placement-steps"].firstMatch.waitForExistence(timeout: 10))
+        back(app); back(app); back(app)
+        XCTAssertTrue(tapTab(app, "main-tab-windows", "Window"))
+        XCTAssertTrue(tapTab(app, "main-tab-tools", "Your cat"))
+        guard tap("tools-settings-button"), tap("settings-family-notebook") else { return }
+        XCTAssertTrue(app.navigationBars["Family Notebook"].waitForExistence(timeout: 10))
+        let closeNotebook = app.navigationBars["Family Notebook"].buttons["Close"].firstMatch
+        guard closeNotebook.waitForExistence(timeout: 8) else { XCTFail("Family Notebook close button missing"); return }
+        closeNotebook.tap()
+        guard app.navigationBars["Settings"].waitForExistence(timeout: 10) else { XCTFail("Settings did not return after Family Notebook"); return }
+        guard tap("settings-membership-offer") else { return }
+        XCTAssertTrue(app.staticTexts["membership-offer-heading"].waitForExistence(timeout: 12))
+        let close = app.buttons["membership-offer-close"].firstMatch
+        if close.exists { close.tap() } else { app.swipeDown() }
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
+        app.terminate()
+    }
+
     // MARK: - 写真
 
     @MainActor
@@ -46,7 +230,9 @@ final class ReviewScreenshotUITests: XCTestCase {
             guard tapTab(app, "main-tab-photos", "写真") else { return "photos tab not found" }
             tapIfPresent(app.buttons["photos-section-all"])
             guard grid.waitForExistence(timeout: 20) else { return "photo grid did not appear" }
-            _ = waitForFixturePhotos(app, [1, 2, 3])
+            guard waitForFixturePhotos(app, [1, 2, 3]) else { return "fixture photos did not appear" }
+            let shelf = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "photos-theme-")).firstMatch
+            guard shelf.waitForExistence(timeout: 20) else { return "photo theme shelf did not appear" }
             return nil
         }
         shot("01_photos_scrolled", app) {
@@ -1165,9 +1351,14 @@ final class ReviewScreenshotUITests: XCTestCase {
     }
 
     @MainActor
-    private func openFixtureWindow(_ app: XCUIApplication) -> Bool {
-        guard tapTab(app, "main-tab-windows", "まど") else { return false }
-        let room = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "実家のまど")).firstMatch
+    private func openFixtureWindow(_ app: XCUIApplication, name: String = "実家のまど", tabLabel: String = "まど") -> Bool {
+        let tab = app.tabBars.buttons[tabLabel].firstMatch
+        if tab.waitForExistence(timeout: 2), tab.isHittable {
+            tab.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        } else if !tapTab(app, "main-tab-windows", tabLabel) {
+            return false
+        }
+        let room = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
         guard room.waitForExistence(timeout: 20) else { return false }
         room.tap()
         return app.buttons["group-window-open-members"].waitForExistence(timeout: 15)
@@ -2053,16 +2244,20 @@ final class ReviewScreenshotUITests: XCTestCase {
     /// not reach the foreground (a known Simulator flake on hosted runners).
     @MainActor
     private func launch(_ arguments: [String], environment: [String: String] = [:],
-                        tools: Bool = false, declinesPhotos: Bool = true) -> XCUIApplication {
+                        tools: Bool = false, declinesPhotos: Bool = true, english: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         let appearance = reviewSet == "dark" ? "dark" : "light"
-        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP",
+        app.launchArguments = ["-AppleLanguages", english ? "(en)" : "(ja)", "-AppleLocale", english ? "en_US" : "ja_JP",
                                "-app.appearance.v1", appearance] + arguments
         if appearance == "dark", arguments.contains("--app-store-screenshot-fixture") {
             app.launchArguments.append("--tools-hub-dark")
         }
         var environment = environment
         if tools { environment["NEKO_UX_RECOVERY_CASE"] = "tool-profiles" }
+        if english {
+            app.launchArguments.append("--english-review-capture")
+            environment["NEKO_REVIEW_DISPLAY_PRICE"] = "$4.99"
+        }
         app.launchEnvironment = environment
         for attempt in 0..<2 {
             app.launch()
@@ -2100,7 +2295,7 @@ final class ReviewScreenshotUITests: XCTestCase {
     }
 
     private func wants(_ name: String) -> Bool {
-        reviewSet != "se" || Self.seScreens.contains(name)
+        reviewSet != "se" || name.hasPrefix("locale_") || Self.seScreens.contains(name)
     }
 
     private func note(_ text: String) {

@@ -549,6 +549,9 @@ actor OfficialWindowClient {
     private func fetch(_ url: URL, session: URLSession, limit: Int, contentType: String) async throws -> Data {
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
         request.setValue(contentType, forHTTPHeaderField: "Accept")
+        if OfficialWindowCatalog.usesDeviceDay && url.deletingLastPathComponent().lastPathComponent == "black-cats" {
+            request.setValue(TimeZone.current.identifier, forHTTPHeaderField: "X-Window-Time-Zone")
+        }
         let (bytes, response) = try await session.bytes(for: request)
         guard let http = response as? HTTPURLResponse, http.statusCode == 200,
               http.url == url, http.mimeType == contentType,

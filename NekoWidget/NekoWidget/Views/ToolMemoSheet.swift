@@ -14,7 +14,7 @@ struct ToolMemoSheet<Content: View>: View {
     let faceLabel: String
     let content: Content
 
-    init(kind: String, name: String, date: Date, face: UIImage? = nil, faceLabel: String = "顔の写真",
+    init(kind: String, name: String, date: Date, face: UIImage? = nil, faceLabel: String = NSLocalizedString("顔の写真", comment: ""),
          @ViewBuilder content: () -> Content) {
         self.kind = kind; self.name = name; self.date = date
         self.face = face; self.faceLabel = faceLabel
@@ -42,7 +42,7 @@ struct ToolMemoSheet<Content: View>: View {
     private var header: some View {
         HStack(alignment: .top, spacing: 14) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(kind).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                Text(NSLocalizedString(kind, comment: "")).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
                 Text(name).font(.title.bold()).foregroundStyle(.primary)
                 Text(ToolMemoDate.text(date)).font(.footnote).foregroundStyle(.secondary)
             }
@@ -61,7 +61,7 @@ struct ToolMemoField: View {
     let value: String
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label).toolMemoLabel()
+            Text(NSLocalizedString(label, comment: "")).toolMemoLabel()
             Text(value).font(.body).foregroundStyle(.primary).textSelection(.enabled)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -119,8 +119,9 @@ enum ToolMemoPaper {
 /// other days the app shows.
 enum ToolMemoDate {
     static func text(_ date: Date) -> String {
+        if NekoDisplayLocale.usesEnglish { return date.nekoExportText() }
         let parts = Calendar.nekoGregorian.dateComponents([.year, .month, .day], from: date)
-        return "\(parts.year ?? 0)年\(parts.month ?? 0)月\(parts.day ?? 0)日"
+        return String(format: NSLocalizedString("%@年%@月%@日", comment: ""), "\(parts.year ?? 0)", "\(parts.month ?? 0)", "\(parts.day ?? 0)")
     }
 }
 
@@ -153,7 +154,7 @@ enum ToolMemoPage {
         let nameFont = UIFont.systemFont(ofSize: 26, weight: .bold)
         let dateFont = UIFont.systemFont(ofSize: pdf ? 12 : 13)
         var y = origin.y
-        let lines: [(String, UIFont, UIColor)] = [(kind, kindFont, labelColor), (name, nameFont, UIColor.black),
+        let lines: [(String, UIFont, UIColor)] = [(NSLocalizedString(kind, comment: ""), kindFont, labelColor), (name, nameFont, UIColor.black),
                                                   (ToolMemoDate.text(date), dateFont, labelColor)]
         for (text, font, color) in lines {
             let height = ceil(font.lineHeight)

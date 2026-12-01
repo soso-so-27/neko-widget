@@ -88,33 +88,33 @@ enum BillingClientError: Error, Equatable, LocalizedError, Sendable {
     var errorDescription: String? {
         switch self {
         case .configurationUnavailable:
-            return "いまは購入の手続きができません。"
+            return NSLocalizedString("いまは購入の手続きができません。", comment: "")
         case .protectedDataUnavailable:
-            return "購入情報を確認できませんでした。iPhoneのロックを解除して、もう一度お試しください。"
+            return NSLocalizedString("購入情報を確認できませんでした。iPhoneのロックを解除して、もう一度お試しください。", comment: "")
         case .keychainUnavailable, .localStateUnavailable, .malformedCredential:
-            return "購入情報を確認できませんでした。少し待ってから、もう一度お試しください。"
+            return NSLocalizedString("購入情報を確認できませんでした。少し待ってから、もう一度お試しください。", comment: "")
         case .billingCredentialMissing:
-            return "このiPhoneにはPlusの購入情報がありません。"
+            return NSLocalizedString("このiPhoneにはPlusの購入情報がありません。", comment: "")
         case .installationChanged:
-            return "Plusを確かめられませんでした。「購入を復元」を押してください。"
+            return NSLocalizedString("Plusを確かめられませんでした。「購入を復元」を押してください。", comment: "")
         case .billingAccountRecoveryRequired:
-            return "Plusを確かめられませんでした。「購入を復元」を押してください。"
+            return NSLocalizedString("Plusを確かめられませんでした。「購入を復元」を押してください。", comment: "")
         case .billingAccountRecoveryUnavailable:
-            return "引き継げる購入情報を確認できませんでした。"
+            return NSLocalizedString("引き継げる購入情報を確認できませんでした。", comment: "")
         case .billingAccountRecoveryEvidenceChanged:
-            return "Plusを確かめられませんでした。「購入を復元」を押してください。"
+            return NSLocalizedString("Plusを確かめられませんでした。「購入を復元」を押してください。", comment: "")
         case .windowSponsorshipAttemptPending:
-            return "このまどのPlusを確認しています。少し待ってから、もう一度お試しください。"
+            return NSLocalizedString("このまどのPlusを確認しています。少し待ってから、もう一度お試しください。", comment: "")
         case .freshAccountAuthorizationExpired:
-            return "購入情報をもう一度確認してください。"
+            return NSLocalizedString("購入情報をもう一度確認してください。", comment: "")
         case .credentialChanged:
-            return "購入情報が更新されました。もう一度お試しください。"
+            return NSLocalizedString("購入情報が更新されました。もう一度お試しください。", comment: "")
         case .invalidServerResponse, .identityMismatch:
-            return "購入情報を確認できませんでした。"
+            return NSLocalizedString("購入情報を確認できませんでした。", comment: "")
         case .transportUnavailable:
-            return "購入情報を確認できませんでした。時間をおいて、もう一度お試しください。"
+            return NSLocalizedString("購入情報を確認できませんでした。時間をおいて、もう一度お試しください。", comment: "")
         case let .requestRejected(status, _):
-            return "購入情報を確認できませんでした（\(status)）。"
+            return String(format: NSLocalizedString("購入情報を確認できませんでした（%@）。", comment: ""), "\(status)")
         }
     }
 }

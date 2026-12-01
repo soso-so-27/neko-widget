@@ -30,11 +30,11 @@ struct MonthlyWindowView: View {
                     profiles: profiles,
                     assignmentsByPhotoIdentifier: assignmentsByPhotoIdentifier,
                     replaceProfileAssignments: replaceProfileAssignments,
-                    navigationTitle: "\(presentation.monthNumber)月の作品"
+                    navigationTitle: presentation.title
                 )
             } else {
                 ContentUnavailableView(
-                    "この月の写真を開けません", systemImage: "photo.stack",
+                    NSLocalizedString("この月の写真を開けません", comment: ""), systemImage: "photo.stack",
                     description: Text("写真へのアクセスの許可と、表示する写真の範囲を見直してください。")
                 )
             }

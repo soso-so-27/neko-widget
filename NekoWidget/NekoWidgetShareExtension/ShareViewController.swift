@@ -32,7 +32,7 @@ final class ShareViewController: UIViewController {
                 .flatMap { $0.attachments ?? [] }
                 .filter { $0.hasItemConformingToTypeIdentifier(UTType.image.identifier) }
             guard providers.count == 1, let provider = providers.first else {
-                showError("写真は1枚だけ選んでください。")
+                showError(NSLocalizedString("写真は1枚だけ選んでください。", comment: ""))
                 return
             }
             let photo: MomentShareIngressPhoto

@@ -49,6 +49,7 @@ struct MembershipOfferView: View {
     /// A short screen (iPhone SE): the pinned block is tighter (11/12: it
     /// took a third of the screen there).
     @State private var isShortScreen = false
+    @ScaledMetric(relativeTo: .subheadline) private var valueIconWidth: CGFloat = 28
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// 11/12: 「続ける」 read as if the free days stop without Plus.
@@ -61,10 +62,10 @@ struct MembershipOfferView: View {
     /// so neither is listed.
     static let values = [
         // 11/22: the seasonal movie is not in 1.0; the year's work is Plus too.
-        (SeasonalMovieRelease.isAvailable ? "月の作品、季節のムービー" : "月の作品、1年の作品", "rectangle.stack"),
+        (SeasonalMovieRelease.isAvailable && !NekoDisplayLocale.usesEnglish ? "月の作品、季節のムービー" : "月の作品、1年の作品", "rectangle.stack"),
         ("まどを作って、家族と写真を届け合う", "person.2"),
         ("家族の手帳を作って、家族と一緒に書く", "book.closed"),
-        ("\(AutoSaveWording.contents)を保存して、新しいiPhoneに戻せる", "icloud"),
+        (String(format: NSLocalizedString("%@を保存して、新しいiPhoneに戻せる", comment: ""), "\(AutoSaveWording.contents)"), "icloud"),
     ]
     /// 11/22 (④): with no work to open yet (a kitten just met), the works'
     /// row goes last, after what Plus already does today. Same rows, same words.
@@ -78,7 +79,8 @@ struct MembershipOfferView: View {
         "招待した家族は無料で参加できます",
     ]
     /// Apple's own instructions; the app never cancels on the person's behalf.
-    static let cancellationHelpURL = URL(string: "https://support.apple.com/ja-jp/118428")
+    static let cancellationHelpURL = NekoDisplayLocale.usesEnglish
+        ? URL(string: "https://support.apple.com/en-us/118428") : URL(string: "https://support.apple.com/ja-jp/118428")
     /// The privacy page under the purchase button (App Review). A build that
     /// can sell always has it: the live storefront does not load an offer
     /// without it (`MembershipStoreKitClient.load`), and release overlays set it.
@@ -201,7 +203,7 @@ struct MembershipOfferView: View {
     private var showsStaysFreeLine: Bool { context == .onboarding && showsClose && !isMember }
 
     private var staysFree: some View {
-        Text(Self.staysFreeLine)
+        Text(NSLocalizedString(Self.staysFreeLine, comment: ""))
             .font(.footnote)
             .foregroundStyle(.secondary)
             .multilineTextAlignment(.center)
@@ -215,10 +217,11 @@ struct MembershipOfferView: View {
         VStack(alignment: .leading, spacing: 12) {
             ForEach(Self.values(worksFirst: worksFirst), id: \.0) { value in
                 Label {
-                    Text(value.0).font(.subheadline)
+                    Text(NSLocalizedString(value.0, comment: "")).font(.subheadline)
                         .fixedSize(horizontal: false, vertical: true)
                 } icon: {
                     Image(systemName: value.1).foregroundStyle(.tint)
+                        .frame(width: NekoDisplayLocale.usesEnglish ? valueIconWidth : nil)
                 }
             }
         }
@@ -293,7 +296,7 @@ struct MembershipOfferView: View {
                     .accessibilityIdentifier("membership-offer-reason")
             }
 
-            Text(Self.heading)
+            Text(NSLocalizedString(Self.heading, comment: ""))
                 .font(.title2.weight(.bold))
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -350,7 +353,8 @@ struct MembershipOfferView: View {
                 // once, right under it (11/10).
                 // 11/25: not on the App Store's purchase review capture, which
                 // shows the sheet as a release build does.
-                if offer.isPreview, !CommandLine.arguments.contains("--seasonal-movie-hidden") {
+                if offer.isPreview, !CommandLine.arguments.contains("--seasonal-movie-hidden"),
+                   !CommandLine.arguments.contains("--english-review-capture") {
                     Text("操作の確認用です。請求されません")
                         .font(.footnote.weight(.semibold))
                         .accessibilityIdentifier("membership-offer-preview-notice")
@@ -387,13 +391,13 @@ struct MembershipOfferView: View {
             if !isMember {
                 Button {
                     // 11/24: no new purchase can start here: the one button is 「購入を復元」.
-                    running = "購入"
+                    running = NSLocalizedString("購入", comment: "")
                     if purchaseRestores { onRestore() } else { onPurchase() }
                 } label: {
                     HStack(spacing: 8) {
                         if isWorking && running != "購入を復元" { ProgressView().tint(.white) }
                         Text(purchaseTitle ?? offer?.purchaseTitle
-                             ?? (isWorking ? "料金を確認中…" : MembershipOfferPresentation.startTitle))
+                             ?? (isWorking ? NSLocalizedString("料金を確認中…", comment: "") : MembershipOfferPresentation.startTitle))
                             .font(.headline)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -461,7 +465,7 @@ struct MembershipOfferView: View {
     private var reassurance: some View {
         VStack(alignment: .leading, spacing: 8) {
             ForEach(Self.reassurances, id: \.self) { line in
-                Label(line, systemImage: "checkmark")
+                Label(NSLocalizedString(line, comment: ""), systemImage: "checkmark")
                     .font(.subheadline)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -515,7 +519,7 @@ struct MembershipOfferView: View {
             running = "購入を復元"
             onRestore()
         } label: {
-            WorkingLabel(title: "購入を復元", workingTitle: "確認しています…", working: running == "購入を復元" && isWorking)
+            WorkingLabel(title: NSLocalizedString("購入を復元", comment: ""), workingTitle: NSLocalizedString("確認しています…", comment: ""), working: running == "購入を復元" && isWorking)
         }
             .frame(minHeight: 44)
             .disabled(isWorking || !canRestore)
@@ -536,12 +540,12 @@ struct PlusStartedView: View {
 
     private var trialEndLine: String? {
         guard let end = purchases.renewal?.trialEndsAt, end > .now else { return nil }
-        return PlusRenewalPresentation.monthDay(end, calendar: .nekoGregorian) + "まで無料です。"
+        return String(format: NSLocalizedString("%@まで無料です。", comment: ""), PlusRenewalPresentation.monthDay(end, calendar: .nekoGregorian))
     }
 
     var body: some View {
         VStack(spacing: 24) {
-            Text(Self.line)
+            Text(NSLocalizedString(Self.line, comment: ""))
                 .font(.title2.weight(.bold))
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -558,7 +562,7 @@ struct PlusStartedView: View {
                     .accessibilityIdentifier("membership-offer-started-trial-end")
             }
             Button(action: onNext) {
-                Text(nextTitle ?? "閉じる")
+                Text(nextTitle ?? NSLocalizedString("閉じる", comment: ""))
                     .font(.headline)
                     .frame(maxWidth: .infinity, minHeight: 36)
             }

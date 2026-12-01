@@ -66,12 +66,12 @@ struct InitialScanView: View {
                             ProgressView()
                                 .controlSize(.large)
                             Text(scan.isPreparingGroupedAlbums
-                                ? "新しいアルバムを準備しています"
-                                : "このiPhoneの猫写真を探しています")
+                                ? NSLocalizedString("新しいアルバムを準備しています", comment: "")
+                                : NSLocalizedString("このiPhoneの猫写真を探しています", comment: ""))
                                 .font(.title3.weight(.semibold))
                             Text(scan.isPreparingGroupedAlbums
-                                ? "「人といっしょ」「おでかけ」などのアルバムを作っています。"
-                                : "まず新しい写真500枚を調べます。")
+                                ? NSLocalizedString("「人といっしょ」「おでかけ」などのアルバムを作っています。", comment: "")
+                                : NSLocalizedString("まず新しい写真500枚を調べます。", comment: ""))
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                                 .multilineTextAlignment(.center)
@@ -143,7 +143,7 @@ struct InitialScanView: View {
                         .font(.system(.largeTitle, design: .rounded, weight: .bold))
                         .contentTransition(.numericText())
 
-                    Text(scan.hasFinalResult ? "枚ありました" : "枚見つかっています")
+                    Text(scan.hasFinalResult ? NSLocalizedString("枚ありました", comment: "") : NSLocalizedString("枚見つかっています", comment: ""))
                         .font(.title3)
                 }
             }
@@ -171,7 +171,7 @@ struct InitialScanView: View {
 
             if let date = scan.displayedOldestDate {
                 VStack(spacing: 4) {
-                    Text(scan.hasFinalResult ? "一番古い1枚は" : "今見つかっている中で一番古い1枚は")
+                    Text(scan.hasFinalResult ? NSLocalizedString("一番古い1枚は", comment: "") : NSLocalizedString("今見つかっている中で一番古い1枚は", comment: ""))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Text(date.formatted(.dateTime.year().month().day()))
@@ -197,13 +197,13 @@ struct InitialScanView: View {
                             ? Double(quickScanned) / Double(quickTotal)
                             : 0
                     )
-                    Text("新しい写真 \(quickScanned.formatted()) / \(quickTotal.formatted())枚を調べています")
+                    Text(String(format: NSLocalizedString("新しい写真 %@ / %@枚を調べています", comment: ""), "\(quickScanned.formatted())", "\(quickTotal.formatted())"))
                         .font(.caption.monospacedDigit())
                 }
                 .foregroundStyle(.secondary)
             } else if scan.hasDeferredAssets {
                 Label(
-                    "読み込めなかった写真が\(scan.deferredAssets.formatted())枚あります。",
+                    String(format: NSLocalizedString("読み込めなかった写真が%@枚あります。", comment: ""), "\(scan.deferredAssets.formatted())"),
                     systemImage: "exclamationmark.triangle"
                 )
                 .font(.caption)
@@ -241,8 +241,8 @@ struct InitialScanView: View {
 
     private var continueButtonTitle: String {
         if let continueButtonTitleOverride { return continueButtonTitleOverride }
-        if isFinalZero { return "写真を見る" }
-        return scan.hasFinalResult ? "写真を見る" : "続きは「写真」で"
+        if isFinalZero { return NSLocalizedString("写真を見る", comment: "") }
+        return scan.hasFinalResult ? NSLocalizedString("写真を見る", comment: "") : NSLocalizedString("続きは「写真」で", comment: "")
     }
 }
 
@@ -254,8 +254,8 @@ struct ScanProgressCard: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Text(scan.isPreparingGroupedAlbums
-                    ? "新しいアルバムを準備中"
-                    : "写真を探す")
+                    ? NSLocalizedString("新しいアルバムを準備中", comment: "")
+                    : NSLocalizedString("写真を探す", comment: ""))
                     .font(.headline)
                 Spacer()
                 ResultBadge(
@@ -275,7 +275,7 @@ struct ScanProgressCard: View {
                     .tint(.accentColor)
 
                 HStack {
-                    Text(scan.isPaused ? "一時停止中。アプリに戻ると続きから再開します。" : "\(scan.scannedAssets.formatted()) / \(scan.totalAssets.formatted()) 枚")
+                    Text(scan.isPaused ? NSLocalizedString("一時停止中。アプリに戻ると続きから再開します。", comment: "") : String(format: NSLocalizedString("%@ / %@ 枚", comment: ""), "\(scan.scannedAssets.formatted())", "\(scan.totalAssets.formatted())"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -293,7 +293,7 @@ struct ScanProgressCard: View {
             }
 
             if scan.hasFinalResult, scan.hasDeferredAssets {
-                Text("読み込めなかった写真が\(scan.deferredAssets.formatted())枚あります。")
+                Text(String(format: NSLocalizedString("読み込めなかった写真が%@枚あります。", comment: ""), "\(scan.deferredAssets.formatted())"))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -302,7 +302,7 @@ struct ScanProgressCard: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(scan.displayedCatCount.formatted())
                         .font(.title.bold().monospacedDigit())
-                    Text(scan.hasFinalResult ? "猫の写真（確定）" : "猫の写真（速報）")
+                    Text(scan.hasFinalResult ? NSLocalizedString("猫の写真（確定）", comment: "") : NSLocalizedString("猫の写真（速報）", comment: ""))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -321,8 +321,8 @@ private struct ResultBadge: View {
     let deferredAssets: Int
 
     private var label: String {
-        if !isFinal { return "探している途中" }
-        return deferredAssets > 0 ? "読める分は探し終えた" : "探し終えた"
+        if !isFinal { return NSLocalizedString("探している途中", comment: "") }
+        return deferredAssets > 0 ? NSLocalizedString("読める分は探し終えた", comment: "") : NSLocalizedString("探し終えた", comment: "")
     }
 
     var body: some View {
@@ -338,9 +338,9 @@ private struct ResultBadge: View {
             .accessibilityLabel(
                 isFinal
                     ? (deferredAssets > 0
-                        ? "読み込めた写真は探し終えました。まだ調べていない写真があります"
-                        : "すべて探し終えた数")
-                    : "探している途中の数"
+                        ? NSLocalizedString("読み込めた写真は探し終えました。まだ調べていない写真があります", comment: "")
+                        : NSLocalizedString("すべて探し終えた数", comment: ""))
+                    : NSLocalizedString("探している途中の数", comment: "")
             )
     }
 }

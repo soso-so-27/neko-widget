@@ -15,17 +15,17 @@ enum SeasonalMovieExportError: LocalizedError, Equatable, Sendable {
     var errorDescription: String? {
         switch self {
         case .emptyPresentation:
-            return "書き出す場面がありません。"
+            return NSLocalizedString("書き出す場面がありません。", comment: "")
         case .assetMissing:
-            return "ムービーに使った写真が見つかりませんでした。"
+            return NSLocalizedString("ムービーに使った写真が見つかりませんでした。", comment: "")
         case .mediaNotAvailableOffline:
-            return "iCloudからまだ読み込まれていない写真や動画があります。写真アプリで開いて読み込んでから、もう一度お試しください。"
+            return NSLocalizedString("iCloudからまだ読み込まれていない写真や動画があります。写真アプリで開いて読み込んでから、もう一度お試しください。", comment: "")
         case .cannotCreateOutput:
-            return "動画の書き出しを始められませんでした。"
+            return NSLocalizedString("動画の書き出しを始められませんでした。", comment: "")
         case .encodingFailed:
-            return "動画を書き出せませんでした。"
+            return NSLocalizedString("動画を書き出せませんでした。", comment: "")
         case .cancelled:
-            return "動画の書き出しを中止しました。"
+            return NSLocalizedString("動画の書き出しを中止しました。", comment: "")
         }
     }
 }
@@ -700,7 +700,7 @@ actor SeasonalMovieExportService {
         ) else { return nil }
         return .month(
             current.formatted(
-                .dateTime.month(.wide).locale(Locale(identifier: "ja_JP"))
+                .dateTime.month(.wide).locale(NekoDisplayLocale.dateLocale)
             )
         )
     }
@@ -767,7 +767,7 @@ actor SeasonalMovieExportService {
             case .ending:
                 UIColor.black.withAlphaComponent(0.62).setFill()
                 context.fill(CGRect(origin: .zero, size: Self.outputSize))
-                let text = "この季節も、ここまで" as NSString
+                let text = NSLocalizedString("この季節も、ここまで", comment: "") as NSString
                 let attributes: [NSAttributedString.Key: Any] = [
                     .font: UIFont.systemFont(ofSize: 38, weight: .bold),
                     .foregroundColor: UIColor.white
@@ -781,7 +781,7 @@ actor SeasonalMovieExportService {
                     withAttributes: attributes
                 )
                 // Where the movie was made, small, under the last line (11/6).
-                let mark = "ねこのまど" as NSString
+                let mark = NSLocalizedString("ねこのまど", comment: "") as NSString
                 let markAttributes: [NSAttributedString.Key: Any] = [
                     .font: UIFont.systemFont(ofSize: 22, weight: .medium),
                     .foregroundColor: UIColor.white.withAlphaComponent(0.6)

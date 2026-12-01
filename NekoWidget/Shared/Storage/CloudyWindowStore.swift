@@ -11,7 +11,7 @@ extension Notification.Name {
 enum CloudyWindowStrength: String, Codable, CaseIterable, Sendable {
     case light, medium, strong
     var title: String {
-        switch self { case .light: "うすめ"; case .medium: "ふつう"; case .strong: "こいめ" }
+        switch self { case .light: NSLocalizedString("うすめ", comment: ""); case .medium: NSLocalizedString("ふつう", comment: ""); case .strong: NSLocalizedString("こいめ", comment: "") }
     }
     var radius: Double {
         switch self { case .light: 6; case .medium: 10; case .strong: 16 }
@@ -104,17 +104,17 @@ enum CloudyWindowDayText {
         let catNames = names(milestone.cats)
         if milestone.kind == CloudyWindowMilestoneKind.birthday.rawValue {
             switch catNames.count {
-            case 1: return ["きょうは \(catNames[0])の誕生日", "\(catNames[0])の誕生日", "きょうは 誕生日", "誕生日"]
-            case 2: return ["きょうは \(catNames[0])と\(catNames[1])の誕生日", "きょうは 誕生日", "誕生日"]
-            default: return ["きょうは \(catNames.count)匹の誕生日", "\(catNames.count)匹の誕生日", "誕生日"]
+            case 1: return [String(format: NSLocalizedString("きょうは %@の誕生日", comment: ""), "\(catNames[0])"), String(format: NSLocalizedString("%@の誕生日", comment: ""), "\(catNames[0])"), NSLocalizedString("きょうは 誕生日", comment: ""), NSLocalizedString("誕生日", comment: "")]
+            case 2: return [String(format: NSLocalizedString("きょうは %@と%@の誕生日", comment: ""), "\(catNames[0])", "\(catNames[1])"), NSLocalizedString("きょうは 誕生日", comment: ""), NSLocalizedString("誕生日", comment: "")]
+            default: return [String(format: NSLocalizedString("きょうは %@匹の誕生日", comment: ""), "\(catNames.count)"), String(format: NSLocalizedString("%@匹の誕生日", comment: ""), "\(catNames.count)"), NSLocalizedString("誕生日", comment: "")]
             }
         }
         if catNames.count == 1 {
             let years = milestone.cats[0].years
-            return ["\(catNames[0])が来て \(years)年", "うちに来て \(years)年", "うちに来た日"]
+            return [String(format: NSLocalizedString("%@が来て %@年", comment: ""), "\(catNames[0])", "\(years)"), String(format: NSLocalizedString("うちに来て %@年", comment: ""), String(years)), NSLocalizedString("うちに来た日", comment: "")]
         }
         let years = Set(milestone.cats.map { $0.years })
-        return years.count == 1 ? ["うちに来て \(milestone.cats[0].years)年", "うちに来た日"] : ["うちに来た日"]
+        return years.count == 1 ? [String(format: NSLocalizedString("うちに来て %@年", comment: ""), String(milestone.cats[0].years)), NSLocalizedString("うちに来た日", comment: "")] : [NSLocalizedString("うちに来た日", comment: "")]
     }
 
     /// Every form of the cloudy tag, longest first: a 節目 day's, else
@@ -122,7 +122,8 @@ enum CloudyWindowDayText {
     /// 「作品がとどきました」 / 「作品がとどいた」.
     static func revealForms(_ selection: CloudyWindowSelection) -> [String] {
         if let tag = tag(selection) { return tag }
-        return selection.albumPeriod == nil ? ["タップで、きょうの1枚", "きょうの1枚"] : ["作品がとどきました", "作品がとどいた"]
+        let forms = selection.albumPeriod == nil ? ["タップで、きょうの1枚", "きょうの1枚"] : ["作品がとどきました", "作品がとどいた"]
+        return forms.map { NSLocalizedString($0, comment: "") }
     }
 
     /// The tapping hand, the tag's own symbol on every other day.
@@ -144,17 +145,23 @@ enum CloudyWindowDayText {
     static func revealedLine(_ selection: CloudyWindowSelection) -> [String]? {
         guard selection.revealedAt != nil, selection.albumPeriod == nil else { return nil }
         if selection.kind == .date, let years = selection.dateYearsAgo, years >= 1 {
-            return ["\(years)年前の" + (selection.dateSameDay == true ? "きょう" : "今ごろ")]
+            if NekoDisplayLocale.usesEnglish {
+                let key = selection.dateSameDay == true
+                    ? (years == 1 ? "1年前のきょう" : "%d年前のきょう")
+                    : (years == 1 ? "1年前の今ごろ" : "%d年前の今ごろ")
+                return [String(format: NSLocalizedString(key, comment: ""), years)]
+            }
+            return [String(format: NSLocalizedString("%@年前の", comment: ""), "\(years)") + (selection.dateSameDay == true ? "きょう" : NSLocalizedString("今ごろ", comment: ""))]
         }
         guard let milestone = milestoneOf(selection) else { return nil }
         let shown = milestone.cats.filter { $0.inPhoto }
         guard !shown.isEmpty else { return nil }
         let years = Set(shown.map { $0.years })
         if milestone.kind == CloudyWindowMilestoneKind.birthday.rawValue {
-            let long = zip(names(shown), shown).map { "\($0.0) \($0.1.years)歳" }.joined(separator: "・")
-            return [long, years.count == 1 ? "\(shown[0].years)歳の誕生日" : "きょうは 誕生日"]
+            let long = zip(names(shown), shown).map { String(format: NSLocalizedString("%@ %@歳", comment: ""), "\($0.0)", "\($0.1.years)") }.joined(separator: NSLocalizedString("・", comment: ""))
+            return [long, years.count == 1 ? String(format: NSLocalizedString("%@歳の誕生日", comment: ""), "\(shown[0].years)") : NSLocalizedString("きょうは 誕生日", comment: "")]
         }
-        return [years.count == 1 ? "うちに来て \(shown[0].years)年" : "うちに来た日"]
+        return [years.count == 1 ? String(format: NSLocalizedString("うちに来て %@年", comment: ""), String(shown[0].years)) : NSLocalizedString("うちに来た日", comment: "")]
     }
 
     /// VoiceOver for the tag: 「きょうは むぎの誕生日。」 before what clearing

@@ -1,3 +1,4 @@
+import { recipientLanguage } from './photo-notification';
 import { authenticateGroupRequest } from './group-auth';
 import { parseJsonBody } from './http';
 import { gate as familyGate, familyStorePolicy } from './family-notebook-payer';
@@ -73,7 +74,8 @@ export async function familyPushRegistration(request:Request,env:Env,familyId:st
   }
 }
 async function changeFamilyPush(env:Env,actor:GroupActor,familyId:string,body:JsonRecord,remove:boolean):Promise<Response> {
-  exactKeys(body,remove?['operationId']:['operationId','token','environment']);
+  exactKeys(body,remove?['operationId']:['operationId','token','environment',...(Object.hasOwn(body,'language')?['language']:[])]);
+  const language=recipientLanguage(body.language);
   const operationId=uuidField(body,'operationId');
   // Explicit family consent: window push subscriptions never grant this.
   if(!remove) {
@@ -108,7 +110,9 @@ async function changeFamilyPush(env:Env,actor:GroupActor,familyId:string,body:Js
           generation=CASE WHEN family_push_subscriptions.expires_at>? AND family_push_subscriptions.token_digest=excluded.token_digest
             AND family_push_subscriptions.environment=excluded.environment THEN family_push_subscriptions.generation ELSE family_push_subscriptions.generation+1 END,
           expires_at=excluded.expires_at`)
-        .bind(familyId,actor.deviceId,sealed.ciphertext,sealed.nonce,sealed.digest,sealed.keyID,credential.environment,actor.now+APNS_SUBSCRIPTION_TTL_SECONDS,actor.now));
+        .bind(familyId,actor.deviceId,sealed.ciphertext,sealed.nonce,sealed.digest,sealed.keyID,credential.environment,actor.now+APNS_SUBSCRIPTION_TTL_SECONDS,actor.now),
+      env.DB.prepare(`INSERT INTO family_push_language (space_id,device_id,language) VALUES (?,?,?)
+        ON CONFLICT(space_id,device_id) DO UPDATE SET language=excluded.language`).bind(familyId,actor.deviceId,language));
   }
   statements.push(groupMutationStatement(env,actor,operationId,receipt));
   await env.DB.batch(statements);return jsonResponse(receipt);
@@ -117,13 +121,16 @@ interface Queued {
   event_id:string;device_id:string;token_digest:string;subscription_generation:number;attempts:number;
 }
 interface Current extends Queued {
+  language?:string|null;
   space_id:string;kind:'join_requested'|'join_approved'|'device_registered';expires_at:number;
   token_ciphertext:string;token_nonce:string;encryption_key_id:string;environment:'production'|'development';
 }
-export function familyNotificationPayload(row:Pick<Current,'kind'|'space_id'>):string {
+export function familyNotificationPayload(row:Pick<Current,'language'|'kind'|'space_id'>):string {
   if(row.kind==='device_registered')
     return JSON.stringify({aps:{'content-available':1},neko:{v:3,kind:'family_device_registered'}});
-  return JSON.stringify({aps:{alert:{title:'ねこのまど',body:row.kind==='join_requested'?'家族の手帳に、参加を待っている人がいます。':'家族の手帳に参加できました。'},
+  return JSON.stringify({aps:{alert:row.language==='en'
+    ? {title:'Whisker Window',body:row.kind==='join_requested'?'Someone asked to join your Family Notebook.':'You joined the Family Notebook.'}
+    : {title:'ねこのまど',body:row.kind==='join_requested'?'家族の手帳に、参加を待っている人がいます。':'家族の手帳に参加できました。'},
     'content-available':1},neko:{v:3,kind:'family_'+row.kind,familyId:row.space_id}});
 }
 async function finish(env:Env,row:Queued,leaseId:string,state:'accepted'|'skipped'|'invalid'|'pending',now:number):Promise<void> {
@@ -134,7 +141,8 @@ async function finish(env:Env,row:Queued,leaseId:string,state:'accepted'|'skippe
 async function current(env:Env,row:Queued,leaseId:string,generation:number):Promise<Current|null> {
   const policy=familyStorePolicy(env);
   const restriction=trialDeliveryRestriction(env);
-  return env.DB.prepare(`SELECT v.*,q.attempts FROM family_notification_candidates v
+  return env.DB.prepare(`SELECT v.*,q.attempts,lang.language FROM family_notification_candidates v
+    LEFT JOIN family_push_language lang ON lang.space_id=v.space_id AND lang.device_id=v.device_id
     JOIN family_notification_deliveries q ON q.event_id=v.event_id AND q.device_id=v.device_id
       AND q.token_digest=v.token_digest AND q.subscription_generation=v.subscription_generation
     JOIN group_person_devices recipient ON recipient.id=v.device_id

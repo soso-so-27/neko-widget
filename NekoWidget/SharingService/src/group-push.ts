@@ -1,3 +1,4 @@
+import { photoAlert,recipientLanguage } from './photo-notification';
 import {groupPushRevocationStatements} from './group-push-revocation';
 import { base64urlDecode,randomBase64url,sha256Base64url } from './encoding';
 import { ApiError,jsonResponse } from './errors';
@@ -23,7 +24,8 @@ export async function registerGroupPush(env:Env,actor:GroupActor,windowId:string
   }
 }
 async function changeGroupPush(env:Env,actor:GroupActor,windowId:string,body:JsonRecord,remove:boolean):Promise<Response> {
-  exactKeys(body,remove?['operationId']:['operationId','token','environment']);
+  exactKeys(body,remove?['operationId']:['operationId','token','environment',...(Object.hasOwn(body,'language')?['language']:[])]);
+  const language=recipientLanguage(body.language);
   const operationId=uuidField(body,'operationId');
   await requireGroupMember(env,actor,windowId);
   // Unregister remains available while push is OFF. It cannot send a push or
@@ -57,7 +59,9 @@ async function changeGroupPush(env:Env,actor:GroupActor,windowId:string,body:Jso
             AND group_push_subscriptions.token_digest=excluded.token_digest
             AND group_push_subscriptions.environment=excluded.environment THEN group_push_subscriptions.generation ELSE group_push_subscriptions.generation+1 END,
           expires_at=excluded.expires_at`)
-        .bind(windowId,actor.deviceId,sealed.ciphertext,sealed.nonce,sealed.digest,sealed.keyID,credential.environment,actor.now+APNS_SUBSCRIPTION_TTL_SECONDS));
+        .bind(windowId,actor.deviceId,sealed.ciphertext,sealed.nonce,sealed.digest,sealed.keyID,credential.environment,actor.now+APNS_SUBSCRIPTION_TTL_SECONDS),
+      env.DB.prepare(`INSERT INTO group_push_language (space_id,device_id,language) VALUES (?,?,?)
+        ON CONFLICT(space_id,device_id) DO UPDATE SET language=excluded.language`).bind(windowId,actor.deviceId,language));
   }
   statements.push(groupMutationStatement(env,actor,operationId,receipt));
   await env.DB.batch(statements);return jsonResponse(receipt);
@@ -66,7 +70,7 @@ interface Queued {
   event_id:string;device_id:string;token_digest:string;subscription_generation:number;attempts:number;
 }
 interface Current extends Queued {
-  space_id:string;moment_id:string;kind:'new_moment'|'heart';expires_at:number;
+  language?:string|null;space_id:string;moment_id:string;kind:'new_moment'|'heart';expires_at:number;
   token_ciphertext:string;token_nonce:string;encryption_key_id:string;environment:'production'|'development';
 }
 // Two-minute cohorts, released 2–4 minutes after creation. Keep token generation
@@ -75,8 +79,8 @@ const sameCohort = `other.device_id=group_notification_deliveries.device_id
   AND other.token_digest=group_notification_deliveries.token_digest
   AND other.subscription_generation=group_notification_deliveries.subscription_generation
   AND oe.space_id=e.space_id AND oe.kind=e.kind AND oe.created_at/120=e.created_at/120`;
-export function groupNotificationPayload(row:Pick<Current,'kind'|'space_id'>):string {
-  return JSON.stringify({aps:{alert:{title:'ねこのまど',body:row.kind==='new_moment'?'新しい一枚が届きました。':'届けた写真にハートが届きました。'},
+export function groupNotificationPayload(row:Pick<Current,'kind'|'space_id'|'language'>):string {
+  return JSON.stringify({aps:{alert:photoAlert(row.kind,row.language),
     'content-available':1,'mutable-content':1},neko:{v:3,kind:row.kind==='new_moment'?'moment':'heart',windowId:row.space_id}});
 }
 async function finish(env:Env,row:Queued,leaseId:string,state:'accepted'|'skipped'|'invalid'|'pending',now:number):Promise<void> {
@@ -85,7 +89,8 @@ async function finish(env:Env,row:Queued,leaseId:string,state:'accepted'|'skippe
     .bind(state,now+Math.min(3600,30*2**Math.min(row.attempts,7)),row.event_id,row.device_id,row.token_digest,row.subscription_generation,leaseId).run();
 }
 async function current(env:Env,row:Queued,leaseId:string,generation:number):Promise<Current|null> {
-  return env.DB.prepare(`SELECT v.*,q.attempts FROM group_current_push_deliveries v
+  return env.DB.prepare(`SELECT v.*,q.attempts,lang.language FROM group_current_push_deliveries v
+    LEFT JOIN group_push_language lang ON lang.space_id=v.space_id AND lang.device_id=v.device_id
     JOIN group_notification_deliveries q ON q.event_id=v.event_id AND q.device_id=v.device_id
     JOIN group_notification_events moderation_event ON moderation_event.id=v.event_id
     JOIN group_members moderation_actor ON moderation_actor.space_id=v.space_id AND moderation_actor.participant_id=moderation_event.actor_participant_id

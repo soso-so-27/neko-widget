@@ -19,7 +19,7 @@ struct GroupHTTPReply: Sendable {
 /// relay's clock: neither the reply's `Date` nor its `serverNow` is signed.
 enum GroupClockSkew {
     static let limit: TimeInterval = 300
-    static let message = "iPhoneの「日付と時刻」を自動設定にしてから、もう一度お試しください。"
+    static let message = NSLocalizedString("iPhoneの「日付と時刻」を自動設定にしてから、もう一度お試しください。", comment: "")
     private final class Noticed: @unchecked Sendable {
         let lock = NSLock()
         var at: Date?
@@ -454,6 +454,11 @@ enum GroupHTTPRequest {
         var request = URLRequest(url: url)
         let verb = method ?? (body == nil ? "GET" : "POST")
         guard ["GET", "POST", "PUT"].contains(verb), verb != "GET" || body == nil else { throw GroupClientError.invalidResponse }
+        if verb == "POST", path.hasPrefix("/v3/family-notebooks/"),
+           path.hasSuffix("/crypto/operations") || path.hasSuffix("/uploads") || path.hasSuffix("/commit"),
+           Bundle.main.preferredLocalizations.first == "en", Bundle.main.localizations.contains("en") {
+            request.setValue(TimeZone.current.identifier, forHTTPHeaderField: "X-Window-Time-Zone")
+        }
         request.httpMethod = verb
         request.httpBody = body
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")

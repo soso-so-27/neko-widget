@@ -396,7 +396,7 @@ class PlusPurchaseFoundationTests(unittest.TestCase):
         # 「購入を復元」; a purchase still needs canPurchase and a price.
         self.assertIn(".disabled(isWorking || (!purchaseRestores && (!canPurchase || offer == nil)))", view)
         self.assertIn("if purchaseRestores { onRestore() } else { onPurchase() }", view)
-        self.assertIn('static let restoreTitle = "購入を復元"', model)
+        self.assertIn('static let restoreTitle = NSLocalizedString("購入を復元", comment: "")', model)
         self.assertIn("guard canPurchase, let presentedOffer = offer else { return .unavailable }", model)
 
     def test_purchase_screen_keeps_terms_and_privacy_links(self) -> None:
@@ -497,7 +497,7 @@ class PlusPurchaseFoundationTests(unittest.TestCase):
         self.assertEqual(view.count('Button { coordinator.restoreMembership() } label: {'), 2)
         self.assertEqual(len(re.findall(
             r'Button \{ coordinator\.restoreMembership\(\) \} label: \{\n'
-            r'\s*WorkingLabel\(title: "購入を復元", workingTitle: "確認しています…", working: coordinator\.membershipRestoring\)\n'
+            r'\s*WorkingLabel\(title: NSLocalizedString\("購入を復元", comment: ""\), workingTitle: NSLocalizedString\("確認しています…", comment: ""\), working: coordinator\.membershipRestoring\)\n'
             r'\s*\}\n'
             r'(?:\s*\.accessibilityIdentifier\("[^"]+"\)\n)?\s*\.disabled\(coordinator\.membershipRestoring\)', view)), 2)
         # A connection failure keeps its own retry: never an Apple sign-in.
@@ -508,7 +508,7 @@ class PlusPurchaseFoundationTests(unittest.TestCase):
         persistence = source("NekoWidget/Services/AppRecordPersistence.swift")
         # 11/7: this iPhone already has Plus there, so the same check is named for it.
         self.assertIn('Button { authentication.restoreMembership() } label: {\n'
-                      '                    WorkingLabel(title: "Plusをもう一度確かめる", workingTitle: "確認しています…", '
+                      '                    WorkingLabel(title: NSLocalizedString("Plusをもう一度確かめる", comment: ""), workingTitle: NSLocalizedString("確認しています…", comment: ""), '
                       'working: authentication.membershipRestoring)', persistence)
 
     def test_empty_purchase_history_opens_paid_entry_points_without_unlocking_access(self) -> None:
@@ -694,9 +694,9 @@ class PlusPurchaseFoundationTests(unittest.TestCase):
                       "                    throw ManagedPreservationError.servicePaused", client)
         self.assertIn('case "NEW_SAVE_REQUIRES_MEMBERSHIP": throw ManagedPreservationError.membershipRequired', client)
         persistence = source("NekoWidget/Services/AppRecordPersistence.swift")
-        self.assertIn('static let intakePausedTitle = "いまは新しく保存できません"', persistence)
-        self.assertIn('static let intakePausedDetail = "保存の受付を一時的に止めています。保存した記録は開けます。受付が戻ると、自動で続けます。"', persistence)
-        self.assertIn('static let intakePausedRowValue = "受付を停止中"', persistence)
+        self.assertIn('static let intakePausedTitle = NSLocalizedString("いまは新しく保存できません", comment: "")', persistence)
+        self.assertIn('static let intakePausedDetail = NSLocalizedString("保存の受付を一時的に止めています。保存した記録は開けます。受付が戻ると、自動で続けます。", comment: "")', persistence)
+        self.assertIn('static let intakePausedRowValue = NSLocalizedString("受付を停止中", comment: "")', persistence)
         self.assertIn("intakePaused = stop == .servicePaused", persistence)
         self.assertIn("failing = false; retriesByItself = false; intakePaused = false", persistence)
         self.assertIn("var needsAttention: Bool { (failing && !retriesByItself && !intakePaused) || conflict }", persistence)
@@ -725,8 +725,8 @@ class PlusPurchaseFoundationTests(unittest.TestCase):
         words = source("NekoWidget/Services/PlusRenewalPresentation.swift")
         self.assertNotIn("import SwiftUI", words)
         self.assertNotIn("import StoreKit", words)
-        self.assertIn('"Plus（\\($0)まで）"', words)
-        self.assertIn('"\\($0)まで使えます"', words)
+        self.assertIn('"Plus（%@まで）", comment: ""), "\\($0)")', words)
+        self.assertIn('"%@まで使えます", comment: ""), "\\($0)")', words)
         self.assertIn("guard willAutoRenew == false, let expiration, expiration > now", words)
 
         # StoreKit 2 renewal info, verified only, read for words and never for access.
@@ -891,20 +891,20 @@ class PlusPurchaseFoundationTests(unittest.TestCase):
                         actions.index('accessibilityIdentifier("membership-offer-renewal")'))
         # The four rows (a new memo is free since 11/13) are regular weight; only the heading is bold.
         rows = section(view, "    private var valueRows: some View {", "    private var purchaseBlock: some View {")
-        self.assertIn("Text(value.0).font(.subheadline)", rows)
+        self.assertIn('Text(NSLocalizedString(value.0, comment: "")).font(.subheadline)', rows)
         self.assertNotIn(".headline", rows)
         # 11/22: the first row names the movie only while it ships.
-        self.assertEqual(len(re.findall(r'^        \("', view, re.M)), 3)
-        self.assertIn('(SeasonalMovieRelease.isAvailable ? "月の作品、季節のムービー" : "月の作品、1年の作品", "rectangle.stack"),', view)
+        self.assertEqual(len(re.findall(r'^        \(.*?, "[^"]+"\),$', section(view, "static let values = [", "    ]\n"), re.M)), 4)
+        self.assertIn('(SeasonalMovieRelease.isAvailable && !NekoDisplayLocale.usesEnglish ? "月の作品、季節のムービー" : "月の作品、1年の作品", "rectangle.stack"),', view)
         # Guideline 3.1.2: the price once, under the button, with 自動更新, as a headline.
         model = source("NekoWidget/Services/MembershipOfferModel.swift")
         monthly = section(model, "static let startTitle", "enum MembershipRestoreFailure")
-        self.assertIn('static let startTitle = "Plusを始める"', monthly)
-        self.assertIn('var billingLine: String { afterTrialText ?? "\\(priceText)（自動更新）" }', monthly)
-        self.assertIn('purchaseTitle: "\\(trialPeriod)無料で試す"', monthly)
-        self.assertIn('afterTrialText: "その後 \\(price)（自動更新）"', monthly)
+        self.assertIn('static let startTitle = NSLocalizedString("Plusを始める", comment: "")', monthly)
+        self.assertIn('var billingLine: String { afterTrialText ?? String(format: NSLocalizedString("%@（自動更新）", comment: ""), priceText) }', monthly)
+        self.assertIn('purchaseTitle: String(format: NSLocalizedString("%@無料で試す", comment: ""), trialPeriod)', monthly)
+        self.assertIn('afterTrialText: String(format: NSLocalizedString("その後 %@（自動更新）", comment: ""), price)', monthly)
         self.assertNotIn("（\\(price)）", monthly)
-        self.assertIn('let price = "月額\\(displayPrice)"', monthly)
+        self.assertIn('let price = String(format: NSLocalizedString("月額%@", comment: ""), displayPrice)', monthly)
         billing = section(actions, "Text(offer.billingLine)", 'accessibilityIdentifier("membership-offer-price")')
         self.assertIn(".font(.headline)", billing)
         self.assertNotIn("membership-offer-trial", view)
@@ -946,11 +946,9 @@ class PlusPurchaseFoundationTests(unittest.TestCase):
         view = source("NekoWidget/Views/MembershipOfferView.swift")
         values = section(view, "static let values = [", "    ]\n")
         # 11/22: the first row is 「月の作品、1年の作品」 while the movie is hidden.
-        self.assertIn('(SeasonalMovieRelease.isAvailable ? "月の作品、季節のムービー" : "月の作品、1年の作品", "rectangle.stack"),', values)
-        self.assertEqual(re.findall(r'\("([^"]+)", "[^"]+"\)', values), [
-            "まどを作って、家族と写真を届け合う",
-            "家族の手帳を作って、家族と一緒に書く",
-            "\\(AutoSaveWording.contents)を保存して、新しいiPhoneに戻せる",
+        self.assertIn('(SeasonalMovieRelease.isAvailable && !NekoDisplayLocale.usesEnglish ? "月の作品、季節のムービー" : "月の作品、1年の作品", "rectangle.stack"),', values)
+        self.assertEqual(re.findall(r'^        \(.*?, "([^"]+)"\),$', values, re.M), [
+            "rectangle.stack", "person.2", "book.closed", "icloud",
         ])
         self.assertIn('"解約しても、このiPhoneの写真・メモ・まどの写真は消えません",', view)
         # No memo-originated Plus entry remains (offer, usage name, auto-open key).
@@ -984,7 +982,7 @@ class RemainingBugs1120Tests(unittest.TestCase):
         self.assertIn('"このiPhoneのPlusの購入情報を確認できません。購入し直さずに、お問い合わせください。"', permanent)
         self.assertNotIn("時間をおいて", permanent)
         # Transient failures still say to wait and try 「購入を復元」 again.
-        self.assertIn('return reason + "もう一度購入せず、時間をおいて「購入を復元」をお試しください。"', message)
+        self.assertIn('return reason + NSLocalizedString("もう一度購入せず、時間をおいて「購入を復元」をお試しください。", comment: "")', message)
         # The link goes with the message and is the same route as Settings.
         self.assertIn("didSet { if offersContact { offersContact = false } }", model)
         applied = section(model, "case let .restoreFailed(reason):\n            actionResult = reason.message", "\n        }\n")
@@ -1023,9 +1021,9 @@ class RemainingBugs1120Tests(unittest.TestCase):
                       "            || (persistence.enabled && ((persistence.planEnded && !planEndSeen) || persistence.needsAttention))", gear)
         # 11/24 (F2): an ended Plus marks the gear until 自動保存 was opened after it.
         self.assertIn("@AppStorage(AppRecordPersistence.planEndSeenKey) private var planEndSeen = false", gear)
-        self.assertIn('.accessibilityValue(stopped ? "自動保存が止まっています" : "")', gear)
+        self.assertIn('.accessibilityValue(stopped ? NSLocalizedString("自動保存が止まっています", comment: "") : "")', gear)
         row = section(settings, "struct AutoSaveSettingsRow: View {", "struct SettingsView: View {")
-        self.assertIn('Text(persistence.settingsUnusable != nil ? "保存できていません"', row)
+        self.assertIn('Text(persistence.settingsUnusable != nil ? NSLocalizedString("保存できていません", comment: "")', row)
 
 
 if __name__ == "__main__":

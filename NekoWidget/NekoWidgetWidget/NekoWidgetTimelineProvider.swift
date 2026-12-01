@@ -370,7 +370,7 @@ struct NekoWidgetTimelineProvider: AppIntentTimelineProvider {
             var entry = NekoWidgetEntry(date: date, localIdentifier: planned.photo.photoID,
                 cacheFilename: (planned.isCloudy ? planned.photo.cloudy : planned.photo.clear).filename(for: variant),
                 imageVariant: variant, photoSourceIdentifier: sourceID, familySourceDigest: nil,
-                usesFamilySpecificImage: true, windowDisplayName: "くもりのまど",
+                usesFamilySpecificImage: true, windowDisplayName: NSLocalizedString("くもりのまど", comment: ""),
                 isLiked: likes.records[planned.photo.photoID]?.isLiked ?? false,
                 isLikeInteractionEnabled: false, isBookmarked: false, isBookmarkInteractionEnabled: false,
                 familyHeartStatus: .hidden, familyActionsRequireApp: false, emptyStateReason: .none)
@@ -447,7 +447,7 @@ struct NekoWidgetTimelineProvider: AppIntentTimelineProvider {
         guard let windowID = PublicWindowDefinition.windowID(from: sourceID),
               let definition = OfficialWindowConfiguration.definition(for: windowID) else {
             return .empty(at: now, imageVariant: variant, photoSourceIdentifier: sourceID,
-                          windowDisplayName: "前のまど", emptyStateReason: .sourceUnavailable)
+                          windowDisplayName: NSLocalizedString("前のまど", comment: ""), emptyStateReason: .sourceUnavailable)
         }
         let store = OfficialWindowStore.forWindow(definition)
         let state = store.snapshot()
@@ -609,7 +609,7 @@ struct NekoWidgetTimelineProvider: AppIntentTimelineProvider {
                               emptyStateReason: .needsApp)
             }
             return .empty(at: now, imageVariant: variant, photoSourceIdentifier: sourceID,
-                          windowDisplayName: "前のまど", emptyStateReason: .sourceUnavailable)
+                          windowDisplayName: NSLocalizedString("前のまど", comment: ""), emptyStateReason: .sourceUnavailable)
         }
         guard let fileName = cached.imageFileName, GroupWidgetCache.imageURL(for: cached) != nil else {
             return .empty(at: now, imageVariant: variant, photoSourceIdentifier: sourceID,
@@ -638,7 +638,7 @@ struct NekoWidgetTimelineProvider: AppIntentTimelineProvider {
         entry.familyCaption = cached.senderDisplayName.map { name in
             let sender = GroupDisplayName.from(name)
             guard let sent = cached.capturedAt, now.timeIntervalSince(sent) > 7 * 86_400 else { return sender }
-            return sender + "・" + Self.groupPhotoDay(sent, now: now)
+            return String(format: NSLocalizedString("%@・%@", comment: ""), sender, Self.groupPhotoDay(sent, now: now))
         }
         if let photoID = cached.photoID {
             // The app writes no sender for a photo this iPhone sent.
@@ -654,8 +654,9 @@ struct NekoWidgetTimelineProvider: AppIntentTimelineProvider {
         calendar.timeZone = .current
         let day = calendar.dateComponents([.year, .month, .day], from: date)
         guard let year = day.year, let month = day.month, let dayOfMonth = day.day else { return "" }
-        let monthDay = "\(month)月\(dayOfMonth)日"
-        return year == calendar.component(.year, from: now) ? monthDay : "\(year)年" + monthDay
+        let monthDay = String(format: NSLocalizedString("%@月%@日", comment: ""), "\(month)", "\(dayOfMonth)")
+        if year == calendar.component(.year, from: now) { return monthDay }
+        return String(format: NSLocalizedString("%@年%@月%@日", comment: ""), String(year), String(month), String(dayOfMonth))
     }
 
     private func familyEntry(

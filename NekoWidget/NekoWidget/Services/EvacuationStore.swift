@@ -139,7 +139,7 @@ final class EvacuationStore: ObservableObject {
             followNotices()
             return true
         } catch {
-            saveError = "保存できませんでした。空き容量を確かめて、もう一度お試しください。"
+            saveError = NSLocalizedString("保存できませんでした。空き容量を確かめて、もう一度お試しください。", comment: "")
             return false
         }
     }
@@ -171,7 +171,7 @@ final class EvacuationStore: ObservableObject {
             followNotices()
             return true
         } catch {
-            saveError = "猫を選べませんでした。「もう一度保存する」を押してから、選び直してください。"
+            saveError = NSLocalizedString("猫を選べませんでした。「もう一度保存する」を押してから、選び直してください。", comment: "")
             return false
         }
     }
@@ -229,7 +229,7 @@ final class EvacuationStore: ObservableObject {
             followNotices()
             return cat.id
         } catch {
-            saveError = "この子を追加できませんでした。「もう一度保存する」を押してから、選び直してください。"
+            saveError = NSLocalizedString("この子を追加できませんでした。「もう一度保存する」を押してから、選び直してください。", comment: "")
             return nil
         }
     }
@@ -297,10 +297,10 @@ final class EvacuationStore: ObservableObject {
         let contact = trimmed(plan.contact).isEmpty ? trimmed(household?.ownerContact?.value) : trimmed(plan.contact)
         let backup = trimmed(household?.backupContact?.value)
         let vet = (household?.vet?.value).map { [trimmed($0.name), trimmed($0.phone)].filter { !$0.isEmpty }.joined(separator: " ") } ?? ""
-        return [("飼い主の連絡先", contact), ("つながらないときの連絡先", backup), ("かかりつけ病院", vet)]
+        return [(NSLocalizedString("飼い主の連絡先", comment: ""), contact), (NSLocalizedString("つながらないときの連絡先", comment: ""), backup), (NSLocalizedString("かかりつけ病院", comment: ""), vet)]
             .compactMap { line -> (String, String)? in
                 if !line.1.isEmpty { return line }
-                return includeEmpty ? (line.0, "未記入") : nil
+                return includeEmpty ? (line.0, NSLocalizedString("未記入", comment: "")) : nil
             }
     }
 
@@ -368,7 +368,7 @@ final class EvacuationStore: ObservableObject {
                 // 11/21: a proof restored apart from its row counts too.
                 guard let proof = care?.vaccinationProof(vaccination.id), let url = CatCareStore.shared.photoURL(proof),
                       let image = UIImage(contentsOfFile: url.path) else { continue }
-                attachments.append(("\(vaccination.kind)の証明", image))
+                attachments.append((String(format: NSLocalizedString("%@の証明", comment: ""), "\(vaccination.kind)"), image))
             }
         }
         // 11/8: the plan's one 「最後に見直した日」, not a date per cat.
@@ -389,33 +389,33 @@ final class EvacuationStore: ObservableObject {
         let needed = plan.activeSupplies(departed: departed)
         let supplies = needed.map { item -> (String, String) in
             let owner = plan.cats.first { $0.id == item.catID }.map { "（\($0.displayName)）" } ?? ""
-            let title = (trimmed(item.title).isEmpty ? "名前のない持ち物" : item.title) + owner
-            let expiry = item.expiryDate().map { "期限 " + $0.nekoExportText() } ?? ""
-            let detail = [item.quantity, item.location.isEmpty ? "置き場所は未記入" : item.location, expiry]
-                .filter { !$0.isEmpty }.joined(separator: "・")
+            let title = (trimmed(item.title).isEmpty ? NSLocalizedString("名前のない持ち物", comment: "") : item.title) + owner
+            let expiry = item.expiryDate().map { NSLocalizedString("期限 ", comment: "") + $0.nekoExportText() } ?? ""
+            let detail = [item.quantity, item.location.isEmpty ? NSLocalizedString("置き場所は未記入", comment: "") : item.location, expiry]
+                .filter { !$0.isEmpty }.joined(separator: NSLocalizedString("・", comment: ""))
             return ("□ " + title, detail)
         }
         var places: [(String, String)] = plan.destinations.map { place in
             let lines = [
-                place.kind.map { "種類：" + $0.title },
-                trimmed(place.address).isEmpty ? nil : "住所：" + trimmed(place.address),
-                trimmed(place.conditions).isEmpty ? nil : "受け入れの条件：" + place.conditions,
-                trimmed(place.telephone).isEmpty ? nil : "電話：" + place.telephone
+                place.kind.map { NSLocalizedString("種類：", comment: "") + $0.title },
+                trimmed(place.address).isEmpty ? nil : NSLocalizedString("住所：", comment: "") + trimmed(place.address),
+                trimmed(place.conditions).isEmpty ? nil : NSLocalizedString("受け入れの条件：", comment: "") + place.conditions,
+                trimmed(place.telephone).isEmpty ? nil : NSLocalizedString("電話：", comment: "") + place.telephone
             ].compactMap { $0 }
-            return (trimmed(place.name).isEmpty ? "行き先の候補" : place.name, lines.joined(separator: "\n"))
+            return (trimmed(place.name).isEmpty ? NSLocalizedString("行き先の候補", comment: "") : place.name, lines.joined(separator: "\n"))
         }
         let household = CatCareStore.shared.state?.household
         let meeting = household?.meetingPlace == nil ? trimmed(plan.familyMeetingMemo) : trimmed(household?.meetingPlace?.value)
-        if !meeting.isEmpty { places.append(("家族の集合場所と連絡方法", meeting)) }
+        if !meeting.isEmpty { places.append((NSLocalizedString("家族の集合場所と連絡方法", comment: ""), meeting)) }
         places += contactLines()
         var records = [
             // The one 「最後に見直した日」 opens the paper copy (11/8).
-            EvacuationShareRecord(name: "持ち出すもの（\(needed.count)）", photos: [],
-                fields: supplies.isEmpty ? [("持ち物", "まだありません")] : supplies, reviewedAt: plan.lastReadyDate,
-                includesPrivateInformation: true, heading: "避難の備え"),
-            EvacuationShareRecord(name: "行き先と連絡先", photos: [],
-                fields: places.isEmpty ? [("行き先", "まだありません")] : places, reviewedAt: nil,
-                includesPrivateInformation: true, heading: "避難の備え", showsReviewDate: false)
+            EvacuationShareRecord(name: String(format: NSLocalizedString("持ち出すもの（%@）", comment: ""), "\(needed.count)"), photos: [],
+                fields: supplies.isEmpty ? [(NSLocalizedString("持ち物", comment: ""), NSLocalizedString("まだありません", comment: ""))] : supplies, reviewedAt: plan.lastReadyDate,
+                includesPrivateInformation: true, heading: NSLocalizedString("避難の備え", comment: "")),
+            EvacuationShareRecord(name: NSLocalizedString("行き先と連絡先", comment: ""), photos: [],
+                fields: places.isEmpty ? [(NSLocalizedString("行き先", comment: ""), NSLocalizedString("まだありません", comment: ""))] : places, reviewedAt: nil,
+                includesPrivateInformation: true, heading: NSLocalizedString("避難の備え", comment: ""), showsReviewDate: false)
         ]
         // The owner's own copy: everything, chip, proofs and the photo with the owner included.
         var disclosure = EvacuationDisclosure()
@@ -535,7 +535,7 @@ enum EvacuationNotice {
         for notice in wanted {
             guard ticket == generation else { return }
             let content = UNMutableNotificationContent()
-            content.title = "ねこのまど"
+            content.title = NSLocalizedString("ねこのまど", comment: "")
             content.body = notice.body
             // 11/21: the day in 西暦 with the calendar named, so a notice also
             // fires on an iPhone set to the 和暦 or 仏暦 calendar.

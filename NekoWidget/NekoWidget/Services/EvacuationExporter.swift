@@ -76,7 +76,7 @@ enum EvacuationExporter {
         // The name is the header's; no line when there is no photo.
         for (label, value) in record.fields {
             // A small grey label over its value, as on the screen.
-            body.append(NSAttributedString(string: label + "\n", attributes: [
+            body.append(NSAttributedString(string: NSLocalizedString(label, comment: "") + "\n", attributes: [
                 .font: UIFont.systemFont(ofSize: fontSize - 3), .foregroundColor: ToolMemoPage.labelColor,
                 .paragraphStyle: labelParagraph
             ]))
@@ -84,10 +84,10 @@ enum EvacuationExporter {
         }
         if record.showsReviewDate {
             if let reviewed = record.reviewedAt {
-                append("最後に見直した日：" + reviewed.nekoExportText(), size: fontSize - 3)
+                append(NSLocalizedString("最後に見直した日：", comment: "") + reviewed.nekoExportText(), size: fontSize - 3)
             }
         }
-        append("作った日：" + Date().nekoExportText(), size: fontSize - 3)
+        append(NSLocalizedString("作った日：", comment: "") + Date().nekoExportText(), size: fontSize - 3)
         let framesetter = CTFramesetterCreateWithAttributedString(body)
         func bodyRect(first: Bool) -> CGRect {
             let top = headerBottom + (first ? photoBlock : 0)
@@ -146,7 +146,7 @@ enum EvacuationExporter {
         for (label, image) in record.attachments {
             result.append { context, footer in
                 frame(context, footer: footer)
-                ("\(record.name)・\(label)" as NSString).draw(at: CGPoint(x: margin, y: headerBottom), withAttributes: [
+                (String(format: NSLocalizedString("%@・%@", comment: ""), "\(record.name)", "\(label)") as NSString).draw(at: CGPoint(x: margin, y: headerBottom), withAttributes: [
                     .font: UIFont.boldSystemFont(ofSize: fontSize), .foregroundColor: UIColor.black
                 ])
                 let top = headerBottom + 34
