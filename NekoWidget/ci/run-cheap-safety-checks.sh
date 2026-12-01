@@ -29,6 +29,7 @@ xcrun --sdk macosx swiftc -D INTERNAL_PRESENTATION -parse-as-library -target "$(
 # ZIP64 writer with synthetic records only; no service or lease is contacted.
 python3 ci/prepare-readable-export-check.py "$RUNNER_TEMP/readable-export-models.swift"
 xcrun swiftc -O -parse-as-library \
+  Shared/Models/NekoCalendar.swift \
   NekoWidget/Services/PhotoMemoryNoteStore.swift \
   NekoWidget/Services/PhotoMemoryNoteExporter.swift \
   NekoWidget/Services/FamilyNotebookCore.swift \

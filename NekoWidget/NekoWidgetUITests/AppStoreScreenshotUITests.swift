@@ -231,7 +231,7 @@ final class AppStoreScreenshotUITests: XCTestCase {
         let start = app.buttons["onboarding-purpose-start"]
         XCTAssertTrue(start.waitForExistence(timeout: 15))
         XCTAssertEqual(start.label, "Find cat photos")
-        XCTAssertTrue(app.staticTexts["Find all the cat photos on your iPhone."].exists)
+        XCTAssertTrue(app.staticTexts["Find your cat photos."].exists)
         captureScreenshot(named: "onboarding-english")
         start.tap()
         let next = app.buttons["initial-scan-continue"]
