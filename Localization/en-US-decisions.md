@@ -23,7 +23,7 @@ Provisional for the English draft. The product owner can revise these values her
 | みんなのまど | Shared Window |
 | のわ／のわのまど | Nowa / Nowa's Window |
 | 1日1枚、きょうののわ | One photo a day of Nowa |
-| ◯年前のきょう | On this day, N years ago (1 year ago in the singular) |
+| ◯年前のきょう | On this day, N years ago. On the revealed widget tag: 1 year ago today / N years ago today. |
 | ひとこと | note |
 | ねこのまど Plus | Whisker Window Plus |
 | 自動保存 | Auto Backup |

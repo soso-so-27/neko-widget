@@ -3271,7 +3271,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "On this day, %d years ago"
+            "value": "%d years ago today"
           }
         },
         "ja": {
@@ -3645,7 +3645,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "On this day, 1 year ago"
+            "value": "1 year ago today"
           }
         },
         "ja": {
