@@ -8520,7 +8520,7 @@ class PlusMomentOfBuying1112Tests(unittest.TestCase):
         self.assertIn('.accessibilityIdentifier("membership-offer-next-step")', self.view)
         tab = source("NekoWidget/Views/MainTabView.swift")
         step = section(tab, "private func plusStartedNextStep() -> PlusStartedNextStep? {", "private func afterSettingsCloses(")
-        self.assertIn('"\\(latest.monthNumber)")', step)
+        self.assertIn('NekoDisplayLocale.monthName(latest.monthNumber))', step)
         self.assertIn('PlusStartedNextStep(title: NSLocalizedString("まどを作る", comment: ""))', step)
         self.assertLess(step.index("月の作品を開く"), step.index('"まどを作る"'))
         self.assertIn(".environment(\\.plusStartedNextStep, plusStartedNextStepSource)", tab)
@@ -8567,7 +8567,7 @@ class PlusMomentOfBuying1112Tests(unittest.TestCase):
         self.assertIn('static let staysFreeLine = "Plusにしなくても、このまま無料で使えます。"', self.view)
         self.assertIn("context == .onboarding && showsClose && !isMember", self.view)
         reasons = section(self.model, "    var reason: String? {", "func hasPendingAction(")
-        for line in ('"%@月の作品ができています。Plusで開けます。", comment: ""), "\\(month)")',
+        for line in ('"%@月の作品ができています。Plusで開けます。", comment: ""), NekoDisplayLocale.monthName(month))',
                      '"季節のムービーができています。Plusで見られます。"',
                      '"まどを作ると、家族のホーム画面に写真を届けられます。Plusがいるのは作る人だけです。"',
                      '"お世話の記録を、家族で一緒に書けます。Plusがいるのは作る人だけです。"'):
@@ -8598,7 +8598,7 @@ class PlusMomentOfBuying1112Tests(unittest.TestCase):
         self.assertNotIn("newMemoAutoOpenedKey", self.model)
         self.assertIn("showsOffer = true", once)
         self.assertNotIn("case newMemo", self.model)
-        self.assertIn('"Plusで%@月の作品を見る", comment: ""), "\\(month)")', self.model)
+        self.assertIn('"Plusで%@月の作品を見る", comment: ""), NekoDisplayLocale.monthName(month))', self.model)
 
     def test_billing_issue_has_its_own_settings_state(self) -> None:
         settings = section(self.model, "struct PlusSettingsSection<Rows: View>: View {", "#if DEBUG || INTERNAL_PRESENTATION")
