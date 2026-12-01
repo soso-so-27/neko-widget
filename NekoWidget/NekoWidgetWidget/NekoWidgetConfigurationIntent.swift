@@ -14,8 +14,8 @@ struct WidgetPhotoSource: AppEntity {
     static let personalLibraryID = "personal-library"
     static let officialWindow = WidgetPhotoSource(
         id: OfficialWindowCatalog.sourceID,
-        name: "どこかの猫",
-        detail: "運営から届く猫の写真"
+        name: NSLocalizedString("どこかの猫", comment: ""),
+        detail: NSLocalizedString("運営から届く猫の写真", comment: "")
     )
     static let familyWindowIDPrefix = "family-window:"
     static func publicWindow(_ definition: PublicWindowDefinition) -> WidgetPhotoSource {
@@ -24,8 +24,8 @@ struct WidgetPhotoSource: AppEntity {
     }
     static let personalLibrary = WidgetPhotoSource(
         id: personalLibraryID,
-        name: "このiPhoneの猫写真",
-        detail: "くもりのまど"
+        name: NSLocalizedString("このiPhoneの猫写真", comment: ""),
+        detail: NSLocalizedString("くもりのまど", comment: "")
     )
     static let familyWindowID = "family-window"
     static var familyWindow: WidgetPhotoSource {
@@ -34,7 +34,7 @@ struct WidgetPhotoSource: AppEntity {
             id: familyWindowID,
             name: legacyEntry?.displayName
                 ?? SharedContainer.familyWidgetWindowDisplayName(),
-            detail: "このまどに届いた最新の一枚"
+            detail: NSLocalizedString("このまどに届いた最新の一枚", comment: "")
         )
     }
 
@@ -42,7 +42,7 @@ struct WidgetPhotoSource: AppEntity {
         WidgetPhotoSource(
             id: familyWindowIDPrefix + entry.localWindowID,
             name: entry.displayName,
-            detail: "このまどに届いた最新の一枚"
+            detail: NSLocalizedString("このまどに届いた最新の一枚", comment: "")
         )
     }
 
@@ -71,16 +71,16 @@ struct WidgetPhotoSource: AppEntity {
         if id.hasPrefix(CloudyWindowStore.profilePrefix) {
             let profileID = String(id.dropFirst(CloudyWindowStore.profilePrefix.count))
             if let profile = CloudyWindowStore.shared.profiles().first(where: { $0.id == profileID }) {
-                return WidgetPhotoSource(id: id, name: profile.name, detail: "この子のくもりのまど")
+                return WidgetPhotoSource(id: id, name: profile.name, detail: NSLocalizedString("この子のくもりのまど", comment: ""))
             }
-            return WidgetPhotoSource(id: id, name: "前のまど", detail: "別のまどを選んでください")
+            return WidgetPhotoSource(id: id, name: NSLocalizedString("前のまど", comment: ""), detail: NSLocalizedString("別のまどを選んでください", comment: ""))
         }
         if let windowID = PublicWindowDefinition.windowID(from: id) {
             if let definition = OfficialWindowConfiguration.definition(for: windowID) {
                 return publicWindow(definition)
             }
             // A retired public source must never become the personal-library default.
-            return WidgetPhotoSource(id: id, name: "前のまど", detail: "別のまどを選んでください")
+            return WidgetPhotoSource(id: id, name: NSLocalizedString("前のまど", comment: ""), detail: NSLocalizedString("別のまどを選んでください", comment: ""))
         }
         if id == personalLibraryID { return .personalLibrary }
         if id == familyWindowID { return .familyWindow }
@@ -91,9 +91,9 @@ struct WidgetPhotoSource: AppEntity {
                 // 11/20: only a window the app saw go is called ended; a copy
                 // not written yet (a reinstall) keeps the group's own detail.
                 guard GroupWidgetCache.missingEntry(windowID: groupWindowID) == .ended else {
-                    return WidgetPhotoSource(id: id, name: "まど", detail: "このまどに届いた最新の一枚")
+                    return WidgetPhotoSource(id: id, name: NSLocalizedString("まど", comment: ""), detail: NSLocalizedString("このまどに届いた最新の一枚", comment: ""))
                 }
-                return WidgetPhotoSource(id: id, name: "前のまど", detail: "別のまどを選んでください")
+                return WidgetPhotoSource(id: id, name: NSLocalizedString("前のまど", comment: ""), detail: NSLocalizedString("別のまどを選んでください", comment: ""))
             }
             return groupWindow(entry)
         }
@@ -109,8 +109,8 @@ struct WidgetPhotoSource: AppEntity {
         // to this iPhone's personal photos.
         return WidgetPhotoSource(
             id: id,
-            name: "前のまど",
-            detail: "別のまどを選んでください"
+            name: NSLocalizedString("前のまど", comment: ""),
+            detail: NSLocalizedString("別のまどを選んでください", comment: "")
         )
     }
 
@@ -147,7 +147,7 @@ struct WidgetPhotoSource: AppEntity {
         }
         sources.append(.personalLibrary)
         sources.append(contentsOf: CloudyWindowStore.shared.profiles().map {
-            WidgetPhotoSource(id: CloudyWindowStore.profilePrefix + $0.id, name: $0.name, detail: "この子のくもりのまど")
+            WidgetPhotoSource(id: CloudyWindowStore.profilePrefix + $0.id, name: $0.name, detail: NSLocalizedString("この子のくもりのまど", comment: ""))
         })
         sources.append(contentsOf: OfficialWindowConfiguration.definitions
             .filter { $0.endpoint != nil }
@@ -159,7 +159,7 @@ struct WidgetPhotoSource: AppEntity {
         WidgetPhotoSource(
             id: GroupWidgetCache.sourceID(windowID: entry.windowID),
             name: entry.windowName,
-            detail: "このまどに届いた最新の一枚"
+            detail: NSLocalizedString("このまどに届いた最新の一枚", comment: "")
         )
     }
 

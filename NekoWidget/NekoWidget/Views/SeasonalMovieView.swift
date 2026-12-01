@@ -445,7 +445,7 @@ struct SeasonalMovieView: View {
     private var monthMarkerText: String {
         guard let scene = currentScene else { return "" }
         return scene.creationDate.formatted(
-            .dateTime.month(.wide).locale(Locale(identifier: "ja_JP"))
+            .dateTime.month(.wide).locale(NekoDisplayLocale.dateLocale)
         )
     }
 

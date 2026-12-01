@@ -75,10 +75,10 @@ enum CuratedAlbumGroup: String, CaseIterable, Identifiable, Hashable, Sendable {
 
     var title: String {
         switch self {
-        case .all: "すべて"
-        case .time: "時間"
-        case .cuteness: "かわいさ"
-        case .special: "特別"
+        case .all: NSLocalizedString("すべて", comment: "")
+        case .time: NSLocalizedString("時間", comment: "")
+        case .cuteness: NSLocalizedString("かわいさ", comment: "")
+        case .special: NSLocalizedString("特別", comment: "")
         }
     }
 
@@ -100,24 +100,28 @@ enum CuratedAlbumID: Hashable, Identifiable, Sendable {
     case multipleCats
     case outing
     case catDay
+    case nationalCatDay
+    case internationalCatDay
 
     var id: Self { self }
 
     var title: String {
         switch self {
-        case .allCatPhotos: "すべての猫写真"
-        case .householdGrowth: "昔と最近"
-        case .growth: "成長"
-        case let .profileGrowth(_, displayName): "\(displayName)の成長"
-        case .kitten: "子猫のころ"
-        case let .age(years): "\(years)歳のころ"
-        case .adoptionStart: "お迎えしたころ"
-        case let .yearsTogether(years): "いっしょに暮らして\(years)年"
-        case let .calendarYear(year): "\(year)年"
-        case .closeUp: "大きく写った猫"
-        case .together: "人といっしょ"
-        case .multipleCats: "猫たちがいっしょ"
-        case .outing: "おでかけ"
+        case .allCatPhotos: NSLocalizedString("すべての猫写真", comment: "")
+        case .householdGrowth: NSLocalizedString("昔と最近", comment: "")
+        case .growth: NSLocalizedString("成長", comment: "")
+        case let .profileGrowth(_, displayName): String(format: NSLocalizedString("%@の成長", comment: ""), displayName)
+        case .kitten: NSLocalizedString("子猫のころ", comment: "")
+        case let .age(years): String(format: NSLocalizedString("%d歳のころ", comment: ""), years)
+        case .adoptionStart: NSLocalizedString("お迎えしたころ", comment: "")
+        case let .yearsTogether(years): years == 1 ? NSLocalizedString("いっしょに暮らして1年", comment: "") : String(format: NSLocalizedString("いっしょに暮らして%d年", comment: ""), years)
+        case let .calendarYear(year): String(format: NSLocalizedString("%d年", comment: ""), year)
+        case .closeUp: NSLocalizedString("大きく写った猫", comment: "")
+        case .together: NSLocalizedString("人といっしょ", comment: "")
+        case .multipleCats: NSLocalizedString("猫たちがいっしょ", comment: "")
+        case .outing: NSLocalizedString("おでかけ", comment: "")
+        case .nationalCatDay: NSLocalizedString("10月29日", comment: "")
+        case .internationalCatDay: NSLocalizedString("8月8日", comment: "")
         case .catDay: NSLocalizedString("2月22日", comment: "")
         }
     }
@@ -138,6 +142,8 @@ enum CuratedAlbumID: Hashable, Identifiable, Sendable {
         case .multipleCats: "multiple_cats"
         case .outing: "outing"
         case .catDay: "cat_day"
+        case .nationalCatDay: "national_cat_day"
+        case .internationalCatDay: "international_cat_day"
         }
     }
 
@@ -213,7 +219,7 @@ enum AlbumShelfLayoutPolicy {
     }
 
     static func dateAlbums(in sections: [CuratedAlbumSectionPresentation]) -> [CuratedAlbumPresentation] {
-        sections.flatMap(\.albums).filter { $0.id == .catDay && !$0.photos.isEmpty }
+        sections.flatMap(\.albums).filter { [.catDay, .nationalCatDay, .internationalCatDay].contains($0.id) && !$0.photos.isEmpty }
     }
 }
 
@@ -433,14 +439,27 @@ struct CuratedAlbumBuilder {
 
     private let calendar: Calendar
 
+    private let includesUSCatDays: Bool
     private let includesJapaneseCatDay: Bool
 
-    init(timeZone: TimeZone = .current, includesJapaneseCatDay: Bool = NekoDisplayLocale.includesJapaneseCatDay()) {
+    init(timeZone: TimeZone = .current, includesJapaneseCatDay: Bool = NekoDisplayLocale.includesJapaneseCatDay(),
+         includesUSCatDays: Bool = NekoDisplayLocale.usesEnglish && Locale.current.region?.identifier == "US") {
+        self.includesUSCatDays = includesUSCatDays
         self.includesJapaneseCatDay = includesJapaneseCatDay
         var calendar = Calendar(identifier: .gregorian)
         calendar.locale = Locale(identifier: "en_US_POSIX")
         calendar.timeZone = timeZone
         self.calendar = calendar
+    }
+
+    private func catDayAlbum(_ id: CuratedAlbumID, month: Int, day: Int, enabled: Bool,
+                             photos: [PhotoPresentation]) -> CuratedAlbumPresentation? {
+        guard enabled else { return nil }
+        return album(id, group: .special, photos: photos.filter {
+            guard let captured = $0.creationDate else { return false }
+            let date = calendar.dateComponents([.month, .day], from: captured)
+            return date.month == month && date.day == day
+        })
     }
 
     func sections(
@@ -479,11 +498,9 @@ struct CuratedAlbumBuilder {
             album(.outing, group: .special, photos: analyzed.filter {
                 $0.albumIsOuting == true
             }),
-            album(.catDay, group: .special, photos: includesJapaneseCatDay ? photos.filter {
-                guard let capturedAt = $0.creationDate else { return false }
-                return calendar.component(.month, from: capturedAt) == 2
-                    && calendar.component(.day, from: capturedAt) == 22
-            } : [])
+            catDayAlbum(.catDay, month: 2, day: 22, enabled: includesJapaneseCatDay, photos: photos),
+            catDayAlbum(.nationalCatDay, month: 10, day: 29, enabled: includesUSCatDays, photos: photos),
+            catDayAlbum(.internationalCatDay, month: 8, day: 8, enabled: includesUSCatDays, photos: photos)
         ])
 
         return [
@@ -1169,7 +1186,7 @@ enum MainTabStartupPolicy {
 enum FavoritePhotoOrigin: String, CaseIterable {
     case all, ownCats, received
     var title: String {
-        switch self { case .all: "すべて"; case .ownCats: "自分の猫"; case .received: "まどから届いた" }
+        switch self { case .all: NSLocalizedString("すべて", comment: ""); case .ownCats: NSLocalizedString("自分の猫", comment: ""); case .received: NSLocalizedString("まどから届いた", comment: "") }
     }
     func includes(isReceived: Bool, hasOwnCat: Bool = false) -> Bool {
         switch self { case .all: true; case .ownCats: !isReceived || hasOwnCat; case .received: isReceived }
@@ -1182,6 +1199,7 @@ enum DayText {
     static func japanese(_ day: String) -> String {
         let parts = day.split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3 else { return day }
+        if NekoDisplayLocale.usesEnglish { return String(format: "%02d/%02d/%04d", parts[1], parts[2], parts[0]) }
         return "\(parts[0])年\(parts[1])月\(parts[2])日"
     }
 }

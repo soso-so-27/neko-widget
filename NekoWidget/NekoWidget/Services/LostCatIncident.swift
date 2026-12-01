@@ -161,12 +161,12 @@ struct LostCatIncidentLog: Codable, Equatable, Sendable {
 }
 
 enum LostCatText {
-    static let hashtags = "#迷子猫 #迷い猫"
-    static let foundTitle = "見つかりました"
-    static let foundThanks = "ご協力ありがとうございました"
+    static let hashtags = NSLocalizedString("#迷子猫 #迷い猫", comment: "")
+    static let foundTitle = NSLocalizedString("見つかりました", comment: "")
+    static let foundThanks = NSLocalizedString("ご協力ありがとうございました", comment: "")
     static let foundMessageLimit = 80
     /// The one line after the 「見つかりました」 post is shared.
-    static let takeDownFlyers = "貼ったチラシをはがしに行きましょう"
+    static let takeDownFlyers = NSLocalizedString("貼ったチラシをはがしに行きましょう", comment: "")
 
     static var calendar: Calendar {
         var value = Calendar(identifier: .gregorian)

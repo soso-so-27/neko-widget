@@ -36,6 +36,57 @@ final class ReviewScreenshotUITests: XCTestCase {
         executionTimeAllowance = 900
     }
 
+    @MainActor
+    func testLocalizedJourney() {
+        for english in [true, false] {
+            let prefix = english ? "locale_en_" : "locale_ja_"
+            func capture(_ name: String, _ app: XCUIApplication, _ anchor: XCUIElement) {
+                shot(prefix + name, app) {
+                    anchor.waitForExistence(timeout: 15) ? nil : "Screen anchor missing: \(name)"
+                }
+            }
+            let intro = launch([], environment: ["NEKO_RESET_ONBOARDING_FOR_UI_TESTS": "1"], english: english)
+            capture("onboarding", intro, intro.buttons["onboarding-purpose-start"])
+            intro.terminate()
+
+            let scan = launch(["--app-store-screenshot-fixture"],
+                              environment: ["NEKO_MAINLINE_ACCEPTANCE_CASE": "one"], english: english)
+            let guide = scan.buttons["initial-scan-widget-guide"]
+            if guide.waitForExistence(timeout: 15) { guide.tap() }
+            capture("widget", scan, scan.buttons["widget-placement-skip"])
+            scan.terminate()
+
+            let app = launch(fixture + ["--group-window-screens-fixture", "--app-store-screenshot-nowa"], english: english)
+            _ = tapTab(app, "main-tab-photos", english ? "Photos" : "写真")
+            tapIfPresent(app.buttons["photos-section-all"])
+            let grid = app.descendants(matching: .any)["photo-hub-detected-grid"]
+            _ = grid.waitForExistence(timeout: 20)
+            _ = waitForFixturePhotos(app, [1, 2, 3])
+            capture("photos", app, grid)
+            _ = tapTab(app, "main-tab-windows", english ? "Window" : "まど")
+            let room = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "実家のまど")).firstMatch
+            capture("window", app, room)
+            app.terminate()
+
+            let settings = launch(fixture + ["--family-report-replies-fixture"], tools: true, english: english)
+            _ = tapTab(settings, "main-tab-tools", english ? "Your cat" : "この子")
+            let gear = settings.buttons["tools-settings-button"]
+            capture("cat", settings, gear)
+            if reveal(gear, settings) { gear.tap() }
+            capture("settings", settings, settings.navigationBars[english ? "Settings" : "設定"])
+            let family = settings.buttons["settings-family-notebook"]
+            if reveal(family, settings, maximumSwipes: 14) { family.tap() }
+            capture("notebook", settings, settings.navigationBars[english ? "Family Notebook" : "家族の手帳"])
+            settings.terminate()
+
+            let plus = launch(["--membership-offer-ui-fixture"], english: english)
+            let open = plus.buttons["membership-preview-open"]
+            if reveal(open, plus) { open.tap() }
+            capture("plus", plus, plus.staticTexts["membership-offer-heading"])
+            plus.terminate()
+        }
+    }
+
     // MARK: - 写真
 
     @MainActor
@@ -2053,10 +2104,10 @@ final class ReviewScreenshotUITests: XCTestCase {
     /// not reach the foreground (a known Simulator flake on hosted runners).
     @MainActor
     private func launch(_ arguments: [String], environment: [String: String] = [:],
-                        tools: Bool = false, declinesPhotos: Bool = true) -> XCUIApplication {
+                        tools: Bool = false, declinesPhotos: Bool = true, english: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         let appearance = reviewSet == "dark" ? "dark" : "light"
-        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP",
+        app.launchArguments = ["-AppleLanguages", english ? "(en)" : "(ja)", "-AppleLocale", english ? "en_US" : "ja_JP",
                                "-app.appearance.v1", appearance] + arguments
         if appearance == "dark", arguments.contains("--app-store-screenshot-fixture") {
             app.launchArguments.append("--tools-hub-dark")
@@ -2100,7 +2151,7 @@ final class ReviewScreenshotUITests: XCTestCase {
     }
 
     private func wants(_ name: String) -> Bool {
-        reviewSet != "se" || Self.seScreens.contains(name)
+        reviewSet != "se" || name.hasPrefix("locale_") || Self.seScreens.contains(name)
     }
 
     private func note(_ text: String) {

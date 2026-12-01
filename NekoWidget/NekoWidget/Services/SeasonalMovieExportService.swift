@@ -700,7 +700,7 @@ actor SeasonalMovieExportService {
         ) else { return nil }
         return .month(
             current.formatted(
-                .dateTime.month(.wide).locale(Locale(identifier: "ja_JP"))
+                .dateTime.month(.wide).locale(NekoDisplayLocale.dateLocale)
             )
         )
     }

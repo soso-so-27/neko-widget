@@ -535,7 +535,7 @@ enum EvacuationNotice {
         for notice in wanted {
             guard ticket == generation else { return }
             let content = UNMutableNotificationContent()
-            content.title = "ねこのまど"
+            content.title = NSLocalizedString("ねこのまど", comment: "")
             content.body = notice.body
             // 11/21: the day in 西暦 with the calendar named, so a notice also
             // fires on an iPhone set to the 和暦 or 仏暦 calendar.

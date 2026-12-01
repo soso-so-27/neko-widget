@@ -38,8 +38,21 @@ enum NekoDisplayLocale {
 extension Date {
     /// The day as exports print it (PDFs, sheets): 「2026/11/09」, 西暦 and
     /// the original numeric format for Japanese.
-    func nekoExportText(time: Date.FormatStyle.TimeStyle = .omitted) -> String {
-        formatted(Date.FormatStyle(date: .numeric, time: time, locale: NekoDisplayLocale.dateLocale,
-                                   calendar: .nekoGregorian, timeZone: .current))
+    func nekoExportText(time: Date.FormatStyle.TimeStyle = .omitted,
+                        english: Bool = NekoDisplayLocale.usesEnglish, timeZone: TimeZone = .current) -> String {
+        if english {
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.calendar = Calendar(identifier: .gregorian)
+            formatter.timeZone = timeZone
+            formatter.dateFormat = "MM/dd/yyyy"
+            let day = formatter.string(from: self)
+            guard time != .omitted else { return day }
+            let clock = formatted(Date.FormatStyle(date: .omitted, time: time, locale: Locale(identifier: "en_US"),
+                                                   calendar: .nekoGregorian, timeZone: timeZone))
+            return day + " " + clock
+        }
+        return formatted(Date.FormatStyle(date: .numeric, time: time, locale: NekoDisplayLocale.dateLocale,
+                                   calendar: .nekoGregorian, timeZone: timeZone))
     }
 }

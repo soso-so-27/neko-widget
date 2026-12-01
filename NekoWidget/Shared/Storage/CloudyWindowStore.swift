@@ -122,7 +122,8 @@ enum CloudyWindowDayText {
     /// 「作品がとどきました」 / 「作品がとどいた」.
     static func revealForms(_ selection: CloudyWindowSelection) -> [String] {
         if let tag = tag(selection) { return tag }
-        return selection.albumPeriod == nil ? ["タップで、きょうの1枚", "きょうの1枚"] : ["作品がとどきました", "作品がとどいた"]
+        let forms = selection.albumPeriod == nil ? ["タップで、きょうの1枚", "きょうの1枚"] : ["作品がとどきました", "作品がとどいた"]
+        return forms.map { NSLocalizedString($0, comment: "") }
     }
 
     /// The tapping hand, the tag's own symbol on every other day.
@@ -144,6 +145,12 @@ enum CloudyWindowDayText {
     static func revealedLine(_ selection: CloudyWindowSelection) -> [String]? {
         guard selection.revealedAt != nil, selection.albumPeriod == nil else { return nil }
         if selection.kind == .date, let years = selection.dateYearsAgo, years >= 1 {
+            if NekoDisplayLocale.usesEnglish {
+                let key = selection.dateSameDay == true
+                    ? (years == 1 ? "1年前のきょう" : "%d年前のきょう")
+                    : (years == 1 ? "1年前の今ごろ" : "%d年前の今ごろ")
+                return [String(format: NSLocalizedString(key, comment: ""), years)]
+            }
             return ["\(years)年前の" + (selection.dateSameDay == true ? "きょう" : "今ごろ")]
         }
         guard let milestone = milestoneOf(selection) else { return nil }

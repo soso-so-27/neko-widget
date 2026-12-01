@@ -201,7 +201,7 @@ struct MembershipOfferView: View {
     private var showsStaysFreeLine: Bool { context == .onboarding && showsClose && !isMember }
 
     private var staysFree: some View {
-        Text(Self.staysFreeLine)
+        Text(NSLocalizedString(Self.staysFreeLine, comment: ""))
             .font(.footnote)
             .foregroundStyle(.secondary)
             .multilineTextAlignment(.center)
@@ -215,7 +215,7 @@ struct MembershipOfferView: View {
         VStack(alignment: .leading, spacing: 12) {
             ForEach(Self.values(worksFirst: worksFirst), id: \.0) { value in
                 Label {
-                    Text(value.0).font(.subheadline)
+                    Text(NSLocalizedString(value.0, comment: "")).font(.subheadline)
                         .fixedSize(horizontal: false, vertical: true)
                 } icon: {
                     Image(systemName: value.1).foregroundStyle(.tint)
@@ -293,7 +293,7 @@ struct MembershipOfferView: View {
                     .accessibilityIdentifier("membership-offer-reason")
             }
 
-            Text(Self.heading)
+            Text(NSLocalizedString(Self.heading, comment: ""))
                 .font(.title2.weight(.bold))
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -461,7 +461,7 @@ struct MembershipOfferView: View {
     private var reassurance: some View {
         VStack(alignment: .leading, spacing: 8) {
             ForEach(Self.reassurances, id: \.self) { line in
-                Label(line, systemImage: "checkmark")
+                Label(NSLocalizedString(line, comment: ""), systemImage: "checkmark")
                     .font(.subheadline)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -541,7 +541,7 @@ struct PlusStartedView: View {
 
     var body: some View {
         VStack(spacing: 24) {
-            Text(Self.line)
+            Text(NSLocalizedString(Self.line, comment: ""))
                 .font(.title2.weight(.bold))
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)

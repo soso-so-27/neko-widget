@@ -211,7 +211,7 @@ struct NekoWidgetView: View {
                             // name (left in Small, centred in Medium and Large), so
                             // an official and a private Widget side by side line up.
                             footerName {
-                                Text(photo.catName)
+                                Text(photo.displayCatName)
                                     .lineLimit(1)
                                     .truncationMode(.tail)
                             }
@@ -329,7 +329,7 @@ struct NekoWidgetView: View {
         if let selection = entry.cloudyWindowSelection, selection.revealedAt == nil {
             return selection.albumPeriod == nil ? "くもりのまど" : "くもりのまど。作品がとどきました"
         }
-        if let photo = entry.officialPhoto { return "\(entry.windowDisplayName)。\(photo.catName)の写真" }
+        if let photo = entry.officialPhoto { return "\(entry.windowDisplayName)。\(photo.displayCatName)の写真" }
         guard isWindowPhoto
         else { return "このiPhoneで見つけた猫の写真" + CloudyWindowDayText.spokenPhotoSuffix(entry.cloudyWindowSelection) }
         let photo = "\(entry.windowDisplayName)に届いた猫の写真"

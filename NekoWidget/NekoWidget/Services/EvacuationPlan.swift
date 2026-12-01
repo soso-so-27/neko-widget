@@ -383,7 +383,7 @@ struct EvacuationPlan: Codable, Equatable {
         var result: [EvacuationScheduledNotice] = []
         if let due = reviewDueDate(dismissedAt: dismissedAt), let at = nineOClock(onOrAfter: due), at > now {
             result.append(EvacuationScheduledNotice(id: EvacuationScheduledNotice.reviewID, date: at,
-                                                    body: "避難の備えを見直す時期です。"))
+                                                    body: NSLocalizedString("避難の備えを見直す時期です。", comment: "")))
         }
         // 11/21: an item kept for a departed cat sets no notice (activeSupplies).
         // 14 days before each 期限, at 9:00. A 期限 set less than 14 days
@@ -411,7 +411,9 @@ struct EvacuationPlan: Codable, Equatable {
             let id = EvacuationScheduledNotice.expiryPrefix
                 + String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
             result.append(EvacuationScheduledNotice(id: id, date: value.at,
-                body: value.daysLeft == 0 ? "持ち出すものの期限は今日です。" : "持ち出すものの期限まであと\(value.daysLeft)日です。"))
+                body: value.daysLeft == 0 ? NSLocalizedString("持ち出すものの期限は今日です。", comment: "")
+                    : value.daysLeft == 1 ? NSLocalizedString("持ち出すものの期限まであと1日です。", comment: "")
+                    : String(format: NSLocalizedString("持ち出すものの期限まであと%d日です。", comment: ""), value.daysLeft)))
         }
         return result
     }

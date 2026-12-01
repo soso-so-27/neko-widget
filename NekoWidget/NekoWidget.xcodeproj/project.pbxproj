@@ -5,12 +5,16 @@
 	};
 	objectVersion = 56;
 	objects = {
-		A1201A000000000000000001 /* ja */ = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ja; path = Localization/ja.lproj/Localizable.strings; sourceTree = "<group>"; };
-		A1201A000000000000000002 /* en */ = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = Localization/en.lproj/Localizable.strings; sourceTree = "<group>"; };
-		A1201A000000000000000003 /* Localizable.strings */ = { isa = PBXVariantGroup; children = (A1201A000000000000000001, A1201A000000000000000002,); name = Localizable.strings; sourceTree = "<group>"; };
-		A1201A000000000000000004 /* Localizable.strings in Resources */ = { isa = PBXBuildFile; fileRef = A1201A000000000000000003 /* Localizable.strings */; };
-		A1201A000000000000000005 /* Localizable.strings in Resources */ = { isa = PBXBuildFile; fileRef = A1201A000000000000000003 /* Localizable.strings */; };
-		A1201A000000000000000006 /* Localizable.strings in Resources */ = { isa = PBXBuildFile; fileRef = A1201A000000000000000003 /* Localizable.strings */; };
+		A1201A000000000000000001 /* en */ = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = Localization/en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		A1201A00000000000000000A /* ja */ = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ja; path = Localization/ja.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		A1201A000000000000000002 /* InfoPlist.strings */ = { isa = PBXVariantGroup; children = (A1201A00000000000000000A, A1201A000000000000000001,); name = InfoPlist.strings; sourceTree = "<group>"; };
+		A1201A000000000000000003 /* Localizable.xcstrings */ = { isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localization/Localizable.xcstrings; sourceTree = "<group>"; };
+		A1201A000000000000000004 /* Localizable.xcstrings in Resources */ = { isa = PBXBuildFile; fileRef = A1201A000000000000000003 /* Localizable.xcstrings */; };
+		A1201A000000000000000007 /* InfoPlist.strings in Resources */ = { isa = PBXBuildFile; fileRef = A1201A000000000000000002 /* InfoPlist.strings */; };
+		A1201A000000000000000005 /* Localizable.xcstrings in Resources */ = { isa = PBXBuildFile; fileRef = A1201A000000000000000003 /* Localizable.xcstrings */; };
+		A1201A000000000000000008 /* InfoPlist.strings in Resources */ = { isa = PBXBuildFile; fileRef = A1201A000000000000000002 /* InfoPlist.strings */; };
+		A1201A000000000000000006 /* Localizable.xcstrings in Resources */ = { isa = PBXBuildFile; fileRef = A1201A000000000000000003 /* Localizable.xcstrings */; };
+		A1201A000000000000000009 /* InfoPlist.strings in Resources */ = { isa = PBXBuildFile; fileRef = A1201A000000000000000002 /* InfoPlist.strings */; };
 		C1108C000000000000000002 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutputHarnessTests.swift; sourceTree = "<group>"; };
 		C1108C000000000000000003 = { isa = PBXBuildFile; fileRef = C1108C000000000000000002; };
 		C1D3A9110000000000000006 /* CatIdentityMeasurementTests.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatIdentityMeasurementTests.swift; sourceTree = "<group>"; };
@@ -801,7 +805,8 @@
 		B00000000000000000000001 /* Shared */ = {
 			isa = PBXGroup;
 			children = (
-				A1201A000000000000000003 /* Localizable.strings */,
+				A1201A000000000000000003 /* Localizable.xcstrings */,
+				A1201A000000000000000002 /* InfoPlist.strings */,
 				E02609220000000000000001 /* MembershipAccessPolicy.swift */,
 				E02609220000000000000004 /* PersonalWidgetMembershipStore.swift */,
 				B00000000000000000000002 /* AppGroup */,
@@ -1321,7 +1326,8 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				A1201A000000000000000004 /* Localizable.strings in Resources */,
+				A1201A000000000000000004 /* Localizable.xcstrings in Resources */,
+				A1201A000000000000000007 /* InfoPlist.strings in Resources */,
 				300000000000000000000001 /* PrivacyInfo.xcprivacy in Resources */,
 				300000000000000000000002 /* Assets.xcassets in Resources */,
 			);
@@ -1331,7 +1337,8 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				A1201A000000000000000005 /* Localizable.strings in Resources */,
+				A1201A000000000000000005 /* Localizable.xcstrings in Resources */,
+				A1201A000000000000000008 /* InfoPlist.strings in Resources */,
 				740000000000000000000001 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -1347,7 +1354,8 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				A1201A000000000000000006 /* Localizable.strings in Resources */,
+				A1201A000000000000000006 /* Localizable.xcstrings in Resources */,
+				A1201A000000000000000009 /* InfoPlist.strings in Resources */,
 				730000000000000000000002 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

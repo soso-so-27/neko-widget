@@ -23,6 +23,32 @@ final class LocalizationFoundationTests: XCTestCase {
         XCTAssertFalse(NekoDisplayLocale.includesJapaneseCatDay(english: true, region: us))
     }
 
+    func testUSExportUsesTheDeviceDayAndPadsMonthAndDay() throws {
+        let instant = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-03-09T06:30:00Z"))
+        let california = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        let japan = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
+        XCTAssertEqual(instant.nekoExportText(english: true, timeZone: california), "03/08/2026")
+        XCTAssertEqual(instant.nekoExportText(english: true, timeZone: japan), "03/09/2026")
+    }
+
+    func testRegionalCatDayAlbumsUseThePhotoDayInTheDeviceZone() throws {
+        let zone = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        let days = ["2026-02-22T18:00:00Z", "2026-08-09T06:30:00Z", "2026-10-30T06:30:00Z"]
+        let photos = try days.map { stamp in
+            PhotoPresentation(localIdentifier: stamp, creationDate: try XCTUnwrap(ISO8601DateFormatter().date(from: stamp)))
+        }
+        func albums(japanese: Bool) -> [CuratedAlbumPresentation] {
+            let builder = CuratedAlbumBuilder(timeZone: zone, includesJapaneseCatDay: japanese, includesUSCatDays: !japanese)
+            return AlbumShelfLayoutPolicy.dateAlbums(in: builder.sections(from: photos, lifeReference: nil))
+        }
+        XCTAssertEqual(albums(japanese: true).map(\.id), [.catDay])
+        XCTAssertEqual(albums(japanese: true).first?.photos.map(\.id), [days[0]])
+        let us = albums(japanese: false)
+        XCTAssertEqual(us.count, 2)
+        XCTAssertEqual(us.first { $0.id == .internationalCatDay }?.photos.map(\.id), [days[1]])
+        XCTAssertEqual(us.first { $0.id == .nationalCatDay }?.photos.map(\.id), [days[2]])
+    }
+
     func testBothLocalizationsShipInAppAndExtensions() throws {
         let plugIns = try XCTUnwrap(Bundle.main.builtInPlugInsURL)
         let extensions = try FileManager.default.contentsOfDirectory(at: plugIns, includingPropertiesForKeys: nil)

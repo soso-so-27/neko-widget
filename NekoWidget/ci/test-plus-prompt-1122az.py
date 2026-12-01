@@ -84,7 +84,7 @@ class MonthNoticeRestTests(unittest.TestCase):
         self.assertNotIn("let year = resting ? nil : year", schedule)
         self.assertLess(rest, schedule.index("guard month != nil || year != nil"))
         # The words of the notice are unchanged.
-        self.assertIn('"\\(number)月の作品がとどきました。"', schedule)
+        self.assertIn('add(monthID, monthNotice(month.start)', schedule)
         self.assertIn("notePending(month?.at)", schedule)
 
     def test_writes_only_when_changed(self):

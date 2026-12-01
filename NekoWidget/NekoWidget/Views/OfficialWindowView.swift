@@ -5,8 +5,13 @@ import UIKit
 import WidgetKit
 
 private extension OfficialCatPhoto {
+    func displayCaption(in windowID: String) -> String? {
+        guard windowID == "black-cats", let caption else { return caption }
+        return NSLocalizedString(caption, comment: "Curated Nowa caption")
+    }
+
     func displayCredit(in windowID: String) -> String {
-        windowID == "black-cats" ? "ねこのまど" : credit
+        windowID == "black-cats" ? NSLocalizedString("ねこのまど", comment: "") : credit
     }
 }
 
@@ -787,8 +792,8 @@ struct OfficialWindowView: View {
                     .id("\(photo.imageFilename)-\(state.imageRevision?.uuidString ?? "")")
                     .aspectRatio(latest ? CGFloat(photo.width) / CGFloat(photo.height) : 1, contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: 20))
-                Text(photo.catName).font(.headline)
-                if latest, let caption = photo.caption {
+                Text(photo.displayCatName).font(.headline)
+                if latest, let caption = photo.displayCaption(in: store.windowID) {
                     Text(caption).font(.subheadline).foregroundStyle(.secondary).lineLimit(3)
                 }
             }
@@ -796,8 +801,8 @@ struct OfficialWindowView: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("official-window-photo-\(photo.id)")
-        .accessibilityLabel("\(photo.catName)の写真。掲載日、\(photo.publishedAt.formatted(date: .abbreviated, time: .omitted))")
-        .accessibilityValue("提供元、\(photo.displayCredit(in: store.windowID))。\(photo.caption ?? "")")
+        .accessibilityLabel("\(photo.displayCatName)の写真。掲載日、\(photo.publishedAt.formatted(date: .abbreviated, time: .omitted))")
+        .accessibilityValue("提供元、\(photo.displayCredit(in: store.windowID))。\(photo.displayCaption(in: store.windowID) ?? "")")
         .accessibilityHint("写真を拡大します")
     }
 
@@ -985,7 +990,7 @@ private struct OfficialPhotoDetailView: View {
         .accessibilityIdentifier("official-photo-detail-\(store.windowID)")
         .background(.black)
         .preferredColorScheme(.dark)
-        .navigationTitle(photo.catName)
+        .navigationTitle(photo.displayCatName)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -1007,7 +1012,7 @@ private struct OfficialPhotoDetailView: View {
             NavigationStack {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
-                        if let caption = photo.caption { Text(verbatim: caption).font(.body) }
+                        if let caption = photo.displayCaption(in: store.windowID) { Text(verbatim: caption).font(.body) }
                         Text("提供元：\(photo.displayCredit(in: store.windowID))")
                         if let date = photo.photographedOn { Text("撮影日：\(DayText.japanese(date))") }
                         Text("掲載日：\(photo.publishedAt.formatted(date: .abbreviated, time: .omitted))")
@@ -1063,7 +1068,7 @@ private struct OfficialPhotoDetailView: View {
         Button { showsInformation = true } label: {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 6) {
-                    if let caption = photo.caption {
+                    if let caption = photo.displayCaption(in: store.windowID) {
                         Text(verbatim: caption).font(.subheadline).lineLimit(2)
                     }
                     // Keep the display credit next to the photo. Full caption
@@ -1115,7 +1120,7 @@ private struct OfficialPhotoImage: View {
                     }
                 }
                 .accessibilityElement(children: .contain)
-                .accessibilityLabel("\(photo.catName)の写真")
+                .accessibilityLabel("\(photo.displayCatName)の写真")
                 .accessibilityIdentifier("official-window-image-loaded")
             } else if isLoading {
                 ProgressView().padding().accessibilityLabel("写真を読み込んでいます")

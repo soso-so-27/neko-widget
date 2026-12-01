@@ -1561,11 +1561,10 @@ enum AlbumArrivalNotice {
         guard await isAllowed(center) else { notePending(nil); return }
         notePending(month?.at)
         if let month {
-            let number = Calendar.nekoGregorian.component(.month, from: month.start)
-            await add(monthID, "\(number)月の作品がとどきました。", trigger: calendarTrigger(month.at))
+            await add(monthID, monthNotice(month.start), trigger: calendarTrigger(month.at))
         }
         if let year {
-            await add(yearID, "\(year.year)年の作品がとどきました。", trigger: calendarTrigger(year.at))
+            await add(yearID, String(format: NSLocalizedString("%d年の作品がとどきました。", comment: ""), year.year), trigger: calendarTrigger(year.at))
         }
     }
 
@@ -1623,7 +1622,7 @@ enum AlbumArrivalNotice {
         guard await isAllowed(center) else { return false }
         let calendar = Calendar.nekoGregorian
         let last = calendar.date(byAdding: .month, value: -1, to: Date()) ?? Date()
-        await add(tryID, "\(calendar.component(.month, from: last))月の作品がとどきました。",
+        await add(tryID, monthNotice(last),
                   trigger: UNTimeIntervalNotificationTrigger(timeInterval: 5, repeats: false))
         return true
     }
@@ -1632,6 +1631,13 @@ enum AlbumArrivalNotice {
     private static func isAllowed(_ center: UNUserNotificationCenter) async -> Bool {
         let status = await center.notificationSettings().authorizationStatus
         return [UNAuthorizationStatus.authorized, .provisional, .ephemeral].contains(status)
+    }
+
+    private static func monthNotice(_ date: Date) -> String {
+        let month = Calendar.nekoGregorian.component(.month, from: date)
+        let text = NekoDisplayLocale.usesEnglish
+            ? date.formatted(.dateTime.month(.wide).locale(Locale(identifier: "en_US"))) : String(month)
+        return String(format: NSLocalizedString("%@月の作品がとどきました。", comment: ""), text)
     }
 
     private static func calendarTrigger(_ date: Date) -> UNCalendarNotificationTrigger {
@@ -1647,7 +1653,7 @@ enum AlbumArrivalNotice {
     /// Text only, as the window notices: no photo, no cat's name.
     private static func add(_ id: String, _ body: String, trigger: UNNotificationTrigger) async {
         let content = UNMutableNotificationContent()
-        content.title = "ねこのまど"
+        content.title = NSLocalizedString("ねこのまど", comment: "")
         content.body = body
         content.userInfo = [userInfoKey: true]
         try? await UNUserNotificationCenter.current().add(

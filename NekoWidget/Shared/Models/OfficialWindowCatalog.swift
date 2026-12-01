@@ -39,8 +39,8 @@ struct PublicWindowDefinition: Identifiable, Hashable, Sendable {
 
     init(id: String, displayName: String, subtitle: String, endpoint: URL?, catID: String? = nil) {
         self.id = id
-        self.displayName = displayName
-        self.subtitle = subtitle
+        self.displayName = NSLocalizedString(displayName, comment: "Official window name")
+        self.subtitle = NSLocalizedString(subtitle, comment: "Official window description")
         self.endpoint = endpoint
         self.catID = catID
     }
@@ -75,6 +75,10 @@ struct OfficialCatPhoto: Codable, Equatable, Identifiable, Sendable {
     let sha256: String
     let width: Int
     let height: Int
+
+    var displayCatName: String {
+        catID == "generated-black-cat" && catName == "のわ" ? NSLocalizedString("のわ", comment: "") : catName
+    }
 
     func isAvailable(at date: Date) -> Bool {
         publishedAt <= date && date < expiresAt

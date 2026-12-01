@@ -570,7 +570,7 @@ try MomentSharingStateStore.verifyPrivateAlias()
         # An official window's name uses the window name's type, inset and
         # band, so two Small Widgets side by side line up.
         official = section(view, "} else if let photo = entry.officialPhoto {", "} else if isWindowPhoto {")
-        self.assertIn("Text(photo.catName)", official)
+        self.assertIn("Text(photo.displayCatName)", official)
         # 11/15: one part for the name, shared with the cloudy window's line.
         self.assertIn("footerName {", official)
         official = section(view, "private func footerName<Content: View>(", "private func revealCapsule(")
@@ -805,7 +805,7 @@ try MomentSharingStateStore.verifyPrivateAlias()
             "static func resolvedSource(id: String)",
             "static var availableSources",
         )
-        self.assertIn('name: "前のまど"', resolved)
+        self.assertIn('name: NSLocalizedString("前のまど", comment: "")', resolved)
         self.assertIn("static func familyWindowExists", resolved)
 
         self.assertIn(
@@ -1858,7 +1858,7 @@ try MomentSharingStateStore.verifyPrivateAlias()
         self.assertIn("entry.windowDisplayName", widget_view)
         self.assertIn('static let familyWindowID = "family-window"', configuration)
         self.assertIn('static let personalLibraryID = "personal-library"', configuration)
-        self.assertIn('name: "このiPhoneの猫写真"', configuration)
+        self.assertIn('name: NSLocalizedString("このiPhoneの猫写真", comment: "")', configuration)
         self.assertIn("PrivateWindowCatalogStore.widgetEntries()", configuration)
         self.assertIn("familyWindowIDPrefix + entry.localWindowID", configuration)
         self.assertNotIn("WidgetManifestReader", configuration)
@@ -2327,10 +2327,10 @@ try MomentSharingStateStore.verifyPrivateAlias()
         self.assertIn('"\\(entry.windowDisplayName)に届いた猫の写真"', widget)
         self.assertNotIn('"\\(entry.windowDisplayName)から届いた', widget)
         self.assertIn("Text(entry.windowDisplayName)", widget)
-        self.assertIn('detail: "このまどに届いた最新の一枚"', widget_configuration)
-        self.assertIn('name: "このiPhoneの猫写真"', widget_configuration)
+        self.assertIn('detail: NSLocalizedString("このまどに届いた最新の一枚", comment: "")', widget_configuration)
+        self.assertIn('name: NSLocalizedString("このiPhoneの猫写真", comment: "")', widget_configuration)
         # 11/8: names only in the Widget's source list.
-        self.assertIn('detail: "くもりのまど"', widget_configuration)
+        self.assertIn('detail: NSLocalizedString("くもりのまど", comment: "")', widget_configuration)
         self.assertNotIn("毎日1枚、猫を順番に", widget_configuration)
         self.assertNotIn("· 公式のまど", widget_configuration)
         self.assertIn("name: definition.displayName, detail: definition.subtitle", widget_configuration)
@@ -3733,15 +3733,15 @@ class LostCatToolReview1108Tests(unittest.TestCase):
         self.assertIn("var lastSeenDescription: String? {", public)
         self.assertIn('formatter.locale = Locale(identifier: "ja_JP")', public)
         self.assertIn('formatter.dateFormat = "M月d日（E）H時ごろ"', public)
-        self.assertIn('parts.append("最後に見かけた日時：\\(lastSeenDescription)")', public)
+        self.assertIn('parts.append(String(format: NSLocalizedString("最後に見かけた日時：%@", comment: ""), lastSeenDescription))', public)
         self.assertIn('static let hashtags = LostCatText.hashtags', public)
-        self.assertIn('static let hashtags = "#迷子猫 #迷い猫"', source("NekoWidget/Services/LostCatIncident.swift"))
+        self.assertIn('static let hashtags = NSLocalizedString("#迷子猫 #迷い猫", comment: "")', source("NekoWidget/Services/LostCatIncident.swift"))
         self.assertIn("parts.append(Self.hashtags)", public)
         renderer = section(store, "enum LostCatFlyerRenderer {", "private static func draw(")
         self.assertIn("if let lastSeen = draft.lastSeenDescription {", renderer)
-        self.assertIn('field("最後に見かけた日時：\\(lastSeen)"', renderer)
+        self.assertIn('field(String(format: NSLocalizedString("最後に見かけた日時：%@", comment: ""), lastSeen)', renderer)
         # 347: labels read 「場所：公園」; whole photos sit on white, no gray bars.
-        self.assertIn('field("最後に見かけた場所：\\(placeValue)"', renderer)
+        self.assertIn('field(String(format: NSLocalizedString("最後に見かけた場所：%@", comment: ""), placeValue)', renderer)
         self.assertNotIn("UIColor(white: 0.96, alpha: 1).setFill()", store)
         self.assertNotIn('"日時  ', renderer)
 
@@ -4198,7 +4198,7 @@ class EvacuationRoundTwoTests(unittest.TestCase):
         self.assertIn("UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)", notice)
         for forbidden in ("registerForRemoteNotifications", "URLSession", "content.userInfo", "content.sound", "badge"):
             self.assertNotIn(forbidden, notice)
-        self.assertIn('content.title = "ねこのまど"', notice)
+        self.assertIn('content.title = NSLocalizedString("ねこのまど", comment: "")', notice)
         # The permission is asked in one place, reached only from the toggle and the first 期限.
         self.assertEqual(self.store.count("requestAuthorization"), 1)
         turn_on = section(notice, "static func turnOn(", "static func turnOff()")
@@ -7606,7 +7606,8 @@ class ScreenTextTrimTests(unittest.TestCase):
     def test_album_words(self) -> None:
         album = source("NekoWidget/Views/AlbumPrototypeView.swift")
         self.assertNotIn("作品が届きました。", album)
-        self.assertEqual(album.count("作品がとどきました。"), 3)
+        self.assertIn('NSLocalizedString("%@月の作品がとどきました。", comment: "")', album)
+        self.assertIn('NSLocalizedString("%d年の作品がとどきました。", comment: "")', album)
         self.assertNotIn('"1 年の作品"', album)
         # The test-only reset is compiled out of the product; the keys keep their names.
         guarded = album.split("#if DEBUG || INTERNAL_PRESENTATION\n    /// Test only: the newest finished month", 1)
@@ -7752,7 +7753,7 @@ class LostCatRoundTwoTests(unittest.TestCase):
         self.assertIn("Label(LostCatText.takeDownFlyers", self.found)
         self.assertIn("controller.completionWithItemsHandler = { _, completed, _, _ in finished(completed) }", self.view)
         self.assertIn("LostCatFlyerRenderer.removeExport(url)", self.found)
-        self.assertIn('static let takeDownFlyers = "貼ったチラシをはがしに行きましょう"', self.model)
+        self.assertIn('static let takeDownFlyers = NSLocalizedString("貼ったチラシをはがしに行きましょう", comment: "")', self.model)
         self.assertIn('Text("ひとこと（任意）")', self.found)
         # The frame of the SNS image: green band, face, name, thanks, message. No contact, place or day.
         layout = section(self.renderer, "private static func foundLayout(", "private static func drawFound(")
@@ -7770,8 +7771,8 @@ class LostCatRoundTwoTests(unittest.TestCase):
         draw = section(self.renderer, "private static func drawFound(", "\n    }\n")
         self.assertIn("UIColor(red: 0.10, green: 0.52, blue: 0.27, alpha: 1).setFill()", draw)
         self.assertIn("context.fill(plan.titleBand)", draw)
-        self.assertIn('static let foundTitle = "見つかりました"', self.model)
-        self.assertIn('static let foundThanks = "ご協力ありがとうございました"', self.model)
+        self.assertIn('static let foundTitle = NSLocalizedString("見つかりました", comment: "")', self.model)
+        self.assertIn('static let foundThanks = NSLocalizedString("ご協力ありがとうございました", comment: "")', self.model)
         self.assertIn("parts.append(hashtags)", section(self.model, "static func foundPost(", "\n    }\n"))
         create = section(self.renderer, "static func createFoundImage(", "private enum ProtectionVerification")
         self.assertIn("guard found.faceImage != nil, foundIssue(found) == nil,", create)
@@ -8635,7 +8636,7 @@ class HandoverOutputsLook1112Tests(unittest.TestCase):
         self.assertIn(".shadow(", sheet)
         self.assertIn("static let paper = Color.white", self.sheet)
         # The header: the memo's name small, the cat's large, the day, the face.
-        self.assertLess(sheet.index("Text(kind)"), sheet.index("Text(name)"))
+        self.assertLess(sheet.index('Text(NSLocalizedString(kind, comment: ""))'), sheet.index("Text(name)"))
         self.assertLess(sheet.index("Text(name)"), sheet.index("Text(ToolMemoDate.text(date))"))
         self.assertIn("if let face {", sheet)
         self.assertIn("Calendar.nekoGregorian.dateComponents([.year, .month, .day], from: date)", self.sheet)

@@ -2037,7 +2037,7 @@ struct MainTabView: View {
         }
         var links: [PhotoRelatedAlbumLink] = albums.compactMap { album in
             switch album.id {
-            case .closeUp, .together, .multipleCats, .outing, .catDay:
+            case .closeUp, .together, .multipleCats, .outing, .catDay, .nationalCatDay, .internationalCatDay:
                 return PhotoRelatedAlbumLink(
                     group: .theme, title: album.title, route: route(for: album.id),
                     accessibilityIdentifier: "photo-related-theme-\(album.id.logKey)"

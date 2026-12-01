@@ -79,7 +79,7 @@ enum CareHandoffExporter {
                 ]))
             }
             for (title, text) in fields {
-                label(title); append(text, size: font)
+                label(NSLocalizedString(title, comment: "")); append(text, size: font)
             }
             guard closing else { return body }
             if record.isCareMemo {
@@ -87,8 +87,8 @@ enum CareHandoffExporter {
                     append(note, size: font - 2)
                 }
             }
-            append("作った日：" + record.createdAt.nekoExportText(time: .shortened), size: font - 2)
-            append("このメモは作った時点の内容です。変わったところは飼い主に確かめてください。", size: font - 2)
+            append(NSLocalizedString("作った日：", comment: "") + record.createdAt.nekoExportText(time: .shortened), size: font - 2)
+            append(NSLocalizedString("このメモは作った時点の内容です。変わったところは飼い主に確かめてください。", comment: ""), size: font - 2)
             return body
         }
         // Two or more cats: contacts and the request once, on page 1.
@@ -157,15 +157,15 @@ enum CareHandoffExporter {
                 ])
         }
         func drawFooter(_ index: Int) {
-            ("ねこのまど  ·  \(index + 1) / \(pageCount)" as NSString).draw(
+            ("\(NSLocalizedString("ねこのまど", comment: ""))  ·  \(index + 1) / \(pageCount)" as NSString).draw(
                 at: CGPoint(x: margin, y: size.height - margin), withAttributes: [
                     .font: UIFont.systemFont(ofSize: 11), .foregroundColor: UIColor.darkGray
                 ])
         }
         func drawTable(_ context: CGContext, pieces: [TablePiece], table: CareCheckTable, index: Int) {
             UIColor.white.setFill(); context.fill(CGRect(origin: .zero, size: size))
-            drawHeading("\(record.heading) · 日ごとのチェック")
-            ("済んだら□に印を付けてください。" as NSString).draw(
+            drawHeading("\(NSLocalizedString(record.heading, comment: "")) · \(NSLocalizedString("日ごとのチェック", comment: ""))")
+            (NSLocalizedString("済んだら□に印を付けてください。", comment: "") as NSString).draw(
                 at: CGPoint(x: margin, y: margin + 30), withAttributes: [
                     .font: UIFont.systemFont(ofSize: 12), .foregroundColor: UIColor.darkGray
                 ])
@@ -197,7 +197,7 @@ enum CareHandoffExporter {
                 }
                 let header = CGRect(x: margin, y: y, width: width, height: rowHeight)
                 UIColor(white: 0.93, alpha: 1).setFill(); context.fill(header)
-                text("日付", in: CGRect(x: margin, y: y, width: dateWidth, height: rowHeight), size: 11, bold: true)
+                text(NSLocalizedString("日付", comment: ""), in: CGRect(x: margin, y: y, width: dateWidth, height: rowHeight), size: 11, bold: true)
                 for (column, left) in zip(table.columns, lefts) {
                     let right = lefts.first(where: { $0 > left }) ?? margin + width
                     text(column, in: CGRect(x: left, y: y, width: right - left, height: rowHeight), size: 11, bold: true)

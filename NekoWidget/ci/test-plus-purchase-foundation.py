@@ -891,7 +891,7 @@ class PlusPurchaseFoundationTests(unittest.TestCase):
                         actions.index('accessibilityIdentifier("membership-offer-renewal")'))
         # The four rows (a new memo is free since 11/13) are regular weight; only the heading is bold.
         rows = section(view, "    private var valueRows: some View {", "    private var purchaseBlock: some View {")
-        self.assertIn("Text(value.0).font(.subheadline)", rows)
+        self.assertIn('Text(NSLocalizedString(value.0, comment: "")).font(.subheadline)', rows)
         self.assertNotIn(".headline", rows)
         # 11/22: the first row names the movie only while it ships.
         self.assertEqual(len(re.findall(r'^        \("', view, re.M)), 3)
