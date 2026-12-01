@@ -76,10 +76,10 @@ enum LostCatOffice: String, CaseIterable, Identifiable, Sendable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .animalCenter: return "動物愛護センター"
-        case .healthCenter: return "保健所"
-        case .police: return "警察"
-        case .nearbyVet: return "近くの動物病院"
+        case .animalCenter: return NSLocalizedString("動物愛護センター", comment: "")
+        case .healthCenter: return NSLocalizedString("保健所", comment: "")
+        case .police: return NSLocalizedString("警察", comment: "")
+        case .nearbyVet: return NSLocalizedString("近くの動物病院", comment: "")
         }
     }
 }
@@ -151,10 +151,10 @@ struct LostCatIncidentLog: Codable, Equatable, Sendable {
     /// 「連絡済み 3/4・次に確かめる日 11月9日」 on the guide row; nil when nothing is recorded.
     func stateLine(now: Date, calendar: Calendar = LostCatText.calendar) -> String? {
         var parts: [String] = []
-        if contactedCount > 0 { parts.append("連絡済み \(contactedCount)/\(LostCatOffice.allCases.count)") }
+        if contactedCount > 0 { parts.append(String(format: NSLocalizedString("連絡済み %@/%@", comment: ""), "\(contactedCount)", "\(LostCatOffice.allCases.count)")) }
         if let next = nextCheckAt {
             let day = calendar.isDate(next, inSameDayAs: now) ? "今日" : LostCatText.day(next, calendar: calendar)
-            parts.append("次に確かめる日 \(day)")
+            parts.append(String(format: NSLocalizedString("次に確かめる日 %@", comment: ""), "\(day)"))
         }
         return parts.isEmpty ? nil : parts.joined(separator: "・")
     }
@@ -198,7 +198,7 @@ enum LostCatText {
     /// 「11月9日」, whatever the iPhone's region.
     static func day(_ date: Date, calendar: Calendar = LostCatText.calendar) -> String {
         let parts = calendar.dateComponents([.month, .day], from: date)
-        return "\(parts.month ?? 0)月\(parts.day ?? 0)日"
+        return String(format: NSLocalizedString("%@月%@日", comment: ""), "\(parts.month ?? 0)", "\(parts.day ?? 0)")
     }
 
     /// The post that closes the earlier ones, with the same hashtags. A
@@ -222,10 +222,10 @@ enum LostCatOutput: Int, CaseIterable, Identifiable, Hashable, Sendable {
 
     var title: String {
         switch self {
-        case .social: return "SNS・LINE"
-        case .story: return "ストーリー"
-        case .paper: return "A4チラシ"
-        case .smallPaper: return "小さいチラシ"
+        case .social: return NSLocalizedString("SNS・LINE", comment: "")
+        case .story: return NSLocalizedString("ストーリー", comment: "")
+        case .paper: return NSLocalizedString("A4チラシ", comment: "")
+        case .smallPaper: return NSLocalizedString("小さいチラシ", comment: "")
         }
     }
 
@@ -236,19 +236,19 @@ enum LostCatOutput: Int, CaseIterable, Identifiable, Hashable, Sendable {
     /// Named in 「…に入りきりません」.
     var issueName: String {
         switch self {
-        case .social: return "SNSの画像"
-        case .story: return "ストーリーの画像"
+        case .social: return NSLocalizedString("SNSの画像", comment: "")
+        case .story: return NSLocalizedString("ストーリーの画像", comment: "")
         case .paper: return "A4"
-        case .smallPaper: return "小さいチラシ"
+        case .smallPaper: return NSLocalizedString("小さいチラシ", comment: "")
         }
     }
 
     var fileName: String {
         switch self {
-        case .social: return "迷子の猫.png"
-        case .story: return "迷子の猫_ストーリー.png"
-        case .paper: return "迷子の猫.pdf"
-        case .smallPaper: return "迷子の猫_小さいチラシ.pdf"
+        case .social: return NSLocalizedString("迷子の猫.png", comment: "")
+        case .story: return NSLocalizedString("迷子の猫_ストーリー.png", comment: "")
+        case .paper: return NSLocalizedString("迷子の猫.pdf", comment: "")
+        case .smallPaper: return NSLocalizedString("迷子の猫_小さいチラシ.pdf", comment: "")
         }
     }
 
@@ -275,7 +275,7 @@ enum LostCatOutput: Int, CaseIterable, Identifiable, Hashable, Sendable {
         self == .story ? (top: 160, bottom: 200) : (top: 0, bottom: 0)
     }
 
-    static let foundFileName = "見つかりました.png"
+    static let foundFileName = NSLocalizedString("見つかりました.png", comment: "")
     /// Every file the tool writes; only these are removed after sharing.
     static var exportFileNames: Set<String> { Set(allCases.map(\.fileName)).union([foundFileName]) }
 }

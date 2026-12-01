@@ -171,7 +171,7 @@ struct SettingsGearIcon: View {
                         .accessibilityHidden(true)
                 }
             }
-            .accessibilityValue(stopped ? "自動保存が止まっています" : "")
+            .accessibilityValue(stopped ? NSLocalizedString("自動保存が止まっています", comment: "") : "")
     }
 }
 
@@ -182,10 +182,10 @@ struct AutoSaveSettingsRow: View {
     @ObservedObject private var persistence = AppRecordPersistence.shared
     var body: some View {
         LabeledContent {
-            Text(persistence.settingsUnusable != nil ? "保存できていません"
-                : !persistence.enabled ? "オフ"
+            Text(persistence.settingsUnusable != nil ? NSLocalizedString("保存できていません", comment: "")
+                : !persistence.enabled ? NSLocalizedString("オフ", comment: "")
                 : persistence.planEnded ? "止まっています"
-                : persistence.needsAttention ? "保存できていません"
+                : persistence.needsAttention ? NSLocalizedString("保存できていません", comment: "")
                 // 11/16: the save server's pause for everyone, not this iPhone's failure.
                 : persistence.showsIntakePaused ? AppRecordPersistence.intakePausedRowValue
                 // 11/24: with when it last saved, when that is known.
@@ -200,14 +200,14 @@ struct AutoSaveSettingsRow: View {
 /// 「オン」 when no save time is known (a value that cannot be had is not shown).
 enum AutoSaveRowWords {
     static func on(lastSaved: Date?, now: Date, calendar: Calendar) -> String {
-        guard let lastSaved, lastSaved <= now.addingTimeInterval(60) else { return "オン" }
+        guard let lastSaved, lastSaved <= now.addingTimeInterval(60) else { return NSLocalizedString("オン", comment: "") }
         let time = "\(calendar.component(.hour, from: lastSaved)):" + String(format: "%02d", calendar.component(.minute, from: lastSaved))
-        if calendar.isDate(lastSaved, inSameDayAs: now) { return "オン・今日 \(time)" }
+        if calendar.isDate(lastSaved, inSameDayAs: now) { return String(format: NSLocalizedString("オン・今日 %@", comment: ""), "\(time)") }
         if let yesterday = calendar.date(byAdding: .day, value: -1, to: now),
-           calendar.isDate(lastSaved, inSameDayAs: yesterday) { return "オン・昨日 \(time)" }
+           calendar.isDate(lastSaved, inSameDayAs: yesterday) { return String(format: NSLocalizedString("オン・昨日 %@", comment: ""), "\(time)") }
         let year = calendar.component(.year, from: lastSaved)
-        let monthDay = "\(calendar.component(.month, from: lastSaved))月\(calendar.component(.day, from: lastSaved))日"
-        return year == calendar.component(.year, from: now) ? "オン・\(monthDay)" : "オン・\(year)年\(monthDay)"
+        let monthDay = String(format: NSLocalizedString("%@月%@日", comment: ""), "\(calendar.component(.month, from: lastSaved))", "\(calendar.component(.day, from: lastSaved))")
+        return year == calendar.component(.year, from: now) ? String(format: NSLocalizedString("オン・%@", comment: ""), "\(monthDay)") : String(format: NSLocalizedString("オン・%@年%@", comment: ""), "\(year)", "\(monthDay)")
     }
 }
 
@@ -657,9 +657,9 @@ struct SettingsView: View {
     /// 11/23: only what differs from the start (all photos, every period);
     /// nothing for someone who changed nothing.
     private var photoSettingsSummary: String {
-        guard hasPhotoAccess else { return "許可していません" }
+        guard hasPhotoAccess else { return NSLocalizedString("許可していません", comment: "") }
         var changed: [String] = []
-        if isLimitedAccess { changed.append("選んだ写真だけ") }
+        if isLimitedAccess { changed.append(NSLocalizedString("選んだ写真だけ", comment: "")) }
         if settings.range != .all { changed.append(settings.range.rawValue) }
         return changed.joined(separator: "・")
     }
@@ -711,10 +711,10 @@ struct SettingsView: View {
             Section {
                 if hasPhotoAccess {
                     if isLimitedAccess {
-                        SettingsActionRow("写真を追加・変更", systemImage: "photo.badge.plus", action: chooseMorePhotos)
+                        SettingsActionRow(NSLocalizedString("写真を追加・変更", comment: ""), systemImage: "photo.badge.plus", action: chooseMorePhotos)
                     } else {
                         // 11/8: the section had a header and no row with full access.
-                        SettingsActionRow("iPhoneの設定で変える", systemImage: "gearshape") {
+                        SettingsActionRow(NSLocalizedString("iPhoneの設定で変える", comment: ""), systemImage: "gearshape") {
                             if let url = URL(string: UIApplication.openSettingsURLString) {
                                 UIApplication.shared.open(url)
                             }
@@ -787,7 +787,7 @@ struct SettingsView: View {
             }
 
             Section {
-                SettingsActionRow(isRescanning || isScanning ? "探しています…" : "写真を最初から探し直す",
+                SettingsActionRow(isRescanning || isScanning ? NSLocalizedString("探しています…", comment: "") : NSLocalizedString("写真を最初から探し直す", comment: ""),
                                   systemImage: "arrow.clockwise") {
                     Task {
                         isRescanning = true
@@ -1105,7 +1105,7 @@ struct SettingsView: View {
         case .allLibrary:
             "すべての写真"
         case .selected:
-            "選んだアルバム"
+            NSLocalizedString("選んだアルバム", comment: "")
         case .unavailable:
             "見つかりません"
         }

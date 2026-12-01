@@ -55,14 +55,14 @@ class NewMemberWaitTests(unittest.TestCase):
         self.assertIn("real.awaitingNewMember && next.membership != nil", SHARING)
         notebook = section(VIEW, "private func notebook(_ membership: FamilyMembership?) -> some View {", "Section {\n                ForEach(model.members")
         self.assertLess(notebook.index("pausedSection(pause)"), notebook.index("sharing.awaitsNewMember"))
-        self.assertIn('static let awaitsNewMember = "新しい家族がアプリを開くと、書いたことが家族に届きます。"', VIEW)
+        self.assertIn('static let awaitsNewMember = NSLocalizedString("新しい家族がアプリを開くと、書いたことが家族に届きます。", comment: "")', VIEW)
 
 
 class InvitationTests(unittest.TestCase):
     """2: a replaced or moved-on link says so, not 「アプリを最新に」."""
 
     def test_message(self):
-        self.assertIn('case .invitationRevoked: "この招待リンクはもう使えません。招待した人に、新しい招待リンクを送ってもらってください。"', CONTRACT)
+        self.assertIn('case .invitationRevoked: NSLocalizedString("この招待リンクはもう使えません。招待した人に、新しい招待リンクを送ってもらってください。", comment: "")', CONTRACT)
         self.assertIn('case "family_notebook_invitation_unavailable": return .invitationRevoked', SERVICE)
 
     def test_preview_and_join_map_stale(self):
@@ -72,7 +72,7 @@ class InvitationTests(unittest.TestCase):
 
     def test_inviter_is_told_the_earlier_link_stops(self):
         invite = section(VIEW, "struct FamilyNotebookInviteView: View {", "/// 11/14 (family journey A5): what one press")
-        self.assertIn('static let replacesEarlierLink = "新しく送ると、前に送った招待リンクは使えなくなります。"', invite)
+        self.assertIn('static let replacesEarlierLink = NSLocalizedString("新しく送ると、前に送った招待リンクは使えなくなります。", comment: "")', invite)
         self.assertIn("if invitation == nil, lastLinkExpiresAt > Date.now.timeIntervalSince1970 {", invite)
         self.assertIn("lastLinkExpiresAt = made.expiresAt.timeIntervalSince1970", invite)
 

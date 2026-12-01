@@ -409,7 +409,7 @@ enum FamilyNotebookReadableText {
         let dates = ISO8601DateFormatter()
         func value(_ input: FamilyNotebookValue?, field: FamilyNotebookField? = nil) -> String {
             if field == .adoptionDay, let input, let date = try? FamilyNotebookAdoptionDate.decode(input) {
-                return date.day + (date.isApproximate ? "ごろ" : "")
+                return date.isApproximate ? String(format: NSLocalizedString("%@ごろ", comment: ""), date.day) : date.day
             }
             switch input {
             case .text(let text), .day(let text): return text

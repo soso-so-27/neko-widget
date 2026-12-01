@@ -591,7 +591,7 @@ struct CareCheckTable: Equatable {
     /// The first and the last day of the stay the period names (the start of
     /// each day), or nil when it names no range of up to a month.
     static func range(period: String, now: Date, calendar: Calendar) -> (start: Date, end: Date)? {
-        let text = String(String.UnicodeScalarView(period.unicodeScalars.map { scalar -> Unicode.Scalar in
+        var text = String(String.UnicodeScalarView(period.unicodeScalars.map { scalar -> Unicode.Scalar in
             switch scalar.value {
             case 0xFF10...0xFF19: return Unicode.Scalar(scalar.value - 0xFF10 + 0x30) ?? scalar
             case 0xFF0F: return "/"
@@ -599,6 +599,15 @@ struct CareCheckTable: Equatable {
             default: return scalar
             }
         }))
+        // Bring US-style dates into the same parser as existing saved periods.
+        let months = ["January", "February", "March", "April", "May", "June",
+                      "July", "August", "September", "October", "November", "December"]
+        for (index, month) in months.enumerated() where text.localizedCaseInsensitiveContains(String(month.prefix(3))) {
+            let pattern = #"(?i)\b(?:"# + month + "|" + String(month.prefix(3)) + #"\.?)\s+(\d{1,2})\b"#
+            text = text.replacingOccurrences(of: pattern, with: "\(index + 1)/$1", options: .regularExpression)
+        }
+        text = text.replacingOccurrences(of: #"\b(\d{1,2})/(\d{1,2})(?:/|,\s*)(\d{4})\b"#,
+                                         with: "$3/$1/$2", options: .regularExpression)
         guard let full = try? NSRegularExpression(pattern: #"(?:(\d{4})\s*[年/.\-]\s*)?(\d{1,2})\s*([月/.\-])\s*(\d{1,2})"#),
               // 「3日」 as the last day, never the 「3日」 of 「2泊3日」 or 「3日間」.
               let dayOnly = try? NSRegularExpression(pattern: #"(?<![泊\d.])(\d{1,2})\s*日(?!間)"#),

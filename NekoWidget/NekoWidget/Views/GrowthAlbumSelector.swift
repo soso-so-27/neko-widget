@@ -12,7 +12,7 @@ enum GrowthAlbumPeriod: Hashable, Identifiable, Sendable {
 
     var label: String {
         switch self {
-        case let .age(years): "\(years)歳"
+        case let .age(years): String(format: NSLocalizedString("%@歳", comment: ""), "\(years)")
         case let .yearsTogether(years):
             years == 0 ? "お迎えしたころ" : String(format: NSLocalizedString("いっしょに暮らして%@年", comment: ""), "\(years)")
         case let .calendarYear(year): String(format: NSLocalizedString("%@年", comment: ""), "\(year)")

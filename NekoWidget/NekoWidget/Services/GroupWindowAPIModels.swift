@@ -158,9 +158,9 @@ struct FamilyPhotoReportReply: Decodable, Equatable, Identifiable, Sendable {
 
         var message: String {
             switch self {
-            case .received: "受け付けました"
-            case .reviewed: "確認しました"
-            case .photoStopped: "この写真の表示を止めました"
+            case .received: NSLocalizedString("受け付けました", comment: "")
+            case .reviewed: NSLocalizedString("確認しました", comment: "")
+            case .photoStopped: NSLocalizedString("この写真の表示を止めました", comment: "")
             }
         }
     }

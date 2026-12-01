@@ -52,7 +52,7 @@ final class GroupShareComposerModel: ObservableObject {
         } catch is CancellationError {
             return
         } catch {
-            message = "まどを読み込めませんでした。ねこのまどを開いて、もう一度お試しください。"
+            message = NSLocalizedString("まどを読み込めませんでした。ねこのまどを開いて、もう一度お試しください。", comment: "")
         }
         upgradeRequired = ClientUpgradeRequirement.shared.isRequired
         loading = false
@@ -126,12 +126,12 @@ final class GroupShareComposerModel: ObservableObject {
         switch error {
         case is ClientUpgradeRequiredError: return ClientUpgradeRequirement.message
         case MomentSharingError.invalidPayload, MomentSharingError.payloadTooLarge:
-            return "この写真は読み込めませんでした。別の写真を選んでください。"
+            return NSLocalizedString("この写真は読み込めませんでした。別の写真を選んでください。", comment: "")
         case GroupSubscriptionError.windowPaused, GroupSubscriptionError.ownerPlusRequired:
-            return "このまどは止まっています。アプリでまどを確かめてください。"
+            return NSLocalizedString("このまどは止まっています。アプリでまどを確かめてください。", comment: "")
         case GroupClientError.notMember, GroupClientError.authenticationRequired,
              GroupClientError.staleEpoch, GroupClientError.rotationPending:
-            return "このまどには届けられません。アプリでまどを確かめてください。"
+            return NSLocalizedString("このまどには届けられません。アプリでまどを確かめてください。", comment: "")
         case GroupClientError.dailyLimit:
             // 11/14: the same words as the app (GroupWindowPresentation).
             return "きょうはここまでです。あした、また届けられます。"
@@ -144,7 +144,7 @@ final class GroupShareComposerModel: ObservableObject {
             // same operation is kept, so trying again never sends it twice.
             return "接続できません。電波のあるところで、もう一度お試しください。"
         default:
-            return "届けられたか確認できませんでした。少し待ってから、もう一度お試しください。"
+            return NSLocalizedString("届けられたか確認できませんでした。少し待ってから、もう一度お試しください。", comment: "")
         }
     }
 }

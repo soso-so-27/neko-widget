@@ -51,7 +51,7 @@ struct FamilyFarewellPreview: Equatable, Sendable {
     let currentSharedAuthor: FamilyNotebookAuthor?
     let expiresAt: Date
     var explanation: String {
-        "この子の旅立った日を、家族の手帳で共有します。あとから家族に加わる人にも、見えることがあります。"
+        NSLocalizedString("この子の旅立った日を、家族の手帳で共有します。あとから家族に加わる人にも、見えることがあります。", comment: "")
     }
 }
 
@@ -63,7 +63,7 @@ struct FamilyFarewellSharingState: Equatable, Sendable {
     let mayAlreadyHaveBeenShared: Bool
     var hasConsentForLocalDay: Bool { localDay != nil && localDay == consentedDay }
     var revocationExplanation: String {
-        "家族の手帳から、あなたの日付を消します。このiPhoneの日付は残ります。すでに家族に届いた分は取り消せません。"
+        NSLocalizedString("家族の手帳から、あなたの日付を消します。このiPhoneの日付は残ります。すでに家族に届いた分は取り消せません。", comment: "")
     }
 }
 
@@ -111,33 +111,33 @@ enum FamilySharingError: Error, Equatable, Sendable {
 
     var message: String {
         switch self {
-        case .invitationExpired: "この招待は期限が切れています。招待した人に、新しい招待リンクを送ってもらってください。"
+        case .invitationExpired: NSLocalizedString("この招待は期限が切れています。招待した人に、新しい招待リンクを送ってもらってください。", comment: "")
         // 11/21: a newer invitation, an approval or the family changing ends
         // a link (the relay keeps one open invitation, bound to the family's
         // generation). Not an old app: say so and how to get a working one.
-        case .invitationRevoked: "この招待リンクはもう使えません。招待した人に、新しい招待リンクを送ってもらってください。"
-        case .invitationUsed: "この招待はもう使われています。"
-        case .alreadyInFamily: "参加できる家族の手帳は1つまでです。いまの手帳から抜けると参加できます。"
-        case .memberLimit: "この手帳は、もう人数がいっぱいです。"
-        case .signInExpired: "このiPhoneを確かめられませんでした。アプリを開き直してから、もう一度お試しください。"
-        case .notAllowed: "いまは、この操作はできません。"
-        case .plusRequired: "家族の手帳を作るにはPlusが必要です。"
-        case .handoverPlusRequired: "引き継ぐにはPlusが必要です。"
-        case .membershipChecking: "Plusを確認しています。少し待ってから、もう一度お試しください。"
-        case .staleRoster: "家族のメンバーが変わりました。もう一度お試しください。"
-        case .removedOrDissolved: "この手帳の共有は終わっています。"
-        case .payerAlreadyChosen: "ほかの家族のPlusで、先に共有が戻りました。あなたのPlusはそのまま使えます。"
+        case .invitationRevoked: NSLocalizedString("この招待リンクはもう使えません。招待した人に、新しい招待リンクを送ってもらってください。", comment: "")
+        case .invitationUsed: NSLocalizedString("この招待はもう使われています。", comment: "")
+        case .alreadyInFamily: NSLocalizedString("参加できる家族の手帳は1つまでです。いまの手帳から抜けると参加できます。", comment: "")
+        case .memberLimit: NSLocalizedString("この手帳は、もう人数がいっぱいです。", comment: "")
+        case .signInExpired: NSLocalizedString("このiPhoneを確かめられませんでした。アプリを開き直してから、もう一度お試しください。", comment: "")
+        case .notAllowed: NSLocalizedString("いまは、この操作はできません。", comment: "")
+        case .plusRequired: NSLocalizedString("家族の手帳を作るにはPlusが必要です。", comment: "")
+        case .handoverPlusRequired: NSLocalizedString("引き継ぐにはPlusが必要です。", comment: "")
+        case .membershipChecking: NSLocalizedString("Plusを確認しています。少し待ってから、もう一度お試しください。", comment: "")
+        case .staleRoster: NSLocalizedString("家族のメンバーが変わりました。もう一度お試しください。", comment: "")
+        case .removedOrDissolved: NSLocalizedString("この手帳の共有は終わっています。", comment: "")
+        case .payerAlreadyChosen: NSLocalizedString("ほかの家族のPlusで、先に共有が戻りました。あなたのPlusはそのまま使えます。", comment: "")
         // 11/22 (1122n): the app's one sentence for no connection.
         case .offline: "接続できません。電波のあるところで、もう一度お試しください。"
         case .rateLimited: "少し待ってから、もう一度お試しください。"
-        case .serviceUnavailable: "いまは使えません。少し待ってから、もう一度お試しください。"
-        case .unknownOutcome: "結果を確かめています。少し待ってから開き直してください。"
-        case .upgradeRequired: "この手帳は新しい版で書けます（アプリを更新してください）"
-        case .unsupported: "App Storeでアプリを最新にしてください。記録は消えていません。"
-        case .notAvailableYet: "いまは、まだ使えません。"
-        case .awaitingNewMember: "新しい家族がアプリを開くと、招待できます。"
-        case .farewellDayMissing: "この子の旅立った日は、まだ記録されていません。"
-        case .farewellPreviewChanged: "日付か家族の手帳の内容が変わりました。共有する内容をもう一度確かめてください。"
+        case .serviceUnavailable: NSLocalizedString("いまは使えません。少し待ってから、もう一度お試しください。", comment: "")
+        case .unknownOutcome: NSLocalizedString("結果を確かめています。少し待ってから開き直してください。", comment: "")
+        case .upgradeRequired: NSLocalizedString("この手帳は新しい版で書けます（アプリを更新してください）", comment: "")
+        case .unsupported: NSLocalizedString("App Storeでアプリを最新にしてください。記録は消えていません。", comment: "")
+        case .notAvailableYet: NSLocalizedString("いまは、まだ使えません。", comment: "")
+        case .awaitingNewMember: NSLocalizedString("新しい家族がアプリを開くと、招待できます。", comment: "")
+        case .farewellDayMissing: NSLocalizedString("この子の旅立った日は、まだ記録されていません。", comment: "")
+        case .farewellPreviewChanged: NSLocalizedString("日付か家族の手帳の内容が変わりました。共有する内容をもう一度確かめてください。", comment: "")
         }
     }
 }

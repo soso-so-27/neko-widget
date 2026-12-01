@@ -654,7 +654,7 @@ struct NekoWidgetTimelineProvider: AppIntentTimelineProvider {
         calendar.timeZone = .current
         let day = calendar.dateComponents([.year, .month, .day], from: date)
         guard let year = day.year, let month = day.month, let dayOfMonth = day.day else { return "" }
-        let monthDay = "\(month)月\(dayOfMonth)日"
+        let monthDay = String(format: NSLocalizedString("%@月%@日", comment: ""), "\(month)", "\(dayOfMonth)")
         return year == calendar.component(.year, from: now) ? monthDay : "\(year)年" + monthDay
     }
 

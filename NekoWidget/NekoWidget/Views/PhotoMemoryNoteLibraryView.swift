@@ -92,7 +92,7 @@ private struct MemoryReadingItem: Identifiable {
     var updatedAt: Date { local.note.updatedAt }
     var savedIdentifiers: Set<String> { Set(local.note.context?.cats.map { $0.id.uuidString } ?? []) }
     var dateLabel: String {
-        if local.note.context?.capturedAt != nil { return "撮影" }
+        if local.note.context?.capturedAt != nil { return NSLocalizedString("撮影", comment: "") }
         if local.note.writtenAt != nil { return "メモ" }
         return "更新"
     }
@@ -200,8 +200,8 @@ struct PhotoMemoryNotesListView: View {
                 } else if visible.isEmpty && !library.failed {
                     ContentUnavailableView {
                         // 11/7: name the chosen cat, so a filtered list does not read as empty.
-                        Label(selectedProfileIdentifier.map { "\(currentProfileNames[$0] ?? "未分類")のメモはまだありません" }
-                              ?? "メモを付けた写真が並びます", systemImage: "note.text")
+                        Label(selectedProfileIdentifier.map { String(format: NSLocalizedString("%@のメモはまだありません", comment: ""), "\(currentProfileNames[$0] ?? NSLocalizedString("未分類", comment: ""))") }
+                              ?? NSLocalizedString("メモを付けた写真が並びます", comment: ""), systemImage: "note.text")
                     } description: {
                         Text("写真を開いて、鉛筆のボタンから書けます。")
                     } actions: {
@@ -277,7 +277,7 @@ struct PhotoMemoryNotesListView: View {
                         }
                     }
                 } label: { Label(sort.title, systemImage: "arrow.up.arrow.down") }
-                .accessibilityLabel("メモの並び、\(sort.title)")
+                .accessibilityLabel(String(format: NSLocalizedString("メモの並び、%@", comment: ""), "\(sort.title)"))
                 .accessibilityIdentifier("memory-notes-sort")
                 .padding(.trailing, 8)
             }
@@ -285,7 +285,7 @@ struct PhotoMemoryNotesListView: View {
             .background(Color(.systemGroupedBackground))
         }
         .refreshable { await library.reload(reportsFailure: true) }
-        .navigationTitle(isEmbedded ? "写真" : "メモあり")
+        .navigationTitle(isEmbedded ? "写真" : NSLocalizedString("メモあり", comment: ""))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { readingToolbar }
         .task {
@@ -311,7 +311,7 @@ struct PhotoMemoryNotesListView: View {
                 Menu {
                     Button("迷子のとき", systemImage: "magnifyingglass", action: openCatPreparedness)
                 } label: { Image(systemName: "ellipsis") }
-                .accessibilityLabel(isEmbedded ? "写真のその他の操作" : "その他の操作")
+                .accessibilityLabel(isEmbedded ? "写真のその他の操作" : NSLocalizedString("その他の操作", comment: ""))
                 .accessibilityIdentifier(isEmbedded ? "photos-more" : "memory-notes-menu")
             }
         }
@@ -366,7 +366,7 @@ private struct MemoryNotesSearchBar: UIViewRepresentable {
     func makeUIView(context: Context) -> UISearchBar {
         let bar = UISearchBar()
         bar.searchBarStyle = .minimal
-        bar.placeholder = "メモを検索"
+        bar.placeholder = NSLocalizedString("メモを検索", comment: "")
         bar.autocapitalizationType = .none
         bar.autocorrectionType = .no
         bar.searchTextField.accessibilityIdentifier = "memory-notes-search"
@@ -615,7 +615,7 @@ struct PhotoMemoryNoteDetailView: View {
                                      weightChange: .set(nil))
             dismiss()
         } catch {
-            self.error = "メモを削除できませんでした。一覧に戻ってから、もう一度お試しください。"
+            self.error = NSLocalizedString("メモを削除できませんでした。一覧に戻ってから、もう一度お試しください。", comment: "")
         }
     }
 }

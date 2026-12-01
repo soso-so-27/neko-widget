@@ -77,7 +77,7 @@ struct CatProfileAddPhotosButton: View {
                     photos: profile.manualCandidatePhotos,
                     profiles: allProfiles,
                     actions: actions,
-                    navigationTitle: "猫の写真から追加",
+                    navigationTitle: NSLocalizedString("猫の写真から追加", comment: ""),
                     preselectedProfileIdentifier: profile.identifier,
                     dismissAfterSaving: true
                 )
@@ -165,7 +165,7 @@ private struct CatProfilePhotoAlbumLinkSheet: View {
                 }
             } header: {
                 // 11/13: a caption over the albums, not a box that reads as a field.
-                Text("このアルバムの写真を、\(profile.displayName)の写真として扱います。")
+                Text(String(format: NSLocalizedString("このアルバムの写真を、%@の写真として扱います。", comment: ""), "\(profile.displayName)"))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .textCase(nil)
@@ -244,22 +244,22 @@ extension CatProfilePresentation {
     /// 「推定の誕生日 2020/5/1」「両方設定済み」「未記入」: the 誕生日・迎えた日 row.
     /// 11/20: the empty word is the tools' one (it was 「未設定」).
     var lifeDatesSummary: String {
-        if lifeDates.hasBothDates { return "どちらも入力済み" }
+        if lifeDates.hasBothDates { return NSLocalizedString("どちらも入力済み", comment: "") }
         guard let reference = lifeDates.birthday ?? lifeDates.adoptionDay ?? lifeReference else { return ToolEmptyValue.unset }
-        let prefix = reference.isApproximate ? "だいたいの" : ""
+        let prefix = reference.isApproximate ? NSLocalizedString("だいたいの", comment: "") : ""
         return "\(prefix)\(reference.kind.title) \(reference.date.formatted(date: .numeric, time: .omitted))"
     }
 
     /// What the dates do: the album groups this cat's photos by them.
     var lifeDatesExplanation: String {
         guard let reference = lifeReference else {
-            return "誕生日か迎えた日を入れると、アルバムを時期ごとにまとめます。"
+            return NSLocalizedString("誕生日か迎えた日を入れると、アルバムを時期ごとにまとめます。", comment: "")
         }
         switch reference.kind {
         case .birthday:
-            return "アルバムで「子猫のころ」「1歳のころ」のようにまとめます。"
+            return NSLocalizedString("アルバムで「子猫のころ」「1歳のころ」のようにまとめます。", comment: "")
         case .adoptionDay:
-            return "迎えた日を基準に「お迎えしたころ」「いっしょに暮らして1年」のようにまとめます。"
+            return NSLocalizedString("迎えた日を基準に「お迎えしたころ」「いっしょに暮らして1年」のようにまとめます。", comment: "")
         }
     }
 }
@@ -305,7 +305,7 @@ struct CatProfileLifeReferenceEditor: View {
                 }
             }
             .disabled(isSaving)
-            .navigationTitle("\(profile.displayName)の日付")
+            .navigationTitle(String(format: NSLocalizedString("%@の日付", comment: ""), "\(profile.displayName)"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -441,8 +441,8 @@ struct CatProfileConfirmedPhotosView: View {
                 } description: {
                     // 11/13: with one cat, every cat photo is already its own.
                     Text(profile.countsEveryDetectedCatPhoto
-                        ? "猫の写真が見つかると、ここで見返せます。"
-                        : "この子が写っている写真を追加すると、ここで見返せます。")
+                        ? NSLocalizedString("猫の写真が見つかると、ここで見返せます。", comment: "")
+                        : NSLocalizedString("この子が写っている写真を追加すると、ここで見返せます。", comment: ""))
                 } actions: {
                     if profile.offersAddingPhotos {
                         addPhotosButton
@@ -498,13 +498,13 @@ struct CatProfileConfirmedPhotosView: View {
                             Button("この子のことを開く", systemImage: "cat") {
                                 showsProfileSettings = true
                             }
-                            .accessibilityLabel("\(profile.displayName)のことを開く")
+                            .accessibilityLabel(String(format: NSLocalizedString("%@のことを開く", comment: ""), "\(profile.displayName)"))
                             .accessibilityIdentifier("cat-profile-settings")
                         }
                     } label: {
                         Image(systemName: "ellipsis")
                     }
-                    .accessibilityLabel("\(profile.displayName)の写真のその他の操作")
+                    .accessibilityLabel(String(format: NSLocalizedString("%@の写真のその他の操作", comment: ""), "\(profile.displayName)"))
                     .accessibilityIdentifier("cat-profile-more")
                     .disabled(isRemoving)
                 }
@@ -537,7 +537,7 @@ struct CatProfileConfirmedPhotosView: View {
                     photos: profile.manualCandidatePhotos,
                     profiles: allProfiles,
                     actions: actions,
-                    navigationTitle: "猫の写真から追加",
+                    navigationTitle: NSLocalizedString("猫の写真から追加", comment: ""),
                     preselectedProfileIdentifier: profile.identifier,
                     dismissAfterSaving: true
                 )
@@ -559,11 +559,11 @@ struct CatProfileConfirmedPhotosView: View {
             )
         }
         .confirmationDialog(
-            "\(profile.displayName)の写真ではありませんか？",
+            String(format: NSLocalizedString("%@の写真ではありませんか？", comment: ""), "\(profile.displayName)"),
             isPresented: $showsRemoveConfirmation,
             titleVisibility: .visible
         ) {
-            Button("\(profile.displayName)ではない") {
+            Button(String(format: NSLocalizedString("%@ではない", comment: ""), "\(profile.displayName)")) {
                 let identifiers = Array(selection)
                 isRemoving = true
                 membershipSaveFailed = false
@@ -578,7 +578,7 @@ struct CatProfileConfirmedPhotosView: View {
             Text("ほかの子や「すべての猫」には残ります。")
         }
         .confirmationDialog(
-            "猫の写真から外しますか？",
+            NSLocalizedString("猫の写真から外しますか？", comment: ""),
             isPresented: $showsGlobalExclusionConfirmation,
             titleVisibility: .visible
         ) {
@@ -622,7 +622,7 @@ struct CatProfileConfirmedPhotosView: View {
                     .font(.footnote)
                     .foregroundStyle(.red)
             }
-            Text("\(selection.count.formatted())枚を選択中")
+            Text(String(format: NSLocalizedString("%@枚を選択中", comment: ""), "\(selection.count.formatted())"))
                 .font(.caption)
                 .foregroundStyle(.secondary)
             HStack {
@@ -631,7 +631,7 @@ struct CatProfileConfirmedPhotosView: View {
                 }
                 Spacer()
                 Menu {
-                    Button("\(profile.displayName)ではない") {
+                    Button(String(format: NSLocalizedString("%@ではない", comment: ""), "\(profile.displayName)")) {
                         showsRemoveConfirmation = true
                     }
                     Button("猫の写真から外す", role: .destructive) {
@@ -749,7 +749,7 @@ struct UnassignedCatPhotosView: View {
             )
         }
         .confirmationDialog(
-            "猫の写真から外しますか？",
+            NSLocalizedString("猫の写真から外しますか？", comment: ""),
             isPresented: $showsGlobalExclusionConfirmation,
             titleVisibility: .visible
         ) {
@@ -787,7 +787,7 @@ struct UnassignedCatPhotosView: View {
                     addSelectedPhotos(to: profileID)
                 } label: {
                     let catName = profiles.first(where: { $0.identifier == profileID })?.displayName ?? "この子"
-                    Text(isSaving ? "追加中…" : "\(catName)に\(selection.count.formatted())枚追加")
+                    Text(isSaving ? NSLocalizedString("追加中…", comment: "") : String(format: NSLocalizedString("%@に%@枚追加", comment: ""), "\(catName)", "\(selection.count.formatted())"))
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
@@ -1082,7 +1082,7 @@ private struct CatSelectablePhotoGrid: View {
             .overlay(alignment: .bottomLeading) {
                 if photo.detectedCatCount > 1 {
                     Label(
-                        "\(photo.detectedCatCount)匹",
+                        String(format: NSLocalizedString("%@匹", comment: ""), "\(photo.detectedCatCount)"),
                         systemImage: "pawprint.fill"
                     )
                     .font(.caption2.bold())
@@ -1130,7 +1130,7 @@ private struct CatSelectablePhotoGrid: View {
     private func accessibilityLabel(for photo: CatProfilePhotoPresentation) -> String {
         let date = photo.creationDate?.formatted(date: .abbreviated, time: .omitted)
             ?? "撮影日不明"
-        let cats = photo.detectedCatCount > 1 ? "猫\(photo.detectedCatCount)匹" : "猫1匹"
+        let cats = photo.detectedCatCount > 1 ? String(format: NSLocalizedString("猫%@匹", comment: ""), "\(photo.detectedCatCount)") : NSLocalizedString("猫1匹", comment: "")
         return "\(date)、\(cats)"
     }
 }

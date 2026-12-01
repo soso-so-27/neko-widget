@@ -37,8 +37,8 @@ enum PlusRenewalPresentation {
         if Bundle.main.preferredLocalizations.first == "en", Bundle.main.localizations.contains("en") {
             return String(format: "%02d/%02d/%04d", month, day, year)
         }
-        let monthDay = "\(month)月\(day)日"
-        return year == calendar.component(.year, from: now) ? monthDay : "\(year)年\(monthDay)"
+        let monthDay = String(format: NSLocalizedString("%@月%@日", comment: ""), "\(month)", "\(day)")
+        return year == calendar.component(.year, from: now) ? monthDay : String(format: NSLocalizedString("%@年%@", comment: ""), "\(year)", "\(monthDay)")
     }
 
     static func settingsHeader(willAutoRenew: Bool?, expiration: Date?, now: Date,
@@ -62,15 +62,15 @@ enum PlusRenewalPresentation {
         if Bundle.main.preferredLocalizations.first == "en", Bundle.main.localizations.contains("en") {
             return String(format: "%02d/%02d/%04d", month, day, year)
         }
-        let monthDay = "\(month)月\(day)日"
-        return year == calendar.component(.year, from: now) ? monthDay : "\(year)年\(monthDay)"
+        let monthDay = String(format: NSLocalizedString("%@月%@日", comment: ""), "\(month)", "\(day)")
+        return year == calendar.component(.year, from: now) ? monthDay : String(format: NSLocalizedString("%@年%@", comment: ""), "\(year)", "\(monthDay)")
     }
 
     static func monthDay(_ date: Date, calendar: Calendar) -> String {
         if Bundle.main.preferredLocalizations.first == "en", Bundle.main.localizations.contains("en") {
             return String(format: "%02d/%02d", calendar.component(.month, from: date), calendar.component(.day, from: date))
         }
-        return "\(calendar.component(.month, from: date))月\(calendar.component(.day, from: date))日"
+        return String(format: NSLocalizedString("%@月%@日", comment: ""), "\(calendar.component(.month, from: date))", "\(calendar.component(.day, from: date))")
     }
 
     static func trialEnd(from date: Date, component: Calendar.Component, value: Int,

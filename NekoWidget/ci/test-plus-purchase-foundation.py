@@ -894,7 +894,7 @@ class PlusPurchaseFoundationTests(unittest.TestCase):
         self.assertIn('Text(NSLocalizedString(value.0, comment: "")).font(.subheadline)', rows)
         self.assertNotIn(".headline", rows)
         # 11/22: the first row names the movie only while it ships.
-        self.assertEqual(len(re.findall(r'^        \("', view, re.M)), 3)
+        self.assertEqual(len(re.findall(r'^        \(.*?, "[^"]+"\),$', section(view, "static let values = [", "    ]\n"), re.M)), 4)
         self.assertIn('(SeasonalMovieRelease.isAvailable ? "月の作品、季節のムービー" : "月の作品、1年の作品", "rectangle.stack"),', view)
         # Guideline 3.1.2: the price once, under the button, with 自動更新, as a headline.
         model = source("NekoWidget/Services/MembershipOfferModel.swift")
@@ -947,10 +947,8 @@ class PlusPurchaseFoundationTests(unittest.TestCase):
         values = section(view, "static let values = [", "    ]\n")
         # 11/22: the first row is 「月の作品、1年の作品」 while the movie is hidden.
         self.assertIn('(SeasonalMovieRelease.isAvailable ? "月の作品、季節のムービー" : "月の作品、1年の作品", "rectangle.stack"),', values)
-        self.assertEqual(re.findall(r'\("([^"]+)", "[^"]+"\)', values), [
-            "まどを作って、家族と写真を届け合う",
-            "家族の手帳を作って、家族と一緒に書く",
-            "\\(AutoSaveWording.contents)を保存して、新しいiPhoneに戻せる",
+        self.assertEqual(re.findall(r'^        \(.*?, "([^"]+)"\),$', values, re.M), [
+            "rectangle.stack", "person.2", "book.closed", "icloud",
         ])
         self.assertIn('"解約しても、このiPhoneの写真・メモ・まどの写真は消えません",', view)
         # No memo-originated Plus entry remains (offer, usage name, auto-open key).
@@ -1023,9 +1021,9 @@ class RemainingBugs1120Tests(unittest.TestCase):
                       "            || (persistence.enabled && ((persistence.planEnded && !planEndSeen) || persistence.needsAttention))", gear)
         # 11/24 (F2): an ended Plus marks the gear until 自動保存 was opened after it.
         self.assertIn("@AppStorage(AppRecordPersistence.planEndSeenKey) private var planEndSeen = false", gear)
-        self.assertIn('.accessibilityValue(stopped ? "自動保存が止まっています" : "")', gear)
+        self.assertIn('.accessibilityValue(stopped ? NSLocalizedString("自動保存が止まっています", comment: "") : "")', gear)
         row = section(settings, "struct AutoSaveSettingsRow: View {", "struct SettingsView: View {")
-        self.assertIn('Text(persistence.settingsUnusable != nil ? "保存できていません"', row)
+        self.assertIn('Text(persistence.settingsUnusable != nil ? NSLocalizedString("保存できていません", comment: "")', row)
 
 
 if __name__ == "__main__":

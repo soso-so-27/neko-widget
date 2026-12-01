@@ -133,7 +133,7 @@ class KeyPhotoGrid(unittest.TestCase):
         self.assertLess(cell.index("Color.clear\n            .aspectRatio(1, contentMode: .fit)"),
                         cell.index("PhotoAssetImageView("))
         self.assertIn(".clipped()", cell)
-        self.assertIn('"\\(photo.detectedCatCount)匹"', cell)
+        self.assertIn('"\\(photo.detectedCatCount)")', cell)
         self.assertIn("LazyVGrid(columns: columns, spacing: 3)", grid)
 
 

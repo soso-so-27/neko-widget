@@ -48,7 +48,7 @@ struct CatCandidateCurationView: View {
                         showsRestoreAllConfirmation = true
                     } label: {
                         Label(
-                            isRestoringAll ? "戻しています…" : "すべて猫の写真に戻す",
+                            isRestoringAll ? NSLocalizedString("戻しています…", comment: "") : "すべて猫の写真に戻す",
                             systemImage: "arrow.uturn.backward.circle"
                         )
                     }
@@ -59,10 +59,10 @@ struct CatCandidateCurationView: View {
                 if !excludedPhotos.isEmpty { Text("猫の写真から外した写真") }
             }
         }
-        .navigationTitle(showsSourceSettings ? "写真の整理" : "出さない写真")
+        .navigationTitle(showsSourceSettings ? NSLocalizedString("写真の整理", comment: "") : NSLocalizedString("出さない写真", comment: ""))
         .task { await refreshSourceAlbums() }
         .confirmationDialog(
-            "出さない写真をすべて猫の写真に戻しますか？",
+            NSLocalizedString("出さない写真をすべて猫の写真に戻しますか？", comment: ""),
             isPresented: $showsRestoreAllConfirmation,
             titleVisibility: .visible
         ) {
@@ -92,7 +92,7 @@ struct CatCandidateCurationView: View {
 
             if sourceStatus == .unavailable {
                 Label(
-                    "選んだアルバムが見つかりません。選び直してください。",
+                    NSLocalizedString("選んだアルバムが見つかりません。選び直してください。", comment: ""),
                     systemImage: "exclamationmark.triangle.fill"
                 )
                 .font(.footnote)
@@ -110,11 +110,11 @@ struct CatCandidateCurationView: View {
     private var sourceTitle: String {
         switch sourceStatus {
         case .allLibrary:
-            "すべての写真"
+            NSLocalizedString("すべての写真", comment: "")
         case let .selected(album):
             album.title
         case .unavailable:
-            "見つかりません"
+            NSLocalizedString("見つかりません", comment: "")
         }
     }
 }
@@ -136,7 +136,7 @@ private struct ExcludedCatPhotoRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(photo.creationDate?.formatted(.dateTime.year().month().day()) ?? "撮影日不明")
                     .font(.subheadline.weight(.semibold))
-                Text("外した日：\(photo.excludedAt.formatted(.dateTime.year().month().day()))")
+                Text(String(format: NSLocalizedString("外した日：%@", comment: ""), "\(photo.excludedAt.formatted(.dateTime.year().month().day()))"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -168,7 +168,7 @@ struct PhotoSourceAlbumSelectionView: View {
                 Section {
                     if status == .unavailable {
                         Label(
-                            "選んだアルバムが見つかりません。選び直してください。",
+                            NSLocalizedString("選んだアルバムが見つかりません。選び直してください。", comment: ""),
                             systemImage: "exclamationmark.triangle.fill"
                         )
                         .font(.footnote)
@@ -182,8 +182,8 @@ struct PhotoSourceAlbumSelectionView: View {
             Section {
                 sourceButton(
                     identifier: nil,
-                    title: "すべての写真",
-                    subtitle: "アルバムを選ばずに、全体から探します",
+                    title: NSLocalizedString("すべての写真", comment: ""),
+                    subtitle: NSLocalizedString("アルバムを選ばずに、全体から探します", comment: ""),
                     isSelected: status == .allLibrary
                 )
 
@@ -191,7 +191,7 @@ struct PhotoSourceAlbumSelectionView: View {
                     sourceButton(
                         identifier: album.localIdentifier,
                         title: album.title,
-                        subtitle: "写真 \(album.accessibleAssetCount.formatted())枚",
+                        subtitle: String(format: NSLocalizedString("写真 %@枚", comment: ""), "\(album.accessibleAssetCount.formatted())"),
                         isSelected: selectedIdentifier == album.localIdentifier
                     )
                 }

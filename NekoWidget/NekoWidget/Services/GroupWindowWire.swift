@@ -103,7 +103,7 @@ enum GroupNameCrypto {
         // Authentication above is mandatory. Only an authenticated but invalid
         // display label is isolated; it must not prevent other names/photos
         // from loading or relax any roster/signature/key validation.
-        return (try? GroupWire.name(value.name)) ?? "名前を表示できません"
+        return (try? GroupWire.name(value.name)) ?? NSLocalizedString("名前を表示できません", comment: "")
     }
     /// 11/24h: someone who left or was removed stays in the signed roster
     /// until the creator's iPhone renews the key. Erasing their data

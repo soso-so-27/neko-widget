@@ -42,7 +42,7 @@ class Entrance(unittest.TestCase):
         self.assertIn("if Version1.familyNotebook || model.hasFamily || awaitsApproval {", row)
         self.assertIn("FamilyNotebookView(startingCat: subject)", row)
         # Nothing before a notebook; nothing stored (the card's own rule).
-        self.assertIn("return awaitsApproval ? CatHomeCareCore.Value(text: \"待っています\") : nil", row)
+        self.assertIn('return awaitsApproval ? CatHomeCareCore.Value(text: NSLocalizedString("待っています", comment: "")) : nil', row)
         self.assertIn("sharing.state == .pendingApproval", row)
 
     def test_no_button_in_the_bar_of_this_cats_page(self):

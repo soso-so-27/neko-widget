@@ -296,6 +296,21 @@ jobs:
           if-no-files-found: warn
           retention-days: 1
 
+      - name: Check the selected US English journey and captures
+        if: contains(inputs.only, 'testUS')
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/review"
+          if [[ "$REVIEW_ONLY" == *testUSFirstRun* ]]; then
+            grep -Fh "ReviewScreenshotUITests testUSFirstRun]' passed" "$work"/test-*.log
+          fi
+          if [[ "$REVIEW_ONLY" == *testUSDetails* ]]; then
+            for name in received family_entry flyer vet trial backup flyer_export; do
+              test -s "$work/shots/$REVIEW_SET/locale_en_$name.png"
+            done
+          fi
+
       - name: Dispose of the Simulator
         if: always()
         shell: bash

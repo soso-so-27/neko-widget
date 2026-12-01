@@ -180,8 +180,8 @@ struct PhotoAssetImageView: View {
                     } description: {
                         Text(
                             networkAccessAllowed
-                                ? "写真の許可と、iCloud写真の読み込みが終わっているかを確かめてください。"
-                                : "iCloudにだけある写真は、ここでは表示できません。"
+                                ? NSLocalizedString("写真の許可と、iCloud写真の読み込みが終わっているかを確かめてください。", comment: "")
+                                : NSLocalizedString("iCloudにだけある写真は、ここでは表示できません。", comment: "")
                         )
                     } actions: {
                         Button {

@@ -82,7 +82,7 @@ class WidgetPlacementTests(unittest.TestCase):
         self.assertIn("OfficialWindowWidgetGuide(displayName: windowName)", join)
 
     def test_new_window_members_screen_has_one_row(self):
-        self.assertIn('static let placeOnHomeScreenAction = "ホーム画面に置く"', SETUP)
+        self.assertIn('static let placeOnHomeScreenAction = NSLocalizedString("ホーム画面に置く", comment: "")', SETUP)
         # 11/22 (A5): the screen right after 「作る」 is the invitation; the
         # row stays on 「メンバー」, opened from the まど.
         create = section(WINDOW, "struct GroupWindowCreateScreen: View {", "struct GroupWindowStandardsAgreement: View {")
@@ -112,7 +112,7 @@ class PurchaseContinuesTests(unittest.TestCase):
         self.assertIn("create()", after)
         # The making shows on the same button while membership re-reads.
         self.assertIn("!= .allowed, !model.isWorking {", create)
-        self.assertIn('WorkingLabel(title: "作る", workingTitle: "作っています…", working: model.isWorking)', create)
+        self.assertIn('WorkingLabel(title: NSLocalizedString("作る", comment: ""), workingTitle: NSLocalizedString("作っています…", comment: ""), working: model.isWorking)', create)
         # The relay's own refusal still retries once by itself.
         self.assertIn("guard createsAfterPurchase, !retriedAfterPurchase else { return }", create)
 
@@ -128,7 +128,7 @@ class InvitationLifetimeTests(unittest.TestCase):
     def test_both_servers_say_24_hours(self):
         self.assertIn("expiresAt=actor.now+86400", GROUP_SERVER)
         self.assertIn("NEW.recorded_at,NEW.recorded_at+86400,'active' WHERE NEW.operation='invite'", NOTEBOOK_SERVER)
-        self.assertIn('static let invitationLifetimeCaption = "24時間使えます。"', SETUP)
+        self.assertIn('static let invitationLifetimeCaption = NSLocalizedString("24時間使えます。", comment: "")', SETUP)
 
     def test_caption_sits_under_each_invite_button(self):
         # 11/24 (M8・M9): 「＋ 招待する」 is a seat among the faces; while a
@@ -241,7 +241,7 @@ class PurchaseWaitAndFamilyPause1115Tests(unittest.TestCase):
         self.assertIn("isMember = purchases.entitlementState.permitsPersonalPlus", OFFER)
 
     def test_restore_stands_under_the_line_that_asks_for_it(self):
-        self.assertIn('var asksForRestore: Bool { !isMember && (message?.contains("「購入を復元」") ?? false) }', OFFER)
+        self.assertIn('var asksForRestore: Bool { !isMember && (message?.contains(NSLocalizedString("「購入を復元」", comment: "")) ?? false) }', OFFER)
         self.assertIn("restoreNearMessage: model.asksForRestore", OFFER)
         actions = section(OFFER_VIEW, "    private var actions: some View {", "    private var reassurance: some View {")
         # 11/24: not while the main button itself is 「購入を復元」 (unknown, or Apple holds one).
@@ -273,7 +273,7 @@ class PurchaseWaitAndFamilyPause1115Tests(unittest.TestCase):
         recheck = section(NOTEBOOK, "private func recheckFamilyAfterPlus() async {", "@ViewBuilder private var familyAwaitsPlusLine")
         self.assertIn("guard await sharing.refreshAfterPlusChange() else { return }", recheck)
         self.assertIn("PlusPurchaseContinuation.familyStillAwaitsPlus(", recheck)
-        self.assertIn('static let familyAwaitsPlus = "家族の手帳には、まだPlusが届いていません。少しおいて、もう一度確かめてください。"',
+        self.assertIn('static let familyAwaitsPlus = NSLocalizedString("家族の手帳には、まだPlusが届いていません。少しおいて、もう一度確かめてください。", comment: "")',
                       NOTEBOOK)
         button = section(ACCESS, "struct MembershipRestoreButton: View {", "private func restore() {")
         self.assertIn("if showsFound {", button)
@@ -911,7 +911,7 @@ class NotebookCleanup1119Tests(unittest.TestCase):
         self.assertIn("SharingPersonAction.run", retry)
 
     def test_taken_out_or_ended_is_said_once(self):
-        self.assertIn('static let sharingEnded = "この手帳の共有は終わりました。"', NOTEBOOK)
+        self.assertIn('static let sharingEnded = NSLocalizedString("この手帳の共有は終わりました。", comment: "")', NOTEBOOK)
         self.assertIn("endedJoinNotice ?? (model.showsEndedNotice ? FamilyNotebookWords.sharingEnded : nil)", NOTEBOOK)
         shows = section(NOTEBOOK, "var showsEndedNotice: Bool {", "\n    }")
         # Not this iPhone's own leaving or ending: only the directory's absence.
@@ -923,7 +923,7 @@ class NotebookCleanup1119Tests(unittest.TestCase):
 
     def test_own_invitation_link_is_not_sent_toward_leaving(self):
         join = section(NOTEBOOK, "struct FamilyNotebookJoinView: View {", "struct FamilyNotebookNameView: View {")
-        self.assertIn('static let alreadyInThisFamily = "もう家族の手帳に入っています。"', NOTEBOOK)
+        self.assertIn('static let alreadyInThisFamily = NSLocalizedString("もう家族の手帳に入っています。", comment: "")', NOTEBOOK)
         self.assertIn("} else if inFamily && !otherFamilyLink {", join)
         self.assertIn('Text("手帳を開く")', join)
         # Only a link verified to be another family's says 「抜けると参加できます」.
@@ -944,10 +944,10 @@ class NotebookCleanup1119Tests(unittest.TestCase):
         self.assertNotIn("入りたい人", self.PUSH)
 
     def test_each_wait_is_said_one_way(self):
-        self.assertIn('static let awaitingApproval = "家族が受け入れるのを待っています"', NOTEBOOK)
-        self.assertIn('static let receiving = "家族の手帳を受け取っています"', NOTEBOOK)
+        self.assertIn('static let awaitingApproval = NSLocalizedString("家族が受け入れるのを待っています", comment: "")', NOTEBOOK)
+        self.assertIn('static let receiving = NSLocalizedString("家族の手帳を受け取っています", comment: "")', NOTEBOOK)
         # 11/26: one sentence under the wait says what moves it on.
-        self.assertIn('static let awaitingApprovalNext = "招待した人がアプリを開くと、受け入れられます。"', NOTEBOOK)
+        self.assertIn('static let awaitingApprovalNext = NSLocalizedString("招待した人がアプリを開くと、受け入れられます。", comment: "")', NOTEBOOK)
         self.assertEqual(NOTEBOOK.count("FamilyNotebookWords.awaitingApprovalNext"), 2)
         for old in ('"参加を待っています"', '"準備しています"', "家族が参加を受け入れると",
                     '"家族の手帳を受け取っています。"', '"家族が受け入れるのを待っています。"'):
@@ -963,13 +963,13 @@ class NotebookCleanup1119Tests(unittest.TestCase):
         self.assertIn("if membership.canDissolve {", notebook)
         member = section(NOTEBOOK, "struct FamilyNotebookMemberView: View {", "    var body: some View {")
         self.assertNotIn("dissolve", member)
-        self.assertIn('case .remove: "この人を手帳から外す"', member)
-        self.assertIn('"\\(member.displayName)さんを家族の手帳から外しますか？"', member)
+        self.assertIn('case .remove: NSLocalizedString("この人を手帳から外す", comment: "")', member)
+        self.assertIn('"\\(member.displayName)")', member)
         self.assertNotIn("家族の共有をやめる", NOTEBOOK)
         cat_row = read("NekoWidget/Views/FamilyNotebookSharedCatRow.swift")
         self.assertIn('Button("この猫を手帳から外す", role: .destructive) { confirming = true }', cat_row)
         self.assertNotIn(".swipeActions(", cat_row)
-        self.assertIn('WorkingLabel(title: "この日付の共有をやめる"', NOTEBOOK)
+        self.assertIn('WorkingLabel(title: NSLocalizedString("この日付の共有をやめる", comment: "")', NOTEBOOK)
         self.assertIn('static let dissolveDetail = NSLocalizedString("家族みんなの共有が終わります。書いたものは、それぞれのiPhoneに残ります。", comment: "")',
                       NOTEBOOK)
 
@@ -981,7 +981,7 @@ class NotebookCleanup1119Tests(unittest.TestCase):
         for old in ("払っている人", "家族の共有に使っているPlus", "確認できないため"):
             self.assertNotIn(old, paused)
         self.assertNotIn("あなたのPlusで、家族みんなの共有が戻ります。", NOTEBOOK)
-        self.assertIn('case .continueFamily: "家族の手帳を再開する"', OFFER)
+        self.assertIn('case .continueFamily: NSLocalizedString("家族の手帳を再開する", comment: "")', OFFER)
 
     def test_report_says_where_the_answer_comes(self):
         self.assertIn('Text("返答は、家族の手帳の「通報への返答」に届きます。")', self.CARE)

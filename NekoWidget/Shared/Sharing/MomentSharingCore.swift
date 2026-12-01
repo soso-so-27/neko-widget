@@ -68,9 +68,9 @@ struct MomentReportResponse: Decodable, Equatable, Identifiable, Sendable {
 
         var message: String {
             switch self {
-            case .hide: "通報いただいた写真を、いったん見えないようにしました。"
-            case .release: "確認の結果、写真を元どおり見られるようにしました。期限が切れている場合などは表示されません。"
-            case .noAction: "通報いただいた内容を確認しました。今回は、写真はそのままにします。"
+            case .hide: NSLocalizedString("通報いただいた写真を、いったん見えないようにしました。", comment: "")
+            case .release: NSLocalizedString("確認の結果、写真を元どおり見られるようにしました。期限が切れている場合などは表示されません。", comment: "")
+            case .noAction: NSLocalizedString("通報いただいた内容を確認しました。今回は、写真はそのままにします。", comment: "")
             }
         }
     }
@@ -518,56 +518,56 @@ enum MomentSharingError: LocalizedError, Equatable, Sendable {
     var errorDescription: String? {
         switch self {
         case .featureDisabled:
-            "写真を届けるまどはまだ利用できません。"
+            NSLocalizedString("写真を届けるまどはまだ利用できません。", comment: "")
         case .notPaired:
-            "先にまどを作るか、招待されたまどに参加してください。"
+            NSLocalizedString("先にまどを作るか、招待されたまどに参加してください。", comment: "")
         case .consentRequired:
-            "写真を届ける前に、まどの設定で内容を読んで同意してください。"
+            NSLocalizedString("写真を届ける前に、まどの設定で内容を読んで同意してください。", comment: "")
         case .moderationDisabled:
-            "「設定」→「プライバシーとセキュリティ」→「センシティブな内容の警告」をオンにしてから、もう一度お試しください。"
+            NSLocalizedString("「設定」→「プライバシーとセキュリティ」→「センシティブな内容の警告」をオンにしてから、もう一度お試しください。", comment: "")
         case .moderationUnavailable:
-            "写真の安全確認ができなかったため、届けませんでした。少し待ってから、もう一度お試しください。"
+            NSLocalizedString("写真の安全確認ができなかったため、届けませんでした。少し待ってから、もう一度お試しください。", comment: "")
         case .sensitiveContent:
-            "この写真は届けられません。別の写真を選んでください。"
+            NSLocalizedString("この写真は届けられません。別の写真を選んでください。", comment: "")
         case .invalidPayload:
-            "写真を準備できませんでした。別の写真をお試しください。"
+            NSLocalizedString("写真を準備できませんでした。別の写真をお試しください。", comment: "")
         case .payloadTooLarge:
-            "写真が大きすぎて届けられません。別の写真を選んでください。"
+            NSLocalizedString("写真が大きすぎて届けられません。別の写真を選んでください。", comment: "")
         case .outboxFull:
-            "届ける途中の写真が多いため、いまは追加できません。まどの「届けている写真」から取り消すか、少し待ってください。"
+            NSLocalizedString("届ける途中の写真が多いため、いまは追加できません。まどの「届けている写真」から取り消すか、少し待ってください。", comment: "")
         case .stateUnavailable:
-            "うまく保存できませんでした。もう一度お試しください。"
+            NSLocalizedString("うまく保存できませんでした。もう一度お試しください。", comment: "")
         case let .reportOnly(until):
-            "このまどは終わりました。\(until.formatted(.dateTime.month().day().hour().minute()))までは、届いた写真を通報できます。"
+            String(format: NSLocalizedString("このまどは終わりました。%@までは、届いた写真を通報できます。", comment: ""), "\(until.formatted(.dateTime.month().day().hour().minute()))")
         case .retryableServer:
-            "うまくつながりませんでした。あとで自動でもう一度試します。"
+            NSLocalizedString("うまくつながりませんでした。あとで自動でもう一度試します。", comment: "")
         case let .requestRejected(status, code, _):
             switch code {
             case "family_record_capacity":
                 "このまどに残せる写真・メモがいっぱいです。今回の写真は届けていません（これまでの写真は残っています）。"
             case "window_support_required" where status == 403:
-                "まどを作った人のPlusが切れているため、いまは届けられません。届いた写真はこれまでどおり見られます。"
+                NSLocalizedString("まどを作った人のPlusが切れているため、いまは届けられません。届いた写真はこれまでどおり見られます。", comment: "")
             case "window_support_unavailable" where status == 503:
-                "このまどに届けられるか確かめられませんでした。写真は残して、あとでもう一度試します。"
+                NSLocalizedString("このまどに届けられるか確かめられませんでした。写真は残して、あとでもう一度試します。", comment: "")
             case "sharing_revoked":
-                "このまどは終わりました。また届け合うには、新しく招待してください。"
+                NSLocalizedString("このまどは終わりました。また届け合うには、新しく招待してください。", comment: "")
             case "invalid_authentication":
-                "いまはまどにつながりません。まどはそのままで、あとで自動でもう一度試します。"
+                NSLocalizedString("いまはまどにつながりません。まどはそのままで、あとで自動でもう一度試します。", comment: "")
             case "reservation_expired":
-                "時間がかかったため、続きから自動でもう一度試します。"
+                NSLocalizedString("時間がかかったため、続きから自動でもう一度試します。", comment: "")
             case "report_window_closed":
-                "このまどの写真は、もう通報できません。"
+                NSLocalizedString("このまどの写真は、もう通報できません。", comment: "")
             case "moment_daily_quota_exceeded" where status == 429:
-                "今日届けられる枚数の上限に達しました。上限が戻ったら、自動で届けます。"
+                NSLocalizedString("今日届けられる枚数の上限に達しました。上限が戻ったら、自動で届けます。", comment: "")
             case "report_daily_quota_exceeded":
-                "きょうはこれ以上通報できません。急ぎのときは、サポートへ連絡してください。"
+                NSLocalizedString("きょうはこれ以上通報できません。急ぎのときは、サポートへ連絡してください。", comment: "")
             default:
                 if status == 429 {
-                    "操作が続いたため、少し待ってからもう一度お試しください。"
+                    NSLocalizedString("操作が続いたため、少し待ってからもう一度お試しください。", comment: "")
                 } else if status >= 500 {
-                    "いまはつながりにくくなっています。あとで自動でもう一度試します。"
+                    NSLocalizedString("いまはつながりにくくなっています。あとで自動でもう一度試します。", comment: "")
                 } else {
-                    "うまくいきませんでした。少し待ってから、もう一度お試しください。"
+                    NSLocalizedString("うまくいきませんでした。少し待ってから、もう一度お試しください。", comment: "")
                 }
             }
         }
@@ -757,10 +757,10 @@ enum MomentCaption {
     }
 
     private static func violation(_ value: String) -> String? {
-        if value.utf8.count > maximumUTF8Bytes { return "メモを短くしてください。" }
-        if value.count > maximumCharacters { return "メモは100文字までです。" }
+        if value.utf8.count > maximumUTF8Bytes { return NSLocalizedString("メモを短くしてください。", comment: "") }
+        if value.count > maximumCharacters { return NSLocalizedString("メモは100文字までです。", comment: "") }
         if value.filter({ $0 == "\n" }).count > maximumLineBreaks {
-            return "改行は2個までです。"
+            return NSLocalizedString("改行は2個までです。", comment: "")
         }
         return nil
     }

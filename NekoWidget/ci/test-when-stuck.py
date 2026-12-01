@@ -70,21 +70,21 @@ class WidgetStuckWordsTests(unittest.TestCase):
         app = read("NekoWidget/App/NekoWidgetApp.swift")
         self.assertIn("CloudyWindowRevealFailure.clear(in:", app)
         shared = read("Shared/Models/WidgetManifest.swift")
-        self.assertIn('case .revealFailed: return "晴らせませんでした"', shared)
+        self.assertIn('case .revealFailed: return NSLocalizedString("晴らせませんでした", comment: "")', shared)
         # Only the tag reveals (11/3).
         view = read("NekoWidgetWidget/NekoWidgetView.swift")
         self.assertEqual(view.count("RevealCloudyWindowIntent(selection:"), 1)
 
     def test_a8_deleted_cat_window(self):
         shared = read("Shared/Models/WidgetManifest.swift")
-        self.assertIn('case .catRemoved: return "この子の写真は出せなくなりました"', shared)
-        self.assertIn('case .catRemoved: return "長押しして、別の写真を選んでください"', shared)
+        self.assertIn('case .catRemoved: return NSLocalizedString("この子の写真は出せなくなりました", comment: "")', shared)
+        self.assertIn('case .catRemoved: return NSLocalizedString("長押しして、別の写真を選んでください", comment: "")', shared)
         provider = read("NekoWidgetWidget/NekoWidgetTimelineProvider.swift")
         self.assertIn(".stuck(.catRemoved", provider)
         # Real ended windows keep their words.
         view = read("NekoWidgetWidget/NekoWidgetView.swift")
         self.assertIn('return "このまどは終わりました"', view)
-        self.assertIn('return "長押しして、別のまどを選んでください"', view)
+        self.assertIn('return NSLocalizedString("長押しして、別のまどを選んでください", comment: "")', view)
 
 
 class AppWordsTests(unittest.TestCase):
@@ -96,7 +96,7 @@ class AppWordsTests(unittest.TestCase):
         self.assertIn('Text("閉じる")', alert)
         app = read("NekoWidget/ViewModels/AppViewModel.swift")
         messages = section(app, "static func userFacingMessage(for error: Error) -> String {", "private func logCandidateAuthorityUnavailable")
-        self.assertIn('return "うまくいきませんでした。もう一度お試しください。"', messages)
+        self.assertIn('return NSLocalizedString("うまくいきませんでした。もう一度お試しください。", comment: "")', messages)
         self.assertIn("設定の「お問い合わせ」からお知らせください。", messages)
         self.assertNotIn("App Storeでアプリを最新にしてください", messages)
         # Photo access only for the authorization error; storage only for a write.
@@ -123,8 +123,8 @@ class AppWordsTests(unittest.TestCase):
         self.assertIn("保存したときと同じApple Accountか、確かめてください。",
                       read("NekoWidget/Views/ManagedPreservationView.swift"))
         contract = read("NekoWidget/Services/FamilyNotebookSharingContract.swift")
-        self.assertIn('case .notAvailableYet: "いまは、まだ使えません。"', contract)
-        self.assertIn('case .notAllowed: "いまは、この操作はできません。"', contract)
+        self.assertIn('case .notAvailableYet: NSLocalizedString("いまは、まだ使えません。", comment: "")', contract)
+        self.assertIn('case .notAllowed: NSLocalizedString("いまは、この操作はできません。", comment: "")', contract)
         for gone in ("試作のため", "もう一度サインインしてください。"):
             self.assertNotIn(gone, contract)
         self.assertIn("スクリーンタイムなどの制限で、写真を読み込めません。制限を変えると、読み込めます。",

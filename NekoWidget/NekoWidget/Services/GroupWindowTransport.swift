@@ -19,7 +19,7 @@ struct GroupHTTPReply: Sendable {
 /// relay's clock: neither the reply's `Date` nor its `serverNow` is signed.
 enum GroupClockSkew {
     static let limit: TimeInterval = 300
-    static let message = "iPhoneの「日付と時刻」を自動設定にしてから、もう一度お試しください。"
+    static let message = NSLocalizedString("iPhoneの「日付と時刻」を自動設定にしてから、もう一度お試しください。", comment: "")
     private final class Noticed: @unchecked Sendable {
         let lock = NSLock()
         var at: Date?

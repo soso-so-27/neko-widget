@@ -866,8 +866,8 @@ struct AlbumHighlightBuilder {
                 highlights.append(AlbumHighlightPresentation(
                     id: "highlight-\(month.key)-\(themeID.logKey)",
                     title: themeID == .catDay
-                        ? "\(month.year)年2月22日"
-                        : "\(month.year)年\(month.month)月の\(themeID.title)",
+                        ? String(format: NSLocalizedString("%@年2月22日", comment: ""), "\(month.year)")
+                        : String(format: NSLocalizedString("%@年%@月の%@", comment: ""), "\(month.year)", "\(month.month)", "\(themeID.title)"),
                     photos: spreadAcrossTime(scenes),
                     sourceAlbumID: themeID
                 ))

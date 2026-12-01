@@ -24,9 +24,9 @@ enum SharedLogErrorCategory: String, CaseIterable, Sendable {
 enum DiagnosticLogPrivacy {
     static let redactedValue = "[redacted]"
     static let persistedPairingFailureCopy =
-        "前回、まどの設定を最後まで進められませんでした。もう一度お試しください。"
+        NSLocalizedString("前回、まどの設定を最後まで進められませんでした。もう一度お試しください。", comment: "")
     static let persistedScanFailureCopy =
-        "前回、写真を最後まで探せませんでした。もう一度お試しください。"
+        NSLocalizedString("前回、写真を最後まで探せませんでした。もう一度お試しください。", comment: "")
     private static let maximumMetadataFieldCount = 64
 
     private static let allowedMomentOutboxErrorCodes: Set<String> = [

@@ -176,9 +176,9 @@ struct MembershipAccessNotice: View {
     private var title: String {
         switch decision {
         case .allowed: ""
-        case .membershipRequired: "Plusの機能です"
-        case .verificationRequired: "Plusを確かめられませんでした"
-        case .windowSupportRequired: "いまはこのまどに写真を届けられません"
+        case .membershipRequired: NSLocalizedString("Plusの機能です", comment: "")
+        case .verificationRequired: NSLocalizedString("Plusを確かめられませんでした", comment: "")
+        case .windowSupportRequired: NSLocalizedString("いまはこのまどに写真を届けられません", comment: "")
         }
     }
 }

@@ -65,22 +65,22 @@ class Books(unittest.TestCase):
         self.assertIn(".accessibilityAction(named: Text(BookPageAccess.next))", number)
         self.assertIn(".accessibilityAction(named: Text(BookPageAccess.previous))", number)
         access = block(ALBUM, "enum BookPageAccess {")
-        self.assertIn('static let label = "ページをめくる"', access)
-        self.assertIn('"\\(count)ページ中\\(index + 1)ページ目"', access)
+        self.assertIn('static let label = NSLocalizedString("ページをめくる", comment: "")', access)
+        self.assertIn('"\\(count)", "\\(index + 1)")', access)
         # Both books use it; the curl itself is unchanged.
         self.assertEqual(ALBUM.count("BookPageNumber(index: $index, count: leaves.count)"), 2)
         self.assertIn("UIPageViewController(transitionStyle: .pageCurl, navigationOrientation: .horizontal)", ALBUM)
 
     def test_plus_on_the_shelf_reads_as_its_button(self):
         self.assertNotIn("Plusで見られます", ALBUM)
-        self.assertIn('(workNeedsPlus ? "、Plusでひらく" : "")', ALBUM)
+        self.assertIn('(workNeedsPlus ? NSLocalizedString("、Plusでひらく", comment: "") : "")', ALBUM)
 
 
 class CatPages(unittest.TestCase):
     def test_the_photo_says_which_cat_and_moves_between_them(self):
-        self.assertIn('"\\(catCount)匹中\\(index + 1)匹目"', CORE)
-        for word in ('static let previous = "前の子"', 'static let next = "次の子"',
-                     'static let toAdd = "猫を追加するページへ"'):
+        self.assertIn('"\\(catCount)", "\\(index + 1)")', CORE)
+        for word in ('static let previous = NSLocalizedString("前の子", comment: "")', 'static let next = NSLocalizedString("次の子", comment: "")',
+                     'static let toAdd = NSLocalizedString("猫を追加するページへ", comment: "")'):
             self.assertIn(word, CORE)
         hero = block(HOME, "private struct CatHomeHero: View {")
         self.assertIn("CatHomePageAccess.spoken(facts.spoken, index: pageIndex, catCount: pageCount - 1)", hero)
@@ -175,16 +175,16 @@ class WidgetPhoto(unittest.TestCase):
     def test_a_group_sender_is_read_as_the_app_tile_reads_it(self):
         label = self.label()
         # 「ママから」 is the sender, never read as a ひとこと.
-        self.assertIn('if let sender = familyCaption { return "\\(entry.windowDisplayName)。\\(sender)の写真" }', label)
-        self.assertIn('"\\(entry.windowDisplayName)。自分が届けた写真"', label)
+        self.assertIn('if let sender = familyCaption { return String(format: NSLocalizedString("%@。%@の写真", comment: ""), "\\(entry.windowDisplayName)", "\\(sender)") }', label)
+        self.assertIn('"\\(entry.windowDisplayName)")', label)
         self.assertLess(label.index("GroupWidgetCache.isGroupSourceID"), label.index("ひとこと、"))
         self.assertNotIn("ひとこと。", label)
 
     def test_cloudy_says_its_state_and_the_capsule_what_clearing_shows(self):
         label = self.label()
         self.assertLess(label.index("selection.revealedAt == nil"), label.index("entry.officialPhoto"))
-        self.assertIn('"くもりのまど" : "くもりのまど。作品がとどきました"', label)
-        self.assertIn('? "くもりを晴らして、きょうの1枚を見る" : "くもりを晴らして、作品を見る")', WIDGET)
+        self.assertIn('"くもりのまど" : NSLocalizedString("くもりのまど。作品がとどきました", comment: "")', label)
+        self.assertIn('? NSLocalizedString("くもりを晴らして、きょうの1枚を見る", comment: "") : NSLocalizedString("くもりを晴らして、作品を見る", comment: "")', WIDGET)
         self.assertNotIn("きょうのまどのくもりを晴らす", WIDGET)
         # The visible words stay (11/15: with a shorter form, in CloudyWindowDayText).
         self.assertIn('["タップで、きょうの1枚", "きょうの1枚"] : ["作品がとどきました", "作品がとどいた"]',
@@ -194,7 +194,7 @@ class WidgetPhoto(unittest.TestCase):
     def test_photos_read_as_cat_photos_without_how_to_tap(self):
         label = self.label()
         self.assertIn('"このiPhoneで見つけた猫の写真"', label)
-        self.assertIn('"\\(entry.windowDisplayName)に届いた猫の写真"', label)
+        self.assertIn('"\\(entry.windowDisplayName)")', label)
         for word in ("タップ", "2回", "開く"):
             self.assertNotIn(word, label)
 

@@ -15,17 +15,17 @@ enum SeasonalMovieExportError: LocalizedError, Equatable, Sendable {
     var errorDescription: String? {
         switch self {
         case .emptyPresentation:
-            return "書き出す場面がありません。"
+            return NSLocalizedString("書き出す場面がありません。", comment: "")
         case .assetMissing:
-            return "ムービーに使った写真が見つかりませんでした。"
+            return NSLocalizedString("ムービーに使った写真が見つかりませんでした。", comment: "")
         case .mediaNotAvailableOffline:
-            return "iCloudからまだ読み込まれていない写真や動画があります。写真アプリで開いて読み込んでから、もう一度お試しください。"
+            return NSLocalizedString("iCloudからまだ読み込まれていない写真や動画があります。写真アプリで開いて読み込んでから、もう一度お試しください。", comment: "")
         case .cannotCreateOutput:
-            return "動画の書き出しを始められませんでした。"
+            return NSLocalizedString("動画の書き出しを始められませんでした。", comment: "")
         case .encodingFailed:
-            return "動画を書き出せませんでした。"
+            return NSLocalizedString("動画を書き出せませんでした。", comment: "")
         case .cancelled:
-            return "動画の書き出しを中止しました。"
+            return NSLocalizedString("動画の書き出しを中止しました。", comment: "")
         }
     }
 }

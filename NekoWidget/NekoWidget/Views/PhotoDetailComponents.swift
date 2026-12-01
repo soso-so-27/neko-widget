@@ -82,7 +82,7 @@ struct MomentPhotoDetailBody<Actions: View>: View {
                     .frame(minHeight: 44)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("メモ。\(caption)")
+                .accessibilityLabel(String(format: NSLocalizedString("メモ。%@", comment: ""), "\(caption)"))
                 .accessibilityHint("全文を開きます")
                 .accessibilityIdentifier("photo-detail-read-caption")
             }
@@ -387,7 +387,7 @@ struct MomentZoomablePhoto: UIViewRepresentable {
             accessibilityIdentifier = "photo-detail-zoom-surface"
             accessibilityLabel = "写真"
             accessibilityTraits = .image
-            accessibilityHint = "拡大または元の大きさに戻す操作を選べます"
+            accessibilityHint = NSLocalizedString("拡大または元の大きさに戻す操作を選べます", comment: "")
             accessibilityCustomActions = [
                 UIAccessibilityCustomAction(name: "拡大", target: self, selector: #selector(enlargePhotoForAccessibility)),
                 UIAccessibilityCustomAction(name: "元の大きさに戻す", target: self, selector: #selector(resetPhotoForAccessibility))
@@ -460,7 +460,7 @@ struct MomentZoomablePhoto: UIViewRepresentable {
                 + ";offsetX=\(contentOffset.x);offsetY=\(contentOffset.y)"
                 + ";visibleWidth=\(visible.isNull ? 0 : visible.width);visibleHeight=\(visible.isNull ? 0 : visible.height)"
             #else
-            accessibilityValue = zoomScale > 1.1 ? "拡大中" : "写真全体"
+            accessibilityValue = zoomScale > 1.1 ? NSLocalizedString("拡大中", comment: "") : NSLocalizedString("写真全体", comment: "")
             #endif
         }
         @objc private func enlargePhotoForAccessibility() -> Bool {

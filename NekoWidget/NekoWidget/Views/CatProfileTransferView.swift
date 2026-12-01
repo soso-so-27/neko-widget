@@ -54,10 +54,10 @@ struct CatProfileTransferView: View {
         .navigationTitle("プロフィールの引き継ぎ")
         .navigationBarTitleDisplayMode(.inline)
         .fileExporter(isPresented: $showsExporter, document: document,
-                      contentType: .json, defaultFilename: "ねこのプロフィール") { result in
+                      contentType: .json, defaultFilename: NSLocalizedString("ねこのプロフィール", comment: "")) { result in
             document = nil
             switch result {
-            case .success: notice = "引き継ぎファイルを保存しました。"
+            case .success: notice = NSLocalizedString("引き継ぎファイルを保存しました。", comment: "")
             case let .failure(error): show(error)
             }
         }
@@ -99,7 +99,7 @@ struct CatProfileTransferView: View {
                             Text(dateText("誕生日", profile.dates.birthday, approximate: profile.dates.birthdayIsApproximate))
                             Text(dateText("迎えた日", profile.dates.adoptionDay, approximate: profile.dates.adoptionDayIsApproximate))
                             if let kind = profile.primaryKind {
-                                Text("成長アルバムで使う日：\(kind == .birthday ? "誕生日" : "迎えた日")")
+                                Text(String(format: NSLocalizedString("成長アルバムで使う日：%@", comment: ""), "\(kind == .birthday ? "誕生日" : "迎えた日")"))
                                     .foregroundStyle(.secondary)
                             }
                         }
@@ -107,7 +107,7 @@ struct CatProfileTransferView: View {
                     if !(item.transfer.photos ?? []).isEmpty {
                         Section("引き継ぐ写真を選ぶ") {
                             Text("同じ写真か見比べて選んでください。")
-                            Text("\(selectedPhotos.count)枚を選択／\((item.transfer.photos ?? []).count)枚")
+                            Text(String(format: NSLocalizedString("%@枚を選択／%@枚", comment: ""), "\(selectedPhotos.count)", "\((item.transfer.photos ?? []).count)"))
                         }
                         ForEach(item.transfer.photos ?? []) { photo in
                             transferPhotoSection(photo, candidates: item.photoCandidates[photo.id] ?? [],
@@ -131,7 +131,7 @@ struct CatProfileTransferView: View {
                                         pendingNotice = (error is NekoWidgetError
                                             ? AppViewModel.userFacingMessage(for: error)
                                             : (error as? LocalizedError)?.errorDescription)
-                                            ?? "引き継ぎを完了できませんでした。ファイルを選び直してください。"
+                                            ?? NSLocalizedString("引き継ぎを完了できませんでした。ファイルを選び直してください。", comment: "")
                                     }
                                     isImporting = false
                                     preview = nil
@@ -163,17 +163,17 @@ struct CatProfileTransferView: View {
     /// 11/21: says only what this import changed (it said 「名前と日付」
     /// when only photos came in).
     static func resultNotice(changed: Bool, addsCats: Bool, choosesPhotos: Bool) -> String {
-        guard changed else { return "今の内容と同じだったので、変わったところはありません。" }
+        guard changed else { return NSLocalizedString("今の内容と同じだったので、変わったところはありません。", comment: "") }
         switch (addsCats, choosesPhotos) {
-        case (true, true): return "猫の名前と日付、選んだ写真がどの子かを引き継ぎました。"
-        case (true, false): return "猫の名前と日付を引き継ぎました。"
-        default: return "選んだ写真がどの子かを引き継ぎました。"
+        case (true, true): return NSLocalizedString("猫の名前と日付、選んだ写真がどの子かを引き継ぎました。", comment: "")
+        case (true, false): return NSLocalizedString("猫の名前と日付を引き継ぎました。", comment: "")
+        default: return NSLocalizedString("選んだ写真がどの子かを引き継ぎました。", comment: "")
         }
     }
 
     private func dateText(_ title: String, _ date: CatLifeDate?, approximate: Bool) -> String {
         guard let date else { return "\(title)：\(ToolEmptyValue.unset)" }
-        return "\(title)：\(date.year)年\(date.month)月\(date.day)日\(approximate ? "ごろ" : "")"
+        return String(format: NSLocalizedString("%@：%@年%@月%@日%@", comment: ""), "\(title)", "\(date.year)", "\(date.month)", "\(date.day)", "\(approximate ? "ごろ" : "")")
     }
 
     private func transferPhotoSection(_ photo: CatProfileTransfer.Photo,
@@ -189,7 +189,7 @@ struct CatProfileTransferView: View {
                 ForEach(Array(candidates.enumerated()), id: \.element.id) { indexed in
                     let candidate = indexed.element
                     let number = indexed.offset + 1
-                    NavigationLink("候補\(number)の写真を大きく見る") {
+                    NavigationLink(String(format: NSLocalizedString("候補%@の写真を大きく見る", comment: ""), "\(number)")) {
                         PhotoAssetImageView(localIdentifier: candidate.localIdentifier,
                             targetPixelSize: CGSize(width: 1600, height: 1600),
                             showsFullImage: true, allowsZoom: true, networkAccessAllowed: false)
@@ -217,7 +217,7 @@ struct CatProfileTransferView: View {
                         }
                     }
                     .disabled(isImporting || !visibleCandidates.contains(candidate.localIdentifier))
-                    .accessibilityLabel("候補\(number)を選ぶ")
+                    .accessibilityLabel(String(format: NSLocalizedString("候補%@を選ぶ", comment: ""), "\(number)"))
                     .accessibilityValue(selectedPhotos[photo.id] == candidate.localIdentifier ? "選択済み" : "未選択")
                     .accessibilityAddTraits(selectedPhotos[photo.id] == candidate.localIdentifier ? .isSelected : [])
                     .accessibilityIdentifier("cat-profile-transfer-photo-\(photo.id.uuidString)-candidate-\(number)")
@@ -231,6 +231,6 @@ struct CatProfileTransferView: View {
     private func show(_ error: Error) {
         guard (error as? CocoaError)?.code != .userCancelled else { return }
         notice = (error as? CatProfileTransferError)?.errorDescription
-            ?? "ファイルを開くか保存できませんでした。もう一度お試しください。"
+            ?? NSLocalizedString("ファイルを開くか保存できませんでした。もう一度お試しください。", comment: "")
     }
 }

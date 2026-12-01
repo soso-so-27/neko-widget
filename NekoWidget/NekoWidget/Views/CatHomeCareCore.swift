@@ -60,8 +60,8 @@ enum CatHomeCareCore {
     static func birthday(_ birthday: CatCareDay?, today: CatCareDay) -> Value? {
         guard let birthday, let next = nextOccurrence(of: birthday, onOrAfter: today),
               let days = days(from: today, to: next) else { return nil }
-        if days == 0 { return Value(text: "きょう", tone: .soon) }
-        return Value(text: "\(birthday.month)月\(birthday.day)日（あと\(days)日）",
+        if days == 0 { return Value(text: NSLocalizedString("きょう", comment: ""), tone: .soon) }
+        return Value(text: String(format: NSLocalizedString("%@月%@日（あと%@日）", comment: ""), "\(birthday.month)", "\(birthday.day)", "\(days)"),
                      tone: days <= soonDays ? .soon : .quiet)
     }
 
@@ -73,13 +73,13 @@ enum CatHomeCareCore {
         let active = vaccinations.filter { $0.deletedAt == nil }
         if let earliest = adding(-vaccinationGraceDays, to: today),
            let due = active.compactMap(\.nextDueOn).filter({ $0 >= earliest }).min() {
-            let text = due.year == today.year ? "次は \(due.month)月ごろ" : "次は \(due.year)年\(due.month)月ごろ"
+            let text = due.year == today.year ? String(format: NSLocalizedString("次は %@月ごろ", comment: ""), "\(due.month)") : String(format: NSLocalizedString("次は %@年%@月ごろ", comment: ""), "\(due.year)", "\(due.month)")
             let from = CatCareDay(year: due.year, month: due.month, day: 1) ?? due
             let until = adding(vaccinationGraceDays, to: due) ?? due
             return Value(text: text, tone: today >= from && today <= until ? .soon : .quiet)
         }
         if let last = active.map(\.givenOn).filter({ $0 <= today }).max() {
-            return Value(text: "前回 " + dayText(last, today: today))
+            return Value(text: NSLocalizedString("前回 ", comment: "") + dayText(last, today: today))
         }
         return nil
     }
@@ -90,16 +90,16 @@ enum CatHomeCareCore {
     /// next visit day of the newest finished memo that has one, when today or
     /// later; else 「前回」 and the newest finished memo's day; else nil.
     static func vet(_ memos: [VetMemo], today: CatCareDay, calendar: Calendar = .nekoGregorian) -> Value? {
-        if memos.contains(where: \.isUnfinished) { return Value(text: "書きかけ", tone: .unfinished) }
+        if memos.contains(where: \.isUnfinished) { return Value(text: NSLocalizedString("書きかけ", comment: ""), tone: .unfinished) }
         let finished = memos.compactMap { memo in memo.completedAt.map { (at: $0, memo: memo) } }
             .sorted { $0.at > $1.at }
         if let next = finished.lazy.compactMap({ $0.memo.nextVisit }).first, next >= today,
            let days = days(from: today, to: next) {
-            if days == 0 { return Value(text: "きょう", tone: .soon) }
-            return Value(text: "次は " + dayText(next, today: today), tone: days <= soonDays ? .soon : .quiet)
+            if days == 0 { return Value(text: NSLocalizedString("きょう", comment: ""), tone: .soon) }
+            return Value(text: NSLocalizedString("次は ", comment: "") + dayText(next, today: today), tone: days <= soonDays ? .soon : .quiet)
         }
         if let last = finished.first, let day = CatCareDay(date: last.at, calendar: calendar) {
-            return Value(text: "前回 " + dayText(day, today: today))
+            return Value(text: NSLocalizedString("前回 ", comment: "") + dayText(day, today: today))
         }
         return nil
     }
@@ -123,9 +123,9 @@ enum CatHomeCareCore {
     static func heroDayLine(birthday: CatCareDay?, birthdayYearKnown: Bool, adoption: CatCareDay?,
                             today: CatCareDay) -> String? {
         switch heroDay(birthday: birthday, birthdayYearKnown: birthdayYearKnown, adoption: adoption, today: today) {
-        case let .birthday(years?)?: "きょうで\(years)歳"
-        case .birthday(nil)?: "きょうは誕生日"
-        case let .adoption(years)?: "うちに来て \(years)年"
+        case let .birthday(years?)?: String(format: NSLocalizedString("きょうで%@歳", comment: ""), "\(years)")
+        case .birthday(nil)?: NSLocalizedString("きょうは誕生日", comment: "")
+        case let .adoption(years)?: String(format: NSLocalizedString("うちに来て %@年", comment: ""), "\(years)")
         case nil: nil
         }
     }
@@ -155,7 +155,7 @@ enum CatHomeCareCore {
 
     /// 「11月9日」, or 「2025年11月9日」 when not this year.
     static func dayText(_ day: CatCareDay, today: CatCareDay) -> String {
-        day.year == today.year ? "\(day.month)月\(day.day)日" : "\(day.year)年\(day.month)月\(day.day)日"
+        day.year == today.year ? String(format: NSLocalizedString("%@月%@日", comment: ""), "\(day.month)", "\(day.day)") : "\(day.year)年\(day.month)月\(day.day)日"
     }
 
     /// The day's month and day in `year`; 2/29 is 3/1 in a year without it.
@@ -282,13 +282,13 @@ enum CatHomeHeroLayout {
 /// What VoiceOver reads and offers to move between the cats' pages; the
 /// page after the last cat adds a cat.
 enum CatHomePageAccess {
-    static let previous = "前の子"
-    static let next = "次の子"
-    static let toAdd = "猫を追加するページへ"
+    static let previous = NSLocalizedString("前の子", comment: "")
+    static let next = NSLocalizedString("次の子", comment: "")
+    static let toAdd = NSLocalizedString("猫を追加するページへ", comment: "")
 
     /// 「3匹中1匹目」 after the photo's summary; nil with one cat.
     static func position(index: Int, catCount: Int) -> String? {
-        catCount >= 2 ? "\(catCount)匹中\(index + 1)匹目" : nil
+        catCount >= 2 ? String(format: NSLocalizedString("%@匹中%@匹目", comment: ""), "\(catCount)", "\(index + 1)") : nil
     }
 
     /// The photo's summary with the position: 「むぎ、オス、4歳、3匹中1匹目」.

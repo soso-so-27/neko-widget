@@ -2361,7 +2361,7 @@ enum AppRecordSettingsRules {
     }
     static let startLine = String(format: NSLocalizedString("%@を自動で保存して、新しいiPhoneに戻せます。", comment: ""), "\(AutoSaveWording.contents)")
     static func offState(signedIn: Bool, working: Bool, linkStop: LinkStop?, needsPlus: Bool) -> OffState {
-        let off = "自動保存はオフです"
+        let off = NSLocalizedString("自動保存はオフです", comment: "")
         switch linkStop {
         case .usedElsewhere?: return OffState(title: NSLocalizedString("このPlusはほかの保存で使われています", comment: ""),
                                               line: NSLocalizedString("購入し直さずに、お問い合わせください。", comment: ""), action: .contact)

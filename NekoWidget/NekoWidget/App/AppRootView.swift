@@ -504,7 +504,7 @@ struct AppRootView: View {
                 ShowcasePhotoView(
                     store: widgetShowcaseStore,
                     items: [.current(selected.photoIdentifier)],
-                    title: "この写真",
+                    title: NSLocalizedString("この写真", comment: ""),
                     onClose: { widgetShowcasePhoto = nil },
                     onManage: nil
                 )

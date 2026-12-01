@@ -64,7 +64,7 @@ final class ReviewScreenshotUITests: XCTestCase {
             _ = waitForFixturePhotos(app, [1, 2, 3])
             capture("photos", app, grid)
             _ = tapTab(app, "main-tab-windows", english ? "Window" : "まど")
-            let room = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "実家のまど")).firstMatch
+            let room = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", english ? "Family window" : "実家のまど")).firstMatch
             capture("window", app, room)
             app.terminate()
 
@@ -91,10 +91,10 @@ final class ReviewScreenshotUITests: XCTestCase {
     func testUSDetails() {
         let window = launch(fixture + ["--group-window-screens-fixture", "--group-window-hearts-fixture"], english: true)
         shot("locale_en_received", window) {
-            guard openFixtureWindow(window) else { return "Window did not open" }
+            guard openFixtureWindow(window, name: "Family window") else { return "Window did not open" }
             let photo = window.descendants(matching: .any).matching(identifier: "group-photo-tile-photo").firstMatch
             guard photo.waitForExistence(timeout: 15), reveal(photo, window) else { return "Received photo missing" }
-            photo.tap()
+            guard window.buttons["group-window-open-members"].exists else { return "Received photo feed missing" }
             return nil
         }
         window.terminate()
@@ -116,7 +116,11 @@ final class ReviewScreenshotUITests: XCTestCase {
         family.terminate()
         let vet = launch(fixture + ["--app-store-screenshot-cat-care"], tools: true, english: true)
         shot("locale_en_vet", vet) {
-            guard openTool(vet, "tools-vet-open"), vet.buttons["vet-step-noticed"].waitForExistence(timeout: 15) else { return "Vet notes missing" }
+            guard tapTab(vet, "main-tab-tools", "Your cat") else { return "Your cat missing" }
+            let tool = vet.buttons["tools-vet-open"].firstMatch
+            guard tool.waitForExistence(timeout: 15), tool.isHittable else { return "Vet button missing" }
+            tool.tap()
+            guard vet.buttons["vet-step-noticed"].waitForExistence(timeout: 15) else { return "Vet notes missing" }
             return nil
         }
         vet.terminate()
@@ -169,9 +173,13 @@ final class ReviewScreenshotUITests: XCTestCase {
         guard tap("tools-settings-button"), tap("settings-family-notebook") else { return }
         XCTAssertTrue(app.navigationBars["Family Notebook"].waitForExistence(timeout: 10))
         back(app)
-        guard tap("settings-membership-offer") else { return }
+        let live = app.buttons["settings-membership-offer"].firstMatch
+        let offer = live.exists ? live : app.buttons["settings-membership-preview"].firstMatch
+        guard reveal(offer, app, maximumSwipes: 16) else { XCTFail("Plus offer entry missing"); return }
+        offer.tap()
         XCTAssertTrue(app.staticTexts["membership-offer-heading"].waitForExistence(timeout: 12))
-        app.swipeDown()
+        let close = app.buttons["membership-offer-close"].firstMatch
+        if close.exists { close.tap() } else { app.swipeDown() }
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
         app.terminate()
     }
@@ -1307,9 +1315,9 @@ final class ReviewScreenshotUITests: XCTestCase {
     }
 
     @MainActor
-    private func openFixtureWindow(_ app: XCUIApplication) -> Bool {
+    private func openFixtureWindow(_ app: XCUIApplication, name: String = "実家のまど") -> Bool {
         guard tapTab(app, "main-tab-windows", "まど") else { return false }
-        let room = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "実家のまど")).firstMatch
+        let room = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
         guard room.waitForExistence(timeout: 20) else { return false }
         room.tap()
         return app.buttons["group-window-open-members"].waitForExistence(timeout: 15)
@@ -2205,6 +2213,10 @@ final class ReviewScreenshotUITests: XCTestCase {
         }
         var environment = environment
         if tools { environment["NEKO_UX_RECOVERY_CASE"] = "tool-profiles" }
+        if english {
+            app.launchArguments.append("--english-review-capture")
+            environment["NEKO_REVIEW_DISPLAY_PRICE"] = "$4.99"
+        }
         app.launchEnvironment = environment
         for attempt in 0..<2 {
             app.launch()

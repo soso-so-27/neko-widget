@@ -61,7 +61,7 @@ class FirstOfferRowOrderTests(unittest.TestCase):
         self.assertNotIn("letters", is_due)
 
     def test_first_work_line_unchanged(self):
-        self.assertIn('year.map { "\\(String($0))年の作品ができています。Plusで開けます。" }', ALBUM)
+        self.assertIn('year.map { String(format: NSLocalizedString("%@年の作品ができています。Plusで開けます。", comment: ""), "\\(String($0))") }', ALBUM)
 
 
 class MonthNoticeRestTests(unittest.TestCase):

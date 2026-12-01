@@ -180,7 +180,7 @@ class Card(unittest.TestCase):
         self.assertNotIn(".fill(state.color)", button)
         self.assertIn('.accessibilityLabel(state.map { "\\(tool.title)、\\($0.text)" } ?? tool.title)', button)
         bar = block(HOME, "private struct CatHomeToolBar: View {")
-        self.assertIn('if tool == .vet && vetUnfinished { return (text: "書きかけ", color: Color.orange) }', bar)
+        self.assertIn('if tool == .vet && vetUnfinished { return (text: NSLocalizedString("書きかけ", comment: ""), color: Color.orange) }', bar)
 
     def test_about_row_is_the_cards_last_row_with_no_count(self):
         card = block(VIEW, "struct CatHomeCareCard: View {")
@@ -396,11 +396,11 @@ class NameIsTheCatMenu(unittest.TestCase):
         pager = block(HOME, "private func pager(_ cats: [CatHomeCat], current: CatHomeCat, metrics: CatHomeMetrics) -> some View {")
         self.assertIn('static let addPageID = "cat-home-add-page"', HOME)
         self.assertLess(pager.index("ForEach(Array(cats.enumerated())"), pager.index(".id(Self.addPageID)"))
-        self.assertIn('sentence: "猫を増やすときは、ここから。", householdTools: false,', pager)
+        self.assertIn('sentence: NSLocalizedString("猫を増やすときは、ここから。", comment: ""), householdTools: false,', pager)
         self.assertIn("previous: { pageActions.turn(cats.count, -1) }) { pageActions.add() }", pager)
         self.assertIn("openSettings: { pageActions.openSettings() }", pager)
         empty = block(HOME, "private struct CatHomeNoCatPage: View {")
-        self.assertIn('var sentence = "名前と写真を入れると、この子のページができます。"', empty)
+        self.assertIn('var sentence = NSLocalizedString("名前と写真を入れると、この子のページができます。", comment: "")', empty)
         self.assertIn("var householdTools = true", empty)
         self.assertIn("if householdTools {", empty)
         self.assertIn('.accessibilityIdentifier("cat-home-add")', empty)
@@ -471,9 +471,9 @@ class NameIsTheCatMenu(unittest.TestCase):
 
 class Words(unittest.TestCase):
     def test_values_use_real_data_only(self):
-        for word in ('"きょう"', '"次は \\(due.month)月ごろ"', '"次は \\(due.year)年\\(due.month)月ごろ"',
+        for word in ('"きょう"', '"次は %@月ごろ", comment: ""), "\\(due.month)") : String(format: NSLocalizedString("次は %@年%@月ごろ",', '""), "\\(due.year)", "\\(due.month)")',
                      '"前回 "', '"書きかけ"', '"次は "',
-                     '"\\(birthday.month)月\\(birthday.day)日（あと\\(days)日）"'):
+                     '"\\(birthday.month)", "\\(birthday.day)", "\\(days)")'):
             self.assertIn(word, CORE, word)
         self.assertIn("static let soonDays = 7", CORE)
         self.assertIn("static let vaccinationGraceDays = 60", CORE)
@@ -483,13 +483,13 @@ class Words(unittest.TestCase):
         self.assertNotIn("byAdding: .year", CORE)
 
     def test_hero_line_on_the_day(self):
-        self.assertIn('"きょうで\\(years)歳"', CORE)
+        self.assertIn('"きょうで%@歳", comment: ""), "\\(years)")', CORE)
         self.assertIn('"きょうは誕生日"', CORE)
-        self.assertIn('"うちに来て \\(years)年"', CORE)
+        self.assertIn('"うちに来て %@年", comment: ""), "\\(years)")', CORE)
         facts = block(HOME, "struct CatHomeFacts {")
         self.assertIn("CatHomeCareCore.heroDayLine(", facts)
         # The farewell line comes first and returns before the day's words.
-        self.assertLess(facts.index('line: "旅立った日　" + day'), facts.index("CatHomeCareCore.heroDayLine("))
+        self.assertLess(facts.index('line: NSLocalizedString("旅立った日　", comment: "") + day'), facts.index("CatHomeCareCore.heroDayLine("))
 
     def test_nothing_new_is_stored_and_no_screen_code_in_core(self):
         for source in (VIEW, CORE):

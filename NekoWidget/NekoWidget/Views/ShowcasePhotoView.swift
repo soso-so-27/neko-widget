@@ -251,8 +251,8 @@ struct ShowcasePhotoView: View {
 
     /// 「むぎの9枚」, or 「うちの猫の9枚」 for all cats (11/8).
     private func shareTitle(_ count: Int) -> String {
-        if let profile = scopeProfile { return "\(profile.displayName)の\(count)枚" }
-        return "うちの猫の\(count)枚"
+        if let profile = scopeProfile { return String(format: NSLocalizedString("%@の%@枚", comment: ""), "\(profile.displayName)", "\(count)") }
+        return String(format: NSLocalizedString("うちの猫の%@枚", comment: ""), "\(count)")
     }
 
     private var isDirectPhoto: Bool {
@@ -320,7 +320,7 @@ struct ShowcasePhotoView: View {
                     .frame(width: 44, height: 44)
                     .background(.ultraThinMaterial, in: Circle())
             }
-            .accessibilityLabel(detailIndex != nil && !isDirectPhoto ? "写真の一覧に戻る" : "閉じる")
+            .accessibilityLabel(detailIndex != nil && !isDirectPhoto ? NSLocalizedString("写真の一覧に戻る", comment: "") : "閉じる")
             .accessibilityIdentifier("showcase-back")
             Spacer(minLength: 8)
             if detailIndex == nil && initialScopeID != nil && canSwitchScope {
@@ -332,7 +332,7 @@ struct ShowcasePhotoView: View {
                     .font(.headline)
                     .frame(minHeight: 44)
                 }
-                .accessibilityLabel("見せる猫、\(visibleTitle)")
+                .accessibilityLabel(String(format: NSLocalizedString("見せる猫、%@", comment: ""), "\(visibleTitle)"))
                 .accessibilityIdentifier("showcase-gallery-scope")
             } else {
                 Text(visibleTitle).font(.headline).lineLimit(1)
@@ -384,7 +384,7 @@ struct ShowcasePhotoView: View {
                         .accessibilityElement(children: .ignore)
                         .accessibilityAddTraits(.isButton)
                         .accessibilityAction { selectedIndex = index }
-                        .accessibilityLabel("写真\(index + 1)を開く")
+                        .accessibilityLabel(String(format: NSLocalizedString("写真%@を開く", comment: ""), "\(index + 1)"))
                         .accessibilityIdentifier("showcase-gallery-photo")
                     }
                 }
@@ -480,7 +480,7 @@ struct ShowcasePhotoView: View {
         VStack {
             ShowcaseDetailPhoto(
                 item: tiles[index],
-                label: caption.map { "\($0)の写真" } ?? "写真\(index + 1)枚目",
+                label: caption.map { "\($0)の写真" } ?? String(format: NSLocalizedString("写真%@枚目", comment: ""), "\(index + 1)"),
                 canGoBack: index > 0,
                 canGoForward: index < tiles.count - 1,
                 page: { step in selectedIndex = min(max(index + step, 0), tiles.count - 1) },
@@ -517,7 +517,7 @@ struct ShowcasePhotoView: View {
                     .accessibilityLabel("前の写真")
                     Text("\(index + 1) / \(tiles.count)")
                         .font(.footnote.monospacedDigit())
-                        .accessibilityLabel("\(tiles.count)枚中\(index + 1)枚目")
+                        .accessibilityLabel(String(format: NSLocalizedString("%@枚中%@枚目", comment: ""), "\(tiles.count)", "\(index + 1)"))
                     Button { selectedIndex = min(index + 1, tiles.count - 1) } label: {
                         Image(systemName: "chevron.right").frame(width: 44, height: 44)
                             .background(.ultraThinMaterial, in: Circle())
@@ -843,7 +843,7 @@ struct ShowcaseSlideshowView: View {
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("スライドショー、\(items.count)枚中\(index + 1)枚目")
+        .accessibilityLabel(String(format: NSLocalizedString("スライドショー、%@枚中%@枚目", comment: ""), "\(items.count)", "\(index + 1)"))
         .accessibilityAction(named: Text(paused ? "続ける" : "止める")) { paused.toggle() }
         .accessibilityIdentifier("showcase-slideshow")
         .task(id: paused) {
@@ -933,7 +933,7 @@ private struct ShowcaseDetailPhoto: View {
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isImage)
         .accessibilityLabel(label)
-        .accessibilityValue(scale > 1.05 ? "拡大中" : "")
+        .accessibilityValue(scale > 1.05 ? NSLocalizedString("拡大中", comment: "") : "")
         .accessibilityAction(named: Text("拡大")) { withAnimation { zoom(to: min(scale * 2, 4)) } }
         .accessibilityAction(named: Text("元の大きさに戻す")) { withAnimation { reset() } }
     }
@@ -1092,7 +1092,7 @@ struct ShowcasePreparationView: View {
                             .accessibilityIdentifier("showcase-preparation-cat")
                         Spacer()
                         if allEntries.count < ShowcasePhotoStore.maximumCount {
-                            Text("あと\(ShowcasePhotoStore.maximumCount - allEntries.count)枚")
+                            Text(String(format: NSLocalizedString("あと%@枚", comment: ""), "\(ShowcasePhotoStore.maximumCount - allEntries.count)"))
                                 .font(.subheadline.monospacedDigit())
                                 .foregroundStyle(.secondary)
                                 .accessibilityIdentifier("showcase-preparation-remaining")
@@ -1148,10 +1148,10 @@ struct ShowcasePreparationView: View {
                         if canReselect {
                             // 11/8: was the only item of a 「…」 menu.
                             Button {
-                                running = "おすすめで選び直す"
+                                running = NSLocalizedString("おすすめで選び直す", comment: "")
                                 Task { await selectRecommendations() }
                             } label: {
-                                WorkingLabel(title: "おすすめで選び直す", workingTitle: "選んでいます…",
+                                WorkingLabel(title: NSLocalizedString("おすすめで選び直す", comment: ""), workingTitle: "選んでいます…",
                                              working: running == "おすすめで選び直す")
                                     .frame(maxWidth: .infinity, minHeight: 44)
                             }
@@ -1163,7 +1163,7 @@ struct ShowcasePreparationView: View {
                     if store.canUndo {
                         Button("取り消す") {
                             do { try store.undo() }
-                            catch { errorMessage = "元に戻せませんでした。もう一度お試しください。" }
+                            catch { errorMessage = NSLocalizedString("元に戻せませんでした。もう一度お試しください。", comment: "") }
                         }
                     }
                     if let errorMessage {
@@ -1259,10 +1259,10 @@ struct ShowcasePreparationView: View {
                 Text("まだ写真を選んでいません").font(.headline)
                 if !recommendationCandidates.isEmpty {
                     Button {
-                        running = "おすすめで選ぶ"
+                        running = NSLocalizedString("おすすめで選ぶ", comment: "")
                         Task { await selectRecommendations() }
                     } label: {
-                        WorkingLabel(title: "おすすめで選ぶ", workingTitle: "選んでいます…",
+                        WorkingLabel(title: NSLocalizedString("おすすめで選ぶ", comment: ""), workingTitle: "選んでいます…",
                                      working: running == "おすすめで選ぶ")
                     }
                         .buttonStyle(.borderedProminent)
@@ -1313,8 +1313,8 @@ struct ShowcasePreparationView: View {
             if index + 1 < shown.count { change { try store.move(entry, to: shown[index + 1].entry) } }
         }
         .accessibilityLabel("見せる写真")
-        .accessibilityValue([entry.pinned ? "おすすめで入れ替えない" : nil,
-                             waiting ? "見せる画面には出ません" : nil]
+        .accessibilityValue([entry.pinned ? NSLocalizedString("おすすめで入れ替えない", comment: "") : nil,
+                             waiting ? NSLocalizedString("見せる画面には出ません", comment: "") : nil]
             .compactMap { $0 }.joined(separator: "、"))
         .accessibilityIdentifier("showcase-preparation-photo")
     }
@@ -1361,7 +1361,7 @@ struct ShowcasePreparationView: View {
                         if entry.id != entries.first?.id {
                             Button("先頭にする") { change { try store.moveToFront(entry) } }
                         }
-                        Button(entry.pinned ? "おすすめで入れ替える" : "おすすめで入れ替えない") {
+                        Button(entry.pinned ? NSLocalizedString("おすすめで入れ替える", comment: "") : NSLocalizedString("おすすめで入れ替えない", comment: "")) {
                             change { try store.setPinned(!entry.pinned, for: entry) }
                         }
                         Button("外す", role: .destructive) { change { try store.remove(entry) } }
@@ -1376,7 +1376,7 @@ struct ShowcasePreparationView: View {
 
     private func removeUnavailable() {
         do { try store.removeUnavailable(in: scopeID) }
-        catch { errorMessage = "写真を変更できませんでした。もう一度お試しください。" }
+        catch { errorMessage = NSLocalizedString("写真を変更できませんでした。もう一度お試しください。", comment: "") }
     }
 
     private func change(_ action: () throws -> Void) {
@@ -1384,7 +1384,7 @@ struct ShowcasePreparationView: View {
             try action()
             previewEntry = nil
         } catch {
-            errorMessage = "写真を変更できませんでした。もう一度お試しください。"
+            errorMessage = NSLocalizedString("写真を変更できませんでした。もう一度お試しください。", comment: "")
         }
     }
 
@@ -1408,7 +1408,7 @@ struct ShowcasePreparationView: View {
             try await store.applyRecommendations(identifiers, boxes: boxes, to: targetScope,
                                                  candidateCount: candidates.count)
         }
-        catch { errorMessage = "おすすめで選べませんでした。もう一度お試しください。" }
+        catch { errorMessage = NSLocalizedString("おすすめで選べませんでした。もう一度お試しください。", comment: "") }
     }
 }
 
@@ -1471,7 +1471,7 @@ private struct ShowcaseCandidatePicker: View {
 
     private func candidateLabel(_ photo: PhotoPresentation, index: Int) -> String {
         let date = photo.creationDate.map { $0.formatted(date: .long, time: .omitted) } ?? "撮影日不明"
-        return "猫の写真、\(index + 1)枚目、\(date)"
+        return String(format: NSLocalizedString("猫の写真、%@枚目、%@", comment: ""), "\(index + 1)", "\(date)")
     }
 
     private func toggleSelection(_ identifier: String) {
@@ -1507,7 +1507,7 @@ private struct ShowcaseCandidatePicker: View {
             }
             .padding(16)
             .interactiveDismissDisabled(isSaving)
-            .navigationTitle(isReplacing ? "写真を入れ替える" : "写真を追加")
+            .navigationTitle(isReplacing ? NSLocalizedString("写真を入れ替える", comment: "") : "写真を追加")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -1515,14 +1515,14 @@ private struct ShowcaseCandidatePicker: View {
                 }
                 if !isReplacing {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Text("あと\(max(0, maximumSelection - selected.count))枚")
+                        Text(String(format: NSLocalizedString("あと%@枚", comment: ""), "\(max(0, maximumSelection - selected.count))"))
                             .font(.subheadline.monospacedDigit())
                             .foregroundStyle(.secondary)
                             .accessibilityIdentifier("showcase-candidate-remaining")
                     }
                 }
             }
-            .alert(isReplacing ? "写真を入れ替えられませんでした" : "写真を追加できませんでした",
+            .alert(isReplacing ? NSLocalizedString("写真を入れ替えられませんでした", comment: "") : "写真を追加できませんでした",
                    isPresented: $saveFailed) {
                 Button("閉じる", role: .cancel) {}
             } message: {
@@ -1541,8 +1541,8 @@ private struct ShowcaseCandidatePicker: View {
                     }
                 } label: {
                     // Photos are copied from the library; say so instead of only graying out (11/6).
-                    WorkingLabel(title: isReplacing ? "この写真にする" : "\(selected.count)枚を追加",
-                                 workingTitle: isReplacing ? "入れ替えています…" : "追加しています…",
+                    WorkingLabel(title: isReplacing ? NSLocalizedString("この写真にする", comment: "") : String(format: NSLocalizedString("%@枚を追加", comment: ""), "\(selected.count)"),
+                                 workingTitle: isReplacing ? NSLocalizedString("入れ替えています…", comment: "") : "追加しています…",
                                  working: isSaving)
                 }
                 .buttonStyle(.borderedProminent)

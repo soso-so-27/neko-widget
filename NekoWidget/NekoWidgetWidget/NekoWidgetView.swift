@@ -186,7 +186,7 @@ struct NekoWidgetView: View {
                                     .buttonStyle(.plain)
                                     .padding(12)
                                     .accessibilityLabel(CloudyWindowDayText.spokenTagPrefix(selection) + (selection.albumPeriod == nil
-                                        ? "くもりを晴らして、きょうの1枚を見る" : "くもりを晴らして、作品を見る"))
+                                        ? NSLocalizedString("くもりを晴らして、きょうの1枚を見る", comment: "") : NSLocalizedString("くもりを晴らして、作品を見る", comment: "")))
                                     .accessibilityIdentifier("cloudy-window-reveal")
                                     // Answers the tap: a short shrink and fade, ahead of the fog.
                                     .transition(reduceMotion ? AnyTransition.opacity
@@ -327,19 +327,19 @@ struct NekoWidgetView: View {
     /// While cloudy only the state; the capsule says what clearing shows.
     private var loadedPhotoAccessibilityLabel: String {
         if let selection = entry.cloudyWindowSelection, selection.revealedAt == nil {
-            return selection.albumPeriod == nil ? "くもりのまど" : "くもりのまど。作品がとどきました"
+            return selection.albumPeriod == nil ? "くもりのまど" : NSLocalizedString("くもりのまど。作品がとどきました", comment: "")
         }
-        if let photo = entry.officialPhoto { return "\(entry.windowDisplayName)。\(photo.displayCatName)の写真" }
+        if let photo = entry.officialPhoto { return String(format: NSLocalizedString("%@。%@の写真", comment: ""), "\(entry.windowDisplayName)", "\(photo.displayCatName)") }
         guard isWindowPhoto
-        else { return "このiPhoneで見つけた猫の写真" + CloudyWindowDayText.spokenPhotoSuffix(entry.cloudyWindowSelection) }
-        let photo = "\(entry.windowDisplayName)に届いた猫の写真"
+        else { return NSLocalizedString("このiPhoneで見つけた猫の写真", comment: "") + CloudyWindowDayText.spokenPhotoSuffix(entry.cloudyWindowSelection) }
+        let photo = String(format: NSLocalizedString("%@に届いた猫の写真", comment: ""), "\(entry.windowDisplayName)")
         if GroupWidgetCache.isGroupSourceID(entry.photoSourceIdentifier) {
             // A group's footer line is the sender 「ママから」, not a ひとこと:
             // read as the app's tile does, 「ママからの写真」.
-            if let sender = familyCaption { return "\(entry.windowDisplayName)。\(sender)の写真" }
-            return entry.groupWindowPhoto?.isOwn == true ? "\(entry.windowDisplayName)。自分が届けた写真" : photo
+            if let sender = familyCaption { return String(format: NSLocalizedString("%@。%@の写真", comment: ""), "\(entry.windowDisplayName)", "\(sender)") }
+            return entry.groupWindowPhoto?.isOwn == true ? String(format: NSLocalizedString("%@。自分が届けた写真", comment: ""), "\(entry.windowDisplayName)") : photo
         }
-        return familyCaption.map { "\(photo)。ひとこと、\($0)" } ?? photo
+        return familyCaption.map { String(format: NSLocalizedString("%@。ひとこと、%@", comment: ""), "\(photo)", "\($0)") } ?? photo
     }
 
     /// One quiet footer for shared photos. Its background covers the full
@@ -764,12 +764,12 @@ struct NekoWidgetView: View {
     private var emptyStateTitle: String {
         if let windowID = PublicWindowDefinition.windowID(from: entry.photoSourceIdentifier) {
             guard let definition = OfficialWindowConfiguration.definition(for: windowID) else { return "このまどは終わりました" }
-            if definition.endpoint == nil { return "公式のまどを準備中" }
-            return OfficialWindowStore.forWindow(definition).snapshot().isSubscribed ? "いま届いている写真はありません" : definition.displayName
+            if definition.endpoint == nil { return NSLocalizedString("公式のまどを準備中", comment: "") }
+            return OfficialWindowStore.forWindow(definition).snapshot().isSubscribed ? NSLocalizedString("いま届いている写真はありません", comment: "") : definition.displayName
         }
         if let state = personalStuckState {
             // 11/10: not an error. Seen right after placing, before the app ran.
-            if state == .preparing, isCloudyProfileSource { return "くもりのまどを準備しています" }
+            if state == .preparing, isCloudyProfileSource { return NSLocalizedString("くもりのまどを準備しています", comment: "") }
             return state.title
         }
         if effectiveEmptyStateReason == .sourceUnavailable {
@@ -780,14 +780,14 @@ struct NekoWidgetView: View {
         }
         if WidgetPhotoSource.isFamilyWindowSourceID(entry.photoSourceIdentifier) {
             // Waiting also follows the expiry of a previously displayed photo.
-            return "写真を待っています"
+            return NSLocalizedString("写真を待っています", comment: "")
         }
         if let windowID = GroupWidgetCache.windowID(fromSourceID: entry.photoSourceIdentifier) {
             // A group window says why it is empty: stopped, nothing sent yet,
             // or a photo the app has not drawn here yet.
             let cached = GroupWidgetCache.entry(windowID: windowID)
             if cached?.isPaused == true { return "このまどは止まっています" }
-            return cached?.photoID != nil ? "アプリを開くと写真が出ます" : "まだ写真が届いていません"
+            return cached?.photoID != nil ? NSLocalizedString("アプリを開くと写真が出ます", comment: "") : NSLocalizedString("まだ写真が届いていません", comment: "")
         }
         return WidgetStuckState.preparing.title
     }
@@ -795,15 +795,15 @@ struct NekoWidgetView: View {
     private var emptyStateSubtitle: String {
         if let windowID = PublicWindowDefinition.windowID(from: entry.photoSourceIdentifier) {
             // A retired official window says the same as its title (E2).
-            guard OfficialWindowConfiguration.definition(for: windowID) != nil else { return "長押しして、別のまどを選んでください" }
-            return "タップしてまどを開く"
+            guard OfficialWindowConfiguration.definition(for: windowID) != nil else { return NSLocalizedString("長押しして、別のまどを選んでください", comment: "") }
+            return NSLocalizedString("タップしてまどを開く", comment: "")
         }
         if let state = personalStuckState {
-            if state == .preparing, isCloudyProfileSource { return "アプリを一度開くと始まります" }
+            if state == .preparing, isCloudyProfileSource { return NSLocalizedString("アプリを一度開くと始まります", comment: "") }
             return state.subtitle
         }
         if effectiveEmptyStateReason == .sourceUnavailable {
-            return "長押しして、別のまどを選んでください"
+            return NSLocalizedString("長押しして、別のまどを選んでください", comment: "")
         }
         if effectiveEmptyStateReason == .needsApp {
             return WidgetStuckState.preparing.subtitle
@@ -1063,7 +1063,7 @@ enum AppStoreWidgetPreviewFixture {
                 + "00000000-0000-4000-8000-000000000001",
             familySourceDigest: String(repeating: "a", count: 64),
             usesFamilySpecificImage: true,
-            windowDisplayName: "みんなのねこと毎日の写真のまど",
+            windowDisplayName: NSLocalizedString("みんなのねこと毎日の写真のまど", comment: ""),
             isLiked: false,
             isLikeInteractionEnabled: false,
             isBookmarked: false,
@@ -1228,7 +1228,7 @@ enum AppStoreWidgetPreviewFixture {
             .init(id: "cloudy-birthday-name-years", revealed: false, dayKind: .milestone,
                   milestone: cats(.birthday, [("4年", 5)])),
             .init(id: "cloudy-birthday-name-kite", revealed: false, dayKind: .milestone,
-                  milestone: cats(.birthday, [("来て", 5)])),
+                  milestone: cats(.birthday, [(NSLocalizedString("来て", comment: ""), 5)])),
         ]
     }()
 

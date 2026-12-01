@@ -1013,8 +1013,8 @@ enum CatCareLostCat {
         case .unknown: break
         }
         if let age = age(record?.birthday?.value, today: today) { parts.append(age) }
-        if record?.indoorOnly?.value == .yes { parts.append("室内飼い") }
-        if record?.microchipStatus == .recorded { parts.append("マイクロチップあり") }
+        if record?.indoorOnly?.value == .yes { parts.append(NSLocalizedString("室内飼い", comment: "")) }
+        if record?.microchipStatus == .recorded { parts.append(NSLocalizedString("マイクロチップあり", comment: "")) }
         return parts.isEmpty ? nil : parts.joined(separator: "・")
     }
 
@@ -1023,7 +1023,7 @@ enum CatCareLostCat {
         guard let birthday, let today, birthday <= today else { return nil }
         var months = (today.year - birthday.year) * 12 + (today.month - birthday.month)
         if today.day < birthday.day { months -= 1 }
-        return months < 12 ? "\(max(months, 0))か月" : "\(months / 12)歳"
+        return months < 12 ? String(format: NSLocalizedString("%@か月", comment: ""), "\(max(months, 0))") : String(format: NSLocalizedString("%@歳", comment: ""), "\(months / 12)")
     }
 }
 

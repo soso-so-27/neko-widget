@@ -91,9 +91,9 @@ struct EvacuationSupply: Codable, Equatable, Identifiable {
     /// Food, water, medicine and 療法食 have a 期限. An item that already has
     /// one keeps the field, so it can be taken off after a rename.
     var canHaveExpiry: Bool {
-        expiresAt != nil || Self.expiryWords.contains { title.contains($0) }
+        expiresAt != nil || Self.expiryWords.contains { title.localizedCaseInsensitiveContains($0) }
     }
-    static let expiryWords = ["フード", "水", "薬", "療法食", "ごはん", "おやつ", "缶"]
+    static let expiryWords = ["フード", "水", "薬", "療法食", "ごはん", "おやつ", "缶", "food", "water", "medicine", "medication", "treat", "diet"]
     /// 「期限まであと〇日」 shows from 30 days before.
     static let expirySoonDays = 30
 
@@ -117,7 +117,7 @@ struct EvacuationDestination: Codable, Equatable, Identifiable {
         case shelter, family, hotel
         var id: String { rawValue }
         var title: String {
-            switch self { case .shelter: "避難所"; case .family: "親戚・知人"; case .hotel: "ペットホテル・病院" }
+            switch self { case .shelter: NSLocalizedString("避難所", comment: ""); case .family: NSLocalizedString("親戚・知人", comment: ""); case .hotel: NSLocalizedString("ペットホテル・病院", comment: "") }
         }
     }
     var id = UUID()
@@ -170,7 +170,7 @@ struct EvacuationPlan: Codable, Equatable {
     var schemaVersion = 1
     var cats: [EvacuationCat] = []
     var supplies: [EvacuationSupply] = EvacuationPlan.recommendedSupplies.map {
-        EvacuationSupply(title: $0, quantity: EvacuationPlan.recommendedQuantity($0, cats: 1))
+        EvacuationSupply(title: NSLocalizedString($0, comment: ""), quantity: EvacuationPlan.recommendedQuantity($0, cats: 1))
     }
     var destinations: [EvacuationDestination] = []
     var contact = ""
@@ -207,9 +207,9 @@ struct EvacuationPlan: Codable, Equatable {
     /// Amounts scale with the number of cats: one carrier each, food for each.
     static func recommendedQuantity(_ title: String, cats: Int) -> String {
         switch title {
-        case "キャリー": cats > 1 ? "\(cats)個（1匹に1つ）" : "1個"
-        case "フード・水・食器": cats > 1 ? "5日分以上×\(cats)匹" : "5日分以上"
-        case "猫砂・ペットシーツ": "5日分以上"
+        case "キャリー": cats > 1 ? String(format: NSLocalizedString("%@個（1匹に1つ）", comment: ""), "\(cats)") : NSLocalizedString("1個", comment: "")
+        case "フード・水・食器": cats > 1 ? String(format: NSLocalizedString("5日分以上×%@匹", comment: ""), "\(cats)") : NSLocalizedString("5日分以上", comment: "")
+        case "猫砂・ペットシーツ": NSLocalizedString("5日分以上", comment: "")
         default: ""
         }
     }
@@ -221,8 +221,11 @@ struct EvacuationPlan: Codable, Equatable {
         let titles = Set(supplies.map { $0.title.trimmingCharacters(in: .whitespacesAndNewlines) })
         let count = max(livingCats(departed: departed).count, 1)
         var added = 0
-        for title in Self.recommendedSupplies where !titles.contains(title) && supplies.count < Self.maximumSupplies {
-            supplies.append(EvacuationSupply(title: title, quantity: Self.recommendedQuantity(title, cats: count)))
+        let english = Bundle.main.path(forResource: "en", ofType: "lproj").flatMap { Bundle(path: $0) }
+        for title in Self.recommendedSupplies where supplies.count < Self.maximumSupplies {
+            let englishTitle = english?.localizedString(forKey: title, value: title, table: nil) ?? title
+            guard !titles.contains(title), !titles.contains(englishTitle) else { continue }
+            supplies.append(EvacuationSupply(title: NSLocalizedString(title, comment: ""), quantity: Self.recommendedQuantity(title, cats: count)))
             added += 1
         }
         return added
@@ -358,7 +361,7 @@ struct EvacuationPlan: Codable, Equatable {
               let text = item.expiryText(now: now, calendar: calendar) else { return nil }
         let title = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
         let name = title.isEmpty ? "持ち物" : title
-        return text == "期限切れ" ? name + "が期限切れ" : name + "の" + text
+        return text == NSLocalizedString("期限切れ", comment: "") ? String(format: NSLocalizedString("%@が期限切れ", comment: ""), name) : String(format: NSLocalizedString("%@の%@", comment: ""), name, text)
     }
 
     /// When the half-year review falls due, as `reviewIsDue` counts it (the

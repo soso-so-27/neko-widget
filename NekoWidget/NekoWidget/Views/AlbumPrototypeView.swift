@@ -129,7 +129,7 @@ enum AlbumPrototype {
         guard thisMonthPhotoCount >= MonthlyWindowBuilder.minimumSceneCount,
               let start = gregorian.dateInterval(of: .month, for: now)?.start,
               let next = gregorian.date(byAdding: .month, value: 1, to: start) else {
-            return "猫の写真がひと月に5枚ほどたまると、その月の作品がとどきます。"
+            return NSLocalizedString("猫の写真がひと月に5枚ほどたまると、その月の作品がとどきます。", comment: "")
         }
         let month = gregorian.component(.month, from: start)
         let nextMonth = gregorian.component(.month, from: next)
@@ -1913,7 +1913,7 @@ private struct YearBookView: View {
                 Rectangle().fill(ink.opacity(0.25)).frame(height: 0.5).padding(.vertical, 14)
                 Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 6) {
                     colophonRow("写真", "\(photoCount)枚")
-                    colophonRow("月", "\(monthCount)か月")
+                    colophonRow("月", String(format: NSLocalizedString("%@か月", comment: ""), "\(monthCount)"))
                     colophonRow(NSLocalizedString("届いた日", comment: ""), String(format: NSLocalizedString("%@年%@月%@日", comment: ""), "\(year)", "\(AlbumPrototype.yearArrival.month)", "\(AlbumPrototype.yearArrival.day)"))
                 }
                 .font(.system(.caption, design: .serif))
@@ -2301,7 +2301,7 @@ struct MonthlyBookView: View {
     private static func date(_ photo: PhotoPresentation) -> String? {
         guard let date = photo.creationDate else { return nil }
         let parts = Calendar.nekoGregorian.dateComponents([.month, .day], from: date)
-        return "\(parts.month ?? 0)月\(parts.day ?? 0)日"
+        return String(format: NSLocalizedString("%@月%@日", comment: ""), "\(parts.month ?? 0)", "\(parts.day ?? 0)")
     }
 
     var body: some View {

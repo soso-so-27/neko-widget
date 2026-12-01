@@ -206,10 +206,10 @@ private struct CatHomeFamilyNotebookRow: View {
     private var value: CatHomeCareCore.Value? {
         if model.hasFamily {
             if sharing.pause != nil { return CatHomeCareCore.Value(text: "止まっています", tone: .unfinished) }
-            if model.hasNewFromFamily { return CatHomeCareCore.Value(text: "新しい書き込み", tone: .soon) }
+            if model.hasNewFromFamily { return CatHomeCareCore.Value(text: NSLocalizedString("新しい書き込み", comment: ""), tone: .soon) }
             return nil
         }
-        return awaitsApproval ? CatHomeCareCore.Value(text: "待っています") : nil
+        return awaitsApproval ? CatHomeCareCore.Value(text: NSLocalizedString("待っています", comment: "")) : nil
     }
 
     private var subject: CatCareSubject {

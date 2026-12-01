@@ -64,7 +64,7 @@ struct MembershipOfferView: View {
         (SeasonalMovieRelease.isAvailable ? "月の作品、季節のムービー" : "月の作品、1年の作品", "rectangle.stack"),
         ("まどを作って、家族と写真を届け合う", "person.2"),
         ("家族の手帳を作って、家族と一緒に書く", "book.closed"),
-        ("\(AutoSaveWording.contents)を保存して、新しいiPhoneに戻せる", "icloud"),
+        (String(format: NSLocalizedString("%@を保存して、新しいiPhoneに戻せる", comment: ""), "\(AutoSaveWording.contents)"), "icloud"),
     ]
     /// 11/22 (④): with no work to open yet (a kitten just met), the works'
     /// row goes last, after what Plus already does today. Same rows, same words.
@@ -350,7 +350,8 @@ struct MembershipOfferView: View {
                 // once, right under it (11/10).
                 // 11/25: not on the App Store's purchase review capture, which
                 // shows the sheet as a release build does.
-                if offer.isPreview, !CommandLine.arguments.contains("--seasonal-movie-hidden") {
+                if offer.isPreview, !CommandLine.arguments.contains("--seasonal-movie-hidden"),
+                   !CommandLine.arguments.contains("--english-review-capture") {
                     Text("操作の確認用です。請求されません")
                         .font(.footnote.weight(.semibold))
                         .accessibilityIdentifier("membership-offer-preview-notice")
@@ -387,7 +388,7 @@ struct MembershipOfferView: View {
             if !isMember {
                 Button {
                     // 11/24: no new purchase can start here: the one button is 「購入を復元」.
-                    running = "購入"
+                    running = NSLocalizedString("購入", comment: "")
                     if purchaseRestores { onRestore() } else { onPurchase() }
                 } label: {
                     HStack(spacing: 8) {
@@ -536,7 +537,7 @@ struct PlusStartedView: View {
 
     private var trialEndLine: String? {
         guard let end = purchases.renewal?.trialEndsAt, end > .now else { return nil }
-        return PlusRenewalPresentation.monthDay(end, calendar: .nekoGregorian) + "まで無料です。"
+        return String(format: NSLocalizedString("%@まで無料です。", comment: ""), PlusRenewalPresentation.monthDay(end, calendar: .nekoGregorian))
     }
 
     var body: some View {

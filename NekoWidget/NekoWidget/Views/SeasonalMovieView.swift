@@ -167,7 +167,7 @@ struct SeasonalMovieView: View {
             stopPreheatingScenes()
         }
         .confirmationDialog(
-            "このムービーから外しますか？",
+            NSLocalizedString("このムービーから外しますか？", comment: ""),
             isPresented: $showsExcludeConfirmation,
             titleVisibility: .visible
         ) {
@@ -186,7 +186,7 @@ struct SeasonalMovieView: View {
             Text("季節のムービーには8場面以上必要です。")
         }
         .alert(
-            "ムービーを更新できませんでした",
+            NSLocalizedString("ムービーを更新できませんでした", comment: ""),
             isPresented: Binding(
                 get: { sceneEditErrorMessage != nil },
                 set: { if !$0 { sceneEditErrorMessage = nil } }
@@ -197,7 +197,7 @@ struct SeasonalMovieView: View {
             Text(sceneEditErrorMessage ?? "もう一度お試しください。")
         }
         .alert(
-            "動画を準備できませんでした",
+            NSLocalizedString("動画を準備できませんでした", comment: ""),
             isPresented: Binding(
                 get: { exportErrorMessage != nil },
                 set: { if !$0 { exportErrorMessage = nil } }
@@ -289,7 +289,7 @@ struct SeasonalMovieView: View {
                     Image(systemName: soundEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill")
                         .frame(width: 44, height: 44)
                 }
-                .accessibilityLabel(soundEnabled ? "音を消す" : "音を出す")
+                .accessibilityLabel(soundEnabled ? NSLocalizedString("音を消す", comment: "") : NSLocalizedString("音を出す", comment: ""))
                 .accessibilityIdentifier("seasonal-movie-sound-toggle")
 
                 if !hasFinished {
@@ -353,7 +353,7 @@ struct SeasonalMovieView: View {
                             .background(.black.opacity(0.46), in: Circle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(isPlaying ? "一時停止" : "つづきを見る")
+                    .accessibilityLabel(isPlaying ? NSLocalizedString("一時停止", comment: "") : NSLocalizedString("つづきを見る", comment: ""))
                     .accessibilityIdentifier("seasonal-movie-playback-toggle")
                 }
             }
@@ -740,13 +740,13 @@ struct SeasonalMovieView: View {
 
     private func sceneEditMessage(for error: Error) -> String {
         (error as? SeasonalMovieArchiveError)?.errorDescription
-            ?? "ムービーを更新できませんでした。もう一度お試しください。"
+            ?? NSLocalizedString("ムービーを更新できませんでした。もう一度お試しください。", comment: "")
     }
 
     private func exportMessage(for error: Error) -> String {
         (error as? SeasonalMovieArchiveError)?.errorDescription
             ?? (error as? SeasonalMovieExportError)?.errorDescription
-            ?? "動画を書き出せませんでした。もう一度お試しください。"
+            ?? NSLocalizedString("動画を書き出せませんでした。もう一度お試しください。", comment: "")
     }
 
     private func preheatScenes(around index: Int) {

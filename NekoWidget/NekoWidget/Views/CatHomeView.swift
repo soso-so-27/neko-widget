@@ -173,7 +173,7 @@ struct CatHomeFacts {
         let profile = cat.profile
         if let farewell {
             let day = CatFarewell.text(farewell)
-            return CatHomeFacts(line: "旅立った日　" + day, spoken: "\(cat.name)、旅立った日、\(day)", departed: true,
+            return CatHomeFacts(line: NSLocalizedString("旅立った日　", comment: "") + day, spoken: String(format: NSLocalizedString("%@、旅立った日、%@", comment: ""), "\(cat.name)", "\(day)"), departed: true,
                                 birthday: nil)
         }
         let birthday: Date? = profile?.lifeDates.birthday?.date
@@ -196,9 +196,9 @@ struct CatHomeFacts {
         let about = [sex, age].compactMap { $0 }.joined(separator: "・")
         // 11/22: the day the cat came home is not 「0日」.
         let parts = [about.isEmpty ? nil : about,
-                     days.map { $0 == 0 ? "きょう、うちに来ました" : "うちに来て \($0.formatted())日" }].compactMap { $0 }
+                     days.map { $0 == 0 ? NSLocalizedString("きょう、うちに来ました", comment: "") : String(format: NSLocalizedString("うちに来て %@日", comment: ""), "\($0.formatted())") }].compactMap { $0 }
         let spoken = [cat.name, sex, age,
-                      days.map { $0 == 0 ? "きょう、うちに来ました" : "うちに来て\($0)日" }].compactMap { $0 }.joined(separator: "、")
+                      days.map { $0 == 0 ? NSLocalizedString("きょう、うちに来ました", comment: "") : String(format: NSLocalizedString("うちに来て%@日", comment: ""), "\($0)") }].compactMap { $0 }.joined(separator: "、")
         // 「だいたいの日付」: the day is kept, the age it gives is not said.
         let birthdayApproximate = profile?.lifeDates.birthday?.isApproximate
             ?? (profile?.lifeReference?.kind == .birthday ? profile?.lifeReference?.isApproximate : nil)
@@ -233,8 +233,8 @@ struct CatHomeFacts {
         guard birthday <= now else { return nil }
         let parts = calendar.dateComponents([.year, .month], from: birthday, to: now)
         let years = parts.year ?? 0, months = parts.month ?? 0
-        if years == 0 { return "\(months)か月" }
-        return months == 0 ? "\(years)歳" : "\(years)歳\(months)か月"
+        if years == 0 { return String(format: NSLocalizedString("%@か月", comment: ""), "\(months)") }
+        return months == 0 ? String(format: NSLocalizedString("%@歳", comment: ""), "\(years)") : String(format: NSLocalizedString("%@歳%@か月", comment: ""), "\(years)", "\(months)")
     }
 
     /// Days since the cat came home, from the day itself; nil for a day ahead.
@@ -590,7 +590,7 @@ struct CatHomeView: View {
                     .id(cat.id)
             }
             CatHomeNoCatPage(metrics: metrics, tools: tools, openSettings: { pageActions.openSettings() },
-                             sentence: "猫を増やすときは、ここから。", householdTools: false,
+                             sentence: NSLocalizedString("猫を増やすときは、ここから。", comment: ""), householdTools: false,
                              previous: { pageActions.turn(cats.count, -1) }) { pageActions.add() }
                 .containerRelativeFrame(.horizontal)
                 .accessibilityHidden(!onAddPage)
@@ -1478,8 +1478,8 @@ private struct CatHomeToolBar: View {
 
     /// 「書きかけ」 in orange, 「探しています」 in red; the others say nothing.
     private func state(_ tool: CatHomeTool) -> (text: String, color: Color)? {
-        if tool == .vet && vetUnfinished { return (text: "書きかけ", color: Color.orange) }
-        if tool == .lost && searching { return (text: "探しています", color: Color.red) }
+        if tool == .vet && vetUnfinished { return (text: NSLocalizedString("書きかけ", comment: ""), color: Color.orange) }
+        if tool == .lost && searching { return (text: NSLocalizedString("探しています", comment: ""), color: Color.red) }
         return nil
     }
 
@@ -1526,7 +1526,7 @@ private struct CatHomeSearchingLine: View {
                     .font(.body.weight(.semibold))
                     .foregroundStyle(Color.red)
                     .accessibilityHidden(true)
-                Text("\(cat.name)を探しています")
+                Text(String(format: NSLocalizedString("%@を探しています", comment: ""), "\(cat.name)"))
                     .font(.body.weight(.semibold))
                     .foregroundStyle(Color.primary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -1539,7 +1539,7 @@ private struct CatHomeSearchingLine: View {
             .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(CatHomePressStyle())
-        .accessibilityLabel("\(cat.name)を探しています")
+        .accessibilityLabel(String(format: NSLocalizedString("%@を探しています", comment: ""), "\(cat.name)"))
         .accessibilityIdentifier("cat-home-searching")
     }
 }
@@ -1642,7 +1642,7 @@ private struct CatHomeChoosePhotoButton: View {
     var linksHere = true
     let action: () -> Void
 
-    private var title: String { linksHere ? "このiPhoneの子とつなぐ" : "このiPhoneにも登録" }
+    private var title: String { linksHere ? NSLocalizedString("このiPhoneの子とつなぐ", comment: "") : NSLocalizedString("このiPhoneにも登録", comment: "") }
 
     var body: some View {
         Button(action: action) {
@@ -1673,7 +1673,7 @@ private struct CatHomeNoCatPage: View {
     let tools: CatHomeTools
     /// 設定 (no cat menu without a cat), scrolling with the page.
     let openSettings: () -> Void
-    var sentence = "名前と写真を入れると、この子のページができます。"
+    var sentence = NSLocalizedString("名前と写真を入れると、この子のページができます。", comment: "")
     /// 避難に備える and 写真を見せる; only with no cat.
     var householdTools = true
     /// The add page after the cats: VoiceOver's 「前の子」 back to the last cat.

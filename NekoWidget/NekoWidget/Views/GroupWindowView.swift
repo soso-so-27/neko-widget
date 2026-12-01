@@ -1745,9 +1745,9 @@ enum GroupPhotoTileSpeech {
     /// The photo, which opens it: 「ママからの写真、3日前」, or
     /// 「自分が届けた写真、今日」.
     static func photo(sender: String, isOwn: Bool, day: String, reported: Bool, hidden: Bool) -> String {
-        var parts = [isOwn ? NSLocalizedString("自分が届けた写真", comment: "") : GroupDisplayName.from(sender) + "の写真", day]
-        if reported { parts.append("通報した写真") } else if hidden { parts.append(NSLocalizedString("表示していない写真", comment: "")) }
-        return parts.joined(separator: "、")
+        var parts = [isOwn ? NSLocalizedString("自分が届けた写真", comment: "") : String(format: NSLocalizedString("%@からの写真", comment: ""), GroupDisplayName.plain(sender)), day]
+        if reported { parts.append(NSLocalizedString("通報した写真", comment: "")) } else if hidden { parts.append(NSLocalizedString("表示していない写真", comment: "")) }
+        return parts.joined(separator: NSLocalizedString("、", comment: ""))
     }
 
     /// The heart, as in the photo's own page: whether this person sent one.
@@ -2260,7 +2260,7 @@ private struct GroupWindowCatPhotoDelivery: View {
 private struct GroupWindowSendingSheetFixture: ViewModifier {
     @ObservedObject var model: GroupWindowScreenModel
     @State private var photo: GroupWindowScreenModel.PreparedPhoto?
-    @State private var memo = "おなかを見せて寝ていた"
+    @State private var memo = NSLocalizedString("おなかを見せて寝ていた", comment: "")
 
     func body(content: Content) -> some View {
 #if DEBUG
@@ -4810,7 +4810,7 @@ private struct GroupPhotoSafetyDialogs: ViewModifier {
 
     private var blockQuestion: String {
         guard let current else { return "" }
-        return GroupDisplayName.withSan(current.senderDisplayName) + "をブロックしますか？"
+        return String(format: NSLocalizedString("%@をブロックしますか？", comment: ""), GroupDisplayName.withSan(current.senderDisplayName))
     }
 
     private var failureShown: Binding<Bool> {

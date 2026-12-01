@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 
 enum CatIndividualRecognitionCopy {
-    static let unavailable = "どの猫が写っているかは、いまは自動では見分けられません。"
+    static let unavailable = NSLocalizedString("どの猫が写っているかは、いまは自動では見分けられません。", comment: "")
 }
 
 enum CatProfileBoundingBoxSelector {
@@ -132,7 +132,7 @@ struct CatProfilePhotoAlbumLinkPresentation: Equatable {
     var profilePhotoCount: Int
     var isAvailable: Bool
 
-    var displayTitle: String { title ?? "見つからないアルバム" }
+    var displayTitle: String { title ?? NSLocalizedString("見つからないアルバム", comment: "") }
 
     init(
         identifier: String,
@@ -196,7 +196,7 @@ struct CatProfilePresentation: Identifiable, Equatable {
     var displayName: String {
         guard let normalized = name?.trimmingCharacters(in: .whitespacesAndNewlines),
               !normalized.isEmpty else {
-            return "名前未設定"
+            return NSLocalizedString("名前未設定", comment: "")
         }
         return normalized
     }
@@ -254,20 +254,20 @@ struct CatPostureDiagnosticsPresentation: Equatable {
 
     var statusTitle: String {
         switch state {
-        case .noTargets: "確認する猫候補がありません"
-        case .completed: "姿勢分類は完了しています"
-        case .completedWithMissingBoxes: "姿勢分類は完了しています"
+        case .noTargets: NSLocalizedString("確認する猫候補がありません", comment: "")
+        case .completed: NSLocalizedString("姿勢分類は完了しています", comment: "")
+        case .completedWithMissingBoxes: NSLocalizedString("姿勢分類は完了しています", comment: "")
         }
     }
 
     var statusDetail: String {
         switch state {
         case .noTargets:
-            "猫候補の写真が見つかると、ここに分類状況が表示されます。"
+            NSLocalizedString("猫候補の写真が見つかると、ここに分類状況が表示されます。", comment: "")
         case .completed:
-            "保存した猫の写真から選んでいます。探し直す必要はありません。"
+            NSLocalizedString("保存した猫の写真から選んでいます。探し直す必要はありません。", comment: "")
         case .completedWithMissingBoxes:
-            "保存済みの検出枠がある写真を分類しました。検出枠のない \(missingBoxPhotoCount.formatted())枚だけは対象外です。"
+            String(format: NSLocalizedString("保存済みの検出枠がある写真を分類しました。検出枠のない %@枚だけは対象外です。", comment: ""), "\(missingBoxPhotoCount.formatted())")
         }
     }
 }

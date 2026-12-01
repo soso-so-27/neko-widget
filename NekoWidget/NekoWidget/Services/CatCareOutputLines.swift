@@ -17,8 +17,8 @@ enum CatCareFormat {
             }
         }
         let word: String = switch sex ?? .unknown {
-        case .male: "去勢"
-        case .female: "避妊"
+        case .male: NSLocalizedString("去勢", comment: "")
+        case .female: NSLocalizedString("避妊", comment: "")
         case .unknown: NSLocalizedString("去勢・避妊", comment: "")
         }
         switch value ?? .unknown {

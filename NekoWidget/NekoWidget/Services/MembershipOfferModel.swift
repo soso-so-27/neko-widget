@@ -36,7 +36,7 @@ enum PlusOfferContext: Equatable, Sendable {
     var entryTitle: String {
         switch self {
         case .onboarding: NSLocalizedString("Plusについて見る", comment: "")
-        case let .monthlySummary(month?) where (1...12).contains(month): "Plusで\(month)月の作品を見る"
+        case let .monthlySummary(month?) where (1...12).contains(month): String(format: NSLocalizedString("Plusで%@月の作品を見る", comment: ""), "\(month)")
         // 11/22: 1.0 has no seasonal movie; nil is then the year's work only.
         case .monthlySummary: SeasonalMovieRelease.isAvailable ? NSLocalizedString("Plusで作品とムービーを見る", comment: "") : NSLocalizedString("Plusで作品を見る", comment: "")
         case .createWindow: "まどを作る"
@@ -58,7 +58,7 @@ enum PlusOfferContext: Equatable, Sendable {
         // reason line; the cat photo header alone opens it.
         case .onboarding: nil
         case .settings: nil
-        case let .monthlySummary(month?) where (1...12).contains(month): "\(month)月の作品ができています。Plusで開けます。"
+        case let .monthlySummary(month?) where (1...12).contains(month): String(format: NSLocalizedString("%@月の作品ができています。Plusで開けます。", comment: ""), "\(month)")
         case .monthlySummary: SeasonalMovieRelease.isAvailable
             ? NSLocalizedString("季節のムービーができています。Plusで見られます。", comment: "") : NSLocalizedString("作品ができています。Plusで開けます。", comment: "")
         case .createWindow: NSLocalizedString("まどを作ると、家族のホーム画面に写真を届けられます。Plusがいるのは作る人だけです。", comment: "")
@@ -731,7 +731,7 @@ final class MembershipOfferModel: ObservableObject {
             isPreview: true,
             load: {
                 MembershipOfferPresentation.monthly(
-                    displayPrice: "¥980",
+                    displayPrice: ProcessInfo.processInfo.environment["NEKO_REVIEW_DISPLAY_PRICE"] ?? "¥980",
                     trialPeriod: eligibleForIntroOffer ? NSLocalizedString("14日間", comment: "") : nil,
                     isPreview: true
                 )
@@ -969,10 +969,10 @@ private final class MembershipStoreKitClient {
             return formatter.string(from: components)
         }
         switch period.unit {
-        case .day: return "\(value)日間"
-        case .week: return "\(value)週間"
-        case .month: return "\(value)か月間"
-        case .year: return "\(value)年間"
+        case .day: return String(format: NSLocalizedString("%@日間", comment: ""), "\(value)")
+        case .week: return String(format: NSLocalizedString("%@週間", comment: ""), "\(value)")
+        case .month: return String(format: NSLocalizedString("%@か月間", comment: ""), "\(value)")
+        case .year: return String(format: NSLocalizedString("%@年間", comment: ""), "\(value)")
         @unknown default: return nil
         }
     }
@@ -1458,13 +1458,13 @@ struct PlusSettingsSection<Rows: View>: View {
             case .notMember where billingIssue:
                 // 11/12 (review 11): Apple could not take the payment. The way
                 // to fix it, not an offer to buy again.
-                SettingsActionRow("サブスクリプションを管理", systemImage: "creditcard") { showsManagement = true }
+                SettingsActionRow(NSLocalizedString("サブスクリプションを管理", comment: ""), systemImage: "creditcard") { showsManagement = true }
                     .accessibilityIdentifier("settings-membership-billing-manage")
             case .notMember:
                 SettingsActionRow(PlusOfferContext.settings.entryTitle, systemImage: "sparkles") { showsOffer = true }
                     .accessibilityIdentifier("settings-membership-offer")
             case .member:
-                SettingsActionRow("サブスクリプションを管理", systemImage: "checkmark.seal") { showsManagement = true }
+                SettingsActionRow(NSLocalizedString("サブスクリプションを管理", comment: ""), systemImage: "checkmark.seal") { showsManagement = true }
                     .accessibilityIdentifier("settings-membership-manage")
             case .unknown:
                 // One button for the re-check and the App Store restore (11/5);
@@ -1837,7 +1837,7 @@ struct MembershipOfferFixture: View {
                 Form {
                     PlusSettingsSection(fixtureStatus: state) {
                         NavigationLink {} label: {
-                            LabeledContent { Text(state == .member ? "オン・今日 8:35" : "オフ") } label: {
+                            LabeledContent { Text(state == .member ? NSLocalizedString("オン・今日 8:35", comment: "") : NSLocalizedString("オフ", comment: "")) } label: {
                                 Label("自動保存", systemImage: "icloud")
                             }
                         }

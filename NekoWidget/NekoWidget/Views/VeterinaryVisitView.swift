@@ -386,8 +386,8 @@ private struct VeterinaryConsultationView: View {
     }
     /// The row whose text is too long, named in the bar (11/12, round 2).
     private var longRowTitle: String? {
-        if observations.count > 500 { return "家で気付いたこと" }
-        if questions.count > 500 { return "先生に聞きたいこと" }
+        if observations.count > 500 { return NSLocalizedString("家で気付いたこと", comment: "") }
+        if questions.count > 500 { return NSLocalizedString("先生に聞きたいこと", comment: "") }
         if doctorNote.count > 500 || prescription.count > 500 { return NSLocalizedString("先生の話・出た薬", comment: "") }
         return nil
     }
@@ -563,7 +563,7 @@ private struct VeterinaryConsultationView: View {
     private func beforeSection(_ visit: VeterinaryVisit) -> some View {
         Section {
             NavigationLink { noticedPage } label: {
-                textRow("家で気付いたこと", "square.and.pencil", [observations])
+                textRow(NSLocalizedString("家で気付いたこと", comment: ""), "square.and.pencil", [observations])
             }
             .accessibilityIdentifier("vet-step-noticed")
             // Locked with the rest once the memo is finished, as before.
@@ -571,7 +571,7 @@ private struct VeterinaryConsultationView: View {
             NavigationLink { recordsPage } label: { recordsLabel(visit) }
                 .accessibilityIdentifier("vet-step-records")
             NavigationLink { questionsPage } label: {
-                textRow("先生に聞きたいこと", "questionmark.circle", [questions])
+                textRow(NSLocalizedString("先生に聞きたいこと", comment: ""), "questionmark.circle", [questions])
             }
             .accessibilityIdentifier("vet-step-questions")
         } header: {
@@ -608,7 +608,7 @@ private struct VeterinaryConsultationView: View {
     /// and looked as if it could not be changed).
     private func weightRow(_ visit: VeterinaryVisit) -> some View {
         let weight = VeterinaryDayWeight.of(visit).map(VeterinaryDayWeight.text)
-        return ToolSheetRow(row: ToolValueRow(title: "体重", systemImage: "scalemass",
+        return ToolSheetRow(row: ToolValueRow(title: NSLocalizedString("体重", comment: ""), systemImage: "scalemass",
                                               value: weight ?? ToolEmptyValue.unwritten, filled: weight != nil)) {
             weighing = true
         }
@@ -658,7 +658,7 @@ private struct VeterinaryConsultationView: View {
     /// 「この子のこと」 folded to one row, in a section of its own.
     private func recordSection(_ visit: VeterinaryVisit) -> some View {
         ToolCatCareSection(
-            title: "この子のこと",
+            title: NSLocalizedString("この子のこと", comment: ""),
             lines: CatCareSummary.veterinaryFields(
                 CatCareSummary.record(toolCatID: visit.catID, profileIdentifier: visit.catID.uuidString),
                 household: catCareStore.state?.household),
@@ -714,7 +714,7 @@ private struct VeterinaryConsultationView: View {
         if let visit {
             Section {
                 if visit.completedAt == nil {
-                    VeterinaryLabeledField(title: "家で気付いたこと", example: NSLocalizedString("例：1日2回吐く・食欲が半分", comment: ""),
+                    VeterinaryLabeledField(title: NSLocalizedString("家で気付いたこと", comment: ""), example: NSLocalizedString("例：1日2回吐く・食欲が半分", comment: ""),
                                            text: $observations, lines: 3...8, identifier: "vet-observations",
                                            showsTitle: false, focus: focus, counts: true)
                     Toggle("いつからかを記録", isOn: $hasStartedDay)
@@ -783,7 +783,7 @@ private struct VeterinaryConsultationView: View {
         if let visit {
             Section {
                 if visit.completedAt == nil {
-                    VeterinaryLabeledField(title: "先生に聞きたいこと", example: NSLocalizedString("例：ごはんを変えたほうがいいですか", comment: ""),
+                    VeterinaryLabeledField(title: NSLocalizedString("先生に聞きたいこと", comment: ""), example: NSLocalizedString("例：ごはんを変えたほうがいいですか", comment: ""),
                                            text: $questions, lines: 3...8, identifier: "vet-questions",
                                            showsTitle: false, focus: focus, counts: true)
                 } else if !visit.questions.isEmpty {

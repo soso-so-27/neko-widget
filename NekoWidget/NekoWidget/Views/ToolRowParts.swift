@@ -193,11 +193,11 @@ struct ToolFieldCounter: View {
     var body: some View {
         let over = count > limit
         if FieldCount.isShown(count, limit: limit) {
-            Text(verbatim: over ? "長すぎます　\(count) / \(limit)" : "\(count) / \(limit)")
+            Text(verbatim: over ? String(format: NSLocalizedString("長すぎます　%@ / %@", comment: ""), "\(count)", "\(limit)") : "\(count) / \(limit)")
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(over ? Color.red : Color.secondary)
                 .frame(maxWidth: .infinity, alignment: .trailing)
-                .accessibilityLabel(over ? "\(limit)文字を超えています、\(count)文字" : "\(count)文字、\(limit)文字まで")
+                .accessibilityLabel(over ? String(format: NSLocalizedString("%@文字を超えています、%@文字", comment: ""), "\(limit)", "\(count)") : String(format: NSLocalizedString("%@文字、%@文字まで", comment: ""), "\(count)", "\(limit)"))
         }
     }
 }
@@ -214,10 +214,13 @@ enum FieldCount {
 /// photos in 枚.
 enum AppLimitCopy {
     static func items(_ name: String, _ limit: Int, unit: String = "件") -> String {
-        "\(name)は\(limit.formatted())\(unit)までです。"
+        if Bundle.main.localizations.contains("en"), Bundle.main.preferredLocalizations.first == "en" {
+            return String(format: NSLocalizedString("%@の上限は%@です。", comment: ""), NSLocalizedString(name, comment: ""), limit.formatted())
+        }
+        return String(format: NSLocalizedString("%@は%@%@までです。", comment: ""), name, limit.formatted(), unit)
     }
-    static let catProfiles = "猫は\(CatProfileLimit.maximumLiving)匹まで登録できます。"
-    static let catProfilesImported = "\(CatProfileLimit.maximumLiving)匹まで読み込みました。"
+    static let catProfiles = String(format: NSLocalizedString("猫は%@匹まで登録できます。", comment: ""), "\(CatProfileLimit.maximumLiving)")
+    static let catProfilesImported = String(format: NSLocalizedString("%@匹まで読み込みました。", comment: ""), "\(CatProfileLimit.maximumLiving)")
     static let catsInTool = items("猫", CatProfileLimit.maximumLiving, unit: "匹")
 }
 

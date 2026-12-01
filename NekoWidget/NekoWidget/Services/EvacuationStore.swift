@@ -139,7 +139,7 @@ final class EvacuationStore: ObservableObject {
             followNotices()
             return true
         } catch {
-            saveError = "保存できませんでした。空き容量を確かめて、もう一度お試しください。"
+            saveError = NSLocalizedString("保存できませんでした。空き容量を確かめて、もう一度お試しください。", comment: "")
             return false
         }
     }
@@ -368,7 +368,7 @@ final class EvacuationStore: ObservableObject {
                 // 11/21: a proof restored apart from its row counts too.
                 guard let proof = care?.vaccinationProof(vaccination.id), let url = CatCareStore.shared.photoURL(proof),
                       let image = UIImage(contentsOfFile: url.path) else { continue }
-                attachments.append(("\(vaccination.kind)の証明", image))
+                attachments.append((String(format: NSLocalizedString("%@の証明", comment: ""), "\(vaccination.kind)"), image))
             }
         }
         // 11/8: the plan's one 「最後に見直した日」, not a date per cat.
@@ -389,18 +389,18 @@ final class EvacuationStore: ObservableObject {
         let needed = plan.activeSupplies(departed: departed)
         let supplies = needed.map { item -> (String, String) in
             let owner = plan.cats.first { $0.id == item.catID }.map { "（\($0.displayName)）" } ?? ""
-            let title = (trimmed(item.title).isEmpty ? "名前のない持ち物" : item.title) + owner
-            let expiry = item.expiryDate().map { "期限 " + $0.nekoExportText() } ?? ""
-            let detail = [item.quantity, item.location.isEmpty ? "置き場所は未記入" : item.location, expiry]
+            let title = (trimmed(item.title).isEmpty ? NSLocalizedString("名前のない持ち物", comment: "") : item.title) + owner
+            let expiry = item.expiryDate().map { NSLocalizedString("期限 ", comment: "") + $0.nekoExportText() } ?? ""
+            let detail = [item.quantity, item.location.isEmpty ? NSLocalizedString("置き場所は未記入", comment: "") : item.location, expiry]
                 .filter { !$0.isEmpty }.joined(separator: "・")
             return ("□ " + title, detail)
         }
         var places: [(String, String)] = plan.destinations.map { place in
             let lines = [
-                place.kind.map { "種類：" + $0.title },
-                trimmed(place.address).isEmpty ? nil : "住所：" + trimmed(place.address),
-                trimmed(place.conditions).isEmpty ? nil : "受け入れの条件：" + place.conditions,
-                trimmed(place.telephone).isEmpty ? nil : "電話：" + place.telephone
+                place.kind.map { NSLocalizedString("種類：", comment: "") + $0.title },
+                trimmed(place.address).isEmpty ? nil : NSLocalizedString("住所：", comment: "") + trimmed(place.address),
+                trimmed(place.conditions).isEmpty ? nil : NSLocalizedString("受け入れの条件：", comment: "") + place.conditions,
+                trimmed(place.telephone).isEmpty ? nil : NSLocalizedString("電話：", comment: "") + place.telephone
             ].compactMap { $0 }
             return (trimmed(place.name).isEmpty ? "行き先の候補" : place.name, lines.joined(separator: "\n"))
         }
@@ -410,12 +410,12 @@ final class EvacuationStore: ObservableObject {
         places += contactLines()
         var records = [
             // The one 「最後に見直した日」 opens the paper copy (11/8).
-            EvacuationShareRecord(name: "持ち出すもの（\(needed.count)）", photos: [],
+            EvacuationShareRecord(name: String(format: NSLocalizedString("持ち出すもの（%@）", comment: ""), "\(needed.count)"), photos: [],
                 fields: supplies.isEmpty ? [("持ち物", "まだありません")] : supplies, reviewedAt: plan.lastReadyDate,
-                includesPrivateInformation: true, heading: "避難の備え"),
+                includesPrivateInformation: true, heading: NSLocalizedString("避難の備え", comment: "")),
             EvacuationShareRecord(name: "行き先と連絡先", photos: [],
                 fields: places.isEmpty ? [("行き先", "まだありません")] : places, reviewedAt: nil,
-                includesPrivateInformation: true, heading: "避難の備え", showsReviewDate: false)
+                includesPrivateInformation: true, heading: NSLocalizedString("避難の備え", comment: ""), showsReviewDate: false)
         ]
         // The owner's own copy: everything, chip, proofs and the photo with the owner included.
         var disclosure = EvacuationDisclosure()

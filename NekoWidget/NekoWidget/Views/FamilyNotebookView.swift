@@ -1596,7 +1596,7 @@ struct FamilyNotebookView: View {
             }
 #if DEBUG || INTERNAL_PRESENTATION
             if model.isReal { sendDiagnosticsSection }
-            if !model.isReal && !CommandLine.arguments.contains("--localized-family-entry") { Section {
+            if !model.isReal && !CommandLine.arguments.contains("--english-review-capture") { Section {
                 DisclosureGroup("テスト用") {
                     Button("家族が書いたときを試す") { model.tryFamilyWrite() }
                     Button("2 人が同時に直したときを試す") { model.tryConflict() }
@@ -2789,7 +2789,7 @@ struct FamilyNotebookLinkQuestionView: View {
                             .frame(minHeight: 52)
                             .contentShape(Rectangle())
                         }
-                        .accessibilityLabel(profile.displayName + "と同じ子")
+                        .accessibilityLabel(String(format: NSLocalizedString("%@と同じ子", comment: ""), profile.displayName))
                         .accessibilityIdentifier("family-link-same")
                     }
                 } header: {

@@ -604,7 +604,7 @@ enum GroupPhotoCaption {
     static let maximumUTF8Bytes = 4_096
     /// Said right at every ひとこと field: who sees it (11/9). The photo's own
     /// memo is separate and never sent.
-    static let visibilityFooter = "まどのみんなに見えます（\(maximumCharacters)文字まで）"
+    static let visibilityFooter = String(format: NSLocalizedString("まどのみんなに見えます（%@文字まで）", comment: ""), "\(maximumCharacters)")
     /// 「まどに届ける」 from a memo page: the memo cut where the ひとこと limits
     /// end, so the field starts valid. Only a starting text: the person edits
     /// it before sending, and the memo itself never changes (11/9).
@@ -641,8 +641,8 @@ enum GroupPhotoCaption {
     }
     static func validationMessage(for text: String) -> String? {
         do { _ = try normalized(text); return nil }
-        catch GroupPhotoCaptionError.tooLong { return "ひとことは100文字までです。" }
-        catch GroupPhotoCaptionError.tooManyLineBreaks { return "改行は2個までです。" }
+        catch GroupPhotoCaptionError.tooLong { return NSLocalizedString("ひとことは100文字までです。", comment: "") }
+        catch GroupPhotoCaptionError.tooManyLineBreaks { return NSLocalizedString("改行は2個までです。", comment: "") }
         catch { return "ひとことを短くしてください。" }
     }
 }
@@ -704,8 +704,8 @@ enum GroupRecoveryProofError: Error, LocalizedError {
     case invalidProof, staleState, invalidSignature, updateRequired
     var errorDescription: String? {
         switch self {
-        case .updateRequired: "App Storeでアプリを最新にしてください。"
-        default: "復旧の証明を確認できませんでした。"
+        case .updateRequired: NSLocalizedString("App Storeでアプリを最新にしてください。", comment: "")
+        default: NSLocalizedString("復旧の証明を確認できませんでした。", comment: "")
         }
     }
 }

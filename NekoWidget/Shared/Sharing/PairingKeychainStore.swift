@@ -21,7 +21,7 @@ enum PairingKeychainStore {
         let reason: ReadFailureReason
 
         var errorDescription: String? {
-            "共有鍵を一時的に確認できませんでした。iPhoneのロックを解除したまま、もう一度お試しください。"
+            NSLocalizedString("共有鍵を一時的に確認できませんでした。iPhoneのロックを解除したまま、もう一度お試しください。", comment: "")
         }
     }
 

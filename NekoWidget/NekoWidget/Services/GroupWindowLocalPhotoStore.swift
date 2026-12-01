@@ -515,7 +515,7 @@ extension GroupDisplayName {
     /// The relay takes up to 80 bytes (GroupWire.name), about 26 kana.
     static func fits(_ name: String) -> Bool { name.utf8.count <= 80 }
 
-    static let tooLongMessage = "名前が長すぎます。短くしてください。"
+    static let tooLongMessage = NSLocalizedString("名前が長すぎます。短くしてください。", comment: "")
 }
 
 /// A rename or close that was sent but not settled (#591), kept so a retry,

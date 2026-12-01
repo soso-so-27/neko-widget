@@ -91,7 +91,7 @@ struct CatProfilesView: View {
                 profilesSection
             }
         }
-        .navigationTitle(opensProfileSettings ? "猫のプロフィール" : "猫ごとの写真")
+        .navigationTitle(opensProfileSettings ? NSLocalizedString("猫のプロフィール", comment: "") : "猫ごとの写真")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -188,8 +188,8 @@ struct CatProfilesView: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("cat-profile-open")
                 .accessibilityHint(opensProfileSettings
-                    ? "この子のプロフィールを開きます"
-                    : "この子の写真を開きます")
+                    ? NSLocalizedString("この子のプロフィールを開きます", comment: "")
+                    : NSLocalizedString("この子の写真を開きます", comment: ""))
             }
 
         }
@@ -777,7 +777,7 @@ private struct AddCatProfileView: View {
                             HStack(spacing: 12) {
                                 CatProfileThumbnail(photo: selectedPhoto)
                                     .frame(width: 58, height: 58)
-                                Text(selectedPhoto == nil ? "この子の写真を選ぶ" : "別の写真を選ぶ")
+                                Text(selectedPhoto == nil ? "この子の写真を選ぶ" : NSLocalizedString("別の写真を選ぶ", comment: ""))
                                 Spacer()
                                 Image(systemName: "chevron.right")
                                     .font(.caption.weight(.semibold))

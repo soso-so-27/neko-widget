@@ -30,7 +30,7 @@ struct MonthlyWindowPresentation: Identifiable, Hashable, Sendable {
     }
 
     var accessibilityTitle: String {
-        "\(yearNumber)年\(monthNumber)月の作品"
+        String(format: NSLocalizedString("%@年%@月の作品", comment: ""), "\(yearNumber)", "\(monthNumber)")
     }
 
     /// 11/14: the earliest 確かな猫 (CatPickTier), else the earliest photo.

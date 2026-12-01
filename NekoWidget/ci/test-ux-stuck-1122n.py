@@ -66,12 +66,12 @@ class DailyLimitIsANotice(unittest.TestCase):
         self.assertIn("await client.discardPendingDelivery(operationID: prepared.operationID)", limit)
         self.assertNotIn("failedDelivery = FailedDelivery", limit)
         # The server's limit stays; no counter on screen.
-        self.assertIn('static let dailyPhotoLimitMessage = "きょうはここまでです。あした、また届けられます。"', SETUP)
+        self.assertIn('static let dailyPhotoLimitMessage = NSLocalizedString("きょうはここまでです。あした、また届けられます。", comment: "")', SETUP)
 
 
 class SensitivePhoto(unittest.TestCase):
     def test_one_sentence_everywhere(self):
-        self.assertIn(f'case .hidden: return "{SENSITIVE}"', WINDOW)
+        self.assertIn(f'case .hidden: return NSLocalizedString("{SENSITIVE}", comment: "")', WINDOW)
         self.assertIn(f'return "{SENSITIVE}"', SHARE)
         self.assertNotIn("センシティブな内容が含まれている可能性があるため", WINDOW)
 
@@ -92,11 +92,11 @@ class SensitivePhoto(unittest.TestCase):
 
 class OneOfflineSentence(unittest.TestCase):
     def test_mado_and_share_sheet(self):
-        self.assertIn(f'case .offline:\n            return "{OFFLINE}"', SETUP)
+        self.assertIn(f'case .offline:\n            return NSLocalizedString("{OFFLINE}", comment: "")', SETUP)
         offline = section(SHARE, "case GroupClientError.offline:", "default:")
         self.assertIn(f'return "{OFFLINE}"', offline)
         # A genuinely unknown outcome keeps its own words.
-        self.assertIn('return "届けられたか確認できませんでした。少し待ってから、もう一度お試しください。"', SHARE)
+        self.assertIn('return NSLocalizedString("届けられたか確認できませんでした。少し待ってから、もう一度お試しください。", comment: "")', SHARE)
         # The 届ける sentence names the right button and stays.
         self.assertIn("インターネットにつながらず、届けられませんでした。つながったら「もう一度届ける」を押してください。", WINDOW)
 
@@ -105,7 +105,7 @@ class OneOfflineSentence(unittest.TestCase):
         self.assertNotIn("インターネットにつながっていません", CONTRACT)
         self.assertNotIn('Label("つながりませんでした"', NOTEBOOK)
         words = section(NOTEBOOK, "enum FamilyNotebookOfflineText {", "\n}")
-        self.assertIn('static let title = "家族の手帳を読み込めませんでした。"', words)
+        self.assertIn('static let title = NSLocalizedString("家族の手帳を読み込めませんでした。", comment: "")', words)
         self.assertIn('static let next = "少し待ってから、もう一度お試しください。"', words)
         self.assertIn("static let sentence = title + next", words)
         self.assertEqual(NOTEBOOK.count("Label(FamilyNotebookOfflineText.title, systemImage: \"exclamationmark.arrow.circlepath\")"), 2)
@@ -118,7 +118,7 @@ class OneOfflineSentence(unittest.TestCase):
         self.assertIn(".notConnectedToInternet", check)
         self.assertIn("setFeedback(OfficialWindowStatusPresentation.isOffline(error)\n"
                       "                            ? OfficialWindowStatusPresentation.offlineMessage\n"
-                      '                            : "新しい写真を読み込めませんでした。少し待ってから、もう一度お試しください。", failed: true)',
+                      '                            : NSLocalizedString("新しい写真を読み込めませんでした。少し待ってから、もう一度お試しください。", comment: ""), failed: true)',
                       OFFICIAL)
 
     def test_one_retry_on_the_mado_after_a_failed_send(self):
@@ -130,13 +130,13 @@ class OneOfflineSentence(unittest.TestCase):
 
 class SmallerWords(unittest.TestCase):
     def test_plus_price(self):
-        self.assertIn('static let unavailableMessage = "料金を確認できません。"', PLUS)
+        self.assertIn('static let unavailableMessage = NSLocalizedString("料金を確認できません。", comment: "")', PLUS)
         self.assertNotIn("時間をおいて開き直して", PLUS)
 
     def test_no_setup_words(self):
         self.assertNotIn("Signing & Capabilities", ERROR)
         self.assertNotIn('"App Group', ERROR)
-        self.assertIn('return "うまくいきませんでした。アプリを開き直してください。"', ERROR)
+        self.assertIn('return NSLocalizedString("うまくいきませんでした。アプリを開き直してください。", comment: "")', ERROR)
         self.assertIn("case appGroupUnavailable(String)", ERROR)
 
     def test_photo_access_footer(self):
@@ -150,7 +150,7 @@ class GearMark(unittest.TestCase):
         self.assertNotIn("Circle().fill(Color.orange)", gear)
         self.assertIn('Image(systemName: "exclamationmark.circle.fill")', gear)
         self.assertIn(".foregroundStyle(.white, .orange)", gear)
-        self.assertIn('.accessibilityValue(stopped ? "自動保存が止まっています" : "")', gear)
+        self.assertIn('.accessibilityValue(stopped ? NSLocalizedString("自動保存が止まっています", comment: "") : "")', gear)
 
 
 if __name__ == "__main__":

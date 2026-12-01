@@ -110,7 +110,7 @@ class AlbumStripTests(unittest.TestCase):
         self.assertNotIn("tertiarySystemFill", empty)
         self.assertNotIn("Button", empty)
         self.assertIn("Color.clear\n                .frame(width: Self.slotSize.width, height: Self.slotSize.height)", empty)
-        self.assertIn('Text(verbatim: "\\(month)月")', empty)
+        self.assertIn('Text(verbatim: String(format: NSLocalizedString("%@月", comment: ""), AlbumPrototype.monthName(month)))', empty)
 
 
 class DeliverButtonTests(unittest.TestCase):

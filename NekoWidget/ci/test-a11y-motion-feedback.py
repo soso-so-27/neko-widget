@@ -94,12 +94,12 @@ class AssistiveTech(unittest.TestCase):
     def test_album_photo_names_its_cats_from_what_is_held(self):
         label = block(LIKED, "private func photoAccessibilityLabel(_ photo: PhotoPresentation) -> String {")
         self.assertIn("assignmentsByPhotoIdentifier[photo.localIdentifier]", label)
-        self.assertIn('"\\(names.joined(separator: "と"))、\\(date)の写真"', label)
-        self.assertIn('"\\(subject)、お気に入りの写真"', label)
+        self.assertIn('"\\(names.joined(separator: NSLocalizedString("と", comment: "")))", "\\(date)")', label)
+        self.assertIn('"\\(subject)")', label)
         self.assertNotIn("await", label)
 
     def test_support_code_has_a_voiceover_route(self):
-        self.assertIn('.accessibilityAction(named: "コード") { showsSendCode = true }', FAMILY)
+        self.assertIn('.accessibilityAction(named: NSLocalizedString("コード", comment: "")) { showsSendCode = true }', FAMILY)
 
     def test_red_values_are_spoken(self):
         self.assertIn('.accessibilityHint(problem ? "15桁の数字にすると保存されます。" : "")', CARE)

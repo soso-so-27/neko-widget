@@ -152,8 +152,8 @@ enum GroupWindowPresentation {
     /// can be changed; nothing of it is sent to the relay.
     static func inviteMessage(windowName: String, catName: String?) -> String {
         let window = windowName.isEmpty ? "まど" : "「\(windowName)」"
-        let cat = catName.map { "うちの\($0)" } ?? "うちの子"
-        return "\(window)に席をとったよ。\(cat)の写真を届け合おう。無料で入れるよ"
+        let cat = catName.map { String(format: NSLocalizedString("うちの%@", comment: ""), "\($0)") } ?? "うちの子"
+        return String(format: NSLocalizedString("%@に席をとったよ。%@の写真を届け合おう。無料で入れるよ", comment: ""), "\(window)", "\(cat)")
     }
 
     @MainActor static func inviteMessage(windowName: String) -> String {
@@ -197,7 +197,7 @@ enum GroupWindowPresentation {
 
     /// 11/24 (M3): one sentence, without 「違っていたら…」.
     static func admittedText(_ names: [String]) -> String {
-        names.map(GroupDisplayName.withSan).joined(separator: "、") + "が参加しました"
+        String(format: NSLocalizedString("%@が参加しました", comment: ""), names.map(GroupDisplayName.withSan).joined(separator: NSLocalizedString("、", comment: "")))
     }
 
     /// 「あなた · まどを作った人 · iPhone 2台」, or 「参加しました」.

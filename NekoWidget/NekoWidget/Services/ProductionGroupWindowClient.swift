@@ -799,7 +799,7 @@ actor ProductionGroupWindowClient: GroupWindowClient {
             members.append(.init(id: member.participantID, personID: member.personID, displayName: name, role: row.role, state: row.state,
                 devices: member.devices.enumerated().map { index, device in
                     let isThisDevice = device.id == myDeviceID
-                    return .init(id: device.id, displayName: isThisDevice ? "このiPhone" : "iPhone \(index + 1)", isThisDevice: isThisDevice)
+                    return .init(id: device.id, displayName: isThisDevice ? NSLocalizedString("このiPhone", comment: "") : "iPhone \(index + 1)", isThisDevice: isThisDevice)
                 }))
         }
         let name = try GroupNameCrypto.open(reply.window.encryptedName, slot: "window", key: key, roster: head)

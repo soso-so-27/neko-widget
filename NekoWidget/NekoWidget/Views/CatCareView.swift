@@ -1935,7 +1935,7 @@ struct CatCareListView: View {
                     LimitNote(kind.limitSentence)
                 }
                 Button { editing = CatCareListEditor(kind: kind) } label: {
-                    Label(CatCareFormat.title(kind) + "を追加", systemImage: "plus")
+                    Label(String(format: NSLocalizedString("%@を追加", comment: ""), CatCareFormat.title(kind)), systemImage: "plus")
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.borderedProminent)
@@ -2153,7 +2153,7 @@ struct CatCareListEntrySheet: View {
                     Text(message).font(.footnote).foregroundStyle(.red)
                 }
             }
-            .navigationTitle(CatCareFormat.title(editor.kind) + (editor.entryID == nil ? "を追加" : "を直す"))
+            .navigationTitle(editor.entryID == nil ? String(format: NSLocalizedString("%@を追加", comment: ""), CatCareFormat.title(editor.kind)) : String(format: NSLocalizedString("%@を直す", comment: ""), CatCareFormat.title(editor.kind)))
             .appRecordEditing(retainWhileHidden: true)
             .announcesWhenShown(message)
             .navigationBarTitleDisplayMode(.inline)
@@ -3243,7 +3243,7 @@ final class FamilyRepresentativePhotos: ObservableObject {
 #endif
 
     func name(of personID: String) -> String {
-        GroupDisplayName.withSan(backend?.displayName(of: personID) ?? "家族の人")
+        GroupDisplayName.withSan(backend?.displayName(of: personID) ?? NSLocalizedString("家族の人", comment: ""))
     }
 
     func isMine(_ personID: String?) -> Bool {
@@ -3627,13 +3627,13 @@ struct FamilyPhotoMenuItems: View {
                 reportTarget = FamilyPhotoReportTarget(cat: cat, assetID: shown.assetID)
             }
             .accessibilityIdentifier("family-photo-report")
-            Button(photos.name(of: shown.authorID) + "の写真を表示しない", systemImage: "eye.slash") {
+            Button(String(format: NSLocalizedString("%@の写真を表示しない", comment: ""), photos.name(of: shown.authorID)), systemImage: "eye.slash") {
                 question = .hide(personID: shown.authorID)
             }
             .accessibilityIdentifier("family-photo-hide")
         }
         if let hidden = photos.hiddenAuthors[cat] {
-            Button(photos.name(of: hidden) + "の写真を表示する", systemImage: "eye") {
+            Button(String(format: NSLocalizedString("%@の写真を表示する", comment: ""), photos.name(of: hidden)), systemImage: "eye") {
                 Task { await photos.unhide(hidden) }
             }
             .accessibilityIdentifier("family-photo-unhide")
@@ -3659,7 +3659,7 @@ struct FamilyPhotoDialogs: ViewModifier {
                     .accessibilityIdentifier("family-photo-hide-confirm")
                 Button("キャンセル", role: .cancel) {}
             } message: {
-                Text("この手帳で、" + hideName + "の写真がこのiPhoneに出なくなります。相手には知らせません。")
+                Text(String(format: NSLocalizedString("この手帳で、%@の写真がこのiPhoneに出なくなります。相手には知らせません。", comment: ""), hideName))
             }
             .sheet(item: $reportTarget) { target in
                 FamilyPhotoReportSheet(target: target)
@@ -3674,7 +3674,7 @@ struct FamilyPhotoDialogs: ViewModifier {
         Binding(get: { hiddenPerson != nil }, set: { if !$0, hiddenPerson != nil { question = nil } })
     }
     private var hideName: String { hiddenPerson.map { photos.name(of: $0) } ?? "" }
-    private var hideTitle: String { hideName + "の写真を表示しませんか" }
+    private var hideTitle: String { String(format: NSLocalizedString("%@の写真を表示しませんか", comment: ""), hideName) }
 
     private func hide() {
         guard let personID = hiddenPerson else { return }
