@@ -300,7 +300,7 @@ final class ProductionFamilyNotebookSharingService: FamilyNotebookSharingService
     private var pushPreference: (token: Data?, environment: String)?
     /// Sent this launch, per family: the token's digest, its environment and
     /// when it is sent again (the relay's lease is renewed as a まど's is).
-    private var pushRegistered: [UUID: (digest: Data, environment: String, renewAt: Date)] = [:]
+    private var pushRegistered: [UUID: (digest: Data, environment: String, language: String?, renewAt: Date)] = [:]
     private var pushRemoved = Set<UUID>()
     private var pushing = false
     private var pushAgain: [UUID]?
@@ -336,9 +336,9 @@ final class ProductionFamilyNotebookSharingService: FamilyNotebookSharingService
                     if let token = preference.token {
                         let digest = GroupCanonical.hash(token)
                         if let saved = pushRegistered[family], saved.digest == digest, saved.environment == preference.environment,
-                           saved.renewAt > now() { continue }
+                           saved.language == FamilyNotebookPushSubscription.language, saved.renewAt > now() { continue }
                         try await context.wire.pushSubscription(family: family, token: token, environment: preference.environment)
-                        pushRegistered[family] = (digest, preference.environment, now().addingTimeInterval(3600))
+                        pushRegistered[family] = (digest, preference.environment, FamilyNotebookPushSubscription.language, now().addingTimeInterval(3600))
                         pushRemoved.remove(family)
                     } else {
                         guard !pushRemoved.contains(family) else { continue }

@@ -191,7 +191,7 @@ struct PhotoSourceAlbumSelectionView: View {
                     sourceButton(
                         identifier: album.localIdentifier,
                         title: album.title,
-                        subtitle: String(format: NSLocalizedString("写真 %@枚", comment: ""), "\(album.accessibleAssetCount.formatted())"),
+                        subtitle: NekoDisplayLocale.usesEnglish ? NekoDisplayLocale.photoCount(album.accessibleAssetCount.formatted()) : String(format: NSLocalizedString("写真 %@枚", comment: ""), "\(album.accessibleAssetCount.formatted())"),
                         isSelected: selectedIdentifier == album.localIdentifier
                     )
                 }

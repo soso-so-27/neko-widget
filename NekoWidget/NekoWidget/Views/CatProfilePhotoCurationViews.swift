@@ -149,7 +149,7 @@ private struct CatProfilePhotoAlbumLinkSheet: View {
                                 .lineLimit(2)
                             Spacer(minLength: 8)
                             // A count, not a link: plain grey, never the button's tint.
-                            Text(String(format: NSLocalizedString("%@枚", comment: ""), "\(album.accessiblePhotoCount.formatted())"))
+                            Text(NekoDisplayLocale.photoCount(album.accessiblePhotoCount.formatted()))
                                 .font(.subheadline.monospacedDigit())
                                 .foregroundStyle(Color(.secondaryLabel))
                             if linked {
@@ -1082,7 +1082,7 @@ private struct CatSelectablePhotoGrid: View {
             .overlay(alignment: .bottomLeading) {
                 if photo.detectedCatCount > 1 {
                     Label(
-                        String(format: NSLocalizedString("%@匹", comment: ""), "\(photo.detectedCatCount)"),
+                        NekoDisplayLocale.usesEnglish && photo.detectedCatCount == 1 ? "1 cat" : String(format: NSLocalizedString("%@匹", comment: ""), "\(photo.detectedCatCount)"),
                         systemImage: "pawprint.fill"
                     )
                     .font(.caption2.bold())

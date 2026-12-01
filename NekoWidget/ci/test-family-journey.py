@@ -241,7 +241,8 @@ class PurchaseWaitAndFamilyPause1115Tests(unittest.TestCase):
         self.assertIn("isMember = purchases.entitlementState.permitsPersonalPlus", OFFER)
 
     def test_restore_stands_under_the_line_that_asks_for_it(self):
-        self.assertIn('var asksForRestore: Bool { !isMember && (message?.contains(NSLocalizedString("「購入を復元」", comment: "")) ?? false) }', OFFER)
+        self.assertIn('let action = NekoDisplayLocale.usesEnglish ? Self.restoreTitle : NSLocalizedString("「購入を復元」", comment: "")', OFFER)
+        self.assertIn('return !isMember && (message?.contains(action) ?? false)', OFFER)
         self.assertIn("restoreNearMessage: model.asksForRestore", OFFER)
         actions = section(OFFER_VIEW, "    private var actions: some View {", "    private var reassurance: some View {")
         # 11/24: not while the main button itself is 「購入を復元」 (unknown, or Apple holds one).

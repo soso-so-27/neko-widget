@@ -78,7 +78,8 @@ struct MembershipOfferView: View {
         "招待した家族は無料で参加できます",
     ]
     /// Apple's own instructions; the app never cancels on the person's behalf.
-    static let cancellationHelpURL = URL(string: "https://support.apple.com/ja-jp/118428")
+    static let cancellationHelpURL = NekoDisplayLocale.usesEnglish
+        ? URL(string: "https://support.apple.com/en-us/118428") : URL(string: "https://support.apple.com/ja-jp/118428")
     /// The privacy page under the purchase button (App Review). A build that
     /// can sell always has it: the live storefront does not load an offer
     /// without it (`MembershipStoreKitClient.load`), and release overlays set it.

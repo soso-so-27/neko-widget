@@ -188,7 +188,7 @@ struct MembershipOfferPresentation: Equatable {
         }
         let renewalText = trialEnd.map { end in
             let date = NekoDisplayLocale.usesEnglish
-                ? end.formatted(Date.FormatStyle(locale: NekoDisplayLocale.dateLocale, calendar: .nekoGregorian).month(.wide).day())
+                ? end.formatted(Date.FormatStyle(locale: NekoDisplayLocale.dateLocale, calendar: .nekoGregorian).month(.abbreviated).day())
                 : PlusRenewalPresentation.monthDay(end, calendar: .nekoGregorian)
             let format = NSLocalizedString("%@まで無料。そのあと 月額%@で、1か月ごとに自動で更新されます。次の更新日の24時間前までに解約すれば、次の料金はかかりません。", comment: "")
             return String(format: format, date, displayPrice)
@@ -338,7 +338,10 @@ final class MembershipOfferModel: ObservableObject {
     /// meanwhile, so one sentence says it all.
     static let applePendingLine = NSLocalizedString("Appleの手続きを待っています。終わると自動で使えます。", comment: "")
 
-    var asksForRestore: Bool { !isMember && (message?.contains(NSLocalizedString("「購入を復元」", comment: "")) ?? false) }
+    var asksForRestore: Bool {
+        let action = NekoDisplayLocale.usesEnglish ? Self.restoreTitle : NSLocalizedString("「購入を復元」", comment: "")
+        return !isMember && (message?.contains(action) ?? false)
+    }
 
     private init(
         isPreview: Bool,
@@ -741,7 +744,8 @@ final class MembershipOfferModel: ObservableObject {
                 MembershipOfferPresentation.monthly(
                     displayPrice: ProcessInfo.processInfo.environment["NEKO_REVIEW_DISPLAY_PRICE"] ?? "¥980",
                     trialPeriod: eligibleForIntroOffer ? NSLocalizedString("14日間", comment: "") : nil,
-                    isPreview: true
+                    isPreview: true, trialEnd: eligibleForIntroOffer && NekoDisplayLocale.usesEnglish
+                        ? Calendar.nekoGregorian.date(byAdding: .day, value: 14, to: .now) : nil
                 )
             },
             purchase: { _ in purchaseResult },

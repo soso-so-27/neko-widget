@@ -1912,7 +1912,7 @@ private struct YearBookView: View {
                     .padding(.top, 4)
                 Rectangle().fill(ink.opacity(0.25)).frame(height: 0.5).padding(.vertical, 14)
                 Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 6) {
-                    colophonRow(NSLocalizedString("写真", comment: ""), String(format: NSLocalizedString("%@枚", comment: ""), "\(photoCount)"))
+                    colophonRow(NSLocalizedString("写真", comment: ""), NekoDisplayLocale.photoCount(String(photoCount)))
                     colophonRow(NSLocalizedString("月", comment: ""), String(format: NSLocalizedString("%@か月", comment: ""), "\(monthCount)"))
                     colophonRow(NSLocalizedString("届いた日", comment: ""), String(format: NSLocalizedString("%@年%@月%@日", comment: ""), "\(year)", "\(AlbumPrototype.yearArrival.month)", "\(AlbumPrototype.yearArrival.day)"))
                 }
@@ -2505,7 +2505,7 @@ struct MonthlyBookView: View {
                     .padding(.top, 4)
                 Rectangle().fill(Self.ink.opacity(0.25)).frame(height: 0.5).padding(.vertical, 14)
                 Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 6) {
-                    colophonRow(NSLocalizedString("写真", comment: ""), String(format: NSLocalizedString("%@枚", comment: ""), "\(count)"))
+                    colophonRow(NSLocalizedString("写真", comment: ""), NekoDisplayLocale.photoCount(String(count)))
                     colophonRow(NSLocalizedString("撮った月", comment: ""), String(format: NSLocalizedString("%@年%@月", comment: ""), "\(letter.yearNumber)", AlbumPrototype.monthName(letter.monthNumber)))
                     colophonRow(NSLocalizedString("届いた日", comment: ""), arrivalDay)
                 }

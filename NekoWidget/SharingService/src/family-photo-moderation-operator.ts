@@ -83,6 +83,7 @@ async function queue(env:FamilyPhotoOperatorEnvironment,access:Access,actor:Acto
  }
  const result=await env.db.batch([...current(env,access,actor,c),env.db.prepare(`SELECT c.rowid AS cursor,
  c.case_reference AS caseReference,c.revision,c.outcome,c.report_id AS receiptNumber,
+ EXISTS(SELECT 1 FROM family_photo_report_english_cases en WHERE en.report_id=c.report_id) AS englishReport,
  r.committed_at AS receivedAt,r.evidence_expires_at AS evidenceExpiresAt,
  CASE WHEN d.report_id IS NOT NULL AND c.revision=1 THEN 'deadline' ELSE 'operator' END AS decisionOrigin,
  COALESCE((e.state='committed' AND e.content_expires_at>unixepoch()),0) AS evidenceAvailable

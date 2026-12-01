@@ -251,6 +251,10 @@ struct ShowcasePhotoView: View {
 
     /// 「むぎの9枚」, or 「うちの猫の9枚」 for all cats (11/8).
     private func shareTitle(_ count: Int) -> String {
+        if count == 1, NekoDisplayLocale.usesEnglish {
+            if let profile = scopeProfile { return "1 photo of \(profile.displayName)" }
+            return "1 cat photo"
+        }
         if let profile = scopeProfile { return String(format: NSLocalizedString("%@の%@枚", comment: ""), "\(profile.displayName)", "\(count)") }
         return String(format: NSLocalizedString("うちの猫の%@枚", comment: ""), "\(count)")
     }

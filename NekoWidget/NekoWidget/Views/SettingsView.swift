@@ -771,7 +771,7 @@ struct SettingsView: View {
                         NSLocalizedString("出さない写真", comment: ""),
                         value: excludedCatPhotos.isEmpty
                             ? NSLocalizedString("なし", comment: "")
-                            : String(format: NSLocalizedString("%@枚", comment: ""), "\(excludedCatPhotos.count.formatted())")
+                            : NekoDisplayLocale.photoCount(excludedCatPhotos.count.formatted())
                     )
                 }
                 .accessibilityIdentifier("settings-excluded-photos")

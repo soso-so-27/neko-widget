@@ -1741,7 +1741,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Free until %1$@, then %2$@ per month. Renews monthly. Cancel at least 24 hours before your next renewal to avoid the next charge."
+            "value": "Trial ends %1$@. Renews automatically at %2$@/month. Cancel in Settings › your name › Subscriptions at least 24 hours before the trial ends."
           }
         },
         "ja": {
@@ -1843,7 +1843,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Back up %@ and restore it on a new iPhone"
+            "value": "Back up %@ for your next iPhone"
           }
         },
         "ja": {
@@ -1962,7 +1962,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Back up %@ and restore it on a new iPhone."
+            "value": "Automatically back up %@ for your next iPhone."
           }
         },
         "ja": {
@@ -1979,7 +1979,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Back up %@ automatically and restore it on a new iPhone."
+            "value": "Automatically back up %@ for your next iPhone."
           }
         },
         "ja": {
@@ -2217,7 +2217,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cats: %@"
+            "value": "%@ cats"
           }
         },
         "ja": {
@@ -3186,7 +3186,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ (auto-renews)"
+            "value": "%@ until you cancel"
           }
         },
         "ja": {
@@ -3543,7 +3543,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Renews monthly. Cancel at least 24 hours before your next renewal to avoid the next charge."
+            "value": "Renews automatically each month. Cancel in Settings › your name › Subscriptions at least 24 hours before renewal."
           }
         },
         "ja": {
@@ -4342,7 +4342,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your Plus subscription has ended. Renew with the same Apple Account and tap Restore Purchases. You can still open your saved photos."
+            "value": "Your Plus subscription has ended. Renew with the same Apple Account and tap Restore purchases. You can still open your saved photos."
           }
         },
         "ja": {
@@ -4886,7 +4886,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn’t verify Plus. Contact support before buying again."
+            "value": "We couldn’t verify Plus. Contact support without buying again."
           }
         },
         "ja": {
@@ -4920,7 +4920,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn’t verify Plus. Tap Restore Purchases."
+            "value": "Couldn’t verify Plus. Tap Restore purchases."
           }
         },
         "ja": {
@@ -5311,7 +5311,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Find all the cat photos on your iPhone."
+            "value": "Find your cat photos."
           }
         },
         "ja": {
@@ -6059,7 +6059,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Back up photos and details from Show photos, Care instructions, Show the vet, If your cat goes missing, and Prepare for an evacuation."
+            "value": "Back up photos and details from Show photos, Care instructions, Vet visit, If your cat goes missing, and Prepare for an evacuation."
           }
         },
         "ja": {
@@ -6144,7 +6144,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "“Restore Purchases”"
+            "value": "“Restore purchases”"
           }
         },
         "ja": {
@@ -7521,7 +7521,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Keep more of your cat’s everyday life"
+            "value": "More ways to remember your cat’s days"
           }
         },
         "ja": {
@@ -8252,7 +8252,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use Contact Us to tell us about the entry."
+            "value": "Tap Contact us to report a notebook entry."
           }
         },
         "ja": {
@@ -9153,7 +9153,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Misty window. Your collection has arrived."
+            "value": "Misty window. Your collection is ready."
           }
         },
         "ja": {
@@ -9187,7 +9187,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Preparing the misty window"
+            "value": "Getting your window ready"
           }
         },
         "ja": {
@@ -10207,7 +10207,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You’ll be able to exchange photos in this window again."
+            "value": "You can share photos in this window again."
           }
         },
         "ja": {
@@ -11788,7 +11788,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This photo will stay hidden on this iPhone. After review, you’ll find the result under Report responses in the Window tab."
+            "value": "This photo is hidden on your iPhone. After we review it, check Report updates in the Window tab."
           }
         },
         "ja": {
@@ -12332,7 +12332,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cat details and notes"
+            "value": "cat details and notes"
           }
         },
         "ja": {
@@ -14083,7 +14083,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your photos stay here. New photos are paused."
+            "value": "Your photos stay here. New photos won’t arrive."
           }
         },
         "ja": {
@@ -14525,7 +14525,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Then %@ (auto-renews)"
+            "value": "Then %@ until you cancel"
           }
         },
         "ja": {
@@ -17602,7 +17602,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No records yet"
+            "value": "No entries yet"
           }
         },
         "ja": {
@@ -18299,7 +18299,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Create a window to exchange photos with family"
+            "value": "Share photos in a family window"
           }
         },
         "ja": {
@@ -19064,7 +19064,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try Restore Purchases again later. You don’t need to buy again."
+            "value": "Try Restore purchases again later. You don’t need to buy again."
           }
         },
         "ja": {
@@ -20169,7 +20169,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "On · Today at 8:35"
+            "value": "On · Today at 8:35 AM"
           }
         },
         "ja": {
@@ -21937,7 +21937,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn’t change the block. Try again in a moment."
+            "value": "Couldn’t update your block settings. Try again in a moment."
           }
         },
         "ja": {
@@ -22243,7 +22243,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Touch and hold an empty area of your Home Screen."
+            "value": "Touch and hold a blank spot on your Home Screen."
           }
         },
         "ja": {
@@ -27921,7 +27921,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Create a window or join one you were invited to first."
+            "value": "Create a window or accept an invitation first."
           }
         },
         "ja": {
@@ -27955,7 +27955,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Show the vet"
+            "value": "Show vet notes"
           }
         },
         "ja": {
@@ -29587,7 +29587,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Photo display and organization"
+            "value": "Photo settings"
           }
         },
         "ja": {
@@ -29689,7 +29689,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your photos are scanned on your iPhone. They stay on your device."
+            "value": "Your iPhone finds the photos. They stay on your device."
           }
         },
         "ja": {
@@ -29978,7 +29978,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check photo access and Photo display and organization in Settings."
+            "value": "Check photo access and Photo settings in Settings."
           }
         },
         "ja": {
@@ -30726,7 +30726,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn’t finish searching. Open Settings in the Your cat tab, choose Photo display and organization, then Search all photos again."
+            "value": "Couldn’t finish searching. Open Settings in the Your cat tab, choose Photo settings, then Search all photos again."
           }
         },
         "ja": {
@@ -31729,7 +31729,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original stays in Photos. To bring it back, open Settings, then Photo display and organization, then Hidden photos."
+            "value": "The original stays in Photos. To bring it back, open Settings, then Photo settings, then Hidden photos."
           }
         },
         "ja": {
@@ -33667,7 +33667,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This request has closed. Ask for a new invitation to join."
+            "value": "This request has closed. Ask for a new invite link to join."
           }
         },
         "ja": {
@@ -34772,7 +34772,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Include this number when contacting support."
+            "value": "Include this number if you contact support."
           }
         },
         "ja": {
@@ -36489,7 +36489,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Exchange cat photos with family and friends."
+            "value": "Share cat photos with family and friends."
           }
         },
         "ja": {
@@ -37101,7 +37101,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Someone sent a heart for your photo."
+            "value": "Someone liked your photo."
           }
         },
         "ja": {
@@ -37254,7 +37254,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sent. Delivery to the recipient’s iPhone and views haven’t been confirmed."
+            "value": "Sent. No delivery or read receipt yet."
           }
         },
         "ja": {
@@ -37271,7 +37271,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sent. Delivery to the recipient’s iPhone hasn’t been confirmed."
+            "value": "Sent. No delivery receipt yet."
           }
         },
         "ja": {
@@ -38648,7 +38648,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "If you leave, sharing pauses until someone starts Plus."
+            "value": "If you leave, sharing pauses until another member starts Plus."
           }
         },
         "ja": {
@@ -39583,7 +39583,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Handling and dislikes"
+            "value": "What helps and what to avoid"
           }
         },
         "ja": {
@@ -40382,7 +40382,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A new photo arrived."
+            "value": "You have a new photo."
           }
         },
         "ja": {
@@ -42065,7 +42065,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter the place where your cat was last seen."
+            "value": "Where did you last see your cat?"
           }
         },
         "ja": {
@@ -42082,7 +42082,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Last seen near: %@"
+            "value": "Last seen near %@"
           }
         },
         "ja": {
@@ -42133,7 +42133,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Condition when last seen"
+            "value": "How your cat looked"
           }
         },
         "ja": {
@@ -44411,7 +44411,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Renews monthly after the free trial. Cancel at least 24 hours before the trial ends to avoid a charge."
+            "value": "Renews automatically each month. Cancel in Settings › your name › Subscriptions at least 24 hours before the trial ends."
           }
         },
         "ja": {
@@ -44547,7 +44547,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cats: %@"
+            "value": "%@ cats"
           }
         },
         "ja": {
@@ -46281,7 +46281,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Show the vet"
+            "value": "Vet visit"
           }
         },
         "ja": {
@@ -46876,7 +46876,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Block this person and stop showing or receiving their photos"
+            "value": "Block this person to stop seeing and receiving their photos"
           }
         },
         "ja": {
@@ -50242,7 +50242,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check which photos to show under Photo display and organization in Settings."
+            "value": "Check which photos to show under Photo settings in Settings."
           }
         },
         "ja": {
@@ -51211,7 +51211,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Contact support before buying again."
+            "value": "Contact support. You don’t need to buy again."
           }
         },
         "ja": {
@@ -51228,7 +51228,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unsure whether your purchase went through? Tap Restore Purchases."
+            "value": "We couldn’t confirm your purchase. Tap Restore purchases to check."
           }
         },
         "ja": {
@@ -51245,7 +51245,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your purchase is pending. Tap Restore Purchases before trying to buy again."
+            "value": "Your purchase is pending. Tap Restore purchases to check it."
           }
         },
         "ja": {
@@ -51704,7 +51704,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Find the response under Report responses in Family Notebook."
+            "value": "Check Report updates in Family Notebook for our reply."
           }
         },
         "ja": {
@@ -52775,7 +52775,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Report responses"
+            "value": "Report updates"
           }
         },
         "ja": {
@@ -52911,7 +52911,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Notifications are off. To allow them, open iPhone Settings, then Whisker Window, then Notifications."
+            "value": "To turn on notifications, go to Settings › Apps › Whisker Window › Notifications."
           }
         },
         "ja": {
@@ -52928,7 +52928,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Notifications are off. You can allow them in iPhone Settings."
+            "value": "Notifications are off. Turn them on in iPhone Settings."
           }
         },
         "ja": {
@@ -53013,7 +53013,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Contact  %@"
+            "value": "Contact: %@"
           }
         },
         "ja": {
@@ -53829,7 +53829,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your family will see the selected cats’ profile photos, About your cat details, vet notes, and care instructions."
+            "value": "Your family can see profile photos, cat details, vet notes, and care instructions for the cats you choose."
           }
         },
         "ja": {

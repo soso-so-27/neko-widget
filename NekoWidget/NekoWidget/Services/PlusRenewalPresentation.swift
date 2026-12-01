@@ -35,7 +35,7 @@ enum PlusRenewalPresentation {
         let end = calendar.dateComponents([.year, .month, .day], from: expiration)
         guard let year = end.year, let month = end.month, let day = end.day else { return nil }
         if Bundle.main.preferredLocalizations.first == "en", Bundle.main.localizations.contains("en") {
-            return String(format: "%02d/%02d/%04d", month, day, year)
+            return englishDate(expiration, calendar: calendar, includeYear: year != calendar.component(.year, from: now))
         }
         let monthDay = String(format: NSLocalizedString("%@月%@日", comment: ""), "\(month)", "\(day)")
         return year == calendar.component(.year, from: now) ? monthDay : String(format: NSLocalizedString("%@年%@", comment: ""), "\(year)", "\(monthDay)")
@@ -60,7 +60,7 @@ enum PlusRenewalPresentation {
         let next = calendar.dateComponents([.year, .month, .day], from: expiration)
         guard let year = next.year, let month = next.month, let day = next.day else { return nil }
         if Bundle.main.preferredLocalizations.first == "en", Bundle.main.localizations.contains("en") {
-            return String(format: "%02d/%02d/%04d", month, day, year)
+            return englishDate(expiration, calendar: calendar, includeYear: year != calendar.component(.year, from: now))
         }
         let monthDay = String(format: NSLocalizedString("%@月%@日", comment: ""), "\(month)", "\(day)")
         return year == calendar.component(.year, from: now) ? monthDay : String(format: NSLocalizedString("%@年%@", comment: ""), "\(year)", "\(monthDay)")
@@ -68,9 +68,15 @@ enum PlusRenewalPresentation {
 
     static func monthDay(_ date: Date, calendar: Calendar) -> String {
         if Bundle.main.preferredLocalizations.first == "en", Bundle.main.localizations.contains("en") {
-            return String(format: "%02d/%02d", calendar.component(.month, from: date), calendar.component(.day, from: date))
+            return englishDate(date, calendar: calendar, includeYear: false)
         }
         return String(format: NSLocalizedString("%@月%@日", comment: ""), "\(calendar.component(.month, from: date))", "\(calendar.component(.day, from: date))")
+    }
+
+    private static func englishDate(_ date: Date, calendar: Calendar, includeYear: Bool) -> String {
+        let style = Date.FormatStyle(locale: Locale(identifier: "en_US"), calendar: calendar, timeZone: calendar.timeZone)
+            .month(.abbreviated).day()
+        return date.formatted(includeYear ? style.year() : style)
     }
 
     static func trialEnd(from date: Date, component: Calendar.Component, value: Int,

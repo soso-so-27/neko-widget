@@ -63,7 +63,7 @@ describe('group-only push registration and just-before-send eligibility',()=>{
       });
       expect(drain.accepted).toBe(1);
       expect(sent).toEqual(language==='en'
-        ?{title:'Whisker Window',body:'A new photo has arrived.'}
+        ?{title:'Whisker Window',body:'You have a new photo.'}
         :{title:'ねこのまど',body:'新しい一枚が届きました。'});
     }
   });

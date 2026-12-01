@@ -39,7 +39,7 @@ async function groupPhoto(owner:Person,w:Window) {
 async function submittedReport(owner:Person,reporter:Person,w:Window,existingMomentId?:string) {
   const momentId=existingMomentId??await groupPhoto(owner,w),bytes=crypto.getRandomValues(new Uint8Array(93)),root=`/v3/group-windows/${w.windowId}/reports`;
   const reserved=ok(await send(await signed(reporter,root+'/reserve',{operationId:crypto.randomUUID(),momentId,
-    reasonCode:'privacy',moderationKeyId:'moderation-v2',ciphertextSize:bytes.length,ciphertextSHA256:await sha256Base64url(bytes),
+    language:'en',reasonCode:'privacy',moderationKeyId:'moderation-v2',ciphertextSize:bytes.length,ciphertextSHA256:await sha256Base64url(bytes),
     reporterConsent:{version:1,acceptedAt:Math.floor(Date.now()/1000)}}),settings),201);
   const id=reserved.report.id as string;
   const receiptNumber=reserved.report.receiptNumber as string;
@@ -159,7 +159,7 @@ describe('group operator selected-evidence workflow',()=>{
   });
   it('lists a received case, reads submitted evidence, restricts only its photo and exposes the reporter reply',async()=>{
     const f=await fixture(),cases=await f.queue();expect(cases).toHaveLength(1);
-    const c=cases[0]!;expect(c).toMatchObject({revision:0,outcome:'received',evidenceAvailable:1,receiptNumber:f.report.receiptNumber});
+    const c=cases[0]!;expect(c).toMatchObject({englishReport:1,revision:0,outcome:'received',evidenceAvailable:1,receiptNumber:f.report.receiptNumber});
     expect(JSON.stringify(cases)).not.toContain(f.report.id);
     expect(JSON.stringify(cases)).not.toMatch(/objectKey|ciphertext|reporter/);
     expect((await f.status()).data.report).toMatchObject({id:f.report.id,outcome:'received',revision:0,replyTemplate:null,receiptNumber:c.receiptNumber});

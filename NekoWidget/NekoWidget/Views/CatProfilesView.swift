@@ -463,7 +463,7 @@ private struct CatProfileRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(profile.displayName)
                     .font(.headline)
-                Text(String(format: NSLocalizedString("%@枚", comment: ""), "\(profile.confirmedPhotoCount.formatted())"))
+                Text(NekoDisplayLocale.photoCount(profile.confirmedPhotoCount.formatted()))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

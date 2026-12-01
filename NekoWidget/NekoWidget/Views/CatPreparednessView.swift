@@ -1713,8 +1713,8 @@ struct LostCatDraftFixtureView: View {
                         if english {
                             draft.features = "Orange and white, with a long tail and a white chest."
                             draft.collar = "Red collar"
-                            draft.approachAdvice = "Please call if you see him."
-                            draft.lastSeenNear = "Maple Park, near the north gate"
+                            draft.approachAdvice = "Please call if you see Milo."
+                            draft.lastSeenNear = "123 Maple Ave, Apt 4B, Washington, DC 20001"
                             draft.lastSeenAt = Date(timeIntervalSince1970: 1_796_128_200)
                             draft.contact = "(202) 555-0148"
                             let flyer = LostCatPublicDraft(name: draft.name, features: draft.features,

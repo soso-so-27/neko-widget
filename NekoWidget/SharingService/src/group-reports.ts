@@ -1,3 +1,4 @@
+import { recipientLanguage } from './photo-notification';
 import { putGroupUpload } from './group-identity-upload';
 import { requireCurrentIdentity } from './group-identity-service';
 import { deletedReportDelivery } from './group-deleted-delivery';
@@ -55,7 +56,8 @@ async function replay(env:Env,actor:GroupActor,windowId:string,generation:number
   return jsonResponse(response(current));
 }
 async function reserve(env:Env,actor:GroupActor,windowId:string,generation:number,body:JsonRecord,numberAttempt=0):Promise<Response> {
-  exactKeys(body,['operationId','momentId','reasonCode','moderationKeyId','ciphertextSize','ciphertextSHA256','reporterConsent']);
+  exactKeys(body,['operationId','momentId','reasonCode','moderationKeyId','ciphertextSize','ciphertextSHA256','reporterConsent',...(Object.hasOwn(body,'language')?['language']:[])]);
+  const language=recipientLanguage(body.language);
   const operationId=uuidField(body,'operationId'),momentId=opaqueId(stringField(body,'momentId'),'moment');
   const reason=stringField(body,'reasonCode');
   if(!['objectionable','harassment','privacy','other'].includes(reason))fail('invalid_reason',400);
@@ -108,6 +110,7 @@ async function reserve(env:Env,actor:GroupActor,windowId:string,generation:numbe
       objectKey,dedupe,actor.now,actor.now+GROUP_REPORT_UPLOAD_SECONDS,...(marker?[marker.expiresAt]:[])),
     env.DB.prepare('INSERT INTO group_report_numbers(report_id,receipt_number) VALUES (?,?)').bind(id,row.receipt_number),
     groupMutationStatement(env,actor,operationId,receipt));
+  if(language==='en')statements.push(env.DB.prepare('INSERT INTO group_report_english_intake(report_id) VALUES (?)').bind(id));
   if(marker)statements.push(env.DB.prepare('DELETE FROM group_deleted_delivery_commands WHERE report_id=?').bind(id));
   try { await env.DB.batch(statements); }
   catch(error) {

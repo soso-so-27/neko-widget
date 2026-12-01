@@ -187,7 +187,7 @@ struct CuratedAlbumPresentation: Identifiable, Hashable, Sendable {
     var countLabel: String {
         id.isGrowthComparison
             ? String(format: NSLocalizedString("%@年分", comment: ""), "\(photos.count.formatted())")
-            : String(format: NSLocalizedString("%@枚", comment: ""), "\(photos.count.formatted())")
+            : NekoDisplayLocale.photoCount(photos.count.formatted())
     }
 }
 
@@ -795,7 +795,7 @@ struct AlbumHighlightPresentation: Identifiable, Hashable, Sendable {
     let photos: [PhotoPresentation]
     let sourceAlbumID: CuratedAlbumID
 
-    var subtitle: String { String(format: NSLocalizedString("%@枚", comment: ""), "\(photos.count.formatted())") }
+    var subtitle: String { NekoDisplayLocale.photoCount(photos.count.formatted()) }
     var coverPhoto: PhotoPresentation {
         photos.first(where: \.isConfidentCat) ?? photos[0]
     }

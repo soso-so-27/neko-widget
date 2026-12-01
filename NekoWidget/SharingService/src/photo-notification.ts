@@ -8,7 +8,7 @@ export function recipientLanguage(value: unknown): 'ja' | 'en' {
 
 export function photoAlert(kind: 'new_moment' | 'heart', language?: string | null) {
   if (language === 'en') {
-    return { title: 'Whisker Window', body: kind === 'new_moment' ? 'A new photo has arrived.' : 'Someone sent your photo a heart.' };
+    return { title: 'Whisker Window', body: kind === 'new_moment' ? 'You have a new photo.' : 'Someone liked your photo.' };
   }
   return { title: 'ねこのまど', body: kind === 'new_moment' ? '新しい一枚が届きました。' : '届けた写真にハートが届きました。' };
 }

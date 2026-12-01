@@ -1327,7 +1327,7 @@ extension ProductionGroupWindowClient {
             do {
                 let cache = "push-registration:" + scope
                 if let deviceToken {
-                    let language = scope.hasSuffix("/push-subscription") && Bundle.main.localizations.contains("en") && Bundle.main.preferredLocalizations.first == "en" ? "en" : nil
+                    let language = Bundle.main.localizations.contains("en") && Bundle.main.preferredLocalizations.first == "en" ? "en" : nil
                     let digest = GroupCanonical.hash(deviceToken)
                     if let saved = try load(Registration.self, cache), saved.digest == digest,
                        saved.environment == environment, saved.language == language, saved.renewAt > Date() { continue }

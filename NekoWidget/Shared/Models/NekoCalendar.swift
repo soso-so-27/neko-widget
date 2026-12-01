@@ -26,6 +26,11 @@ enum NekoDisplayLocale {
         Bundle.main.localizations.contains("en") && Bundle.main.preferredLocalizations.first == "en"
     }
 
+    static func photoCount(_ number: String) -> String {
+        if usesEnglish { return number == "1" ? "1 photo" : "\(number) photos" }
+        return String(format: NSLocalizedString("%@枚", comment: ""), number)
+    }
+
     static var dateLocale: Locale {
         usesEnglish ? .autoupdatingCurrent : Locale(identifier: "ja_JP")
     }

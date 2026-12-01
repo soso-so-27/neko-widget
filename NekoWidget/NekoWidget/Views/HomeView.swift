@@ -471,7 +471,7 @@ struct PhotoCountWithScanActivity: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Text(String(format: NSLocalizedString("%@枚", comment: ""), "\(count.formatted())"))
+            Text(NekoDisplayLocale.photoCount(count.formatted()))
                 .font(.subheadline.monospacedDigit())
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
@@ -485,7 +485,7 @@ struct PhotoCountWithScanActivity: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(activity.isChecking
-            ? String(format: NSLocalizedString("%@枚、新しい写真を確かめています", comment: ""), "\(count.formatted())") : String(format: NSLocalizedString("%@枚", comment: ""), "\(count.formatted())"))
+            ? String(format: NSLocalizedString("%@枚、新しい写真を確かめています", comment: ""), "\(count.formatted())") : NekoDisplayLocale.photoCount(count.formatted()))
         .accessibilityIdentifier("photo-hub-detected-grid")
     }
 }

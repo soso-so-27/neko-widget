@@ -628,7 +628,7 @@ private struct OnboardingScanPage: View {
     /// 「32枚」, with 「まだ探しています」 under it until the scan is final.
     private var countLabel: some View {
         VStack(alignment: .trailing, spacing: 2) {
-            Text(String(format: NSLocalizedString("%@枚", comment: ""), "\(scan.displayedCatCount.formatted())"))
+            Text(NekoDisplayLocale.photoCount(scan.displayedCatCount.formatted()))
                 .font(.title2.monospacedDigit().weight(.semibold))
                 .foregroundStyle(.secondary)
                 .contentTransition(.numericText())

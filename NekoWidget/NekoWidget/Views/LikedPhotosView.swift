@@ -734,7 +734,7 @@ struct CuratedAlbumDetailView: View {
         .background(Color(.systemGroupedBackground))
         .safeAreaInset(edge: .top, spacing: 0) {
             HStack {
-                Text(String(format: NSLocalizedString("%@枚", comment: ""), "\(album.photos.count.formatted())"))
+                Text(NekoDisplayLocale.photoCount(album.photos.count.formatted()))
                     .font(.caption.weight(.semibold).monospacedDigit())
                     .foregroundStyle(.secondary)
                 Spacer()
@@ -1502,7 +1502,7 @@ struct LikedPhotosView: View {
                     isMovie: false, isNew: isLatest && latestMonthlyWindowIsUnread && !summaryNeedsPlus,
                     networkAccessAllowed: true, previewPhotos: month.previewPhotos, isCompact: false, isWide: isWide)
             } else {
-                AlbumNavigationRow(title: String(format: NSLocalizedString("%@年%@月", comment: ""), "\(month.yearNumber)", "\(month.monthNumber)"), subtitle: String(format: NSLocalizedString("%@枚", comment: ""), "\(month.photos.count.formatted())"),
+                AlbumNavigationRow(title: String(format: NSLocalizedString("%@年%@月", comment: ""), "\(month.yearNumber)", "\(month.monthNumber)"), subtitle: NekoDisplayLocale.photoCount(month.photos.count.formatted()),
                     newBadgeIdentifier: isLatest && latestMonthlyWindowIsUnread && !summaryNeedsPlus
                         ? "monthly-window-new-badge" : nil)
                     .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
@@ -1549,6 +1549,9 @@ private enum PhotoRediscoveryContext {
         guard years >= 1 else { return nil }
         let original = calendar.dateComponents([.month, .day], from: start)
         let today = calendar.dateComponents([.month, .day], from: end)
+        if years == 1, NekoDisplayLocale.usesEnglish {
+            return original == today ? NSLocalizedString("1年前のきょう", comment: "") : "1 year ago"
+        }
         return original == today ? String(format: NSLocalizedString("%@年前の今日", comment: ""), "\(years)") : String(format: NSLocalizedString("%@年前", comment: ""), "\(years)")
     }
 }
@@ -1778,7 +1781,7 @@ struct SavedMemoriesGalleryView: View {
             Text("お気に入り")
                 .font(.title3.bold())
                 .accessibilityAddTraits(.isHeader)
-            Text(String(format: NSLocalizedString("%@枚", comment: ""), "\(visiblePhotos.count.formatted())"))
+            Text(NekoDisplayLocale.photoCount(visiblePhotos.count.formatted()))
                 .font(.subheadline.monospacedDigit())
                 .foregroundStyle(.secondary)
             Spacer(minLength: 8)
