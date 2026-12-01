@@ -18,7 +18,7 @@ struct ShowcaseAddPhotoKey: EnvironmentKey {
 }
 
 struct ShowcaseAddTargetsKey: EnvironmentKey {
-    static let defaultValue = [ShowcaseAddTarget(id: "", title: "すべての猫")]
+    static let defaultValue = [ShowcaseAddTarget(id: "", title: NSLocalizedString("すべての猫", comment: ""))]
 }
 
 extension EnvironmentValues {
@@ -320,7 +320,7 @@ struct ShowcasePhotoView: View {
                     .frame(width: 44, height: 44)
                     .background(.ultraThinMaterial, in: Circle())
             }
-            .accessibilityLabel(detailIndex != nil && !isDirectPhoto ? NSLocalizedString("写真の一覧に戻る", comment: "") : "閉じる")
+            .accessibilityLabel(detailIndex != nil && !isDirectPhoto ? NSLocalizedString("写真の一覧に戻る", comment: "") : NSLocalizedString("閉じる", comment: ""))
             .accessibilityIdentifier("showcase-back")
             Spacer(minLength: 8)
             if detailIndex == nil && initialScopeID != nil && canSwitchScope {
@@ -480,7 +480,7 @@ struct ShowcasePhotoView: View {
         VStack {
             ShowcaseDetailPhoto(
                 item: tiles[index],
-                label: caption.map { "\($0)の写真" } ?? String(format: NSLocalizedString("写真%@枚目", comment: ""), "\(index + 1)"),
+                label: caption.map { String(format: NSLocalizedString("%@の写真", comment: ""), $0) } ?? String(format: NSLocalizedString("写真%@枚目", comment: ""), "\(index + 1)"),
                 canGoBack: index > 0,
                 canGoForward: index < tiles.count - 1,
                 page: { step in selectedIndex = min(max(index + step, 0), tiles.count - 1) },
@@ -844,7 +844,7 @@ struct ShowcaseSlideshowView: View {
         .persistentSystemOverlays(.hidden)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(String(format: NSLocalizedString("スライドショー、%@枚中%@枚目", comment: ""), "\(items.count)", "\(index + 1)"))
-        .accessibilityAction(named: Text(paused ? "続ける" : "止める")) { paused.toggle() }
+        .accessibilityAction(named: Text(paused ? NSLocalizedString("続ける", comment: "") : NSLocalizedString("止める", comment: ""))) { paused.toggle() }
         .accessibilityIdentifier("showcase-slideshow")
         .task(id: paused) {
             guard !paused, items.count > 1 else { return }
@@ -1151,7 +1151,7 @@ struct ShowcasePreparationView: View {
                                 running = NSLocalizedString("おすすめで選び直す", comment: "")
                                 Task { await selectRecommendations() }
                             } label: {
-                                WorkingLabel(title: NSLocalizedString("おすすめで選び直す", comment: ""), workingTitle: "選んでいます…",
+                                WorkingLabel(title: NSLocalizedString("おすすめで選び直す", comment: ""), workingTitle: NSLocalizedString("選んでいます…", comment: ""),
                                              working: running == "おすすめで選び直す")
                                     .frame(maxWidth: .infinity, minHeight: 44)
                             }
@@ -1262,7 +1262,7 @@ struct ShowcasePreparationView: View {
                         running = NSLocalizedString("おすすめで選ぶ", comment: "")
                         Task { await selectRecommendations() }
                     } label: {
-                        WorkingLabel(title: NSLocalizedString("おすすめで選ぶ", comment: ""), workingTitle: "選んでいます…",
+                        WorkingLabel(title: NSLocalizedString("おすすめで選ぶ", comment: ""), workingTitle: NSLocalizedString("選んでいます…", comment: ""),
                                      working: running == "おすすめで選ぶ")
                     }
                         .buttonStyle(.borderedProminent)
@@ -1470,7 +1470,7 @@ private struct ShowcaseCandidatePicker: View {
     }
 
     private func candidateLabel(_ photo: PhotoPresentation, index: Int) -> String {
-        let date = photo.creationDate.map { $0.formatted(date: .long, time: .omitted) } ?? "撮影日不明"
+        let date = photo.creationDate.map { $0.formatted(date: .long, time: .omitted) } ?? NSLocalizedString("撮影日不明", comment: "")
         return String(format: NSLocalizedString("猫の写真、%@枚目、%@", comment: ""), "\(index + 1)", "\(date)")
     }
 
@@ -1491,12 +1491,12 @@ private struct ShowcaseCandidatePicker: View {
                     let split = parts
                     LazyVGrid(columns: columns, alignment: .leading, spacing: 8) {
                         if own.isEmpty {
-                            Section { cells(split.own, from: 0) } header: { heading("最近の写真") }
+                            Section { cells(split.own, from: 0) } header: { heading(NSLocalizedString("最近の写真", comment: "")) }
                         } else {
                             Section { cells(split.own, from: 0) }
                             if !split.others.isEmpty {
                                 Section { cells(split.others, from: split.own.count) } header: {
-                                    heading("ほかの猫の写真")
+                                    heading(NSLocalizedString("ほかの猫の写真", comment: ""))
                                         .padding(.top, split.own.isEmpty ? 0 : 12)
                                         .accessibilityIdentifier("showcase-other-cats")
                                 }
@@ -1507,7 +1507,7 @@ private struct ShowcaseCandidatePicker: View {
             }
             .padding(16)
             .interactiveDismissDisabled(isSaving)
-            .navigationTitle(isReplacing ? NSLocalizedString("写真を入れ替える", comment: "") : "写真を追加")
+            .navigationTitle(isReplacing ? NSLocalizedString("写真を入れ替える", comment: "") : NSLocalizedString("写真を追加", comment: ""))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -1542,7 +1542,7 @@ private struct ShowcaseCandidatePicker: View {
                 } label: {
                     // Photos are copied from the library; say so instead of only graying out (11/6).
                     WorkingLabel(title: isReplacing ? NSLocalizedString("この写真にする", comment: "") : String(format: NSLocalizedString("%@枚を追加", comment: ""), "\(selected.count)"),
-                                 workingTitle: isReplacing ? NSLocalizedString("入れ替えています…", comment: "") : "追加しています…",
+                                 workingTitle: isReplacing ? NSLocalizedString("入れ替えています…", comment: "") : NSLocalizedString("追加しています…", comment: ""),
                                  working: isSaving)
                 }
                 .buttonStyle(.borderedProminent)

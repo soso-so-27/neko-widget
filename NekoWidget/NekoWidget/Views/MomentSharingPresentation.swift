@@ -13,7 +13,7 @@ struct MomentPhotoDeliveryProgress: Equatable, Identifiable, Sendable {
 
     func title(at now: Date) -> String {
         switch phase {
-        case .accepted: return "届けました"
+        case .accepted: return NSLocalizedString("届けました", comment: "")
         case .supportRequired: return NSLocalizedString("いまはこのまどに届けられません", comment: "")
         case .supportUnverified: return NSLocalizedString("届けられるか確かめられません", comment: "")
         case .quotaWaiting: return NSLocalizedString("届けられる時間まで待っています", comment: "")
@@ -550,7 +550,7 @@ struct MomentSentRecordPresentation: Equatable, Identifiable, Sendable {
 
     var title: String {
         switch deliveryState {
-        case .serverAccepted: "届けました"
+        case .serverAccepted: NSLocalizedString("届けました", comment: "")
         case .recipientDeviceArrivalConfirmed: NSLocalizedString("相手に届きました", comment: "")
         }
     }

@@ -1008,14 +1008,14 @@ enum CatCareLostCat {
                            today: CatCareDay? = CatCareDay(date: Date())) -> String? {
         var parts: [String] = []
         switch record?.sex?.value ?? .unknown {
-        case .male: parts.append("オス")
-        case .female: parts.append("メス")
+        case .male: parts.append(NSLocalizedString("オス", comment: ""))
+        case .female: parts.append(NSLocalizedString("メス", comment: ""))
         case .unknown: break
         }
         if let age = age(record?.birthday?.value, today: today) { parts.append(age) }
         if record?.indoorOnly?.value == .yes { parts.append(NSLocalizedString("室内飼い", comment: "")) }
         if record?.microchipStatus == .recorded { parts.append(NSLocalizedString("マイクロチップあり", comment: "")) }
-        return parts.isEmpty ? nil : parts.joined(separator: "・")
+        return parts.isEmpty ? nil : parts.joined(separator: NSLocalizedString("・", comment: ""))
     }
 
     /// 「3歳」, or 「5か月」 under one year. Nil for an unknown or future birthday.

@@ -153,7 +153,7 @@ struct LostCatIncidentLog: Codable, Equatable, Sendable {
         var parts: [String] = []
         if contactedCount > 0 { parts.append(String(format: NSLocalizedString("連絡済み %@/%@", comment: ""), "\(contactedCount)", "\(LostCatOffice.allCases.count)")) }
         if let next = nextCheckAt {
-            let day = calendar.isDate(next, inSameDayAs: now) ? "今日" : LostCatText.day(next, calendar: calendar)
+            let day = calendar.isDate(next, inSameDayAs: now) ? NSLocalizedString("今日", comment: "") : LostCatText.day(next, calendar: calendar)
             parts.append(String(format: NSLocalizedString("次に確かめる日 %@", comment: ""), "\(day)"))
         }
         return parts.isEmpty ? nil : parts.joined(separator: "・")

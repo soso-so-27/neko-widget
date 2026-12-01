@@ -496,7 +496,7 @@ struct AppRootView: View {
                 try await widgetShowcaseStore.add(photoIdentifier: identifier, to: scope)
             })
             .environment(\.showcaseAddTargets,
-                [ShowcaseAddTarget(id: "", title: "すべての猫")]
+                [ShowcaseAddTarget(id: "", title: NSLocalizedString("すべての猫", comment: ""))]
                 + (viewModel.catHouseholdIdentity?.profiles ?? []).map {
                     ShowcaseAddTarget(id: $0.id.uuidString, title: $0.displayName)
                 })

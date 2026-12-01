@@ -108,14 +108,14 @@ enum VeterinaryVisitError: Error, LocalizedError {
     case storage, corrupted, changed, wrongCat, confirmationRequired, invalidName, visitLimit, tooLarge
     var errorDescription: String? {
         switch self {
-        case .storage: "保存できませんでした。空き容量を確かめて、もう一度お試しください（前の内容は残っています）。"
-        case .corrupted: "診察メモを開けませんでした。アプリを開き直してください（前の内容は残っています）。"
-        case .changed: "内容が変わっていました。開き直して、もう一度お試しください。"
-        case .wrongCat: "この体重は別の猫のものです。どの猫の体重か確かめてください。"
-        case .confirmationRequired: "どの猫の記録か確かめてください。"
-        case .invalidName: "猫の名前を1〜200文字で入力してください。"
-        case .visitLimit: "診察メモは1,000件までです。" // maximumFinishedPerCat
-        case .tooLarge: "1回の診察で見せる記録は\(VeterinaryVisitStore.maximumEntries)件までです。写真が大きすぎるときは、別の写真を選んでください。"
+        case .storage: NSLocalizedString("保存できませんでした。空き容量を確かめて、もう一度お試しください（前の内容は残っています）。", comment: "")
+        case .corrupted: NSLocalizedString("診察メモを開けませんでした。アプリを開き直してください（前の内容は残っています）。", comment: "")
+        case .changed: NSLocalizedString("内容が変わっていました。開き直して、もう一度お試しください。", comment: "")
+        case .wrongCat: NSLocalizedString("この体重は別の猫のものです。どの猫の体重か確かめてください。", comment: "")
+        case .confirmationRequired: NSLocalizedString("どの猫の記録か確かめてください。", comment: "")
+        case .invalidName: NSLocalizedString("猫の名前を1〜200文字で入力してください。", comment: "")
+        case .visitLimit: NSLocalizedString("診察メモは1,000件までです。", comment: "") // maximumFinishedPerCat
+        case .tooLarge: String(format: NSLocalizedString("1回の診察で見せる記録は%@件までです。写真が大きすぎるときは、別の写真を選んでください。", comment: ""), "\(VeterinaryVisitStore.maximumEntries)")
         }
     }
 }

@@ -171,7 +171,7 @@ final class EvacuationStore: ObservableObject {
             followNotices()
             return true
         } catch {
-            saveError = "猫を選べませんでした。「もう一度保存する」を押してから、選び直してください。"
+            saveError = NSLocalizedString("猫を選べませんでした。「もう一度保存する」を押してから、選び直してください。", comment: "")
             return false
         }
     }
@@ -229,7 +229,7 @@ final class EvacuationStore: ObservableObject {
             followNotices()
             return cat.id
         } catch {
-            saveError = "この子を追加できませんでした。「もう一度保存する」を押してから、選び直してください。"
+            saveError = NSLocalizedString("この子を追加できませんでした。「もう一度保存する」を押してから、選び直してください。", comment: "")
             return nil
         }
     }
@@ -297,10 +297,10 @@ final class EvacuationStore: ObservableObject {
         let contact = trimmed(plan.contact).isEmpty ? trimmed(household?.ownerContact?.value) : trimmed(plan.contact)
         let backup = trimmed(household?.backupContact?.value)
         let vet = (household?.vet?.value).map { [trimmed($0.name), trimmed($0.phone)].filter { !$0.isEmpty }.joined(separator: " ") } ?? ""
-        return [("飼い主の連絡先", contact), ("つながらないときの連絡先", backup), ("かかりつけ病院", vet)]
+        return [("飼い主の連絡先", contact), (NSLocalizedString("つながらないときの連絡先", comment: ""), backup), (NSLocalizedString("かかりつけ病院", comment: ""), vet)]
             .compactMap { line -> (String, String)? in
                 if !line.1.isEmpty { return line }
-                return includeEmpty ? (line.0, "未記入") : nil
+                return includeEmpty ? (line.0, NSLocalizedString("未記入", comment: "")) : nil
             }
     }
 
@@ -392,7 +392,7 @@ final class EvacuationStore: ObservableObject {
             let title = (trimmed(item.title).isEmpty ? NSLocalizedString("名前のない持ち物", comment: "") : item.title) + owner
             let expiry = item.expiryDate().map { NSLocalizedString("期限 ", comment: "") + $0.nekoExportText() } ?? ""
             let detail = [item.quantity, item.location.isEmpty ? NSLocalizedString("置き場所は未記入", comment: "") : item.location, expiry]
-                .filter { !$0.isEmpty }.joined(separator: "・")
+                .filter { !$0.isEmpty }.joined(separator: NSLocalizedString("・", comment: ""))
             return ("□ " + title, detail)
         }
         var places: [(String, String)] = plan.destinations.map { place in

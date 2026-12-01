@@ -763,7 +763,7 @@ struct NekoWidgetView: View {
 
     private var emptyStateTitle: String {
         if let windowID = PublicWindowDefinition.windowID(from: entry.photoSourceIdentifier) {
-            guard let definition = OfficialWindowConfiguration.definition(for: windowID) else { return "このまどは終わりました" }
+            guard let definition = OfficialWindowConfiguration.definition(for: windowID) else { return NSLocalizedString("このまどは終わりました", comment: "") }
             if definition.endpoint == nil { return NSLocalizedString("公式のまどを準備中", comment: "") }
             return OfficialWindowStore.forWindow(definition).snapshot().isSubscribed ? NSLocalizedString("いま届いている写真はありません", comment: "") : definition.displayName
         }
@@ -773,7 +773,7 @@ struct NekoWidgetView: View {
             return state.title
         }
         if effectiveEmptyStateReason == .sourceUnavailable {
-            return "このまどは終わりました"
+            return NSLocalizedString("このまどは終わりました", comment: "")
         }
         if effectiveEmptyStateReason == .needsApp {
             return WidgetStuckState.preparing.title
@@ -786,7 +786,7 @@ struct NekoWidgetView: View {
             // A group window says why it is empty: stopped, nothing sent yet,
             // or a photo the app has not drawn here yet.
             let cached = GroupWidgetCache.entry(windowID: windowID)
-            if cached?.isPaused == true { return "このまどは止まっています" }
+            if cached?.isPaused == true { return NSLocalizedString("このまどは止まっています", comment: "") }
             return cached?.photoID != nil ? NSLocalizedString("アプリを開くと写真が出ます", comment: "") : NSLocalizedString("まだ写真が届いていません", comment: "")
         }
         return WidgetStuckState.preparing.title

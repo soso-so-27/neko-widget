@@ -52,7 +52,7 @@ class ReviewEyeTests(unittest.TestCase):
         self.assertIn(f'Label("{DELETE_NAME}", systemImage: "person.2.slash")', choices)
         window = source("NekoWidget/Views/GroupWindowView.swift")
         view = section(window, "struct GroupIdentityDeletionView: View {", "private func refresh() async {")
-        self.assertIn(f'WorkingLabel(title: "{DELETE_NAME}", workingTitle: NSLocalizedString("消しています…", comment: ""), working: working)', view)
+        self.assertIn(f'WorkingLabel(title: NSLocalizedString("{DELETE_NAME}", comment: ""), workingTitle: NSLocalizedString("消しています…", comment: ""), working: working)', view)
         self.assertIn(f'.navigationTitle("{DELETE_NAME}")', view)
         self.assertIn(f'.confirmationDialog("{DELETE_NAME[:-1]}しますか？"', view)
         self.assertIn('Button("消す", role: .destructive)', view)

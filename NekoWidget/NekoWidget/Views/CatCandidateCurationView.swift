@@ -134,7 +134,7 @@ private struct ExcludedCatPhotoRow: View {
             .clipShape(RoundedRectangle(cornerRadius: 10))
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(photo.creationDate?.formatted(.dateTime.year().month().day()) ?? "撮影日不明")
+                Text(photo.creationDate?.formatted(.dateTime.year().month().day()) ?? NSLocalizedString("撮影日不明", comment: ""))
                     .font(.subheadline.weight(.semibold))
                 Text(String(format: NSLocalizedString("外した日：%@", comment: ""), "\(photo.excludedAt.formatted(.dateTime.year().month().day()))"))
                     .font(.caption)

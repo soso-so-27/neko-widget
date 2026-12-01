@@ -436,7 +436,7 @@ struct MainTabView: View {
                 for window in catalog.windows {
                     guard let state = try? MomentSharingStateStore.loadWhileLifecycleLocked(localWindowID: window.localWindowID) else { continue }
                     for record in state.importedMemories {
-                        labels[record.photoLocalIdentifier] = window.displayName + "から"
+                        labels[record.photoLocalIdentifier] = String(format: NSLocalizedString("%@から", comment: ""), window.displayName)
                     }
                 }
                 return labels
@@ -778,7 +778,7 @@ struct MainTabView: View {
             }
         }
         guard GroupWindowClientProvider.ui != nil else { return nil }
-        return PlusStartedNextStep(title: "まどを作る") {
+        return PlusStartedNextStep(title: NSLocalizedString("まどを作る", comment: "")) {
             afterSettingsCloses {
                 groupWindowOpenInbox.showCreateFromShare()
                 groupShareNavigationGeneration = UUID()
@@ -1239,7 +1239,7 @@ struct MainTabView: View {
         CatHomeView(presentation: catProfilesPresentation, actions: catProfilesActions,
                     tools: catHomeTools, openSettings: { showsSettings = true })
             .alert(hasPhotoAccess ? NSLocalizedString("まだ猫の写真がありません", comment: "") : "写真へのアクセスが必要です", isPresented: $showsShowcaseNoPhotos) {
-                Button(hasPhotoAccess ? "「写真」タブを開く" : "写真へのアクセスを許可") {
+                Button(hasPhotoAccess ? NSLocalizedString("「写真」タブを開く", comment: "") : NSLocalizedString("写真へのアクセスを許可", comment: "")) {
                     selectedTab = .photos
                     photoLibrarySelection.select(.all)
                     if !hasPhotoAccess { requestPhotoAccess() }
@@ -1606,7 +1606,7 @@ struct MainTabView: View {
         } label: {
             // 11/7: looks like the favorites filter (tinted, medium), not a heading.
             HStack(spacing: 4) {
-                Text(photoLibraryProfileIdentifier.map { currentPhotoLibraryProfileNames[$0] ?? NSLocalizedString("未分類", comment: "") } ?? "すべての猫")
+                Text(photoLibraryProfileIdentifier.map { currentPhotoLibraryProfileNames[$0] ?? NSLocalizedString("未分類", comment: "") } ?? NSLocalizedString("すべての猫", comment: ""))
                 Image(systemName: "chevron.down").font(.caption.weight(.bold))
             }
             .font(.subheadline.weight(.medium))
@@ -1615,7 +1615,7 @@ struct MainTabView: View {
         }
         // A filter now, not the heading (11/7): read as the album's cat filter is.
         .accessibilityLabel("表示する猫")
-        .accessibilityValue(photoLibraryProfileIdentifier.map { currentPhotoLibraryProfileNames[$0] ?? NSLocalizedString("未分類", comment: "") } ?? "すべての猫")
+        .accessibilityValue(photoLibraryProfileIdentifier.map { currentPhotoLibraryProfileNames[$0] ?? NSLocalizedString("未分類", comment: "") } ?? NSLocalizedString("すべての猫", comment: ""))
         .accessibilityIdentifier("photos-cat-picker")
     }
 
@@ -1992,7 +1992,7 @@ struct MainTabView: View {
                 replaceProfileAssignments: { values in
                     await catProfilesActions.replacePhotoAssignments(values)
                 },
-                navigationTitle: openedFromWidget && CloudyWindowStore.shared.configuration().enabled ? NSLocalizedString("この1枚", comment: "") : "写真",
+                navigationTitle: openedFromWidget && CloudyWindowStore.shared.configuration().enabled ? NSLocalizedString("この1枚", comment: "") : NSLocalizedString("写真", comment: ""),
                 legacyBirthday: settings.catLifeReference?.kind == .birthday ? settings.catLifeReference?.date.date() : nil
             )
             .environment(\.photoRediscoveryScope, libraryContext ? photoLibraryRediscoveryScope : .everyone)
@@ -2269,7 +2269,7 @@ struct MainTabView: View {
             showsHighlightArchive: showsHighlightArchive,
             referenceDate: albumHighlightsReferenceDate,
             isCatDetail: scope != .everyone,
-            navigationTitleOverride: profile.map { "\($0.displayName)のアルバム" },
+            navigationTitleOverride: profile.map { String(format: NSLocalizedString("%@のアルバム", comment: ""), $0.displayName) },
             memoryNoteStore: memoStore
         )
     }
@@ -2545,7 +2545,7 @@ struct MainTabView: View {
             }
         } else {
             ContentUnavailableView {
-                Label(albumID.isGrowthComparison ? NSLocalizedString("比較できる写真がまだありません", comment: "") : "この範囲の写真はありません",
+                Label(albumID.isGrowthComparison ? NSLocalizedString("比較できる写真がまだありません", comment: "") : NSLocalizedString("この範囲の写真はありません", comment: ""),
                       systemImage: albumID.isGrowthComparison ? "rectangle.split.2x1" : "photo.on.rectangle")
             } description: {
                 if albumID.isGrowthComparison {

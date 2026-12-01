@@ -103,7 +103,7 @@ class LowFidelityAndStartup(unittest.TestCase):
         onboarding = source("NekoWidget/Views/OnboardingView.swift")
         zero = block(onboarding, "private var zeroResult: some View {", "private var nowaWindow")
         self.assertIn("if scan.hasDeferredAssets {", zero)
-        self.assertIn('Text("読み込めなかった写真が\\(scan.deferredAssets.formatted())枚あります。")', zero)
+        self.assertIn('Text(String(format: NSLocalizedString("読み込めなかった写真が%@枚あります。", comment: ""), "\\(scan.deferredAssets.formatted())"))', zero)
 
 
 class ExportsAndRequests(unittest.TestCase):
@@ -116,7 +116,7 @@ class ExportsAndRequests(unittest.TestCase):
         self.assertIn("static let totalSeconds: TimeInterval = 300", pdf)
         self.assertNotIn("private static let timeoutNanoseconds: UInt64 = 120_000_000_000", pdf)
         liked = source("NekoWidget/Views/LikedPhotosView.swift")
-        self.assertIn('"読み込めなかった写真が\\(pendingPhotoBookOmittedCount.formatted())枚あります。"', liked)
+        self.assertIn('"読み込めなかった写真が%@枚あります。", comment: ""), "\\(pendingPhotoBookOmittedCount.formatted())")', liked)
 
     def test_album_and_showcase_requests_are_bounded(self):
         album = source("NekoWidget/Views/AlbumPrototypeView.swift")

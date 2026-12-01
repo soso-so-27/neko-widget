@@ -99,7 +99,7 @@ struct CatProfilePhotoAlbumLinkButton: View {
         Button {
             showsAlbums = true
         } label: {
-            Label(profile.photoAlbumLink?.displayTitle ?? "写真アプリのアルバムをつなぐ",
+            Label(profile.photoAlbumLink?.displayTitle ?? NSLocalizedString("写真アプリのアルバムをつなぐ", comment: ""),
                   systemImage: "rectangle.stack")
                 .font(.subheadline.weight(.medium))
                 .lineLimit(1)
@@ -149,7 +149,7 @@ private struct CatProfilePhotoAlbumLinkSheet: View {
                                 .lineLimit(2)
                             Spacer(minLength: 8)
                             // A count, not a link: plain grey, never the button's tint.
-                            Text("\(album.accessiblePhotoCount.formatted())枚")
+                            Text(String(format: NSLocalizedString("%@枚", comment: ""), "\(album.accessiblePhotoCount.formatted())"))
                                 .font(.subheadline.monospacedDigit())
                                 .foregroundStyle(Color(.secondaryLabel))
                             if linked {
@@ -313,7 +313,7 @@ struct CatProfileLifeReferenceEditor: View {
                         .disabled(isSaving)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(isSaving ? "保存中…" : "保存") {
+                    Button(isSaving ? NSLocalizedString("保存中…", comment: "") : NSLocalizedString("保存", comment: "")) {
                         isSaving = true
                         saveFailed = false
                         Task {
@@ -437,7 +437,7 @@ struct CatProfileConfirmedPhotosView: View {
         Group {
             if profile.confirmedPhotos.isEmpty {
                 ContentUnavailableView {
-                    Label("\(profile.displayName)の写真", systemImage: "photo.on.rectangle")
+                    Label(String(format: NSLocalizedString("%@の写真", comment: ""), "\(profile.displayName)"), systemImage: "photo.on.rectangle")
                 } description: {
                     // 11/13: with one cat, every cat photo is already its own.
                     Text(profile.countsEveryDetectedCatPhoto
@@ -466,7 +466,7 @@ struct CatProfileConfirmedPhotosView: View {
             }
         }
         .disabled(isRemoving)
-        .navigationTitle("\(profile.displayName)の写真")
+        .navigationTitle(String(format: NSLocalizedString("%@の写真", comment: ""), "\(profile.displayName)"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -663,7 +663,7 @@ private struct CatProfilePhotoPreview: View {
                 )
                 .frame(width: geometry.size.width, height: geometry.size.height)
             }
-            .navigationTitle(photo.creationDate?.formatted(date: .abbreviated, time: .omitted) ?? "写真")
+            .navigationTitle(photo.creationDate?.formatted(date: .abbreviated, time: .omitted) ?? NSLocalizedString("写真", comment: ""))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -786,7 +786,7 @@ struct UnassignedCatPhotosView: View {
                 Button {
                     addSelectedPhotos(to: profileID)
                 } label: {
-                    let catName = profiles.first(where: { $0.identifier == profileID })?.displayName ?? "この子"
+                    let catName = profiles.first(where: { $0.identifier == profileID })?.displayName ?? NSLocalizedString("この子", comment: "")
                     Text(isSaving ? NSLocalizedString("追加中…", comment: "") : String(format: NSLocalizedString("%@に%@枚追加", comment: ""), "\(catName)", "\(selection.count.formatted())"))
                         .frame(maxWidth: .infinity)
                 }
@@ -919,7 +919,7 @@ struct CatPhotoAssignmentSheet: View {
                         .disabled(isSaving)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(isSaving ? "保存中…" : "保存") {
+                    Button(isSaving ? NSLocalizedString("保存中…", comment: "") : NSLocalizedString("保存", comment: "")) {
                         isSaving = true
                         saveFailed = false
                         Task {
@@ -1129,7 +1129,7 @@ private struct CatSelectablePhotoGrid: View {
 
     private func accessibilityLabel(for photo: CatProfilePhotoPresentation) -> String {
         let date = photo.creationDate?.formatted(date: .abbreviated, time: .omitted)
-            ?? "撮影日不明"
+            ?? NSLocalizedString("撮影日不明", comment: "")
         let cats = photo.detectedCatCount > 1 ? String(format: NSLocalizedString("猫%@匹", comment: ""), "\(photo.detectedCatCount)") : NSLocalizedString("猫1匹", comment: "")
         return "\(date)、\(cats)"
     }

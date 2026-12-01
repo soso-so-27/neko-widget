@@ -559,7 +559,7 @@ struct CareCheckTable: Equatable {
     }
 
     static func columns(medicine: Bool) -> [String] {
-        medicine ? ["ごはん", "薬", "トイレ", "様子"] : ["ごはん", "トイレ", "様子"]
+        medicine ? [NSLocalizedString("ごはん", comment: ""), "薬", "トイレ", "様子"] : [NSLocalizedString("ごはん", comment: ""), "トイレ", "様子"]
     }
 
     /// A medicine written in 「この子のこと」: the same ones the memo prints

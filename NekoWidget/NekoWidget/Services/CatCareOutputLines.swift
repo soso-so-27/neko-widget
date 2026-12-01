@@ -47,7 +47,7 @@ enum CatCareFormat {
                 .first { !$0.isEmpty }
         }
         guard !labels.isEmpty else { return NSLocalizedString("未記入", comment: "") }
-        let shown = labels.prefix(3).joined(separator: "・")
+        let shown = labels.prefix(3).joined(separator: NSLocalizedString("・", comment: ""))
         return labels.count > 3 ? shown + NSLocalizedString(" ほか", comment: "") : shown
     }
 }
@@ -92,7 +92,7 @@ enum CatCareSummary {
         }
         fields.append((NSLocalizedString("アレルギー", comment: ""), allergy))
         let medications = (record?.activeMedications ?? []).map { medication in
-            [medication.name, medication.dose, medication.schedule].filter { !$0.isEmpty }.joined(separator: "・")
+            [medication.name, medication.dose, medication.schedule].filter { !$0.isEmpty }.joined(separator: NSLocalizedString("・", comment: ""))
         }
         fields.append((NSLocalizedString("飲んでいる薬", comment: ""), medications.isEmpty ? empty : medications.joined(separator: "\n")))
         let vaccinations = (record?.activeVaccinations ?? []).prefix(3).map {
@@ -119,7 +119,7 @@ enum CatCareSummary {
         if let latest = record?.activeWeights.first {
             parts.append(CatCareFormat.weight(latest.grams) + "（\(CatCareFormat.day(latest.measuredOn))）")
         }
-        return parts.isEmpty ? nil : parts.joined(separator: "・")
+        return parts.isEmpty ? nil : parts.joined(separator: NSLocalizedString("・", comment: ""))
     }
 
     /// For 「預けるとき」 when health is shared: each medicine on its own line with
@@ -129,7 +129,7 @@ enum CatCareSummary {
         let medicines = (record?.activeMedications ?? []).map { medicine in
             [medicine.name, medicine.dose, medicine.schedule, medicine.note]
                 .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-                .filter { !$0.isEmpty }.joined(separator: "・")
+                .filter { !$0.isEmpty }.joined(separator: NSLocalizedString("・", comment: ""))
         }.filter { !$0.isEmpty }
         if !medicines.isEmpty { fields.append((NSLocalizedString("飲んでいる薬（量・時間）", comment: ""), medicines.joined(separator: "\n"))) }
         switch record?.allergy?.value.status ?? .unknown {
@@ -168,7 +168,7 @@ enum CatCareSummary {
     static func features(_ record: CatCareRecord?, legacy: String?) -> String? {
         if record?.coat != nil || record?.marks != nil {
             let parts = [record?.coat?.value, record?.marks?.value].compactMap(nonEmpty)
-            return parts.isEmpty ? nil : parts.joined(separator: "・")
+            return parts.isEmpty ? nil : parts.joined(separator: NSLocalizedString("・", comment: ""))
         }
         return nonEmpty(legacy)
     }
@@ -250,7 +250,7 @@ enum CatCareSummary {
         if let neutered = CatCareFormat.neutered(record?.neutered?.value, sex: record?.sex?.value) { about.append(neutered) }
         if let age = CatCareLostCat.age(record?.birthday?.value, today: today) { about.append(age) }
         if let latest = record?.activeWeights.first { about.append(CatCareFormat.weight(latest.grams)) }
-        var fields: [(String, String)] = [(NSLocalizedString("性別・年齢・体重", comment: ""), about.isEmpty ? empty : about.joined(separator: "・"))]
+        var fields: [(String, String)] = [(NSLocalizedString("性別・年齢・体重", comment: ""), about.isEmpty ? empty : about.joined(separator: NSLocalizedString("・", comment: "")))]
         let chip = (record?.microchip?.value ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         fields.append((NSLocalizedString("マイクロチップ番号", comment: ""), chip.isEmpty
                        ? (record?.microchipStatus == CatCareMicrochipStatus.none ? NSLocalizedString("入っていない", comment: "") : empty) : chip))
@@ -298,7 +298,7 @@ enum CatCareSummary {
         }
         fields.append((NSLocalizedString("暮らし", comment: ""), indoor))
         let medications = (record?.activeMedications ?? []).map(\.name).filter { !$0.isEmpty }
-        if !medications.isEmpty { fields.append((NSLocalizedString("飲んでいる薬", comment: ""), medications.joined(separator: "・"))) }
+        if !medications.isEmpty { fields.append((NSLocalizedString("飲んでいる薬", comment: ""), medications.joined(separator: NSLocalizedString("・", comment: "")))) }
         return fields
     }
 

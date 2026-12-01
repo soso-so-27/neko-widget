@@ -298,7 +298,7 @@ class SendingFailures(unittest.TestCase):
         self.assertIn("} else if sharing.showsUnsentLine {\n                unsentSection", notebook)
         section = block(NOTEBOOK, "private var unsentSection: some View {")
         self.assertIn('Label("家族に届けられていない書き込みがあります。"', section)
-        self.assertIn('WorkingLabel(title: "もう一度", workingTitle: "もう一度", working: resending)', section)
+        self.assertIn('WorkingLabel(title: NSLocalizedString("もう一度", comment: ""), workingTitle: NSLocalizedString("もう一度", comment: ""), working: resending)', section)
         self.assertIn("await sharing.resendUnsent()", section)
         words = {w for w in __import__("re").findall(r'"([^"]*)"', section) if any(ord(c) > 127 for c in w)}
         # 「コード」 is the VoiceOver action for the long press (11/20), not a shown word.

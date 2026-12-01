@@ -39,13 +39,13 @@ enum PlusOfferContext: Equatable, Sendable {
         case let .monthlySummary(month?) where (1...12).contains(month): String(format: NSLocalizedString("Plusで%@月の作品を見る", comment: ""), "\(month)")
         // 11/22: 1.0 has no seasonal movie; nil is then the year's work only.
         case .monthlySummary: SeasonalMovieRelease.isAvailable ? NSLocalizedString("Plusで作品とムービーを見る", comment: "") : NSLocalizedString("Plusで作品を見る", comment: "")
-        case .createWindow: "まどを作る"
-        case .continueWindow: "このまどを続ける"
-        case .createFamily: "家族の手帳を作る"
+        case .createWindow: NSLocalizedString("まどを作る", comment: "")
+        case .continueWindow: NSLocalizedString("このまどを続ける", comment: "")
+        case .createFamily: NSLocalizedString("家族の手帳を作る", comment: "")
         case .continueFamily: NSLocalizedString("家族の手帳を再開する", comment: "")
         // 11/24: 「保存を始める」 is 自動保存's own button; Plus is named Plus.
-        case .preservation: "Plusを始める"
-        case .settings: "Plusについて"
+        case .preservation: NSLocalizedString("Plusを始める", comment: "")
+        case .settings: NSLocalizedString("Plusについて", comment: "")
         }
     }
 

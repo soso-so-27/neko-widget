@@ -191,7 +191,7 @@ struct PhotoMemoDetailContent<Photo: View, Status: View>: View {
                         .accessibilityIdentifier("memory-note-body")
                 }
                 if let weight { PhotoMemoWeightLabel(weight: weight) }
-                Text("\(capturedAt == nil ? "メモ" : NSLocalizedString("撮影", comment: "")) \((capturedAt ?? writtenAt ?? fallbackDate).formatted(.dateTime.year().month().day()))")
+                Text("\(capturedAt == nil ? NSLocalizedString("メモ", comment: "") : NSLocalizedString("撮影", comment: "")) \((capturedAt ?? writtenAt ?? fallbackDate).formatted(.dateTime.year().month().day()))")
                     .font(.caption).foregroundStyle(.secondary)
                 status
             }.padding(16)
@@ -205,7 +205,7 @@ struct PhotoMemoWeightLabel: View {
         VStack(alignment: .leading, spacing: 4) {
             Label(String(format: NSLocalizedString("体重 %@ kg", comment: ""), "\(weight.kilogramsText)"), systemImage: "scalemass")
                 .font(.headline).accessibilityIdentifier("memory-note-weight")
-            Text(String(format: NSLocalizedString("%@ · 測定日 %@", comment: ""), "\(weight.catName ?? NSLocalizedString("猫を選んでいません", comment: ""))", "\(weight.measuredOn.map(DayText.japanese) ?? "不明")"))
+            Text(String(format: NSLocalizedString("%@ · 測定日 %@", comment: ""), "\(weight.catName ?? NSLocalizedString("猫を選んでいません", comment: ""))", "\(weight.measuredOn.map(DayText.japanese) ?? NSLocalizedString("不明", comment: ""))"))
                 .font(.caption).foregroundStyle(.secondary)
         }
     }
@@ -459,7 +459,7 @@ struct PhotoMemoryNoteEditor: View {
             )) {
                 Button("閉じる", role: .cancel) {}
             } message: {
-                Text(saveError ?? "少し待ってから、もう一度お試しください。")
+                Text(saveError ?? NSLocalizedString("少し待ってから、もう一度お試しください。", comment: ""))
             }
             .interactiveDismissDisabled(hasChanges || isSaving)
             .task {
@@ -531,7 +531,7 @@ struct PhotoMemoryNoteEditor: View {
             saveError = NSLocalizedString("ほかの画面でメモが変更されました。書いた文をコピーしてから、開き直してください。", comment: "")
         } catch {
             saveError = (error as? LocalizedError)?.errorDescription
-                ?? "少し待ってから、もう一度お試しください。"
+                ?? NSLocalizedString("少し待ってから、もう一度お試しください。", comment: "")
         }
     }
 }

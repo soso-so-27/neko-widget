@@ -48,11 +48,11 @@ TEXT = section(CLOUDY, "enum CloudyWindowDayText {", "struct CloudyWindowPrepare
 class WordsTests(unittest.TestCase):
     def test_tag_words(self) -> None:
         tag = section(TEXT, "static func tag(", "static func revealForms(")
-        for words in ('[String(format: NSLocalizedString("きょうは %@の誕生日", comment: ""), "\\(catNames[0])"), String(format: NSLocalizedString("%@の誕生日", comment: ""), "\\(catNames[0])"), "きょうは 誕生日", "誕生日"]',
-                      '[String(format: NSLocalizedString("きょうは %@と%@の誕生日", comment: ""), "\\(catNames[0])", "\\(catNames[1])"), "きょうは 誕生日", "誕生日"]',
-                      '[String(format: NSLocalizedString("きょうは %@匹の誕生日", comment: ""), "\\(catNames.count)"), String(format: NSLocalizedString("%@匹の誕生日", comment: ""), "\\(catNames.count)"), "誕生日"]',
-                      '[String(format: NSLocalizedString("%@が来て %@年", comment: ""), "\\(catNames[0])", "\\(years)"), "うちに来て \\(years)年", "うちに来た日"]',
-                      '["うちに来て \(milestone.cats[0].years)年", "うちに来た日"] : ["うちに来た日"]'):
+        for words in ('[String(format: NSLocalizedString("きょうは %@の誕生日", comment: ""), "\\(catNames[0])"), String(format: NSLocalizedString("%@の誕生日", comment: ""), "\\(catNames[0])"), NSLocalizedString("きょうは 誕生日", comment: ""), NSLocalizedString("誕生日", comment: "")]',
+                      '[String(format: NSLocalizedString("きょうは %@と%@の誕生日", comment: ""), "\\(catNames[0])", "\\(catNames[1])"), NSLocalizedString("きょうは 誕生日", comment: ""), NSLocalizedString("誕生日", comment: "")]',
+                      '[String(format: NSLocalizedString("きょうは %@匹の誕生日", comment: ""), "\\(catNames.count)"), String(format: NSLocalizedString("%@匹の誕生日", comment: ""), "\\(catNames.count)"), NSLocalizedString("誕生日", comment: "")]',
+                      '[String(format: NSLocalizedString("%@が来て %@年", comment: ""), "\\(catNames[0])", "\\(years)"), String(format: NSLocalizedString("うちに来て %@年", comment: ""), String(years)), NSLocalizedString("うちに来た日", comment: "")]',
+                      '[String(format: NSLocalizedString("うちに来て %@年", comment: ""), String(milestone.cats[0].years)), NSLocalizedString("うちに来た日", comment: "")] : [NSLocalizedString("うちに来た日", comment: "")]'):
             self.assertIn(words, tag)
         self.assertIn("static let maximumNameLength = 20", TEXT)
         forms = section(TEXT, "static func revealForms(", "/// The one line after clearing")
@@ -64,7 +64,7 @@ class WordsTests(unittest.TestCase):
         self.assertIn('"\\($0.0)", "\\($0.1.years)")', TEXT)
         self.assertIn('.joined(separator: "・")', TEXT)
         self.assertIn('"\\(shown[0].years)")', TEXT)
-        self.assertIn('"うちに来て \\(shown[0].years)年"', TEXT)
+        self.assertIn('String(format: NSLocalizedString("うちに来て %@年", comment: ""), String(shown[0].years))', TEXT)
         line = section(TEXT, "static func revealedLine(", "static func spokenTagPrefix(")
         self.assertIn("guard selection.revealedAt != nil, selection.albumPeriod == nil else { return nil }", line)
         self.assertIn("let shown = milestone.cats.filter { $0.inPhoto }", line)

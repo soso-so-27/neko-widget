@@ -172,7 +172,7 @@ class EmptyPhotosTests(unittest.TestCase):
         # Failure and a chosen cat come first; everyone else keeps the zero state.
         self.assertLess(empty.index("if scan.hasFailed"), empty.index("pointsToWindows"))
         self.assertLess(empty.index("pointsToWindows"), empty.index("OnboardingPresentationCopy.scanZeroBody"))
-        self.assertIn('static let windowMemberLine = "まどに届いた写真は、まどのタブで見られます。"', HOME)
+        self.assertIn('static let windowMemberLine = NSLocalizedString("まどに届いた写真は、まどのタブで見られます。", comment: "")', HOME)
         self.assertIn("isWindowMember = !GroupWidgetCache.entries().isEmpty", HOME)
         self.assertIn("openWindows: showsMadoTab ? { selectedTab = .windows } : nil", TABS)
 
@@ -907,7 +907,7 @@ class NotebookCleanup1119Tests(unittest.TestCase):
         # 11/22 (1122n): the app's one sentence for no connection.
         self.assertIn('Label(FamilyNotebookOfflineText.sentence, systemImage: "exclamationmark.arrow.circlepath")', failed)
         retry = section(NOTEBOOK, "private var recheckButton: some View {", '.accessibilityIdentifier("family-notebook-check-retry")')
-        self.assertIn('WorkingLabel(title: "もう一度", workingTitle: "確認しています…", working: rechecking)', retry)
+        self.assertIn('WorkingLabel(title: NSLocalizedString("もう一度", comment: ""), workingTitle: NSLocalizedString("確認しています…", comment: ""), working: rechecking)', retry)
         self.assertIn("SharingPersonAction.run", retry)
 
     def test_taken_out_or_ended_is_said_once(self):

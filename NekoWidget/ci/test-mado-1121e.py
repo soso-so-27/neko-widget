@@ -94,7 +94,7 @@ class BudgetAndOfflineTests(unittest.TestCase):
         self.assertIn("await checkAvailability(); guard isAvailable else { throw availabilityRefusal() }", submit)
 
     def test_offline_is_said_as_offline(self):
-        self.assertIn('case .offline: "接続できません。電波のあるところで、もう一度お試しください。"', REPORTING)
+        self.assertIn('case .offline: NSLocalizedString("接続できません。電波のあるところで、もう一度お試しください。", comment: "")', REPORTING)
         self.assertIn("availabilityProblem?.isConnectionTrouble == true", WINDOW)
         refusal = section(PRODUCTION, "private func availabilityRefusal()", "private func identity()")
         self.assertIn("problem.isConnectionTrouble else { return .disabled }", refusal)

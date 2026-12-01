@@ -392,6 +392,23 @@
         }
       }
     },
+    "%@、%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@、%@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, %@"
+          }
+        }
+      }
+    },
     "%@、%@の写真": {
       "extractionState": "manual",
       "localizations": {
@@ -582,16 +599,16 @@
     "%@から": {
       "extractionState": "manual",
       "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@から"
-          }
-        },
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "From %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@から"
           }
         }
       }
@@ -1514,6 +1531,23 @@
         }
       }
     },
+    "%@の月の作品": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ collection"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@の月の作品"
+          }
+        }
+      }
+    },
     "%@の準備中…": {
       "extractionState": "manual",
       "localizations": {
@@ -1816,6 +1850,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@を削除しますか？"
+          }
+        }
+      }
+    },
+    "%@を動かす": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@を動かす"
           }
         }
       }
@@ -14111,6 +14162,23 @@
         }
       }
     },
+    "ごろ": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " (approx.)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ごろ"
+          }
+        }
+      }
+    },
     "ご協力ありがとうございました": {
       "extractionState": "manual",
       "localizations": {
@@ -23433,7 +23501,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": " · "
+            "value": ", "
           }
         },
         "ja": {
@@ -32416,6 +32484,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "前に作った招待："
+          }
+        }
+      }
+    },
+    "前に作った招待：%@まで": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous invitation expires %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前に作った招待：%@まで"
           }
         }
       }
@@ -48600,6 +48685,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "薬："
+          }
+        }
+      }
+    },
+    "薬：%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Medication: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "薬：%@"
           }
         }
       }

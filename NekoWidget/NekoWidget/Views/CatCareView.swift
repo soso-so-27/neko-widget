@@ -237,7 +237,7 @@ enum CatFarewell {
     }
 
     static func text(_ day: CatCareDay) -> String {
-        "\(day.year)年\(day.month)月\(day.day)日"
+        String(format: NSLocalizedString("%@年%@月%@日", comment: ""), "\(day.year)", "\(day.month)", "\(day.day)")
     }
 
     /// The profiles whose day is recorded: they do not count toward the
@@ -796,7 +796,7 @@ struct CatCareDetailView: View {
                                filled: words != nil, problem: problem), item.note)
         }
         // The red value, in the words its page shows for it.
-        .accessibilityHint(problem ? "15桁の数字にすると保存されます。" : "")
+        .accessibilityHint(problem ? NSLocalizedString("15桁の数字にすると保存されます。", comment: "") : "")
         .accessibilityIdentifier(item.identifier + "-row")
     }
 
@@ -873,7 +873,7 @@ struct CatCareDetailView: View {
     }
 
     private var sexPicker: some View {
-        ToolChoiceRow(title: "性別", systemImage: "pawprint", selection: $draft.sex,
+        ToolChoiceRow(title: NSLocalizedString("性別", comment: ""), systemImage: "pawprint", selection: $draft.sex,
                       choices: [(CatCareSex.unknown, ToolEmptyValue.unset), (CatCareSex.male, NSLocalizedString("オス", comment: "")), (CatCareSex.female, NSLocalizedString("メス", comment: ""))])
         .familyNotebookNote(catID, .sex)
         .accessibilityIdentifier("cat-care-sex")
@@ -1139,7 +1139,7 @@ struct CatCareDetailView: View {
             if draft.allergyStatus == .recorded {
                 textRow(.allergyText)
             }
-            listRow(title: "体重", systemImage: "scalemass", detail: weightSummary, kind: .weight)
+            listRow(title: NSLocalizedString("体重", comment: ""), systemImage: "scalemass", detail: weightSummary, kind: .weight)
             listRow(title: NSLocalizedString("飲んでいる薬", comment: ""), systemImage: "pills", detail: medicationSummary, kind: .medication)
             listRow(title: NSLocalizedString("ワクチン", comment: ""), systemImage: "syringe", detail: vaccinationSummary, kind: .vaccination)
             vaccinationNoneToggle
@@ -1402,7 +1402,7 @@ private struct CatCareTextItem {
     }
     // 暮らし
     static var specialDiet: Self {
-        Self(title: "食事の注意", systemImage: "leaf", example: NSLocalizedString("例：療法食、ほかの猫と分けてあげる", comment: ""),
+        Self(title: NSLocalizedString("食事の注意", comment: ""), systemImage: "leaf", example: NSLocalizedString("例：療法食、ほかの猫と分けてあげる", comment: ""),
              path: \.specialDiet, identifier: "cat-care-special-diet", note: .specialDiet, lines: 3...8)
     }
     static var water: Self {
@@ -1410,16 +1410,16 @@ private struct CatCareTextItem {
              identifier: "cat-care-water", note: .water, lines: 2...6)
     }
     static var litter: Self {
-        Self(title: "トイレ", systemImage: "tray", example: NSLocalizedString("例：システムトイレ・1日2回そうじ", comment: ""), path: \.litter,
+        Self(title: NSLocalizedString("トイレ", comment: ""), systemImage: "tray", example: NSLocalizedString("例：システムトイレ・1日2回そうじ", comment: ""), path: \.litter,
              identifier: "cat-care-litter", note: .litter, lines: 2...6)
     }
     static var temperament: Self {
-        Self(title: "接し方・苦手なこと", systemImage: "hand.raised", example: NSLocalizedString("例：抱っこが苦手", comment: ""),
+        Self(title: NSLocalizedString("接し方・苦手なこと", comment: ""), systemImage: "hand.raised", example: NSLocalizedString("例：抱っこが苦手", comment: ""),
              path: \.temperament, identifier: "cat-care-temperament", note: .temperament, lines: 3...8)
     }
     // 家の情報
     static var ownerContact: Self {
-        Self(title: "飼い主の連絡先", systemImage: "phone", example: NSLocalizedString("例：090-1234-5678", comment: ""), path: \.ownerContact,
+        Self(title: NSLocalizedString("飼い主の連絡先", comment: ""), systemImage: "phone", example: NSLocalizedString("例：090-1234-5678", comment: ""), path: \.ownerContact,
              identifier: "cat-care-owner-contact")
     }
     static var backupContact: Self {
@@ -2093,7 +2093,7 @@ struct CatCareListEntrySheet: View {
             Form {
                 switch editor.kind {
                 case .weight:
-                    DatePicker("測った日", selection: $date, in: ...Date(), displayedComponents: .date)
+                    DatePicker(NSLocalizedString("測った日", comment: ""), selection: $date, in: ...Date(), displayedComponents: .date)
                     TextField("体重（kg）例：4.2", text: $gramsText).keyboardType(.decimalPad)
                         .accessibilityIdentifier("cat-care-weight-kg")
                 case .medication:
@@ -2162,7 +2162,7 @@ struct CatCareListEntrySheet: View {
                     Button("キャンセル") { if hasChanges { confirmsDiscard = true } else { close() } }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(editor.entryID == nil ? "追加" : "保存") { save() }.disabled(saved || loadingProof)
+                    Button(editor.entryID == nil ? NSLocalizedString("追加", comment: "") : NSLocalizedString("保存", comment: "")) { save() }.disabled(saved || loadingProof)
                 }
                 if editor.entryID != nil {
                     ToolbarItem(placement: .bottomBar) {
@@ -2947,9 +2947,9 @@ struct ToolIdentifyingPhotos: View {
         } else {
             ToolPhotoGrid {
                 // 11/12 (round 2): the photos fill their squares, as in 「この子のこと」.
-                ToolPhotoSlot(readOnly: "顔の写真", file: faceFile, identifier: identifier + "-face").filledSquare()
+                ToolPhotoSlot(readOnly: NSLocalizedString("顔の写真", comment: ""), file: faceFile, identifier: identifier + "-face").filledSquare()
                 if showsBody {
-                    ToolPhotoSlot(readOnly: "全身の写真", file: bodyFile, identifier: identifier + "-body").filledSquare()
+                    ToolPhotoSlot(readOnly: NSLocalizedString("全身の写真", comment: ""), file: bodyFile, identifier: identifier + "-body").filledSquare()
                 }
             }
         }
@@ -3103,7 +3103,7 @@ private struct CatCareCameraView: UIViewControllerRepresentable {
 extension CatCareFormat {
     static func title(_ kind: CatCareListEditor.Kind) -> String {
         switch kind {
-        case .weight: "体重"
+        case .weight: NSLocalizedString("体重", comment: "")
         case .medication: NSLocalizedString("飲んでいる薬", comment: "")
         case .vaccination: NSLocalizedString("ワクチン", comment: "")
         case .meal: NSLocalizedString("ごはん", comment: "")
@@ -3749,7 +3749,7 @@ struct FamilyPhotoReportSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(number != nil ? "閉じる" : "キャンセル") { dismiss() }
+                    Button(number != nil ? NSLocalizedString("閉じる", comment: "") : NSLocalizedString("キャンセル", comment: "")) { dismiss() }
                         .disabled(sending)
                 }
                 ToolbarItem(placement: .confirmationAction) {

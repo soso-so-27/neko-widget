@@ -58,7 +58,7 @@ struct PersonalRediscoveryHistoryView: View {
                 } else {
                     ContentUnavailableView(loadFailed ? NSLocalizedString("履歴を読み込めませんでした", comment: "") : NSLocalizedString("選び直した写真はまだありません", comment: ""),
                         systemImage: "photo.on.rectangle",
-                        description: Text(loadFailed ? "少し待ってから、もう一度お試しください。" : NSLocalizedString("選び直すと、前の写真と新しい写真がここに出ます。", comment: "")))
+                        description: Text(loadFailed ? NSLocalizedString("少し待ってから、もう一度お試しください。", comment: "") : NSLocalizedString("選び直すと、前の写真と新しい写真がここに出ます。", comment: "")))
                         .accessibilityIdentifier("personal-rediscovery-empty")
                 }
             }

@@ -62,7 +62,7 @@ struct ManagedPreservationView: View {
                                        description: Text("このバージョンでは、まだ使えません。写真やメモが送られることはありません。"))
             }
         }
-        .navigationTitle(deletesAccount ? "自動保存のアカウントを消す" : isAccountEntry ? NSLocalizedString("アカウント", comment: "") : NSLocalizedString("保存した記録", comment: ""))
+        .navigationTitle(deletesAccount ? NSLocalizedString("自動保存のアカウントを消す", comment: "") : isAccountEntry ? NSLocalizedString("アカウント", comment: "") : NSLocalizedString("保存した記録", comment: ""))
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(coordinator.hasUnsecuredMemo)
         .interactiveDismissDisabled(coordinator.hasUnsecuredMemo)
@@ -380,7 +380,7 @@ struct ManagedPreservationView: View {
                 // One button for the re-check and the App Store restore (11/5),
                 // reachable while a check is still running.
                 Button { coordinator.restoreMembership() } label: {
-                    WorkingLabel(title: "購入を復元", workingTitle: "確認しています…", working: coordinator.membershipRestoring)
+                    WorkingLabel(title: NSLocalizedString("購入を復元", comment: ""), workingTitle: NSLocalizedString("確認しています…", comment: ""), working: coordinator.membershipRestoring)
                 }
                     .accessibilityIdentifier("preservation-membership-check")
                     .disabled(coordinator.membershipRestoring)
@@ -744,7 +744,7 @@ struct ManagedPreservationView: View {
                 Toggle("内容を確認して、保存に同意する", isOn: $coordinator.consentToNewSave)
                 Text("選んだ写真とメモだけを保存します。暗号化しますが、運営者は技術的には中身を読むことができます（エンドツーエンド暗号化ではありません）。")
                     .font(.footnote).foregroundStyle(.secondary)
-                Button(coordinator.copyState == .failed ? "もう一度保存する" : NSLocalizedString("保存する", comment: "")) {
+                Button(coordinator.copyState == .failed ? NSLocalizedString("もう一度保存する", comment: "") : NSLocalizedString("保存する", comment: "")) {
                     coordinator.saveSelectedCopy()
                 }
                     .disabled(!coordinator.consentToNewSave || coordinator.membership?.canSave != true)
@@ -779,7 +779,7 @@ struct ManagedPreservationView: View {
                 Text("いまは新しく保存できません。保存した記録は下の一覧から開けます。")
                     .font(.footnote).foregroundStyle(.secondary)
                 Button { coordinator.restoreMembership() } label: {
-                    WorkingLabel(title: "購入を復元", workingTitle: "確認しています…", working: coordinator.membershipRestoring)
+                    WorkingLabel(title: NSLocalizedString("購入を復元", comment: ""), workingTitle: NSLocalizedString("確認しています…", comment: ""), working: coordinator.membershipRestoring)
                 }
                     .disabled(coordinator.membershipRestoring)
                     .accessibilityIdentifier("preservation-eligibility-retry")

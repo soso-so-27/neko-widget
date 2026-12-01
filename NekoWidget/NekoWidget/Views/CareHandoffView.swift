@@ -123,7 +123,7 @@ struct CareHandoffView: View {
     }
 
     private var menuName: String {
-        stripCats.first { $0.id == selectedStripID }?.name ?? "猫を選ぶ"
+        stripCats.first { $0.id == selectedStripID }?.name ?? NSLocalizedString("猫を選ぶ", comment: "")
     }
 
     /// True when the bar has no cat menu (one cat to choose from), so the
@@ -340,7 +340,7 @@ private struct CareCatEditor: View {
         let vet = CareHandoffDisclosure.vetFields(plan: store.plan, household: catCare.state?.household, record: care)
         let catSubject = subject(cat)
         // 11/8: no footer; what goes on the memo is chosen in 「載せるもの」.
-        ToolCatCareSection(title: "この子のこと",
+        ToolCatCareSection(title: NSLocalizedString("この子のこと", comment: ""),
                            lines: CatCareSummary.careHandoffLines(care, legacy: cat) + health + vet, subject: catSubject,
                            identifier: "care-cat-care-fields", editIdentifier: "care-open-cat-care", profiles: profiles,
                            folded: true)
@@ -486,7 +486,7 @@ extension CareCatEditor {
     /// 「なし」 when 「この子のこと」 has no face photo yet.
     private func photoLabel(_ cat: CareCat) -> ToolValueRow {
         let value = cat.photoRemoved == true ? NSLocalizedString("載せない", comment: "") : (memoPhoto(cat) != nil ? NSLocalizedString("載せる", comment: "") : ToolEmptyValue.none)
-        return ToolValueRow(title: "写真", systemImage: "photo", value: value, filled: value != ToolEmptyValue.none)
+        return ToolValueRow(title: NSLocalizedString("写真", comment: ""), systemImage: "photo", value: value, filled: value != ToolEmptyValue.none)
     }
 
     /// 「今回のお願い」: what this trip needs, once for every cat.
@@ -549,7 +549,7 @@ extension CareCatEditor {
     private var namePage: some View {
         pushed("名前", focuses: true) { focus in
             Section {
-                CareField(label: "猫の名前", example: "例：むぎ", identifier: "care-cat-name", text: text(\.name), limit: 80,
+                CareField(label: NSLocalizedString("猫の名前", comment: ""), example: NSLocalizedString("例：むぎ", comment: ""), identifier: "care-cat-name", text: text(\.name), limit: 80,
                           isPrefilled: cat?.prefilledFields?.contains("name") == true, focus: focus)
             }
         }
@@ -627,7 +627,7 @@ extension CareCatEditor {
             Section {
                 CareField(label: NSLocalizedString("お願いする相手", comment: ""), example: NSLocalizedString("例：お母さん", comment: ""), identifier: "care-recipient", text: request(\.recipient, \.recipient),
                           focus: focus)
-                CareField(label: "期間", example: NSLocalizedString("例：10月5日 夜〜10月7日 朝", comment: ""), identifier: "care-period", text: request(\.period, \.period))
+                CareField(label: NSLocalizedString("期間", comment: ""), example: NSLocalizedString("例：10月5日 夜〜10月7日 朝", comment: ""), identifier: "care-period", text: request(\.period, \.period))
                 CareField(label: NSLocalizedString("ほかにお願いしたいこと", comment: ""), example: NSLocalizedString("例：お世話が終わったら写真を1枚送ってください", comment: ""), identifier: "care-request", text: request(\.request, \.request))
             }
         }
@@ -676,7 +676,7 @@ extension CareCatEditor {
                     .foregroundStyle(selected ? Color.accentColor : Color.secondary)
             }.frame(minHeight: 44).contentShape(Rectangle())
         }.buttonStyle(.plain)
-            .accessibilityValue(selected ? NSLocalizedString("選択済み", comment: "") : "未選択")
+            .accessibilityValue(selected ? NSLocalizedString("選択済み", comment: "") : NSLocalizedString("未選択", comment: ""))
             .accessibilityIdentifier("care-select-\(cat.id.uuidString)")
     }
     private func profileChoice(_ profile: CatProfilePresentation) -> some View {
@@ -820,7 +820,7 @@ private struct CareHandoffDetachedPhotos: View {
 
     var body: some View {
         ForEach(store.plan.detachedPhotos ?? []) { photo in
-            DetachedToolPhotoRow(title: "写真", load: { try store.photoData(photo.photoName) },
+            DetachedToolPhotoRow(title: NSLocalizedString("写真", comment: ""), load: { try store.photoData(photo.photoName) },
                                  remove: { store.removeDetachedPhoto(photo) })
         }
     }
@@ -867,8 +867,8 @@ private struct CareDisplayView: View {
             .safeAreaInset(edge: .bottom) {
                 ToolMakeBar {
                     ViewThatFits {
-                        HStack(spacing: 12) { shareButton("PDFで渡す", pdf: true); shareButton("画像で渡す", pdf: false) }
-                        VStack(spacing: 8) { shareButton("PDFで渡す", pdf: true); shareButton("画像で渡す", pdf: false) }
+                        HStack(spacing: 12) { shareButton(NSLocalizedString("PDFで渡す", comment: ""), pdf: true); shareButton(NSLocalizedString("画像で渡す", comment: ""), pdf: false) }
+                        VStack(spacing: 8) { shareButton(NSLocalizedString("PDFで渡す", comment: ""), pdf: true); shareButton(NSLocalizedString("画像で渡す", comment: ""), pdf: false) }
                     }
                 }
             }

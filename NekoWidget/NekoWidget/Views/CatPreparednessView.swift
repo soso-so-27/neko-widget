@@ -162,7 +162,7 @@ struct LostCatEmergencyEntryView: View {
     private func guestLabel(_ key: String) -> String {
         guard let draft = draftStore.drafts[key] else { return CatPreparednessStore.shared.record(for: key).name.isEmpty ? NSLocalizedString("まだ登録していない猫", comment: "") : CatPreparednessStore.shared.record(for: key).name }
         let name = draft.name.isEmpty ? NSLocalizedString("まだ登録していない猫", comment: "") : draft.name
-        return "\(name)・\(draft.updatedAt.formatted(date: .abbreviated, time: .shortened))"
+        return String(format: NSLocalizedString("%@・%@", comment: ""), name, draft.updatedAt.formatted(date: .abbreviated, time: .shortened))
     }
 }
 
@@ -462,14 +462,14 @@ struct LostCatDraftView: View {
     /// a photo could not be read.
     private var photoLabel: ToolValueRow {
         let value = faceImage == nil ? ToolEmptyValue.none : (bodyImage == nil ? NSLocalizedString("顔だけ", comment: "") : NSLocalizedString("顔・全身", comment: ""))
-        return ToolValueRow(title: "写真", systemImage: "photo", value: value,
+        return ToolValueRow(title: NSLocalizedString("写真", comment: ""), systemImage: "photo", value: value,
                             filled: faceImage != nil, problem: photoError != nil)
     }
     private func collarLabel(_ issues: [String: String]) -> ToolValueRow {
         let choice = collarChoice.wrappedValue
         let detail = collarDetail.wrappedValue
         let value = choice == .present && !detail.isEmpty ? detail : choice.rawValue
-        return ToolValueRow(title: "首輪", systemImage: "circle.dashed", value: issues["collar"] ?? value,
+        return ToolValueRow(title: NSLocalizedString("首輪", comment: ""), systemImage: "circle.dashed", value: issues["collar"] ?? value,
                             filled: choice != .unknown, problem: issues["collar"] != nil)
     }
     /// Opens the date sheet at once, as 体重 does in 病院で見せる: one control,
@@ -698,7 +698,7 @@ struct LostCatDraftView: View {
                                footer: NSLocalizedString("チラシ・画像には載りません。", comment: ""),
                                identifier: "lost-cat-report", editIdentifier: "lost-cat-open-cat-care",
                                profiles: profiles) {
-                Button(reportCopied ? "コピーしました" : NSLocalizedString("まとめてコピー", comment: "")) {
+                Button(reportCopied ? NSLocalizedString("コピーしました", comment: "") : NSLocalizedString("まとめてコピー", comment: "")) {
                     UIPasteboard.general.string = Self.reportCopy(name: profile.displayName, fields: fields)
                     reportCopied = true
                 }
@@ -1263,7 +1263,7 @@ struct LostCatPhotoCropView: View {
             Image(systemName: symbol).frame(minWidth: 44, minHeight: 44)
         }
         .buttonStyle(.bordered)
-        .accessibilityLabel(title + "動かす")
+        .accessibilityLabel(String(format: NSLocalizedString("%@を動かす", comment: ""), title))
     }
 
     private func nudge(_ dx: CGFloat, _ dy: CGFloat) {
@@ -1352,7 +1352,7 @@ private struct LostCatGuideView<Report: View>: View {
             .accessibilityIdentifier("lost-cat-office-\(office.rawValue)")
             Spacer(minLength: 8)
             if day != nil {
-                DatePicker("連絡した日", selection: Binding(
+                DatePicker(NSLocalizedString("連絡した日", comment: ""), selection: Binding(
                     get: { log.contactedAt(office) ?? Date() },
                     set: { log.setContacted(office, on: $0, now: Date()) }
                 ), in: ...Date(), displayedComponents: .date)
@@ -1365,7 +1365,7 @@ private struct LostCatGuideView<Report: View>: View {
     @ViewBuilder private var nextCheckRow: some View {
         if let next = log.nextCheckAt {
             HStack {
-                DatePicker("次に確かめる日", selection: Binding(get: { next }, set: { log.nextCheckAt = $0 }),
+                DatePicker(NSLocalizedString("次に確かめる日", comment: ""), selection: Binding(get: { next }, set: { log.nextCheckAt = $0 }),
                            displayedComponents: .date)
                 // 11/22: a 44×44 area, and a tone that reads as a button.
                 Button { log.nextCheckAt = nil } label: {

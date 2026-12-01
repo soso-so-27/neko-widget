@@ -655,7 +655,8 @@ struct NekoWidgetTimelineProvider: AppIntentTimelineProvider {
         let day = calendar.dateComponents([.year, .month, .day], from: date)
         guard let year = day.year, let month = day.month, let dayOfMonth = day.day else { return "" }
         let monthDay = String(format: NSLocalizedString("%@月%@日", comment: ""), "\(month)", "\(dayOfMonth)")
-        return year == calendar.component(.year, from: now) ? monthDay : "\(year)年" + monthDay
+        if year == calendar.component(.year, from: now) { return monthDay }
+        return String(format: NSLocalizedString("%@年%@月%@日", comment: ""), String(year), String(month), String(dayOfMonth))
     }
 
     private func familyEntry(

@@ -516,7 +516,7 @@ struct MembershipOfferView: View {
             running = "購入を復元"
             onRestore()
         } label: {
-            WorkingLabel(title: "購入を復元", workingTitle: "確認しています…", working: running == "購入を復元" && isWorking)
+            WorkingLabel(title: NSLocalizedString("購入を復元", comment: ""), workingTitle: NSLocalizedString("確認しています…", comment: ""), working: running == "購入を復元" && isWorking)
         }
             .frame(minHeight: 44)
             .disabled(isWorking || !canRestore)
@@ -559,7 +559,7 @@ struct PlusStartedView: View {
                     .accessibilityIdentifier("membership-offer-started-trial-end")
             }
             Button(action: onNext) {
-                Text(nextTitle ?? "閉じる")
+                Text(nextTitle ?? NSLocalizedString("閉じる", comment: ""))
                     .font(.headline)
                     .frame(maxWidth: .infinity, minHeight: 36)
             }

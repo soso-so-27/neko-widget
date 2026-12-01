@@ -91,7 +91,7 @@ struct CatProfilesView: View {
                 profilesSection
             }
         }
-        .navigationTitle(opensProfileSettings ? NSLocalizedString("猫のプロフィール", comment: "") : "猫ごとの写真")
+        .navigationTitle(opensProfileSettings ? NSLocalizedString("猫のプロフィール", comment: "") : NSLocalizedString("猫ごとの写真", comment: ""))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -427,7 +427,7 @@ struct CatOrderView: View {
             let profileID = care.state?.cats.first(where: { $0.catID == cat.toolID && $0.deletedAt == nil })?.profileID
             let profile = profiles.first { $0.identifier == profileID?.uuidString }
             if let profile { linked.insert(profile.identifier) }
-            let name = profile?.displayName ?? (cat.name.isEmpty ? "名前未設定の猫" : cat.name)
+            let name = profile?.displayName ?? (cat.name.isEmpty ? NSLocalizedString("名前未設定の猫", comment: "") : cat.name)
             return Row(id: id.uuidString, name: name, photo: profile?.coverPhoto, familyCat: id)
         }
         own = profiles.filter { !linked.contains($0.identifier) }.map {
@@ -463,7 +463,7 @@ private struct CatProfileRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(profile.displayName)
                     .font(.headline)
-                Text("\(profile.confirmedPhotoCount.formatted())枚")
+                Text(String(format: NSLocalizedString("%@枚", comment: ""), "\(profile.confirmedPhotoCount.formatted())"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -563,7 +563,7 @@ struct CatProfileScopePicker: View {
             HStack(spacing: 10) {
                 scopeButton(
                     scope: .everyone,
-                    title: "すべての猫",
+                    title: NSLocalizedString("すべての猫", comment: ""),
                     photo: nil,
                     systemImage: "square.stack.3d.up.fill"
                 )
@@ -777,7 +777,7 @@ private struct AddCatProfileView: View {
                             HStack(spacing: 12) {
                                 CatProfileThumbnail(photo: selectedPhoto)
                                     .frame(width: 58, height: 58)
-                                Text(selectedPhoto == nil ? "この子の写真を選ぶ" : NSLocalizedString("別の写真を選ぶ", comment: ""))
+                                Text(selectedPhoto == nil ? NSLocalizedString("この子の写真を選ぶ", comment: "") : NSLocalizedString("別の写真を選ぶ", comment: ""))
                                 Spacer()
                                 Image(systemName: "chevron.right")
                                     .font(.caption.weight(.semibold))
@@ -816,7 +816,7 @@ private struct AddCatProfileView: View {
                         .disabled(isSaving)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(isSaving ? "追加中…" : "追加") {
+                    Button(isSaving ? NSLocalizedString("追加中…", comment: "") : NSLocalizedString("追加", comment: "")) {
                         isSaving = true
                         saveFailed = false
                         Task {

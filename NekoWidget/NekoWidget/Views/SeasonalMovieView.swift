@@ -194,7 +194,7 @@ struct SeasonalMovieView: View {
         ) {
             Button("閉じる", role: .cancel) { sceneEditErrorMessage = nil }
         } message: {
-            Text(sceneEditErrorMessage ?? "もう一度お試しください。")
+            Text(sceneEditErrorMessage ?? NSLocalizedString("もう一度お試しください。", comment: ""))
         }
         .alert(
             NSLocalizedString("動画を準備できませんでした", comment: ""),
@@ -205,7 +205,7 @@ struct SeasonalMovieView: View {
         ) {
             Button("閉じる", role: .cancel) { exportErrorMessage = nil }
         } message: {
-            Text(exportErrorMessage ?? "もう一度お試しください。")
+            Text(exportErrorMessage ?? NSLocalizedString("もう一度お試しください。", comment: ""))
         }
         .alert(
             exportNotice ?? "",

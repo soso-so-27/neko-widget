@@ -187,8 +187,8 @@ struct CatHomeFacts {
                 ?? (profile?.lifeReference?.kind == .adoptionDay ? profile?.lifeReference?.date : nil)
         }
         let sex: String? = switch record?.sex?.value ?? .unknown {
-        case .male: "オス"
-        case .female: "メス"
+        case .male: NSLocalizedString("オス", comment: "")
+        case .female: NSLocalizedString("メス", comment: "")
         case .unknown: nil
         }
         let age: String? = birthday.flatMap { Self.age(from: $0, to: now, calendar: calendar) }
@@ -416,7 +416,7 @@ struct CatHomeView: View {
         } message: { Text(FamilyNotebookWords.linkFailedMessage) }
         .confirmationDialog("家族の手帳の子から選ぶ", isPresented: $choosesFamilyCat, titleVisibility: .visible) {
             ForEach(familyNotebook.unlinkedFamilyCats) { cat in
-                Button(cat.name.isEmpty ? "名前未設定の猫" : cat.name) { choosePhoto(for: cat) }
+                Button(cat.name.isEmpty ? NSLocalizedString("名前未設定の猫", comment: "") : cat.name) { choosePhoto(for: cat) }
             }
             Button("新しい子を追加") { registeringFamilyCat = nil; addsCat = true }
             Button("キャンセル", role: .cancel) {}
@@ -685,7 +685,7 @@ struct CatHomeView: View {
                 profilePage(profile)
             } else {
                 CatCareDetailView(toolCatID: toolID, name: cat.name)
-                    .navigationTitle(cat.name.isEmpty ? "この子のこと" : cat.name)
+                    .navigationTitle(cat.name.isEmpty ? NSLocalizedString("この子のこと", comment: "") : cat.name)
                     .navigationBarTitleDisplayMode(.inline)
                     // 11/16: 「…」→「並べ替え」 on a family cat's page too.
                     .environment(\.catOrderProfiles, presentation.profiles)
@@ -1433,8 +1433,8 @@ private struct CatHomePageDots: View {
     }
 
     private func label(_ index: Int) -> String {
-        if index == count - 1 { return "この子を追加" }
-        guard names.indices.contains(index), !names[index].isEmpty else { return "この子" }
+        if index == count - 1 { return NSLocalizedString("この子を追加", comment: "") }
+        guard names.indices.contains(index), !names[index].isEmpty else { return NSLocalizedString("この子", comment: "") }
         return names[index]
     }
 }

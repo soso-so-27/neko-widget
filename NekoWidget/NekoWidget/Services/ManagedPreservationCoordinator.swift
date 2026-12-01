@@ -281,10 +281,10 @@ final class ManagedPreservationCoordinator: ObservableObject {
 
         var title: String {
             switch self {
-            case .deviceOnly: "このiPhoneだけ"
-            case .saving: "保存中…"
+            case .deviceOnly: NSLocalizedString("このiPhoneだけ", comment: "")
+            case .saving: NSLocalizedString("保存中…", comment: "")
             case .stored: NSLocalizedString("保存済み", comment: "")
-            case .failed: "保存できませんでした"
+            case .failed: NSLocalizedString("保存できませんでした", comment: "")
             case .needsConfirmation: NSLocalizedString("保存できたか確かめてください", comment: "")
             case .checking: NSLocalizedString("保存できたか確かめています…", comment: "")
             }

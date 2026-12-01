@@ -251,7 +251,7 @@ class VetAndMemoTests(unittest.TestCase):
         self.assertIn("if state.unreadPhotoFiles.contains(file) { continue }", VET_STORE)
         self.assertIn(".union(state.unreadEntryIDs)", VET_STORE)
         self.assertIn("nonisolated static let maximumFinishedPerCat = 1_000", VET_STORE)
-        self.assertIn('case .visitLimit: "診察メモは1,000件までです。"', VET_STORE)
+        self.assertIn('case .visitLimit: NSLocalizedString("診察メモは1,000件までです。", comment: "")', VET_STORE)
 
     def test_photo_memos_stop_at_three_thousand_new_ones(self):
         self.assertIn("nonisolated static let maximumNotes = 3_000", MEMO_STORE)

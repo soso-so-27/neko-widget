@@ -75,12 +75,12 @@ struct EvacuationPreparationView: View {
                         NavigationLink {
                             EvacuationCatsView(profiles: profiles, otherPhotos: allPhotos, store: store, reuseStore: reuseStore)
                         } label: {
-                            ToolValueRow(title: "この子のこと", systemImage: "cat", value: catsState,
+                            ToolValueRow(title: NSLocalizedString("この子のこと", comment: ""), systemImage: "cat", value: catsState,
                                          filled: !livingCats.isEmpty)
                         }
                         .accessibilityIdentifier("evacuation-cats-open")
                         NavigationLink { EvacuationDestinationsView(profiles: profiles, store: store) } label: {
-                            ToolValueRow(title: "行き先と連絡先", systemImage: "mappin.and.ellipse", value: destinationsState,
+                            ToolValueRow(title: NSLocalizedString("行き先と連絡先", comment: ""), systemImage: "mappin.and.ellipse", value: destinationsState,
                                          filled: !store.plan.destinations.isEmpty)
                         }
                         .accessibilityIdentifier("evacuation-destinations-open")
@@ -240,7 +240,7 @@ struct EvacuationPreparationView: View {
         Button { confirmBook = true } label: {
             Group {
                 if makingBook {
-                    WorkingLabel(title: "避難メモを作る", workingTitle: NSLocalizedString("作っています…", comment: ""), working: true)
+                    WorkingLabel(title: NSLocalizedString("避難メモを作る", comment: ""), workingTitle: NSLocalizedString("作っています…", comment: ""), working: true)
                 } else {
                     Label("避難メモを作る", systemImage: "doc.text")
                 }
@@ -314,7 +314,7 @@ private struct EvacuationExpiryLine: View {
     var body: some View {
         if let text = item.expiryText(now: Date()) {
             Text(text).font(.subheadline.weight(.semibold))
-                .foregroundStyle(text == "期限切れ" ? Color.red : Color.orange)
+                .foregroundStyle(text == NSLocalizedString("期限切れ", comment: "") ? Color.red : Color.orange)
         }
     }
 }
@@ -396,7 +396,7 @@ private struct EvacuationNowView: View {
                 if store.plan.destinations.isEmpty { Text("行き先はまだありません。").foregroundStyle(.secondary) }
                 ForEach(store.plan.destinations) { place in
                     VStack(alignment: .leading, spacing: 5) {
-                        Text(place.name.isEmpty ? "行き先の候補" : place.name).font(.headline)
+                        Text(place.name.isEmpty ? NSLocalizedString("行き先の候補", comment: "") : place.name).font(.headline)
                         if let kind = place.kind { Text(kind.title).font(.subheadline).foregroundStyle(.secondary) }
                     }
                     if let url = place.telephoneURL {
@@ -815,7 +815,7 @@ private struct EvacuationCatView: View {
                         .modifier(ToolEmptyValueSpoken(word: cat.photos["withOwner"] == nil ? ToolEmptyValue.none : nil))
                     }
                         .accessibilityIdentifier("evacuation-cat-edit")
-                } header: { ToolStepHeader(number: 1, title: "見分ける写真", state: states[0]) }
+                } header: { ToolStepHeader(number: 1, title: NSLocalizedString("見分ける写真", comment: ""), state: states[0]) }
                 Section {
                     Toggle("いつものごはん", isOn: disclosure.food)
                     Toggle("接し方・苦手なこと", isOn: disclosure.handling)
@@ -827,7 +827,7 @@ private struct EvacuationCatView: View {
                 } header: { ToolStepHeader(number: 2, title: NSLocalizedString("見せる内容", comment: ""), state: states[1]) }
                 // Read from 「この子のこと」, folded right after the steps.
                 ToolCatCareSection(
-                    title: "この子のこと",
+                    title: NSLocalizedString("この子のこと", comment: ""),
                     lines: CatCareSummary.evacuationShareFields(catCareRecord(cat), legacy: cat,
                         household: catCare.state?.household, planContact: store.plan.contact,
                         disclosure: EvacuationDisclosure(food: true, handling: true, medical: true, contact: true,
@@ -1086,7 +1086,7 @@ private struct EvacuationDisplayView: View {
         Button { wantsPrint = true; confirmShare = true } label: {
             Group {
                 if busy && wantsPrint == true {
-                    WorkingLabel(title: "PDFで渡す", workingTitle: NSLocalizedString("作っています…", comment: ""), working: true)
+                    WorkingLabel(title: NSLocalizedString("PDFで渡す", comment: ""), workingTitle: NSLocalizedString("作っています…", comment: ""), working: true)
                 } else {
                     Label("PDFで渡す", systemImage: "doc.richtext")
                 }
@@ -1097,7 +1097,7 @@ private struct EvacuationDisplayView: View {
         Button { wantsPrint = false; confirmShare = true } label: {
             Group {
                 if busy && wantsPrint == false {
-                    WorkingLabel(title: "画像で渡す", workingTitle: NSLocalizedString("作っています…", comment: ""), working: true)
+                    WorkingLabel(title: NSLocalizedString("画像で渡す", comment: ""), workingTitle: NSLocalizedString("作っています…", comment: ""), working: true)
                 } else {
                     Label("画像で渡す", systemImage: "photo")
                 }
@@ -1153,7 +1153,7 @@ private struct EvacuationDestinationsView: View {
                 Section {
                     NavigationLink { EvacuationDestinationEditor(id: place.id, store: store) } label: {
                         VStack(alignment: .leading, spacing: 7) {
-                            Text(place.name.isEmpty ? "行き先の候補" : place.name).font(.headline)
+                            Text(place.name.isEmpty ? NSLocalizedString("行き先の候補", comment: "") : place.name).font(.headline)
                             if let kind = place.kind { Text(kind.title).font(.subheadline).foregroundStyle(.secondary) }
                             if !place.conditions.isEmpty { Text(place.conditions).font(.subheadline) }
                         }

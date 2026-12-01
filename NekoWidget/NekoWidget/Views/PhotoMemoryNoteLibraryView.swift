@@ -93,8 +93,8 @@ private struct MemoryReadingItem: Identifiable {
     var savedIdentifiers: Set<String> { Set(local.note.context?.cats.map { $0.id.uuidString } ?? []) }
     var dateLabel: String {
         if local.note.context?.capturedAt != nil { return NSLocalizedString("撮影", comment: "") }
-        if local.note.writtenAt != nil { return "メモ" }
-        return "更新"
+        if local.note.writtenAt != nil { return NSLocalizedString("メモ", comment: "") }
+        return NSLocalizedString("更新", comment: "")
     }
 }
 
@@ -231,7 +231,7 @@ struct PhotoMemoryNotesListView: View {
             let endsYear = index == visible.count - 1 || Calendar.nekoGregorian.component(.year, from: sortingDate(visible[index + 1])) != year
             VStack(alignment: .leading, spacing: 0) {
                 if startsYear {
-                    Text(String(year) + "年")
+                    Text(String(year) + NSLocalizedString("年", comment: ""))
                         .font(.headline).foregroundStyle(.secondary)
                         .accessibilityAddTraits(.isHeader)
                         .padding(.horizontal, 16).padding(.top, index == 0 ? 0 : 24).padding(.bottom, 10)
@@ -285,7 +285,7 @@ struct PhotoMemoryNotesListView: View {
             .background(Color(.systemGroupedBackground))
         }
         .refreshable { await library.reload(reportsFailure: true) }
-        .navigationTitle(isEmbedded ? "写真" : NSLocalizedString("メモあり", comment: ""))
+        .navigationTitle(isEmbedded ? NSLocalizedString("写真", comment: "") : NSLocalizedString("メモあり", comment: ""))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { readingToolbar }
         .task {
@@ -311,7 +311,7 @@ struct PhotoMemoryNotesListView: View {
                 Menu {
                     Button("迷子のとき", systemImage: "magnifyingglass", action: openCatPreparedness)
                 } label: { Image(systemName: "ellipsis") }
-                .accessibilityLabel(isEmbedded ? "写真のその他の操作" : NSLocalizedString("その他の操作", comment: ""))
+                .accessibilityLabel(isEmbedded ? NSLocalizedString("写真のその他の操作", comment: "") : NSLocalizedString("その他の操作", comment: ""))
                 .accessibilityIdentifier(isEmbedded ? "photos-more" : "memory-notes-menu")
             }
         }
@@ -335,7 +335,7 @@ struct PhotoMemoryNotesListView: View {
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 8) {
-                Text(item.text.isEmpty ? "写真の記録" : item.text)
+                Text(item.text.isEmpty ? NSLocalizedString("写真の記録", comment: "") : item.text)
                     .lineLimit(typeSize.isAccessibilitySize ? nil : 4).foregroundStyle(.primary)
                 if let weight = item.weight { Label("\(weight.kilogramsText) kg", systemImage: "scalemass").font(.subheadline).foregroundStyle(.secondary) }
                 let currentNames = identifiers(for: item).sorted().compactMap { currentProfileNames[$0] }
@@ -344,7 +344,7 @@ struct PhotoMemoryNotesListView: View {
                 } else if !item.cats.isEmpty {
                     Text("メモを書いたとき：" + item.cats.joined(separator: "・")).font(.subheadline).foregroundStyle(.secondary)
                 }
-                Text("\(sort == .updated ? "更新" : item.dateLabel) \(sortingDate(item).formatted(.dateTime.month().day()))")
+                Text("\(sort == .updated ? NSLocalizedString("更新", comment: "") : item.dateLabel) \(sortingDate(item).formatted(.dateTime.month().day()))")
                     .font(.caption).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)

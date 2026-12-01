@@ -102,7 +102,7 @@ class AssistiveTech(unittest.TestCase):
         self.assertIn('.accessibilityAction(named: NSLocalizedString("コード", comment: "")) { showsSendCode = true }', FAMILY)
 
     def test_red_values_are_spoken(self):
-        self.assertIn('.accessibilityHint(problem ? "15桁の数字にすると保存されます。" : "")', CARE)
+        self.assertIn('.accessibilityHint(problem ? NSLocalizedString("15桁の数字にすると保存されます。", comment: "") : "")', CARE)
         self.assertIn('Label("15桁の数字にすると保存されます。"', CARE)
         self.assertIn(".accessibilityHint(photoError ?? \"\")", PREPAREDNESS)
 

@@ -497,7 +497,7 @@ class PlusPurchaseFoundationTests(unittest.TestCase):
         self.assertEqual(view.count('Button { coordinator.restoreMembership() } label: {'), 2)
         self.assertEqual(len(re.findall(
             r'Button \{ coordinator\.restoreMembership\(\) \} label: \{\n'
-            r'\s*WorkingLabel\(title: "購入を復元", workingTitle: "確認しています…", working: coordinator\.membershipRestoring\)\n'
+            r'\s*WorkingLabel\(title: NSLocalizedString\("購入を復元", comment: ""\), workingTitle: NSLocalizedString\("確認しています…", comment: ""\), working: coordinator\.membershipRestoring\)\n'
             r'\s*\}\n'
             r'(?:\s*\.accessibilityIdentifier\("[^"]+"\)\n)?\s*\.disabled\(coordinator\.membershipRestoring\)', view)), 2)
         # A connection failure keeps its own retry: never an Apple sign-in.
@@ -508,7 +508,7 @@ class PlusPurchaseFoundationTests(unittest.TestCase):
         persistence = source("NekoWidget/Services/AppRecordPersistence.swift")
         # 11/7: this iPhone already has Plus there, so the same check is named for it.
         self.assertIn('Button { authentication.restoreMembership() } label: {\n'
-                      '                    WorkingLabel(title: "Plusをもう一度確かめる", workingTitle: "確認しています…", '
+                      '                    WorkingLabel(title: NSLocalizedString("Plusをもう一度確かめる", comment: ""), workingTitle: "確認しています…", '
                       'working: authentication.membershipRestoring)', persistence)
 
     def test_empty_purchase_history_opens_paid_entry_points_without_unlocking_access(self) -> None:

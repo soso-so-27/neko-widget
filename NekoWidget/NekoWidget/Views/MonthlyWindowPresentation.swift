@@ -26,7 +26,10 @@ struct MonthlyWindowPresentation: Identifiable, Hashable, Sendable {
     }
 
     var title: String {
-        "\(monthNumber)月の作品"
+        if Bundle.main.preferredLocalizations.first == "en", Bundle.main.localizations.contains("en") {
+            return String(format: NSLocalizedString("%@の月の作品", comment: ""), monthStart.formatted(.dateTime.locale(Locale(identifier: "en_US")).month(.wide)))
+        }
+        return "\(monthNumber)月の作品"
     }
 
     var accessibilityTitle: String {

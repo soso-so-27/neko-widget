@@ -1003,7 +1003,7 @@ final class AppRecordPersistence: ObservableObject {
         } else { title = NSLocalizedString("保存済み", comment: ""); detail = nil }
     }
     /// Whether the last pass published a save (whole, or all but what it names).
-    var isSaved: Bool { title == "保存済み" || title == Self.partlySavedTitle }
+    var isSaved: Bool { title == NSLocalizedString("保存済み", comment: "") || title == Self.partlySavedTitle }
     /// The last attempt failed and nothing has been saved since.
     @Published private(set) var failing = false
     /// The failure was the connection, so the next attempt comes without anyone pressing anything.
@@ -1947,7 +1947,7 @@ final class AppRecordPersistence: ObservableObject {
                 try await require(value, checkpoint); try write(value, intent: intent)
                 try saveIntent.require(intent)
             }
-            title = "保存中…"
+            title = NSLocalizedString("保存中…", comment: "")
             detail = NSLocalizedString("アプリを閉じても、次に開いたときに続きます。", comment: "")
             phase = NSLocalizedString("準備した記録を送信", comment: "")
             do {
@@ -2084,9 +2084,9 @@ final class AppRecordPersistence: ObservableObject {
         if failing && retriesByItself { return NSLocalizedString("通信が戻ると、自動で続けます。", comment: "") }
         // 11/26 (98d→98e): 「保存中…」 is the status line alone, so turning
         // 「保存済み」 moves nothing below it.
-        if shownTitle == "保存中…" { return nil }
+        if shownTitle == NSLocalizedString("保存中…", comment: "") { return nil }
         // Tidying older saves is the app's own work, not something to read about.
-        return title == "保存済み" ? nil : detail
+        return title == NSLocalizedString("保存済み", comment: "") ? nil : detail
     }
     /// An intake pause is not the person's to resolve: no ［もう一度試す］, no dot.
     var needsAttention: Bool { (failing && !retriesByItself && !intakePaused) || conflict }
@@ -2157,7 +2157,7 @@ final class AppRecordPersistence: ObservableObject {
                 guard intakePaused, !needsAttention, shownTitle == Self.intakePausedTitle,
                       shownDetail == Self.intakePausedDetail else { throw ToolBackupError.storage }
             } else {
-                guard !intakePaused, needsAttention, shownTitle == "まだ保存していない変更があります",
+                guard !intakePaused, needsAttention, shownTitle == NSLocalizedString("まだ保存していない変更があります", comment: ""),
                       shownDetail != Self.intakePausedDetail else { throw ToolBackupError.storage }
             }
         }
@@ -2171,7 +2171,7 @@ final class AppRecordPersistence: ObservableObject {
         let cancelled = Task { @MainActor in
             withUnsafeCurrentTask { $0?.cancel() }
             await reportSyncFailure(URLError(.networkConnectionLost), cleanup: false, accepted: nil)
-            return title == "保存の途中です" && !failing && nextAttempt == .distantPast
+            return title == NSLocalizedString("保存の途中です", comment: "") && !failing && nextAttempt == .distantPast
         }
         guard await cancelled.value else { throw ToolBackupError.storage }
         await reportSyncFailure(URLError(.networkConnectionLost), cleanup: false, accepted: nil)
@@ -2219,7 +2219,7 @@ final class AppRecordPersistence: ObservableObject {
     func verifyCleanupAcknowledgedState() throws {
         guard let value = try binding(), value.pending == nil,
               value.fingerprint == (try AppRecordDataset.fingerprint()),
-              !(value.retiring ?? []).isEmpty, !busy, title == "保存済み", !failing else { throw ToolBackupError.storage }
+              !(value.retiring ?? []).isEmpty, !busy, title == NSLocalizedString("保存済み", comment: ""), !failing else { throw ToolBackupError.storage }
     }
 
     func verifyCommittedEditIsPending() async throws {
@@ -2232,7 +2232,7 @@ final class AppRecordPersistence: ObservableObject {
     func verifyCommittedEditWasSaved() async throws {
         let fingerprint = try await AppRecordBackground.fingerprint()
         guard let value = try binding(), value.pending == nil,
-              value.fingerprint == fingerprint, title == "保存済み" else {
+              value.fingerprint == fingerprint, title == NSLocalizedString("保存済み", comment: "") else {
             throw ToolBackupError.storage
         }
     }
@@ -2291,7 +2291,7 @@ final class AppRecordPersistence: ObservableObject {
             let current = try binding()
             if current?.pending == nil, current?.snapshotID != priorID,
                current?.fingerprint == (try AppRecordDataset.fingerprint()) { accepted = current; break }
-            guard title == "保存待ちの変更があります" else { throw ToolBackupError.storage }
+            guard title == NSLocalizedString("保存待ちの変更があります", comment: "") else { throw ToolBackupError.storage }
         }
         guard let accepted, let id = accepted.snapshotID else { throw ToolBackupError.storage }
         let uploaded = try JSONDecoder().decode(ToolBackupFiles.Saved.self, from: ToolBackupFiles.read(
@@ -2648,12 +2648,12 @@ struct AppRecordSettingsView: View {
                 Label("Plusを確認しています", systemImage: "arrow.clockwise.icloud")
                     .accessibilityIdentifier("app-record-save-status")
                 Button { authentication.restoreMembership() } label: {
-                    WorkingLabel(title: "Plusをもう一度確かめる", workingTitle: "確認しています…", working: authentication.membershipRestoring)
+                    WorkingLabel(title: NSLocalizedString("Plusをもう一度確かめる", comment: ""), workingTitle: "確認しています…", working: authentication.membershipRestoring)
                 }
                     .disabled(authentication.membershipRestoring)
                     .accessibilityIdentifier("app-record-membership-restore")
             } else if plusEnded {
-                Label(persistence.title == "復元しました" ? NSLocalizedString("復元しました", comment: "") : "止まっています", systemImage: "icloud.slash")
+                Label(persistence.title == NSLocalizedString("復元しました", comment: "") ? NSLocalizedString("復元しました", comment: "") : NSLocalizedString("止まっています", comment: ""), systemImage: "icloud.slash")
                     .accessibilityIdentifier("app-record-save-status")
                 // 11/24 (B5): the date is not read on this screen (its reads
                 // never renew the sign-in); アカウント shows it on request.
@@ -2857,7 +2857,7 @@ struct AppRecordSettingsView: View {
         if persistence.needsAttention { return "exclamationmark.icloud" }
         if persistence.showsIntakePaused { return "icloud.slash" }
         // The check only once everything is in; while saving or after an interruption, a plain cloud.
-        return persistence.title == "保存済み" ? "checkmark.icloud" : "icloud"
+        return persistence.title == NSLocalizedString("保存済み", comment: "") ? "checkmark.icloud" : "icloud"
     }
 
     /// 11/24 (F1): the screen's one Plus button, as its main button.
@@ -3634,7 +3634,7 @@ private final class AppRecordFixture {
         Self.preparationPhase = "本人の保存開始から初回ACKまで"
         await server.useUninterruptedMetadataBatches()
         await persistence.enable()
-        guard persistence.title == "保存済み", persistence.enabled, persistence.detail == nil || !persistence.detail!.contains("P01") else {
+        guard persistence.title == NSLocalizedString("保存済み", comment: ""), persistence.enabled, persistence.detail == nil || !persistence.detail!.contains("P01") else {
             Self.preparationPhase += ": " + persistence.title + " / " + (persistence.detail ?? "")
             throw ToolBackupError.storage
         }
@@ -3656,7 +3656,7 @@ private final class AppRecordFixture {
         await server.useUninterruptedMetadataBatches()
         await persistence.enable()
         await persistence.finishCleanupForFixture()
-        guard persistence.title == "保存済み" else { throw ToolBackupError.storage }
+        guard persistence.title == NSLocalizedString("保存済み", comment: "") else { throw ToolBackupError.storage }
         let repository = try CareHandoffRepository(directory: AppRecordDataset.directory("CareHandoff"))
         var plan = repository.committed
         await server.resetMeasuredRoutes()
@@ -3668,7 +3668,7 @@ private final class AppRecordFixture {
         let began = Date()
         await persistence.retry()
         let saveSeconds = Date().timeIntervalSince(began)
-        guard persistence.title == "保存済み", !persistence.busy else { throw ToolBackupError.storage }
+        guard persistence.title == NSLocalizedString("保存済み", comment: ""), !persistence.busy else { throw ToolBackupError.storage }
         let atSave = await server.savedMeasurement().0
         await persistence.finishCleanupForFixture()
         let allSeconds = Date().timeIntervalSince(began)
@@ -3687,7 +3687,7 @@ private final class AppRecordFixture {
         let beforeResume = await server.counts()
         await persistence.retry()
         let afterResume = await server.counts()
-        guard !persistence.planEnded, persistence.title == "保存済み",
+        guard !persistence.planEnded, persistence.title == NSLocalizedString("保存済み", comment: ""),
               beforeResume.1 == afterResume.1 else { throw ToolBackupError.storage }
         Self.preparationPhase = "片づけ途中でも新しい保存を優先"
         await server.holdNextDeletion()
@@ -3698,7 +3698,7 @@ private final class AppRecordFixture {
             if await server.deletionIsWaiting() { break }
             try await Task.sleep(for: .milliseconds(10))
         }
-        guard await server.deletionIsWaiting(), !persistence.busy, persistence.title == "保存済み" else { throw ToolBackupError.storage }
+        guard await server.deletionIsWaiting(), !persistence.busy, persistence.title == NSLocalizedString("保存済み", comment: "") else { throw ToolBackupError.storage }
         plan.contact += " 片づけ中の次の変更"
         try repository.commit(plan, newPhotos: [:]); await Task.yield()
         let before = await server.savedMeasurement().1
@@ -3707,7 +3707,7 @@ private final class AppRecordFixture {
         guard await server.savedMeasurement().1 == before else { throw ToolBackupError.storage }
         await server.releaseDeletion()
         await waiting.value
-        guard persistence.title == "保存済み", !persistence.busy,
+        guard persistence.title == NSLocalizedString("保存済み", comment: ""), !persistence.busy,
               await server.savedMeasurement().1 == before + 1 else { throw ToolBackupError.storage }
         let order = await server.savedMeasurement().2
         let lastHead = order.lastIndex(of: "PUT /v1/records/{id}")!
@@ -3726,12 +3726,12 @@ private final class AppRecordFixture {
             try await Task.sleep(for: .milliseconds(350))
         }
         for _ in 0..<150 {
-            if await server.savedMeasurement().1 == 1, !persistence.busy, persistence.title == "保存済み" { break }
+            if await server.savedMeasurement().1 == 1, !persistence.busy, persistence.title == NSLocalizedString("保存済み", comment: "") { break }
             try await Task.sleep(for: .milliseconds(100))
         }
         persistence.stopLoopForFixture()
         await persistence.finishCleanupForFixture()
-        guard await server.savedMeasurement().1 == 1, persistence.title == "保存済み" else { throw ToolBackupError.storage }
+        guard await server.savedMeasurement().1 == 1, persistence.title == NSLocalizedString("保存済み", comment: "") else { throw ToolBackupError.storage }
         Self.measurementSummary += "; threeEditsSnapshots=1; cleanupPriority=PASS"
         Self.preparationPhase = "未整理六件の上限を保持"
         persistence.allowCleanupForFixture(false)
@@ -3739,7 +3739,7 @@ private final class AppRecordFixture {
             plan.contact += " 未整理\(i)"
             try repository.commit(plan, newPhotos: [:]); await Task.yield()
             await persistence.retry()
-            guard persistence.title == "保存済み", persistence.retirementCountForFixture == i + 1 else { throw ToolBackupError.storage }
+            guard persistence.title == NSLocalizedString("保存済み", comment: ""), persistence.retirementCountForFixture == i + 1 else { throw ToolBackupError.storage }
         }
         plan.contact += " 上限で待つ変更"
         try repository.commit(plan, newPhotos: [:]); await Task.yield()
@@ -3770,7 +3770,7 @@ private final class AppRecordFixture {
         await server.useUninterruptedMetadataBatches()
         await persistence.enable()
         await persistence.finishCleanupForFixture()
-        guard persistence.title == "保存済み" else { throw ToolBackupError.storage }
+        guard persistence.title == NSLocalizedString("保存済み", comment: "") else { throw ToolBackupError.storage }
         let repository = try CareHandoffRepository(directory: AppRecordDataset.directory("CareHandoff"))
         var plan = repository.committed
         lease.acquire()
@@ -3782,7 +3782,7 @@ private final class AppRecordFixture {
         lease.release()
         await persistence.retry()
         await persistence.finishCleanupForFixture()
-        guard persistence.title == "保存済み" else { throw ToolBackupError.storage }
+        guard persistence.title == NSLocalizedString("保存済み", comment: "") else { throw ToolBackupError.storage }
         Self.preparationPhase = "head の成功応答を止めて自動保存をやめる"
         plan.contact += " 停止しても端末の記録は残る"
         try repository.commit(plan, newPhotos: [:])
@@ -3864,7 +3864,7 @@ private final class AppRecordFixture {
         await server.useUninterruptedMetadataBatches()
         await persistence.enable()
         await persistence.finishCleanupForFixture()
-        guard persistence.title == "保存済み" else { throw ToolBackupError.storage }
+        guard persistence.title == NSLocalizedString("保存済み", comment: "") else { throw ToolBackupError.storage }
         await server.resetMeasuredRoutes()
         let photosBefore = await server.counts().1
         let repository = try CareHandoffRepository(directory: AppRecordDataset.directory("CareHandoff"))
@@ -3873,7 +3873,7 @@ private final class AppRecordFixture {
         try repository.commit(plan, newPhotos: [:])
         let began = Date()
         await persistence.retry()
-        guard persistence.title == "保存済み", await server.counts().1 == photosBefore else { throw ToolBackupError.storage }
+        guard persistence.title == NSLocalizedString("保存済み", comment: ""), await server.counts().1 == photosBefore else { throw ToolBackupError.storage }
         let elapsed = Date().timeIntervalSince(began)
         let routes = await server.measuredRequestCounts()
         let routeJSON = try JSONSerialization.data(withJSONObject: routes, options: [.sortedKeys])
@@ -3907,7 +3907,7 @@ private final class AppRecordFixture {
         try await saveClient.requireSessionCheckpoint(checkpoint)
         account.stop()
         await persistence.retry()
-        guard persistence.title == "保存済み", !(await server.metadataCounts().uncovered) else { throw ToolBackupError.storage }
+        guard persistence.title == NSLocalizedString("保存済み", comment: ""), !(await server.metadataCounts().uncovered) else { throw ToolBackupError.storage }
 
         await persistence.finishCleanupForFixture()
         Self.preparationPhase = "更新可能な認証も照会では変更しない"
@@ -3997,7 +3997,7 @@ private final class AppRecordFixture {
         }
         for completed in 1...files.count {
             Self.preparationPhase = "写真\(completed)枚目の中断後に再開"
-            guard persistence.title == "保存の途中です", !persistence.failing,
+            guard persistence.title == NSLocalizedString("保存の途中です", comment: ""), !persistence.failing,
                   await server.counts().1 == completed,
                   try ToolBackupFiles.pending(owner: owner)?.id == first.id else { throw ToolBackupError.storage }
             // Recreate client and coordinator: only durable receipts survive.
@@ -4013,7 +4013,7 @@ private final class AppRecordFixture {
             guard !persistence.busy else { throw ToolBackupError.storage }
             persistence.stopLoopForFixture()
         }
-        guard persistence.title == "保存済み", try ToolBackupFiles.pending(owner: owner) == nil,
+        guard persistence.title == NSLocalizedString("保存済み", comment: ""), try ToolBackupFiles.pending(owner: owner) == nil,
               await server.photoRequestCount() == files.count else { throw ToolBackupError.storage }
         let head = try AppRecordHead.decode(await client.detail(AppRecordHead.id(
             origin: configuration.origin!.absoluteString, owner: owner)).document)
@@ -4029,7 +4029,7 @@ private final class AppRecordFixture {
         await persistence.enable()
         let client = authenticationClient()
         guard let owner = try await client.sessionOwnerID(), let pending = try ToolBackupFiles.pending(owner: owner),
-              persistence.title != "保存済み", await server.metadataCounts().uncovered else { throw ToolBackupError.storage }
+              persistence.title != NSLocalizedString("保存済み", comment: ""), await server.metadataCounts().uncovered else { throw ToolBackupError.storage }
         let journal = ToolBackupFiles.directory(pending.id).appendingPathComponent("metadata-batch.json")
         let batch = try JSONDecoder().decode(ManagedPreservationClient.MetadataBatch.self,
             from: ToolBackupFiles.read(journal, maximum: 12 * 1024 * 1024))
@@ -4038,7 +4038,7 @@ private final class AppRecordFixture {
         Self.preparationPhase = "未ACKの送信を通常の同期から再開"
         await persistence.retry()
         let counts = await server.metadataCounts()
-        guard persistence.title == "保存済み", counts.publications > 0, counts.replays == 1, !counts.uncovered,
+        guard persistence.title == NSLocalizedString("保存済み", comment: ""), counts.publications > 0, counts.replays == 1, !counts.uncovered,
               !FileManager.default.fileExists(atPath: journal.path) else { throw ToolBackupError.storage }
         Self.preparationPhase = "集約保存のheadと復元を照合"
         let headID = AppRecordHead.id(origin: configuration.origin!.absoluteString, owner: owner)
@@ -4066,7 +4066,7 @@ private final class AppRecordFixture {
         try FileManager.default.removeItem(at: staging.appendingPathComponent("metadata-batch.json"))
         try FileManager.default.removeItem(at: staging.appendingPathComponent("pending.json"))
         await persistence.retry()
-        guard persistence.title == "保存済み", !(await server.metadataCounts().uncovered) else { throw ToolBackupError.storage }
+        guard persistence.title == NSLocalizedString("保存済み", comment: ""), !(await server.metadataCounts().uncovered) else { throw ToolBackupError.storage }
         let rebuiltHead = try AppRecordHead.decode(await client.detail(headID).document)
         guard rebuiltHead.snapshotID != head.snapshotID,
               try AppRecordJSON.read(noteURL) == encoder.encode(notes) else { throw ToolBackupError.invalid }
@@ -4076,7 +4076,7 @@ private final class AppRecordFixture {
         await server.useIndexVersion(3)
         await persistence.enable()
         await persistence.finishCleanupForFixture()
-        guard persistence.title == "保存済み" else { throw ToolBackupError.storage }
+        guard persistence.title == NSLocalizedString("保存済み", comment: "") else { throw ToolBackupError.storage }
         let client = authenticationClient()
         guard let owner = try await client.sessionOwnerID() else { throw ToolBackupError.invalid }
         let headID = AppRecordHead.id(origin: configuration.origin!.absoluteString, owner: owner)
@@ -4109,7 +4109,7 @@ private final class AppRecordFixture {
         Self.preparationPhase = "小分けの形式へ移行"
         await server.useIndexVersion(4)
         await persistence.retry()
-        guard persistence.title == "保存済み" else { throw ToolBackupError.storage }
+        guard persistence.title == NSLocalizedString("保存済み", comment: "") else { throw ToolBackupError.storage }
         await persistence.finishCleanupForFixture()
         try verifyRetiredMetadata(oldIndex.snapshotID)
         guard try Data(contentsOf: restoredMarker) == oldReceipt,
@@ -4131,7 +4131,7 @@ private final class AppRecordFixture {
         _ = try await PhotoMemoryNoteStore.shared.save(text: "編集した記録", for: selected.key, expectedRevision: selected.value.revision)
         await persistence.retry()
         let (_, after) = await server.counts()
-        guard persistence.title == "保存済み", before == after else { throw ToolBackupError.storage }
+        guard persistence.title == NSLocalizedString("保存済み", comment: ""), before == after else { throw ToolBackupError.storage }
         await persistence.finishCleanupForFixture()
         try verifyRetiredMetadata(index.snapshotID)
         let expected = try await PhotoMemoryNoteStore.shared.records()
@@ -4192,7 +4192,7 @@ private final class AppRecordFixture {
         }
         let readsBefore = await server.restoreReads()
         await next.persistence.enable()
-        guard next.persistence.title == "復元しました" else {
+        guard next.persistence.title == NSLocalizedString("復元しました", comment: "") else {
             Self.preparationPhase += " / \(next.persistence.title) / \(next.persistence.detail ?? "説明なし")"
             throw ToolBackupError.storage
         }
@@ -4224,7 +4224,7 @@ private final class AppRecordFixture {
         Self.preparationPhase = "初回保存"
         await persistence.enable()
         await persistence.finishCleanupForFixture()
-        guard persistence.title == "保存済み" else { throw ToolBackupError.storage }
+        guard persistence.title == NSLocalizedString("保存済み", comment: "") else { throw ToolBackupError.storage }
         Self.preparationPhase = "保存完了の境界"
         try await persistence.verifyAcceptedSaveFences()
         try await persistence.verifyInterruptedFailureClassification()
@@ -4244,27 +4244,27 @@ private final class AppRecordFixture {
         persistence.setActive(true)
         Self.preparationPhase = "整理の自動再開"
         for _ in 0..<100 {
-            if !persistence.busy, persistence.cleanupFinishedForFixture, persistence.title == "保存済み", persistence.detail == nil { break }
+            if !persistence.busy, persistence.cleanupFinishedForFixture, persistence.title == NSLocalizedString("保存済み", comment: ""), persistence.detail == nil { break }
             try await Task.sleep(for: .milliseconds(100))
         }
         persistence.stopLoopForFixture()
-        guard persistence.title == "保存済み", persistence.detail == nil,
+        guard persistence.title == NSLocalizedString("保存済み", comment: ""), persistence.detail == nil,
               try ToolBackupFiles.pendingDeletions(owner: owner).isEmpty else { throw ToolBackupError.storage }
         await server.cancelHeadOnce()
         Self.preparationPhase = "保存完了前の中断"
         plan.contact += " 送信中断"
         try repository.commit(plan, newPhotos: [:])
         await persistence.retry()
-        guard persistence.title == "保存の途中です",
+        guard persistence.title == NSLocalizedString("保存の途中です", comment: ""),
               persistence.detail == "アプリを開くと、自動で続けます。" else { throw ToolBackupError.storage }
         persistence.setActive(true)
         Self.preparationPhase = "送信の自動再開"
         for _ in 0..<100 {
-            if !persistence.busy, persistence.cleanupFinishedForFixture, persistence.title == "保存済み", persistence.detail == nil { break }
+            if !persistence.busy, persistence.cleanupFinishedForFixture, persistence.title == NSLocalizedString("保存済み", comment: ""), persistence.detail == nil { break }
             try await Task.sleep(for: .milliseconds(100))
         }
         persistence.stopLoopForFixture()
-        guard persistence.title == "保存済み", persistence.detail == nil else { throw ToolBackupError.storage }
+        guard persistence.title == NSLocalizedString("保存済み", comment: ""), persistence.detail == nil else { throw ToolBackupError.storage }
         plan.contact += " 整理と同時に編集"
         Self.preparationPhase = "整理中の新しい編集"
         let editedBytes = try JSONEncoder().encode(plan)
@@ -4604,7 +4604,7 @@ struct AppRecordPersistenceFixtureView: View {
                 }
                 if CommandLine.arguments.contains("--app-records-observation-ui") {
                     await prepared.persistence.enable()
-                    guard prepared.persistence.title == "保存済み" else { throw ToolBackupError.storage }
+                    guard prepared.persistence.title == NSLocalizedString("保存済み", comment: "") else { throw ToolBackupError.storage }
                     await prepared.server.simulateAccountReadFailure()
                     _ = try prepared.installRenewableFixtureCredential(expired: CommandLine.arguments.contains("--app-records-expired-session"))
                     fixture = prepared
@@ -4737,7 +4737,7 @@ private struct AppRecordFixtureContent: View {
                     .accessibilityIdentifier("app-record-open-draft")
                 Button("通常のツール画面") { presentation = .tools }
                     .accessibilityIdentifier("app-record-open-tools")
-                Button("別端末での自動復元を検査", action: switchDevice).disabled(persistence.busy || persistence.title != "保存済み")
+                Button("別端末での自動復元を検査", action: switchDevice).disabled(persistence.busy || persistence.title != NSLocalizedString("保存済み", comment: ""))
             }.navigationTitle("自動保存の検査")
                 .navigationDestination(for: AppRecordFixtureRoute.self) { route in
                     switch route {

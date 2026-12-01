@@ -643,7 +643,7 @@ enum GroupPhotoCaption {
         do { _ = try normalized(text); return nil }
         catch GroupPhotoCaptionError.tooLong { return NSLocalizedString("ひとことは100文字までです。", comment: "") }
         catch GroupPhotoCaptionError.tooManyLineBreaks { return NSLocalizedString("改行は2個までです。", comment: "") }
-        catch { return "ひとことを短くしてください。" }
+        catch { return NSLocalizedString("ひとことを短くしてください。", comment: "") }
     }
 }
 struct GroupEncryptedCaption: Codable, Equatable, Sendable {

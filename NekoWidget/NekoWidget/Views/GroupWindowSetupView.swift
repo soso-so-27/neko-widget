@@ -26,7 +26,7 @@ enum GroupWindowPresentation {
             case .staleNameRevision:
                 return NSLocalizedString("名前がすでに変わっていました。いまの名前を確かめて、もう一度お試しください。", comment: "")
             case .closed:
-                return "このまどは終わりました。"
+                return NSLocalizedString("このまどは終わりました。", comment: "")
             case .stateRefreshRequired:
                 return NSLocalizedString("完了しました。画面に出るまで、少しお待ちください。", comment: "")
             case .reconciliationRequired:
@@ -44,7 +44,7 @@ enum GroupWindowPresentation {
         if let error = error as? GroupInvitationError {
             switch error {
             case .alreadyMember: return NSLocalizedString("もうこのまどに入っています。「まど」タブから開けます。", comment: "")
-            case .windowClosed: return "このまどは終わりました。"
+            case .windowClosed: return NSLocalizedString("このまどは終わりました。", comment: "")
             }
         }
         guard let error = error as? GroupClientError else {
@@ -152,7 +152,7 @@ enum GroupWindowPresentation {
     /// can be changed; nothing of it is sent to the relay.
     static func inviteMessage(windowName: String, catName: String?) -> String {
         let window = windowName.isEmpty ? "まど" : "「\(windowName)」"
-        let cat = catName.map { String(format: NSLocalizedString("うちの%@", comment: ""), "\($0)") } ?? "うちの子"
+        let cat = catName.map { String(format: NSLocalizedString("うちの%@", comment: ""), "\($0)") } ?? NSLocalizedString("うちの子", comment: "")
         return String(format: NSLocalizedString("%@に席をとったよ。%@の写真を届け合おう。無料で入れるよ", comment: ""), "\(window)", "\(cat)")
     }
 
@@ -603,7 +603,7 @@ struct GroupWindowMembersView: View {
                         reloading = true
                         Task { defer { reloading = false }; await model.load() }
                     } label: {
-                        WorkingLabel(title: "もう一度", workingTitle: "読み込んでいます…", working: reloading)
+                        WorkingLabel(title: NSLocalizedString("もう一度", comment: ""), workingTitle: NSLocalizedString("読み込んでいます…", comment: ""), working: reloading)
                     }
                         .disabled(model.isWorking || reloading)
                         .accessibilityIdentifier("group-window-load-retry")
@@ -901,7 +901,7 @@ struct GroupWindowMembersView: View {
     static func memberCaption(isMe: Bool, isOwner: Bool) -> String? {
         switch (isMe, isOwner) {
         case (true, true): return NSLocalizedString("あなた・作った人", comment: "")
-        case (true, false): return "あなた"
+        case (true, false): return NSLocalizedString("あなた", comment: "")
         case (false, true): return NSLocalizedString("作った人", comment: "")
         case (false, false): return nil
         }
@@ -928,7 +928,7 @@ struct GroupWindowMembersView: View {
             Menu {
                 if let hidden {
                     // 11/7 (W10): who is hidden or blocked here is shown again from here, not only from 設定.
-                    Button(hidden.blocked == true ? NSLocalizedString("ブロックを解除", comment: "") : "表示する", systemImage: "eye") { restoreTarget = hidden }
+                    Button(hidden.blocked == true ? NSLocalizedString("ブロックを解除", comment: "") : NSLocalizedString("表示する", comment: ""), systemImage: "eye") { restoreTarget = hidden }
                         .accessibilityIdentifier("group-window-member-hidden")
                 }
                 if canRemove {
@@ -936,7 +936,7 @@ struct GroupWindowMembersView: View {
                         removalTarget = member
                         showsRemoval = true
                     } label: {
-                        WorkingLabel(title: "外す", workingTitle: NSLocalizedString("外しています…", comment: ""), working: running == "外す:\(member.id)")
+                        WorkingLabel(title: NSLocalizedString("外す", comment: ""), workingTitle: NSLocalizedString("外しています…", comment: ""), working: running == "外す:\(member.id)")
                     }
                     .accessibilityIdentifier("group-window-remove-member")
                 }
@@ -960,7 +960,7 @@ struct GroupWindowMembersView: View {
                     }
                 }
                 if let hidden {
-                    Button(hidden.blocked == true ? NSLocalizedString("ブロックを解除", comment: "") : "表示する") { restoreTarget = hidden }
+                    Button(hidden.blocked == true ? NSLocalizedString("ブロックを解除", comment: "") : NSLocalizedString("表示する", comment: "")) { restoreTarget = hidden }
                 }
             }
             .accessibilityIdentifier("group-window-member")
@@ -997,7 +997,7 @@ struct GroupWindowMembersView: View {
                 Button(role: .destructive) {
                     rejectionTarget = request
                 } label: {
-                    WorkingLabel(title: "断る", workingTitle: NSLocalizedString("断っています…", comment: ""), working: running == "断る:\(request.id)")
+                    WorkingLabel(title: NSLocalizedString("断る", comment: ""), workingTitle: NSLocalizedString("断っています…", comment: ""), working: running == "断る:\(request.id)")
                 }
                 .accessibilityIdentifier("group-window-reject")
             } label: {
@@ -1053,7 +1053,7 @@ struct GroupWindowMembersView: View {
         }
         .buttonStyle(.borderless)
         .disabled(model.isWorking || preparingInvitation)
-        .accessibilityLabel(preparingInvitation ? NSLocalizedString("招待を用意しています", comment: "") : "招待する")
+        .accessibilityLabel(preparingInvitation ? NSLocalizedString("招待を用意しています", comment: "") : NSLocalizedString("招待する", comment: ""))
         .accessibilityIdentifier("group-window-share-invitation")
     }
 
@@ -1081,7 +1081,7 @@ struct GroupWindowMembersView: View {
                     Button(role: .destructive) {
                         showsRevokeConfirmation = true
                     } label: {
-                        WorkingLabel(title: "招待を取り消す", workingTitle: NSLocalizedString("取り消しています…", comment: ""), working: running == "招待を取り消す")
+                        WorkingLabel(title: NSLocalizedString("招待を取り消す", comment: ""), workingTitle: NSLocalizedString("取り消しています…", comment: ""), working: running == "招待を取り消す")
                     }
                     .font(.footnote)
                     .buttonStyle(.borderless)
@@ -1091,13 +1091,13 @@ struct GroupWindowMembersView: View {
             } else if let earlier = model.earlierInvitation, !model.canInvite {
                 // No new link now (paused or full): the old one can still be revoked.
                 HStack(spacing: 8) {
-                    Text("前に作った招待：" + earlier.expiresAt.formatted(.dateTime.month().day().hour().minute()) + "まで")
+                    Text(String(format: NSLocalizedString("前に作った招待：%@まで", comment: ""), earlier.expiresAt.formatted(.dateTime.month().day().hour().minute())))
                         .font(.footnote).foregroundStyle(.secondary)
                     Spacer(minLength: 8)
                     Button(role: .destructive) {
                         showsRevokeConfirmation = true
                     } label: {
-                        WorkingLabel(title: "招待を取り消す", workingTitle: NSLocalizedString("取り消しています…", comment: ""), working: running == "招待を取り消す")
+                        WorkingLabel(title: NSLocalizedString("招待を取り消す", comment: ""), workingTitle: NSLocalizedString("取り消しています…", comment: ""), working: running == "招待を取り消す")
                     }
                     .font(.footnote)
                     .buttonStyle(.borderless)
@@ -1179,7 +1179,7 @@ private struct GroupHiddenMemberDialogs: ViewModifier {
         content
             .confirmationDialog(question, isPresented: targetShown, titleVisibility: .visible,
                                 presenting: target) { member in
-                Button(member.blocked == true ? NSLocalizedString("ブロックを解除", comment: "") : "表示する") { restore(member) }
+                Button(member.blocked == true ? NSLocalizedString("ブロックを解除", comment: "") : NSLocalizedString("表示する", comment: "")) { restore(member) }
                 Button("キャンセル", role: .cancel) {}
             } message: { member in
                 Text(member.blocked == true
@@ -1604,7 +1604,7 @@ struct GroupJoinView: View {
                 Group {
                     // While the relay takes the application, the button says so (11/6).
                     if model.isWorking {
-                        WorkingLabel(title: "参加する", workingTitle: NSLocalizedString("参加しています…", comment: ""), working: true)
+                        WorkingLabel(title: NSLocalizedString("参加する", comment: ""), workingTitle: NSLocalizedString("参加しています…", comment: ""), working: true)
                     } else {
                         Label("参加する", systemImage: "person.badge.plus")
                     }
@@ -1650,7 +1650,7 @@ struct GroupJoinView: View {
                     .accessibilityIdentifier("group-join-admission-paused")
             }
             Button(role: .destructive) { confirmsCancel = true } label: {
-                WorkingLabel(title: "参加をやめる", workingTitle: NSLocalizedString("やめています…", comment: ""), working: running == "参加をやめる")
+                WorkingLabel(title: NSLocalizedString("参加をやめる", comment: ""), workingTitle: NSLocalizedString("やめています…", comment: ""), working: running == "参加をやめる")
             }
             .disabled(model.isWorking)
             .accessibilityIdentifier("group-join-cancel")

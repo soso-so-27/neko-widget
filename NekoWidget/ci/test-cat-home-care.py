@@ -89,8 +89,8 @@ class PageOrder(unittest.TestCase):
 class Card(unittest.TestCase):
     def test_only_rows_with_data_in_this_order_with_identifiers(self):
         entries = block(VIEW, "private var entries: [Entry] {")
-        order = ['id: "birthday", title: "誕生日"', 'id: "vaccine", title: NSLocalizedString("ワクチン", comment: "")',
-                 'id: "vet", title: "病院"', 'id: "weight", title: "体重"']
+        order = ['id: "birthday", title: NSLocalizedString("誕生日", comment: "")', 'id: "vaccine", title: NSLocalizedString("ワクチン", comment: "")',
+                 'id: "vet", title: NSLocalizedString("病院", comment: "")', 'id: "weight", title: NSLocalizedString("体重", comment: "")']
         self.assertEqual([entries.index(item) for item in order], sorted(entries.index(item) for item in order))
         card = block(VIEW, "struct CatHomeCareCard: View {")
         # 11/14: no heading. With real data most rows read 「前回…」.
@@ -102,7 +102,7 @@ class Card(unittest.TestCase):
         for row in ("birthday", "vaccination", "vet", "weight"):
             self.assertIn(f"if let value = rows.{row} {{", entries)
         # この子のこと always, after the rows.
-        about = 'NavigationLink(value: links.about) { CatHomeCareRow(title: "この子のこと", value: nil) }'
+        about = 'NavigationLink(value: links.about) { CatHomeCareRow(title: NSLocalizedString("この子のこと", comment: ""), value: nil) }'
         self.assertLess(card.index("ForEach(Array(shown.enumerated())"), card.index(about))
 
     def test_no_empty_wording_on_the_page(self):
@@ -162,7 +162,7 @@ class Card(unittest.TestCase):
         # opens the weight form; every other row stays out until written.
         card = block(VIEW, "struct CatHomeCareCard: View {")
         self.assertIn("if showsWeight && rows?.weight == nil {", card)
-        self.assertIn('Button { addsWeight = true } label: { CatHomeCareRow(title: "体重", value: nil) }', card)
+        self.assertIn('Button { addsWeight = true } label: { CatHomeCareRow(title: NSLocalizedString("体重", comment: ""), value: nil) }', card)
         self.assertIn('.accessibilityIdentifier("cat-home-care-weight")', card)
         self.assertIn("CatCareListEntrySheet(editor: CatCareListEditor(kind: .weight), catID: links.catID, saving: { result in", card)
         # Saved the one way every page saves (CatCareStore.applyEntry), the record made first.
@@ -184,7 +184,7 @@ class Card(unittest.TestCase):
 
     def test_about_row_is_the_cards_last_row_with_no_count(self):
         card = block(VIEW, "struct CatHomeCareCard: View {")
-        about = 'NavigationLink(value: links.about) { CatHomeCareRow(title: "この子のこと", value: nil) }'
+        about = 'NavigationLink(value: links.about) { CatHomeCareRow(title: NSLocalizedString("この子のこと", comment: ""), value: nil) }'
         self.assertIn(about, card)
         # After the four rows, a divider only when there are rows above it.
         self.assertLess(card.index("ForEach(Array(shown.enumerated())"), card.index(about))

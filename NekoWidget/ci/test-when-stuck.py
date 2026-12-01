@@ -83,7 +83,7 @@ class WidgetStuckWordsTests(unittest.TestCase):
         self.assertIn(".stuck(.catRemoved", provider)
         # Real ended windows keep their words.
         view = read("NekoWidgetWidget/NekoWidgetView.swift")
-        self.assertIn('return "このまどは終わりました"', view)
+        self.assertIn('return NSLocalizedString("このまどは終わりました", comment: "")', view)
         self.assertIn('return NSLocalizedString("長押しして、別のまどを選んでください", comment: "")', view)
 
 
@@ -131,7 +131,7 @@ class AppWordsTests(unittest.TestCase):
                       read("NekoWidget/Views/PhotoPermissionView.swift"))
         settings = read("NekoWidget/Views/SettingsView.swift")
         self.assertIn('"CFBundleVersion"', settings)
-        self.assertIn('.accessibilityLabel("ねこのまど バージョン \\(appVersion)、ビルド \\(appBuild)")', settings)
+        self.assertIn('.accessibilityLabel(String(format: NSLocalizedString("ねこのまど バージョン %@、ビルド %@", comment: ""), "\\(appVersion)", "\\(appBuild)"))', settings)
 
     def test_a11_unreachable_words_are_gone(self):
         for path in ("NekoWidget/Views/GroupWindowView.swift", "NekoWidgetShareExtension/GroupShareComposer.swift"):

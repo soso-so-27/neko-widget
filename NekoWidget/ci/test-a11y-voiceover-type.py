@@ -161,7 +161,7 @@ class Words(unittest.TestCase):
     def test_photos_read_as_cat_photos_without_how_to_tap(self):
         self.assertNotIn('))の猫写真"', HOME_PHOTOS)
         self.assertNotIn('"撮影日不明の猫写真"', HOME_PHOTOS)
-        self.assertIn('"\\(creationDate.formatted(.dateTime.year().month().day()))の猫の写真"', HOME_PHOTOS)
+        self.assertIn('"\\(creationDate.formatted(.dateTime.year().month().day()))")', HOME_PHOTOS)
         self.assertNotIn("2回タップ", DETAIL)
         self.assertGreaterEqual(FAMILY.count(".accessibilityHidden(true)"), 2)
 

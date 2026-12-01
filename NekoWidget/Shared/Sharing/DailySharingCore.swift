@@ -37,7 +37,7 @@ enum DailySharingError: LocalizedError, Equatable {
         case .notPaired:
             return NSLocalizedString("写真を届けるには、先に相手とまどを作ってください。", comment: "")
         case .invalidLocalManifest:
-            return "写真を準備できませんでした。もう一度お試しください。"
+            return NSLocalizedString("写真を準備できませんでした。もう一度お試しください。", comment: "")
         case .localPhotoUnavailable:
             return NSLocalizedString("今日の写真を準備できませんでした。", comment: "")
         case .degradedPhoto:

@@ -203,7 +203,7 @@ struct InitialScanView: View {
                 .foregroundStyle(.secondary)
             } else if scan.hasDeferredAssets {
                 Label(
-                    "読み込めなかった写真が\(scan.deferredAssets.formatted())枚あります。",
+                    String(format: NSLocalizedString("読み込めなかった写真が%@枚あります。", comment: ""), "\(scan.deferredAssets.formatted())"),
                     systemImage: "exclamationmark.triangle"
                 )
                 .font(.caption)
@@ -241,7 +241,7 @@ struct InitialScanView: View {
 
     private var continueButtonTitle: String {
         if let continueButtonTitleOverride { return continueButtonTitleOverride }
-        if isFinalZero { return "写真を見る" }
+        if isFinalZero { return NSLocalizedString("写真を見る", comment: "") }
         return scan.hasFinalResult ? "写真を見る" : NSLocalizedString("続きは「写真」で", comment: "")
     }
 }
@@ -275,7 +275,7 @@ struct ScanProgressCard: View {
                     .tint(.accentColor)
 
                 HStack {
-                    Text(scan.isPaused ? "一時停止中。アプリに戻ると続きから再開します。" : String(format: NSLocalizedString("%@ / %@ 枚", comment: ""), "\(scan.scannedAssets.formatted())", "\(scan.totalAssets.formatted())"))
+                    Text(scan.isPaused ? NSLocalizedString("一時停止中。アプリに戻ると続きから再開します。", comment: "") : String(format: NSLocalizedString("%@ / %@ 枚", comment: ""), "\(scan.scannedAssets.formatted())", "\(scan.totalAssets.formatted())"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -293,7 +293,7 @@ struct ScanProgressCard: View {
             }
 
             if scan.hasFinalResult, scan.hasDeferredAssets {
-                Text("読み込めなかった写真が\(scan.deferredAssets.formatted())枚あります。")
+                Text(String(format: NSLocalizedString("読み込めなかった写真が%@枚あります。", comment: ""), "\(scan.deferredAssets.formatted())"))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }

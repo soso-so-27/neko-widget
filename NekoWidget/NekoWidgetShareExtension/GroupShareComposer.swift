@@ -134,15 +134,15 @@ final class GroupShareComposerModel: ObservableObject {
             return NSLocalizedString("このまどには届けられません。アプリでまどを確かめてください。", comment: "")
         case GroupClientError.dailyLimit:
             // 11/14: the same words as the app (GroupWindowPresentation).
-            return "きょうはここまでです。あした、また届けられます。"
+            return NSLocalizedString("きょうはここまでです。あした、また届けられます。", comment: "")
         case MomentSharingError.sensitiveContent:
-            return "センシティブな内容が含まれている可能性があります。別の写真を選んでください。"
+            return NSLocalizedString("センシティブな内容が含まれている可能性があります。別の写真を選んでください。", comment: "")
         case MomentSharingError.moderationUnavailable:
-            return "写真を確かめられませんでした。少し待ってから、もう一度お試しください。"
+            return NSLocalizedString("写真を確かめられませんでした。少し待ってから、もう一度お試しください。", comment: "")
         case GroupClientError.offline:
             // 11/22 (1122n): the same words as the app for no connection. The
             // same operation is kept, so trying again never sends it twice.
-            return "接続できません。電波のあるところで、もう一度お試しください。"
+            return NSLocalizedString("接続できません。電波のあるところで、もう一度お試しください。", comment: "")
         default:
             return NSLocalizedString("届けられたか確認できませんでした。少し待ってから、もう一度お試しください。", comment: "")
         }

@@ -465,8 +465,8 @@ struct SettingsView: View {
             } footer: {
                 // Read-only facts live in the footer, not in a row that looks tappable.
                 // 11/14: with the build number, so a question can name it.
-                Text("ねこのまど バージョン \(appVersion)（\(appBuild)）")
-                    .accessibilityLabel("ねこのまど バージョン \(appVersion)、ビルド \(appBuild)")
+                Text(String(format: NSLocalizedString("ねこのまど バージョン %@（%@）", comment: ""), "\(appVersion)", "\(appBuild)"))
+                    .accessibilityLabel(String(format: NSLocalizedString("ねこのまど バージョン %@、ビルド %@", comment: ""), "\(appVersion)", "\(appBuild)"))
                     .accessibilityIdentifier("settings-app-version")
             }
 
@@ -768,10 +768,10 @@ struct SettingsView: View {
                     )
                 } label: {
                     LabeledContent(
-                        "出さない写真",
+                        NSLocalizedString("出さない写真", comment: ""),
                         value: excludedCatPhotos.isEmpty
                             ? NSLocalizedString("なし", comment: "")
-                            : "\(excludedCatPhotos.count.formatted())枚"
+                            : String(format: NSLocalizedString("%@枚", comment: ""), "\(excludedCatPhotos.count.formatted())")
                     )
                 }
                 .accessibilityIdentifier("settings-excluded-photos")
@@ -1000,8 +1000,8 @@ struct SettingsView: View {
 
     private func lifeReferenceKindTitle(_ kind: CatLifeReferenceKind) -> String {
         switch kind {
-        case .birthday: "誕生日"
-        case .adoptionDay: "迎えた日"
+        case .birthday: NSLocalizedString("誕生日", comment: "")
+        case .adoptionDay: NSLocalizedString("迎えた日", comment: "")
         }
     }
 
@@ -1103,11 +1103,11 @@ struct SettingsView: View {
     private var sourceSummary: String {
         switch photoSourceStatus {
         case .allLibrary:
-            "すべての写真"
+            NSLocalizedString("すべての写真", comment: "")
         case .selected:
             NSLocalizedString("選んだアルバム", comment: "")
         case .unavailable:
-            "見つかりません"
+            NSLocalizedString("見つかりません", comment: "")
         }
     }
 

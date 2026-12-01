@@ -9,7 +9,9 @@
 		A1201A00000000000000000A /* ja */ = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ja; path = Localization/ja.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		A1201A000000000000000002 /* InfoPlist.strings */ = { isa = PBXVariantGroup; children = (A1201A00000000000000000A, A1201A000000000000000001,); name = InfoPlist.strings; sourceTree = "<group>"; };
 		A1201A000000000000000003 /* Localizable.xcstrings */ = { isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localization/Localizable.xcstrings; sourceTree = "<group>"; };
+		A1201A000000000000000013 /* AppShortcuts.xcstrings */ = { isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localization/AppShortcuts.xcstrings; sourceTree = "<group>"; };
 		A1201A000000000000000004 /* Localizable.xcstrings in Resources */ = { isa = PBXBuildFile; fileRef = A1201A000000000000000003 /* Localizable.xcstrings */; };
+		A1201A000000000000000014 /* AppShortcuts.xcstrings in Resources */ = { isa = PBXBuildFile; fileRef = A1201A000000000000000013 /* AppShortcuts.xcstrings */; };
 		A1201A000000000000000007 /* InfoPlist.strings in Resources */ = { isa = PBXBuildFile; fileRef = A1201A000000000000000002 /* InfoPlist.strings */; };
 		A1201A000000000000000005 /* Localizable.xcstrings in Resources */ = { isa = PBXBuildFile; fileRef = A1201A000000000000000003 /* Localizable.xcstrings */; };
 		A1201A000000000000000008 /* InfoPlist.strings in Resources */ = { isa = PBXBuildFile; fileRef = A1201A000000000000000002 /* InfoPlist.strings */; };
@@ -807,6 +809,7 @@
 			isa = PBXGroup;
 			children = (
 				A1201A000000000000000003 /* Localizable.xcstrings */,
+				A1201A000000000000000013 /* AppShortcuts.xcstrings */,
 				A1201A000000000000000002 /* InfoPlist.strings */,
 				E02609220000000000000001 /* MembershipAccessPolicy.swift */,
 				E02609220000000000000004 /* PersonalWidgetMembershipStore.swift */,
@@ -1328,6 +1331,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A1201A000000000000000004 /* Localizable.xcstrings in Resources */,
+				A1201A000000000000000014 /* AppShortcuts.xcstrings in Resources */,
 				A1201A000000000000000007 /* InfoPlist.strings in Resources */,
 				300000000000000000000001 /* PrivacyInfo.xcprivacy in Resources */,
 				300000000000000000000002 /* Assets.xcassets in Resources */,

@@ -146,7 +146,7 @@ enum EvacuationExporter {
         for (label, image) in record.attachments {
             result.append { context, footer in
                 frame(context, footer: footer)
-                ("\(record.name)・\(label)" as NSString).draw(at: CGPoint(x: margin, y: headerBottom), withAttributes: [
+                (String(format: NSLocalizedString("%@・%@", comment: ""), "\(record.name)", "\(label)") as NSString).draw(at: CGPoint(x: margin, y: headerBottom), withAttributes: [
                     .font: UIFont.boldSystemFont(ofSize: fontSize), .foregroundColor: UIColor.black
                 ])
                 let top = headerBottom + 34

@@ -544,7 +544,7 @@ enum MomentSharingError: LocalizedError, Equatable, Sendable {
         case let .requestRejected(status, code, _):
             switch code {
             case "family_record_capacity":
-                "このまどに残せる写真・メモがいっぱいです。今回の写真は届けていません（これまでの写真は残っています）。"
+                NSLocalizedString("このまどに残せる写真・メモがいっぱいです。今回の写真は届けていません（これまでの写真は残っています）。", comment: "")
             case "window_support_required" where status == 403:
                 NSLocalizedString("まどを作った人のPlusが切れているため、いまは届けられません。届いた写真はこれまでどおり見られます。", comment: "")
             case "window_support_unavailable" where status == 503:

@@ -186,8 +186,8 @@ struct CuratedAlbumPresentation: Identifiable, Hashable, Sendable {
     }
     var countLabel: String {
         id.isGrowthComparison
-            ? "\(photos.count.formatted())年分"
-            : "\(photos.count.formatted())枚"
+            ? String(format: NSLocalizedString("%@年分", comment: ""), "\(photos.count.formatted())")
+            : String(format: NSLocalizedString("%@枚", comment: ""), "\(photos.count.formatted())")
     }
 }
 
@@ -794,7 +794,7 @@ struct AlbumHighlightPresentation: Identifiable, Hashable, Sendable {
     let photos: [PhotoPresentation]
     let sourceAlbumID: CuratedAlbumID
 
-    var subtitle: String { "\(photos.count.formatted())枚" }
+    var subtitle: String { String(format: NSLocalizedString("%@枚", comment: ""), "\(photos.count.formatted())") }
     var coverPhoto: PhotoPresentation {
         photos.first(where: \.isConfidentCat) ?? photos[0]
     }
@@ -1200,7 +1200,7 @@ enum DayText {
         let parts = day.split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3 else { return day }
         if NekoDisplayLocale.usesEnglish { return String(format: "%02d/%02d/%04d", parts[1], parts[2], parts[0]) }
-        return "\(parts[0])年\(parts[1])月\(parts[2])日"
+        return String(format: NSLocalizedString("%@年%@月%@日", comment: ""), "\(parts[0])", "\(parts[1])", "\(parts[2])")
     }
 }
 

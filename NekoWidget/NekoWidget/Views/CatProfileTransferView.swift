@@ -99,7 +99,7 @@ struct CatProfileTransferView: View {
                             Text(dateText("誕生日", profile.dates.birthday, approximate: profile.dates.birthdayIsApproximate))
                             Text(dateText("迎えた日", profile.dates.adoptionDay, approximate: profile.dates.adoptionDayIsApproximate))
                             if let kind = profile.primaryKind {
-                                Text(String(format: NSLocalizedString("成長アルバムで使う日：%@", comment: ""), "\(kind == .birthday ? "誕生日" : "迎えた日")"))
+                                Text(String(format: NSLocalizedString("成長アルバムで使う日：%@", comment: ""), "\(kind == .birthday ? NSLocalizedString("誕生日", comment: "") : NSLocalizedString("迎えた日", comment: ""))"))
                                     .foregroundStyle(.secondary)
                             }
                         }
@@ -146,7 +146,7 @@ struct CatProfileTransferView: View {
                 .navigationTitle("引き継ぐ内容")
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button(item.isUnchanged ? "閉じる" : "キャンセル") { preview = nil }
+                        Button(item.isUnchanged ? NSLocalizedString("閉じる", comment: "") : NSLocalizedString("キャンセル", comment: "")) { preview = nil }
                             .disabled(isImporting)
                     }
                 }
@@ -173,7 +173,7 @@ struct CatProfileTransferView: View {
 
     private func dateText(_ title: String, _ date: CatLifeDate?, approximate: Bool) -> String {
         guard let date else { return "\(title)：\(ToolEmptyValue.unset)" }
-        return String(format: NSLocalizedString("%@：%@年%@月%@日%@", comment: ""), "\(title)", "\(date.year)", "\(date.month)", "\(date.day)", "\(approximate ? "ごろ" : "")")
+        return String(format: NSLocalizedString("%@：%@年%@月%@日%@", comment: ""), "\(title)", "\(date.year)", "\(date.month)", "\(date.day)", "\(approximate ? NSLocalizedString("ごろ", comment: "") : "")")
     }
 
     private func transferPhotoSection(_ photo: CatProfileTransfer.Photo,
@@ -212,13 +212,13 @@ struct CatProfileTransferView: View {
                                     else { visibleCandidates.remove(candidate.localIdentifier) }
                                 })
                                 .frame(width: 80, height: 80)
-                            Label(selectedPhotos[photo.id] == candidate.localIdentifier ? "選択済み" : "この写真を選ぶ",
+                            Label(selectedPhotos[photo.id] == candidate.localIdentifier ? NSLocalizedString("選択済み", comment: "") : NSLocalizedString("この写真を選ぶ", comment: ""),
                                   systemImage: selectedPhotos[photo.id] == candidate.localIdentifier ? "checkmark.circle.fill" : "circle")
                         }
                     }
                     .disabled(isImporting || !visibleCandidates.contains(candidate.localIdentifier))
                     .accessibilityLabel(String(format: NSLocalizedString("候補%@を選ぶ", comment: ""), "\(number)"))
-                    .accessibilityValue(selectedPhotos[photo.id] == candidate.localIdentifier ? "選択済み" : "未選択")
+                    .accessibilityValue(selectedPhotos[photo.id] == candidate.localIdentifier ? NSLocalizedString("選択済み", comment: "") : NSLocalizedString("未選択", comment: ""))
                     .accessibilityAddTraits(selectedPhotos[photo.id] == candidate.localIdentifier ? .isSelected : [])
                     .accessibilityIdentifier("cat-profile-transfer-photo-\(photo.id.uuidString)-candidate-\(number)")
                 }

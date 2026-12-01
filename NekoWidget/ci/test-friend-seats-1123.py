@@ -53,7 +53,7 @@ class InviteMessageTests(unittest.TestCase):
         self.assertIn('に席をとったよ。%@の写真を届け合おう。無料で入れるよ', message)
         # 11/23: fits a family まど too; it does not assume the invitee has a cat.
         self.assertNotIn('そっちの子', message)
-        self.assertIn('catName.map { String(format: NSLocalizedString("うちの%@", comment: ""), "\\($0)") } ?? "うちの子"', message)
+        self.assertIn('catName.map { String(format: NSLocalizedString("うちの%@", comment: ""), "\\($0)") } ?? NSLocalizedString("うちの子", comment: "")', message)
         self.assertIn('windowName.isEmpty ? "まど"', message)
         cat = section(PRESENTATION, "@MainActor static var ownCatName: String? {", "static func openSeats(")
         self.assertIn("CatCareStore.shared.state?.cats", cat)

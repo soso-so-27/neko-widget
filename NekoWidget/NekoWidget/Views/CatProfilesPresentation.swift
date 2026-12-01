@@ -67,8 +67,8 @@ enum CatProfileLifeReferenceKindPresentation: String, CaseIterable, Identifiable
 
     var title: String {
         switch self {
-        case .birthday: "誕生日"
-        case .adoptionDay: "迎えた日"
+        case .birthday: NSLocalizedString("誕生日", comment: "")
+        case .adoptionDay: NSLocalizedString("迎えた日", comment: "")
         }
     }
 }

@@ -1056,7 +1056,7 @@ extension ProductionGroupWindowClient {
         guard reply.operationID == operation.id.uuidString.lowercased(), reply.revision == operation.expectedRevision else { throw GroupClientError.invalidResponse }
         var capability = GroupInvitationCapability(windowID: windowID, invitationID: reply.invitationID, privateKey: secret.privateKey,
             ownerRoot: try local(windowID).anchor.ownerIdentityPublicKey, expiresAt: Date(timeIntervalSince1970: TimeInterval(reply.expiresAt)))
-        let inviter = current.members.first { $0.id == current.myParticipantID }?.displayName ?? "まどを作った人"
+        let inviter = current.members.first { $0.id == current.myParticipantID }?.displayName ?? NSLocalizedString("まどを作った人", comment: "")
         capability.contextCiphertext = try GroupInvitationContext(windowName: current.name, inviterName: inviter)
             .seal(secret: capability.privateKey, windowID: windowID, invitationID: capability.invitationID, owner: capability.ownerRoot)
         secret.invitationID = reply.invitationID; secret.expiresAt = capability.expiresAt
@@ -1770,11 +1770,11 @@ extension ProductionGroupWindowClient {
                       active: heart.active, operationID: heart.operationID, epoch: heart.keyEpoch, rosterHash: heart.rosterHash))
             else { throw GroupProtocolError.invalidSignature }
             hearts.append(.init(participantID: heart.reactorParticipantID,
-                displayName: current.members.first(where: { $0.id == heart.reactorParticipantID })?.displayName ?? "以前のメンバー",
+                displayName: current.members.first(where: { $0.id == heart.reactorParticipantID })?.displayName ?? NSLocalizedString("以前のメンバー", comment: ""),
                 active: heart.active, updatedAt: Date(timeIntervalSince1970: TimeInterval(heart.updatedAt))))
         }
         return .init(id: row.id, windowID: current.id, senderParticipantID: row.senderParticipantID,
-            senderDisplayName: current.members.first(where: { $0.id == row.senderParticipantID })?.displayName ?? "以前のメンバー",
+            senderDisplayName: current.members.first(where: { $0.id == row.senderParticipantID })?.displayName ?? NSLocalizedString("以前のメンバー", comment: ""),
             createdAt: Date(timeIntervalSince1970: TimeInterval(row.createdAt)), fixtureAssetName: nil, hearts: hearts)
     }
     /// Relay inventory only. Claude's app repository merges it with durable

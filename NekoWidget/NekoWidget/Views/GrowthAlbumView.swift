@@ -64,7 +64,7 @@ struct GrowthAlbumDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .background(Color(.systemGroupedBackground))
         .confirmationDialog(
-            "猫の写真から外しますか？",
+            NSLocalizedString("猫の写真から外しますか？", comment: ""),
             isPresented: $showsExclusionConfirmation,
             titleVisibility: .visible
         ) {
@@ -289,7 +289,7 @@ struct GrowthAlbumDetailView: View {
 
     private func accessibilityLabel(for item: GrowthAlbumItem) -> String {
         let date = item.photo.creationDate?.formatted(.dateTime.year().month().day())
-            ?? "撮影日不明"
+            ?? NSLocalizedString("撮影日不明", comment: "")
         return String(format: NSLocalizedString("%@、%@の猫の写真", comment: ""), "\(item.label)", "\(date)")
     }
 

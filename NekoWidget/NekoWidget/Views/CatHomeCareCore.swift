@@ -155,7 +155,7 @@ enum CatHomeCareCore {
 
     /// 「11月9日」, or 「2025年11月9日」 when not this year.
     static func dayText(_ day: CatCareDay, today: CatCareDay) -> String {
-        day.year == today.year ? String(format: NSLocalizedString("%@月%@日", comment: ""), "\(day.month)", "\(day.day)") : "\(day.year)年\(day.month)月\(day.day)日"
+        day.year == today.year ? String(format: NSLocalizedString("%@月%@日", comment: ""), "\(day.month)", "\(day.day)") : String(format: NSLocalizedString("%@年%@月%@日", comment: ""), "\(day.year)", "\(day.month)", "\(day.day)")
     }
 
     /// The day's month and day in `year`; 2/29 is 3/1 in a year without it.

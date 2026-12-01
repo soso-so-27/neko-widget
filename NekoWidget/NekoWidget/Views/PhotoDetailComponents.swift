@@ -310,7 +310,7 @@ struct DetachedToolPhotoRow: View {
         }
         .buttonStyle(.plain)
         // VoiceOver says how to open a button itself (11/14).
-        .accessibilityLabel(title == "証明の写真" ? "証明の写真" : "写真")
+        .accessibilityLabel(title == "証明の写真" ? NSLocalizedString("証明の写真", comment: "") : NSLocalizedString("写真", comment: ""))
         .contextMenu { Button("写真を外す", role: .destructive) { confirmsRemoval = true } }
         .confirmationDialog("写真を外しますか？", isPresented: $confirmsRemoval, titleVisibility: .visible) {
             Button("写真を外す", role: .destructive, action: remove)

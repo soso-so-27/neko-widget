@@ -191,7 +191,7 @@ struct VeterinaryVisitsView: View {
     }
 
     private var menuName: String {
-        guard let current else { return "猫を選ぶ" }
+        guard let current else { return NSLocalizedString("猫を選ぶ", comment: "") }
         return stripCats.first { $0.id == current.catID.uuidString }?.name ?? current.catName
     }
 
@@ -314,7 +314,7 @@ struct VeterinaryVisitsView: View {
 
     private var detachedPhotoRows: some View {
         ForEach(detachedPhotos) { photo in
-            DetachedToolPhotoRow(title: "写真", load: { try await store.image(for: photo) }, remove: { removeDetachedPhoto(photo) })
+            DetachedToolPhotoRow(title: NSLocalizedString("写真", comment: ""), load: { try await store.image(for: photo) }, remove: { removeDetachedPhoto(photo) })
         }
     }
 
@@ -400,7 +400,7 @@ private struct VeterinaryConsultationView: View {
     }
     /// A past memo is named by its day (11/8).
     private func pastTitle(_ past: VeterinaryVisit) -> String {
-        (past.completedAt ?? past.lastEditedAt).map { DayText.japanese(VeterinaryVisit.day($0)) } ?? "診察メモ"
+        (past.completedAt ?? past.lastEditedAt).map { DayText.japanese(VeterinaryVisit.day($0)) } ?? NSLocalizedString("診察メモ", comment: "")
     }
     /// A past memo's first words, on one line: what the vet said first (11/8).
     private func pastSummary(_ past: VeterinaryVisit) -> String? {
@@ -444,7 +444,7 @@ private struct VeterinaryConsultationView: View {
     private var page: some View {
         Form { formContent }
         .toolPageSpacing()
-        .navigationTitle(isPage ? "病院で見せる" : "診察メモ").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(isPage ? NSLocalizedString("病院で見せる", comment: "") : NSLocalizedString("診察メモ", comment: "")).navigationBarTitleDisplayMode(.inline)
         .announcesWhenShown(error)
         .toolbar {
             if !isPage {
@@ -824,7 +824,7 @@ private struct VeterinaryConsultationView: View {
             Section {
                 ForEach(pastVisits) { past in pastVisitRow(past) }
                 ForEach(detachedPhotos) { photo in
-                    DetachedToolPhotoRow(title: "写真", load: { try await store.image(for: photo) },
+                    DetachedToolPhotoRow(title: NSLocalizedString("写真", comment: ""), load: { try await store.image(for: photo) },
                                          remove: { removeDetachedPhoto?(photo) })
                 }
             }
@@ -913,7 +913,7 @@ private struct VeterinaryConsultationView: View {
         } message: {
             Text(tooLong
                  ? String(format: NSLocalizedString("「%@」は長すぎて保存できていません。短くしてから閉じてください。", comment: ""), "\(longRowTitle ?? "")")
-                 : (error ?? "保存できませんでした。") + NSLocalizedString(" 画面に戻って、もう一度お試しください。", comment: ""))
+                 : (error ?? NSLocalizedString("保存できませんでした。", comment: "")) + NSLocalizedString(" 画面に戻って、もう一度お試しください。", comment: ""))
         }
         .confirmationDialog("新しい診察メモを始めますか？", isPresented: $finishing, titleVisibility: .visible) {
             Button("新しいメモを始める") { Task { await save(completing: true) } }; Button("キャンセル", role: .cancel) {}
@@ -1367,7 +1367,7 @@ private struct VeterinaryRecordPicker: View {
     private func photoCell(_ photo: PhotoPresentation) -> some View {
         let added = visit.entries.contains { $0.sourcePhotoIdentifier == photo.localIdentifier }
         let seconds = videoSeconds[photo.localIdentifier]
-        let taken = photo.creationDate.map { NSLocalizedString("撮影 ", comment: "") + DayText.japanese(VeterinaryVisit.day($0)) } ?? "写真"
+        let taken = photo.creationDate.map { NSLocalizedString("撮影 ", comment: "") + DayText.japanese(VeterinaryVisit.day($0)) } ?? NSLocalizedString("写真", comment: "")
         return Button { choosePhoto(photo) } label: {
             Color(.secondarySystemFill)
                 .aspectRatio(1, contentMode: .fit)
@@ -1596,7 +1596,7 @@ private struct VeterinaryEntryPhoto: View {
                 .buttonStyle(.plain)
                 .clipShape(RoundedRectangle(cornerRadius: 16))
                 .frame(maxHeight: 260)
-                .accessibilityLabel(videoSeconds == nil ? "写真を大きく見る" : NSLocalizedString("動画を再生する", comment: ""))
+                .accessibilityLabel(videoSeconds == nil ? NSLocalizedString("写真を大きく見る", comment: "") : NSLocalizedString("動画を再生する", comment: ""))
                 .accessibilityIdentifier(videoSeconds == nil ? "memory-note-photo" : "vet-video")
             } else if failed { Label("写真を開けません", systemImage: "photo").font(.caption) }
             else if entry.photoFile != nil { ProgressView().frame(maxWidth: .infinity, minHeight: 80) }
@@ -1824,7 +1824,7 @@ private struct VeterinaryReadView: View {
         Button { pendingExportIsPDF = true } label: {
             Group {
                 if exporting && lastExportIsPDF {
-                    WorkingLabel(title: "PDFで渡す", workingTitle: NSLocalizedString("作っています…", comment: ""), working: true)
+                    WorkingLabel(title: NSLocalizedString("PDFで渡す", comment: ""), workingTitle: NSLocalizedString("作っています…", comment: ""), working: true)
                 } else {
                     Label("PDFで渡す", systemImage: "doc")
                 }
@@ -1836,7 +1836,7 @@ private struct VeterinaryReadView: View {
         Button { pendingExportIsPDF = false } label: {
             Group {
                 if exporting && !lastExportIsPDF {
-                    WorkingLabel(title: "画像で渡す", workingTitle: NSLocalizedString("作っています…", comment: ""), working: true)
+                    WorkingLabel(title: NSLocalizedString("画像で渡す", comment: ""), workingTitle: NSLocalizedString("作っています…", comment: ""), working: true)
                 } else {
                     Label("画像で渡す", systemImage: "photo")
                 }
@@ -1891,7 +1891,7 @@ private struct VeterinaryReadView: View {
         if !visit.questions.isEmpty { blocks.append(.fields([("先生に聞きたいこと", visit.questions)])) }
         let care = careFields
         blocks.append(.fields(care.medical))
-        if !care.other.isEmpty { blocks.append(.heading("そのほか")); blocks.append(.fields(care.other)) }
+        if !care.other.isEmpty { blocks.append(.heading(NSLocalizedString("そのほか", comment: ""))); blocks.append(.fields(care.other)) }
         blocks.append(.fields([(NSLocalizedString("ご注意", comment: ""), NSLocalizedString("飼い主の記録をまとめたものです。医療の判断ではありません。", comment: ""))]))
         do {
             let made = try VeterinaryMemoExporter.create(name: displayName ?? visit.catName, blocks: blocks, pdf: pdf,

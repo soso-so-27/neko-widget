@@ -1509,7 +1509,7 @@ struct FamilyNotebookView: View {
                                                      working: running == "受け入れる:\(request.id)")
                                     }
                                     Button(role: .destructive) { decliningRequest = request } label: {
-                                        WorkingLabel(title: "受け入れない", workingTitle: NSLocalizedString("返事をしています…", comment: ""),
+                                        WorkingLabel(title: NSLocalizedString("受け入れない", comment: ""), workingTitle: NSLocalizedString("返事をしています…", comment: ""),
                                                      working: running == "受け入れない:\(request.id)")
                                     }
                                 }.buttonStyle(.bordered).disabled(sharing.isWorking)
@@ -1663,7 +1663,7 @@ struct FamilyNotebookView: View {
                 await SharingPersonAction.run { _ = await sharing.refreshAfterPlusChange(reportsFailure: false) }
             }
         } label: {
-            WorkingLabel(title: "もう一度", workingTitle: "確認しています…", working: rechecking)
+            WorkingLabel(title: NSLocalizedString("もう一度", comment: ""), workingTitle: NSLocalizedString("確認しています…", comment: ""), working: rechecking)
         }
         .disabled(rechecking || sharing.isWorking)
         .accessibilityIdentifier("family-notebook-check-retry")
@@ -1766,7 +1766,7 @@ extension FamilyNotebookView {
                     if sharing.showsUnsentLine { showsSendCode = true }
                 }
             } label: {
-                WorkingLabel(title: "もう一度", workingTitle: "もう一度", working: resending)
+                WorkingLabel(title: NSLocalizedString("もう一度", comment: ""), workingTitle: NSLocalizedString("もう一度", comment: ""), working: resending)
             }
             .disabled(resending || sharing.isWorking)
             .accessibilityIdentifier("family-notebook-unsent-retry")
@@ -1943,7 +1943,7 @@ struct FamilyFarewellShareSheet: View {
         }
         if let current = preview.currentSharedDay, current != preview.day {
             Section {
-                Text(String(format: NSLocalizedString("いま家族の手帳には、%@が共有した%@が出ています。共有すると、この日付に替わります。", comment: ""), "\(preview.currentSharedAuthor?.displayName ?? "家族")", "\(FamilyNotebookWords.dayText(current))"))
+                Text(String(format: NSLocalizedString("いま家族の手帳には、%@が共有した%@が出ています。共有すると、この日付に替わります。", comment: ""), "\(preview.currentSharedAuthor?.displayName ?? NSLocalizedString("家族", comment: ""))", "\(FamilyNotebookWords.dayText(current))"))
                     .font(.subheadline)
             }
         }
@@ -1981,7 +1981,7 @@ struct FamilyFarewellShareSheet: View {
                     Task { await loadPreview() }
                 } label: {
                     WorkingLabel(title: state.consentedDay == nil ? NSLocalizedString("家族と共有する", comment: "") : NSLocalizedString("この日付を共有し直す", comment: ""),
-                                 workingTitle: "準備しています…", working: running == "家族と共有する")
+                                 workingTitle: NSLocalizedString("準備しています…", comment: ""), working: running == "家族と共有する")
                 }
                 .disabled(working)
                 .accessibilityIdentifier("family-farewell-share")
@@ -2115,7 +2115,7 @@ struct FamilyNotebookMemberView: View {
 
     private func confirmation(_ action: Action) -> String {
         switch action {
-        case .remove: "外す"
+        case .remove: NSLocalizedString("外す", comment: "")
         }
     }
 
@@ -2212,7 +2212,7 @@ struct FamilyNotebookIntroView: View {
             }
             .buttonStyle(.borderedProminent)
             .disabled(create == nil || creating)
-            .accessibilityLabel(FamilyNotebookPlusMark.isShown(for: access) ? NSLocalizedString("家族の手帳を作る、Plus", comment: "") : "家族の手帳を作る")
+            .accessibilityLabel(FamilyNotebookPlusMark.isShown(for: access) ? NSLocalizedString("家族の手帳を作る、Plus", comment: "") : NSLocalizedString("家族の手帳を作る", comment: ""))
             Text("招待された人は無料です。")
                 .font(.footnote).foregroundStyle(.secondary)
 #if DEBUG || INTERNAL_PRESENTATION
@@ -2985,7 +2985,7 @@ enum FamilyNotebookWords {
         let parts = day.split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3 else { return day }
         if NekoDisplayLocale.usesEnglish { return String(format: "%02d/%02d/%04d", parts[1], parts[2], parts[0]) }
-        return "\(parts[0])年\(parts[1])月\(parts[2])日"
+        return String(format: NSLocalizedString("%@年%@月%@日", comment: ""), "\(parts[0])", "\(parts[1])", "\(parts[2])")
     }
 
     /// One line for 「この子のこと」. Saved is not delivered: pending says so.
@@ -3021,7 +3021,7 @@ enum FamilyNotebookWords {
     static func byline(_ operation: FamilyNotebookOperation, name: String) -> String {
         let date = (operation.importedSourceEditedAt ?? operation.editedAt)
             .formatted(.dateTime.month(.defaultDigits).day())
-        return "\(name)・\(date)"
+        return String(format: NSLocalizedString("%@・%@", comment: ""), name, date)
     }
 
     static func label(_ field: FamilyNotebookField) -> String {
@@ -3185,7 +3185,7 @@ struct FamilyHiddenOperationsView: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(model.place(of: operation))
-                        Text("\(model.shownName(operation.author))・\(operation.editedAt.formatted(.dateTime.month(.defaultDigits).day()))")
+                        Text(String(format: NSLocalizedString("%@・%@", comment: ""), model.shownName(operation.author), operation.editedAt.formatted(.dateTime.month(.defaultDigits).day())))
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()

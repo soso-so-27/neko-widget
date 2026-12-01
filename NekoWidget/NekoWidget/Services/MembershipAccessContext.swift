@@ -302,7 +302,7 @@ struct MembershipRestoreButton: View {
     /// is about the purchase (the unknown state's, or a restore's answer); not
     /// the Plus screen's price note.
     private var rowLine: String? {
-        if found { return showsFound ? "Plusを確認できました。" : nil }
+        if found { return showsFound ? NSLocalizedString("Plusを確認できました。", comment: "") : nil }
         guard !running, let message = model.message, !message.isEmpty,
               message != PlusOfferReloadPolicy.unavailableMessage else { return nil }
         return message

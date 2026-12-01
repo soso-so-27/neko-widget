@@ -232,7 +232,7 @@ enum CareHandoffExporter {
             UIColor.white.setFill(); context.fill(CGRect(origin: .zero, size: size))
             // The cat's page carries its name and face; the shared first page every name.
             ToolMemoPage.drawHeader(kind: record.heading,
-                                    name: page.catIndex.map { record.cats[$0].name } ?? record.cats.map(\.name).joined(separator: "・"),
+                                    name: page.catIndex.map { record.cats[$0].name } ?? record.cats.map(\.name).joined(separator: NSLocalizedString("・", comment: "")),
                                     date: record.createdAt, face: catPhoto(page.catIndex),
                                     origin: CGPoint(x: margin, y: margin), width: size.width - margin * 2, pdf: pdf)
             let bounds = rect()

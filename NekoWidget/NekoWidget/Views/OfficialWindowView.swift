@@ -123,13 +123,13 @@ struct OfficialWindowStatusPresentation {
         switch kind {
         case .preparing: NSLocalizedString("公式のまどを準備しています", comment: "")
         case .stopped: NSLocalizedString("受け取りをやめました", comment: "")
-        case .checking: "写真を読み込んでいます…"
+        case .checking: NSLocalizedString("写真を読み込んでいます…", comment: "")
         case .paused: NSLocalizedString("いまは写真が届きません", comment: "")
         case .verificationExpired: NSLocalizedString("写真を読み込み直してください", comment: "")
         case .photosExpired: NSLocalizedString("写真の公開が終わりました", comment: "")
-        case .failed: "写真を読み込めませんでした"
+        case .failed: NSLocalizedString("写真を読み込めませんでした", comment: "")
         case .noPublication: NSLocalizedString("いまは見られる写真がありません", comment: "")
-        case .imageUnavailable: "写真を表示できません"
+        case .imageUnavailable: NSLocalizedString("写真を表示できません", comment: "")
         case .notChecked: NSLocalizedString("どんな写真が届くか見られます", comment: "")
         }
     }
@@ -141,7 +141,7 @@ struct OfficialWindowStatusPresentation {
         case .checking: NSLocalizedString("少しお待ちください。", comment: "")
         case .paused: NSLocalizedString("また届くようになったら、ここで見られます。", comment: "")
         case .verificationExpired: NSLocalizedString("「もう一度確認」を押してください。", comment: "")
-        case .photosExpired: "少し待ってから、もう一度お試しください。"
+        case .photosExpired: NSLocalizedString("少し待ってから、もう一度お試しください。", comment: "")
         case .failed, .imageUnavailable: "少し待ってから、もう一度お試しください。"
         case .noPublication: NSLocalizedString("新しい写真が出たら、このまどに届きます。", comment: "")
         case .notChecked: NSLocalizedString("受け取るかどうかは、見てから決められます。", comment: "")
@@ -153,7 +153,7 @@ struct OfficialWindowStatusPresentation {
     }
 
     /// 11/22 (1122n): the app's one sentence for no connection (as the まど).
-    static let offlineMessage = "接続できません。電波のあるところで、もう一度お試しください。"
+    static let offlineMessage = NSLocalizedString("接続できません。電波のあるところで、もう一度お試しください。", comment: "")
 
     /// Only a request that never reached the feed; a bad answer keeps its own words.
     static func isOffline(_ error: Error) -> Bool {
@@ -374,7 +374,7 @@ struct OfficialWindowEntryCard: View {
         .buttonStyle(.plain)
         .accessibilityIdentifier(store.windowID == OfficialWindowCatalog.sourceID ? "official-window-entry" : "public-window-entry-\(store.windowID)")
         .accessibilityLabel(String(format: NSLocalizedString("%@、写真を受け取るまど、公式", comment: ""), "\(store.displayName)"))
-        .accessibilityValue([state.isSubscribed ? "受け取り中" : NSLocalizedString("まだ受け取っていません", comment: ""),
+        .accessibilityValue([state.isSubscribed ? NSLocalizedString("受け取り中", comment: "") : NSLocalizedString("まだ受け取っていません", comment: ""),
                              photo?.displayCredit(in: store.windowID) ?? status.title,
                              showsNewMark ? NSLocalizedString("新着あり", comment: "") : nil]
             .compactMap { $0 }.joined(separator: "。"))
@@ -801,8 +801,8 @@ struct OfficialWindowView: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("official-window-photo-\(photo.id)")
-        .accessibilityLabel("\(photo.displayCatName)の写真。掲載日、\(photo.publishedAt.formatted(date: .abbreviated, time: .omitted))")
-        .accessibilityValue("提供元、\(photo.displayCredit(in: store.windowID))。\(photo.displayCaption(in: store.windowID) ?? "")")
+        .accessibilityLabel(String(format: NSLocalizedString("%@の写真。掲載日、%@", comment: ""), "\(photo.displayCatName)", "\(photo.publishedAt.formatted(date: .abbreviated, time: .omitted))"))
+        .accessibilityValue(String(format: NSLocalizedString("提供元、%@。%@", comment: ""), "\(photo.displayCredit(in: store.windowID))", "\(photo.displayCaption(in: store.windowID) ?? "")"))
         .accessibilityHint("写真を拡大します")
     }
 
@@ -1013,9 +1013,9 @@ private struct OfficialPhotoDetailView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
                         if let caption = photo.displayCaption(in: store.windowID) { Text(verbatim: caption).font(.body) }
-                        Text("提供元：\(photo.displayCredit(in: store.windowID))")
-                        if let date = photo.photographedOn { Text("撮影日：\(DayText.japanese(date))") }
-                        Text("掲載日：\(photo.publishedAt.formatted(date: .abbreviated, time: .omitted))")
+                        Text(String(format: NSLocalizedString("提供元：%@", comment: ""), "\(photo.displayCredit(in: store.windowID))"))
+                        if let date = photo.photographedOn { Text(String(format: NSLocalizedString("撮影日：%@", comment: ""), "\(DayText.japanese(date))")) }
+                        Text(String(format: NSLocalizedString("掲載日：%@", comment: ""), "\(photo.publishedAt.formatted(date: .abbreviated, time: .omitted))"))
                     }
                     .frame(maxWidth: .infinity, alignment: .leading).padding(20)
                     .textSelection(.enabled)
@@ -1120,7 +1120,7 @@ private struct OfficialPhotoImage: View {
                     }
                 }
                 .accessibilityElement(children: .contain)
-                .accessibilityLabel("\(photo.displayCatName)の写真")
+                .accessibilityLabel(String(format: NSLocalizedString("%@の写真", comment: ""), "\(photo.displayCatName)"))
                 .accessibilityIdentifier("official-window-image-loaded")
             } else if isLoading {
                 ProgressView().padding().accessibilityLabel("写真を読み込んでいます")

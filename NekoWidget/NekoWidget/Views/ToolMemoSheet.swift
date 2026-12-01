@@ -121,7 +121,7 @@ enum ToolMemoDate {
     static func text(_ date: Date) -> String {
         if NekoDisplayLocale.usesEnglish { return date.nekoExportText() }
         let parts = Calendar.nekoGregorian.dateComponents([.year, .month, .day], from: date)
-        return "\(parts.year ?? 0)年\(parts.month ?? 0)月\(parts.day ?? 0)日"
+        return String(format: NSLocalizedString("%@年%@月%@日", comment: ""), "\(parts.year ?? 0)", "\(parts.month ?? 0)", "\(parts.day ?? 0)")
     }
 }
 

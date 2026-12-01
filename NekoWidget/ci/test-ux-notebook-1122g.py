@@ -34,10 +34,10 @@ REVIEW_UI = read("NekoWidgetUITests/ReviewScreenshotUITests.swift")
 class Entrance(unittest.TestCase):
     def test_row_after_this_cat_in_the_card(self):
         card = section(HOME_CARE, "struct CatHomeCareCard: View {", "private struct Entry {")
-        about = card.index('CatHomeCareRow(title: "この子のこと", value: nil)')
+        about = card.index('CatHomeCareRow(title: NSLocalizedString("この子のこと", comment: ""), value: nil)')
         self.assertLess(about, card.index("CatHomeFamilyNotebookRow(cat: links.cat)"))
         row = section(HOME_CARE, "private struct CatHomeFamilyNotebookRow: View {", "/// A row like 設定's")
-        self.assertIn('CatHomeCareRow(title: "家族の手帳", value: value)', row)
+        self.assertIn('CatHomeCareRow(title: NSLocalizedString("家族の手帳", comment: ""), value: value)', row)
         self.assertIn('.accessibilityIdentifier("cat-home-care-family-notebook")', row)
         self.assertIn("if Version1.familyNotebook || model.hasFamily || awaitsApproval {", row)
         self.assertIn("FamilyNotebookView(startingCat: subject)", row)

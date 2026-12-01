@@ -16,7 +16,7 @@ enum GroupReportReason: String, CaseIterable, Codable, Sendable {
         case .objectionable: NSLocalizedString("不適切な内容", comment: "")
         case .harassment: NSLocalizedString("嫌がらせ", comment: "")
         case .privacy: NSLocalizedString("プライバシー", comment: "")
-        case .other: "その他"
+        case .other: NSLocalizedString("その他", comment: "")
         }
     }
 }
@@ -76,18 +76,18 @@ enum GroupSafetyError: Error, Equatable, Sendable {
         switch self {
         case .notAuthorized: NSLocalizedString("いまは送れません。届いた写真はそのままです。", comment: "")
         case .notFound: NSLocalizedString("この写真は、もう通報できません。届いてから時間がたったか、消された写真です。", comment: "")
-        case .alreadyReported: "この写真はもう通報しています。"
+        case .alreadyReported: NSLocalizedString("この写真はもう通報しています。", comment: "")
         case .conflict: NSLocalizedString("うまく送れませんでした。写真を開き直して、もう一度お試しください。", comment: "")
         case .consentRequired: NSLocalizedString("理由を選んで、もう一度「送る」を押してください。", comment: "")
         case .reservationExpired: NSLocalizedString("時間がたったため、送れませんでした。もう一度通報してください。", comment: "")
         case .dailyLimit: NSLocalizedString("きょうはこれ以上通報できません。明日お試しください。", comment: "")
-        case .rateLimited: "少し待ってから、もう一度お試しください。"
+        case .rateLimited: NSLocalizedString("少し待ってから、もう一度お試しください。", comment: "")
         // 11/26: the まど's alert words, the same everywhere.
         case .disabled: NSLocalizedString("いまは通報を受け付けられません。", comment: "")
         case .unknownOutcome: NSLocalizedString("送れたかどうか分かりませんでした。「もう一度送る」を押してください。", comment: "")
         // 11/21e: the same words as the rest of the まど for no connection.
-        case .offline: "接続できません。電波のあるところで、もう一度お試しください。"
-        case .authenticationRequired: GroupClockSkew.isLikely ? GroupClockSkew.message : "まどを開き直してから、もう一度お試しください。"
+        case .offline: NSLocalizedString("接続できません。電波のあるところで、もう一度お試しください。", comment: "")
+        case .authenticationRequired: GroupClockSkew.isLikely ? GroupClockSkew.message : NSLocalizedString("まどを開き直してから、もう一度お試しください。", comment: "")
         case .invalidResponse: NSLocalizedString("いまは使えません。少し待ってから、もう一度お試しください。", comment: "")
         case .blockSelf: NSLocalizedString("自分はブロックできません。", comment: "")
         case .storageUnavailable: NSLocalizedString("通報を保存できませんでした。iPhoneの空き容量を確かめて、もう一度お試しください。", comment: "")

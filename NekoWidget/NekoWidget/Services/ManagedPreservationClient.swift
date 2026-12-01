@@ -127,7 +127,7 @@ enum ManagedPreservationError: Error, LocalizedError, Equatable, Sendable {
         case .exportUnsupported: NSLocalizedString("この書き出しには、まだ対応していません。", comment: "")
         // 11/24: the app's one line for no connection. It is also what
         // opening 自動保存 offline before signing in shows, where nothing changed.
-        case .unavailable: "接続できません。電波のあるところで、もう一度お試しください。"
+        case .unavailable: NSLocalizedString("接続できません。電波のあるところで、もう一度お試しください。", comment: "")
         case .interrupted: NSLocalizedString("途中で止まりました。変更が保存されているかもしれないので、記録を読み込み直してください。", comment: "")
         case .capacityReached: NSLocalizedString("保存できる容量か件数がいっぱいです。保存した記録はそのまま残っています。", comment: "")
         case .productQuotaExceeded(.storage): NSLocalizedString("容量がいっぱいのため、保存できませんでした。保存する写真やメモを減らすと、また保存できます。元の写真と記録は残っています。", comment: "")

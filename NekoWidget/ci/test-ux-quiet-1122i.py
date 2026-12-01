@@ -136,16 +136,16 @@ class VetNotes(unittest.TestCase):
 class SameNames(unittest.TestCase):
     def test_this_cat_is_named_once(self):
         self.assertNotIn('Text("この子について")', HANDOFF)
-        self.assertIn('ToolCatCareSection(title: "この子のこと"', HANDOFF)
+        self.assertIn('ToolCatCareSection(title: NSLocalizedString("この子のこと"', HANDOFF)
         hub = section(EVAC, "struct EvacuationPreparationView: View {", "private func makeBook() async {")
-        self.assertIn('ToolValueRow(title: "この子のこと", systemImage: "cat", value: catsState,', hub)
+        self.assertIn('ToolValueRow(title: NSLocalizedString("この子のこと", comment: ""), systemImage: "cat", value: catsState,', hub)
         self.assertNotIn('"猫の情報"', EVAC)
         self.assertEqual(EVAC.count('.navigationTitle("この子のこと")'), 3)
 
     def test_pdf_buttons(self):
         book = section(EVAC, "private var bookButton: some View {", "private struct EvacuationSaveNotice")
         self.assertIn('Label("避難メモを作る", systemImage: "doc.text")', book)
-        self.assertIn('WorkingLabel(title: "避難メモを作る"', book)
+        self.assertIn('WorkingLabel(title: NSLocalizedString("避難メモを作る", comment: "")', book)
         display = section(EVAC, "private struct EvacuationDisplayView: View {", "private struct EvacuationActivitySheet")
         self.assertIn('Label("PDFで渡す", systemImage: "doc.richtext")', display)
         self.assertIn('Label("画像で渡す", systemImage: "photo")', display)

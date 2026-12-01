@@ -573,7 +573,7 @@ private struct OnboardingScanPage: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("onboarding-partial-scan-error")
                     } else if scan.hasDeferredAssets, scan.hasFinalResult {
-                        Text("読み込めなかった写真が\(scan.deferredAssets.formatted())枚あります。")
+                        Text(String(format: NSLocalizedString("読み込めなかった写真が%@枚あります。", comment: ""), "\(scan.deferredAssets.formatted())"))
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
@@ -628,7 +628,7 @@ private struct OnboardingScanPage: View {
     /// 「32枚」, with 「まだ探しています」 under it until the scan is final.
     private var countLabel: some View {
         VStack(alignment: .trailing, spacing: 2) {
-            Text("\(scan.displayedCatCount.formatted())枚")
+            Text(String(format: NSLocalizedString("%@枚", comment: ""), "\(scan.displayedCatCount.formatted())"))
                 .font(.title2.monospacedDigit().weight(.semibold))
                 .foregroundStyle(.secondary)
                 .contentTransition(.numericText())
@@ -655,7 +655,7 @@ private struct OnboardingScanPage: View {
             // 11/20: zero found can mean many photos could not be read; say
             // so with the same line the result with cats shows.
             if scan.hasDeferredAssets {
-                Text("読み込めなかった写真が\(scan.deferredAssets.formatted())枚あります。")
+                Text(String(format: NSLocalizedString("読み込めなかった写真が%@枚あります。", comment: ""), "\(scan.deferredAssets.formatted())"))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
