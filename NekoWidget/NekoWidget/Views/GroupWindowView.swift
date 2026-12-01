@@ -3459,7 +3459,11 @@ struct WorkingLabel: View {
     let workingTitle: String
     let working: Bool
     var body: some View {
-        if working { HStack(spacing: 8) { ProgressView(); Text(workingTitle) } } else { Text(title) }
+        if working {
+            HStack(spacing: 8) { ProgressView(); Text(LocalizedStringKey(workingTitle)) }
+        } else {
+            Text(LocalizedStringKey(title))
+        }
     }
 }
 
@@ -3752,6 +3756,12 @@ struct GroupWindowListSection: View {
 /// newest photo kept on this iPhone; the list's own pass keeps the newest
 /// one, 11/22), the name over it, and who is in it.
 private struct GroupWindowCard: View {
+    private func memberSummary(paused: Bool) -> String {
+        if paused { return NSLocalizedString("止まっています", comment: "") }
+        if window.memberCount == 1 { return NSLocalizedString("1人", comment: "") }
+        return String(format: NSLocalizedString("%lld人", comment: ""), Int64(window.memberCount))
+    }
+
     let window: GroupWindow
     @State private var cover: UIImage?
     @State private var senderName: String?
@@ -3783,7 +3793,7 @@ private struct GroupWindowCard: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(window.name)
                         .font(.title3.bold())
-                    Text(paused ? "止まっています" : "\(window.memberCount)人")
+                    Text(memberSummary(paused: paused))
                         .font(.footnote)
                 }
                 .foregroundStyle(cover != nil ? Color.white : paused ? Color.orange : NekoPalette.ink)

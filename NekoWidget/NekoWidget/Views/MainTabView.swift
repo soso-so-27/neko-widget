@@ -10,9 +10,9 @@ enum PhotoLibrarySection: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .all: "すべて"
-        case .favorites: "お気に入り"
-        case .notes: "メモ"
+        case .all: NSLocalizedString("すべて", comment: "")
+        case .favorites: NSLocalizedString("お気に入り", comment: "")
+        case .notes: NSLocalizedString("メモ", comment: "")
         }
     }
 }

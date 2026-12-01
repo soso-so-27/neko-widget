@@ -97,7 +97,9 @@ final class ReviewScreenshotUITests: XCTestCase {
             guard tapTab(app, "main-tab-photos", "写真") else { return "photos tab not found" }
             tapIfPresent(app.buttons["photos-section-all"])
             guard grid.waitForExistence(timeout: 20) else { return "photo grid did not appear" }
-            _ = waitForFixturePhotos(app, [1, 2, 3])
+            guard waitForFixturePhotos(app, [1, 2, 3]) else { return "fixture photos did not appear" }
+            let shelf = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "photos-theme-")).firstMatch
+            guard shelf.waitForExistence(timeout: 20) else { return "photo theme shelf did not appear" }
             return nil
         }
         shot("01_photos_scrolled", app) {

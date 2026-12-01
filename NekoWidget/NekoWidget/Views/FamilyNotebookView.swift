@@ -964,6 +964,11 @@ final class FamilyNotebookPrototype: ObservableObject {
     /// is labelled; who can do what shows only on a person's own page.
     private var realMemberNames: [String: String] = [:]
     /// Who wrote an entry, as FamilyNotebookAuthorName shows it.
+    func displayMemberName(_ member: FamilyNotebookAuthor) -> String {
+        if !isReal, member == Self.me { return NSLocalizedString("あなた", comment: "") }
+        return member.displayName
+    }
+
     func shownName(_ author: FamilyNotebookAuthor) -> String {
         FamilyNotebookAuthorName.shown(author, operations: snapshot?.operations ?? [], known: realMemberNames)
     }
@@ -1454,10 +1459,10 @@ struct FamilyNotebookView: View {
                         NavigationLink {
                             FamilyNotebookMemberView(member: member, membership: membership)
                         } label: {
-                            Label(member.displayName, systemImage: "person.crop.circle.fill")
+                            Label(model.displayMemberName(member), systemImage: "person.crop.circle.fill")
                         }
                     } else {
-                        Label(member.displayName, systemImage: "person.crop.circle.fill")
+                        Label(model.displayMemberName(member), systemImage: "person.crop.circle.fill")
                     }
                 }
                 // Everyone in the family invites (the family decision in #543),
@@ -2922,12 +2927,12 @@ enum FamilyNotebookWords {
 
     /// Under 「家族の手帳から抜ける」 at the bottom of the notebook.
     static func leaveDetail(payer: Bool) -> String {
-        payer ? "抜けると、だれかがPlusを始めるまで共有が止まります。"
-            : "これから書くことは家族に届かなくなります。"
+        payer ? NSLocalizedString("抜けると、だれかがPlusを始めるまで共有が止まります。", comment: "")
+            : NSLocalizedString("これから書くことは家族に届かなくなります。", comment: "")
     }
 
     /// Under the payer's 「家族の手帳を終わりにする」 (11/19 UI/UX 整理).
-    static let dissolveDetail = "家族みんなの共有が終わります。書いたものは、それぞれのiPhoneに残ります。"
+    static let dissolveDetail = NSLocalizedString("家族みんなの共有が終わります。書いたものは、それぞれのiPhoneに残ります。", comment: "")
 
     /// 11/19 (UI/UX 整理): one way to say each wait, wherever it shows (the
     /// notebook, the invitation, Settings' row).

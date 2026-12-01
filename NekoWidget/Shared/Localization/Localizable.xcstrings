@@ -273,6 +273,23 @@
         }
       }
     },
+    "%lld人": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld members"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld人"
+          }
+        }
+      }
+    },
     "1  家の中・近くを探す": {
       "extractionState": "manual",
       "localizations": {
@@ -324,6 +341,23 @@
         }
       }
     },
+    "14日間": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "14 days"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "14日間"
+          }
+        }
+      }
+    },
     "15桁の数字にすると保存されます。": {
       "extractionState": "manual",
       "localizations": {
@@ -354,6 +388,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "1か月ごとに自動で更新されます。次の更新日の24時間前までに解約すれば、次の料金はかかりません。"
+          }
+        }
+      }
+    },
+    "1人": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 member"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1人"
           }
         }
       }
@@ -456,6 +507,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "1日に1回、このiPhoneの猫写真を切り替えます"
+          }
+        }
+      }
+    },
+    "1週間": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 week"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1週間"
           }
         }
       }
@@ -1544,6 +1612,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "あと："
+          }
+        }
+      }
+    },
+    "あなた": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あなた"
           }
         }
       }
@@ -4880,6 +4965,23 @@
         }
       }
     },
+    "これから書くことは家族に届かなくなります。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your family will no longer receive your new entries."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これから書くことは家族に届かなくなります。"
+          }
+        }
+      }
+    },
     "これまでの作品": {
       "extractionState": "manual",
       "localizations": {
@@ -5352,6 +5454,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "ねこのまど Plus"
+          }
+        }
+      }
+    },
+    "ねこのまど バージョン %@、ビルド %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Whisker Window version %1$@, build %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ねこのまど バージョン %@、ビルド %@"
+          }
+        }
+      }
+    },
+    "ねこのまど バージョン %@（%@）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Whisker Window version %1$@ (%2$@)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ねこのまど バージョン %@（%@）"
           }
         }
       }
@@ -6695,6 +6831,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "ほかのテーマ"
+          }
+        }
+      }
+    },
+    "ほかの使い方": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More ways to use the app"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ほかの使い方"
           }
         }
       }
@@ -8229,6 +8382,23 @@
         }
       }
     },
+    "コミュニティ基準": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Community guidelines"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コミュニティ基準"
+          }
+        }
+      }
+    },
     "コミュニティ基準を読む": {
       "extractionState": "manual",
       "localizations": {
@@ -8514,6 +8684,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "タップで、きょうの1枚"
+          }
+        }
+      }
+    },
+    "ダーク": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dark"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ダーク"
           }
         }
       }
@@ -9398,6 +9585,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "メールアドレスを読み込めませんでした"
+          }
+        }
+      }
+    },
+    "ライト": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ライト"
           }
         }
       }
@@ -15573,6 +15777,23 @@
         }
       }
     },
+    "家族みんなの共有が終わります。書いたものは、それぞれのiPhoneに残ります。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sharing ends for everyone. Each person keeps their entries on their iPhone."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "家族みんなの共有が終わります。書いたものは、それぞれのiPhoneに残ります。"
+          }
+        }
+      }
+    },
     "家族や猫友と、猫の写真を届け合えます。": {
       "extractionState": "manual",
       "localizations": {
@@ -16355,6 +16576,23 @@
         }
       }
     },
+    "手順%lld。%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Step %1$lld. %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手順%lld。%@"
+          }
+        }
+      }
+    },
     "抜ける": {
       "extractionState": "manual",
       "localizations": {
@@ -16368,6 +16606,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "抜ける"
+          }
+        }
+      }
+    },
+    "抜けると、だれかがPlusを始めるまで共有が止まります。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If you leave, sharing pauses until someone starts Plus."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "抜けると、だれかがPlusを始めるまで共有が止まります。"
           }
         }
       }
@@ -19874,6 +20129,23 @@
         }
       }
     },
+    "病院": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vet"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "病院"
+          }
+        }
+      }
+    },
     "病院で見せる": {
       "extractionState": "manual",
       "localizations": {
@@ -20652,6 +20924,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "自分の猫"
+          }
+        }
+      }
+    },
+    "自動": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動"
           }
         }
       }
@@ -22322,6 +22611,23 @@
         }
       }
     },
+    "迷子": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lost cat"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "迷子"
+          }
+        }
+      }
+    },
     "迷子のとき": {
       "extractionState": "manual",
       "localizations": {
@@ -22794,6 +23100,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "通常は変更する必要はありません"
+          }
+        }
+      }
+    },
+    "通知": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notifications"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通知"
           }
         }
       }
@@ -23376,6 +23699,23 @@
         }
       }
     },
+    "避難": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Evacuate"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "避難"
+          }
+        }
+      }
+    },
     "避難するときの空きは、そのときに施設に確かめてください。": {
       "extractionState": "manual",
       "localizations": {
@@ -23729,6 +24069,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "電話番号（任意）"
+          }
+        }
+      }
+    },
+    "預ける": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sitter"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "預ける"
           }
         }
       }

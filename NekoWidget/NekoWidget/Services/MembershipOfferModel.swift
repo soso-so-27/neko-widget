@@ -159,7 +159,7 @@ struct MembershipOfferPresentation: Equatable {
     /// "その後 月額¥980（自動更新）" under the trial button; `nil` without a trial.
     let afterTrialText: String?
     let isPreview: Bool
-    /// StoreKit's trial length as given ("14日間"); `nil` without a trial.
+    /// StoreKit's trial length as given (NSLocalizedString("14日間", comment: "")); `nil` without a trial.
     var trialPeriod: String? = nil
 
     /// The button without a trial: the price is said once, under it (11/10).
@@ -732,7 +732,7 @@ final class MembershipOfferModel: ObservableObject {
             load: {
                 MembershipOfferPresentation.monthly(
                     displayPrice: "¥980",
-                    trialPeriod: eligibleForIntroOffer ? "14日間" : nil,
+                    trialPeriod: eligibleForIntroOffer ? NSLocalizedString("14日間", comment: "") : nil,
                     isPreview: true
                 )
             },
@@ -771,7 +771,7 @@ final class MembershipOfferModel: ObservableObject {
             load: {
                 reads += 1
                 return reads == 1 ? nil
-                    : MembershipOfferPresentation.monthly(displayPrice: "¥980", trialPeriod: "14日間", isPreview: true)
+                    : MembershipOfferPresentation.monthly(displayPrice: "¥980", trialPeriod: NSLocalizedString("14日間", comment: ""), isPreview: true)
             },
             purchase: { _ in .completed },
             restore: { .nothingToRestore })
@@ -786,7 +786,7 @@ final class MembershipOfferModel: ObservableObject {
             load: {
                 MembershipOfferPresentation.monthly(
                     displayPrice: hasRefreshed ? "¥980" : "$5.99",
-                    trialPeriod: hasRefreshed ? "1週間" : nil,
+                    trialPeriod: hasRefreshed ? NSLocalizedString("1週間", comment: "") : nil,
                     isPreview: true
                 )
             },
@@ -807,7 +807,7 @@ final class MembershipOfferModel: ObservableObject {
         while pending.count < 1 { await Task.yield() }
         let current = Task { await model.reloadOfferPresentation() }
         while pending.count < 2 { await Task.yield() }
-        let latest = MembershipOfferPresentation.monthly(displayPrice: "¥980", trialPeriod: "1週間", isPreview: true)
+        let latest = MembershipOfferPresentation.monthly(displayPrice: "¥980", trialPeriod: NSLocalizedString("1週間", comment: ""), isPreview: true)
         pending[1].resume(returning: latest)
         await current.value
         pending[0].resume(returning: MembershipOfferPresentation.monthly(

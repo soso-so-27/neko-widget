@@ -48,7 +48,7 @@ struct WidgetPlacementGuideView: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            Text(OnboardingPresentationCopy.widgetTitleLines.joined(separator: ""))
+            Text(OnboardingPresentationCopy.widgetTitleLines.joined(separator: NekoDisplayLocale.usesEnglish ? " " : ""))
                 .font(.title2.bold())
                 .multilineTextAlignment(.center)
                 .padding(.top, 18)

@@ -4887,7 +4887,7 @@ class ShowcaseCatCareTests(unittest.TestCase):
             self.assertIn(part, detail)
         # Names match the tool, the Control Center and Siri.
         home = source("NekoWidget/Views/CatHomeView.swift")
-        self.assertIn('case .showcase: "写真を見せる"', home)
+        self.assertIn('case .showcase: NSLocalizedString("写真を見せる", comment: "")', home)
         control = source("NekoWidgetWidget/ShowcaseControl.swift")
         shortcut = source("NekoWidget/App/ShowcaseAppShortcuts.swift")
         self.assertIn('.displayName("写真を見せる")', control)
@@ -5413,7 +5413,9 @@ class WorkingFeedbackTests(unittest.TestCase):
         window = source("NekoWidget/Views/GroupWindowView.swift")
         label = section(window, "struct WorkingLabel: View {", "struct GroupWindowListSection: View {")
         self.assertIn("let workingTitle: String", label)
-        self.assertIn("if working { HStack(spacing: 8) { ProgressView(); Text(workingTitle) } } else { Text(title) }", label)
+        self.assertIn("if working {", label)
+        self.assertIn("ProgressView(); Text(LocalizedStringKey(workingTitle))", label)
+        self.assertIn("Text(LocalizedStringKey(title))", label)
         self.assertEqual(window.count("struct WorkingLabel: View {"), 1)
         create = section(window, "struct GroupWindowCreateScreen: View {", "struct GroupWindowStandardsAgreement: View {")
         self.assertIn('WorkingLabel(title: "作る", workingTitle: "作っています…", working: model.isWorking)', create)
@@ -7547,7 +7549,7 @@ class ToolConsistency1108Tests(unittest.TestCase):
         # on the この子 tab names the tool; the screen says チラシを作る).
         main_tab = source("NekoWidget/Views/MainTabView.swift")
         home = source("NekoWidget/Views/CatHomeView.swift")
-        self.assertIn('case .lost: "迷子のとき"', home)
+        self.assertIn('case .lost: NSLocalizedString("迷子のとき", comment: "")', home)
         self.assertNotIn("探すための画像を作る", main_tab)
         self.assertNotIn("探すための画像を作る", home)
         self.assertIn('Label("お世話メモを作る", systemImage: "doc.text")', self.care)

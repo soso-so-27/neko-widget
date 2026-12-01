@@ -251,21 +251,21 @@ enum CatHomeTool: CaseIterable {
 
     var shortTitle: String {
         switch self {
-        case .vet: "病院"
-        case .care: "預ける"
-        case .lost: "迷子"
-        case .evacuation: "避難"
-        case .showcase: "見せる"
+        case .vet: NSLocalizedString("病院", comment: "")
+        case .care: NSLocalizedString("預ける", comment: "")
+        case .lost: NSLocalizedString("迷子", comment: "")
+        case .evacuation: NSLocalizedString("避難", comment: "")
+        case .showcase: NSLocalizedString("見せる", comment: "")
         }
     }
 
     var title: String {
         switch self {
-        case .vet: "病院で見せる"
-        case .care: "預けるとき"
-        case .lost: "迷子のとき"
-        case .evacuation: "避難に備える"
-        case .showcase: "写真を見せる"
+        case .vet: NSLocalizedString("病院で見せる", comment: "")
+        case .care: NSLocalizedString("預けるとき", comment: "")
+        case .lost: NSLocalizedString("迷子のとき", comment: "")
+        case .evacuation: NSLocalizedString("避難に備える", comment: "")
+        case .showcase: NSLocalizedString("写真を見せる", comment: "")
         }
     }
 

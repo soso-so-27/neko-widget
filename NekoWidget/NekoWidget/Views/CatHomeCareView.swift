@@ -228,6 +228,11 @@ private struct CatHomeCareRow: View {
     let value: CatHomeCareCore.Value?
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    init(title: String, value: CatHomeCareCore.Value?) {
+        self.title = NSLocalizedString(title, comment: "")
+        self.value = value
+    }
+
     var body: some View {
         HStack(spacing: 8) {
             let layout = typeSize.isAccessibilitySize

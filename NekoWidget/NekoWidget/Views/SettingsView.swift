@@ -1507,7 +1507,7 @@ struct ExternalLinkRow: View {
     let systemImage: String
 
     init(_ title: String, systemImage: String) {
-        self.title = title
+        self.title = NSLocalizedString(title, comment: "")
         self.systemImage = systemImage
     }
 
@@ -1574,9 +1574,9 @@ enum AppAppearance: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .system: "自動"
-        case .light: "ライト"
-        case .dark: "ダーク"
+        case .system: NSLocalizedString("自動", comment: "")
+        case .light: NSLocalizedString("ライト", comment: "")
+        case .dark: NSLocalizedString("ダーク", comment: "")
         }
     }
 
