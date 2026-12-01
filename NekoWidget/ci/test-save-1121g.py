@@ -90,7 +90,7 @@ class AccountEndTurnsSavingOffTests(unittest.TestCase):
         ended = between(PERSISTENCE, "    func accountEnded() {", "    func retry() async")
         self.assertIn("guard enabled else { return }", ended)
         self.assertIn("pause()", ended)
-        self.assertIn('title = "自動保存はオフです"', ended)
+        self.assertIn('title = NSLocalizedString("自動保存はオフです", comment: "")', ended)
         self.assertNotIn("removeItem", ended)
 
 
