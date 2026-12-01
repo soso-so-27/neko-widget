@@ -271,7 +271,7 @@ final class GroupWindowScreenModel: ObservableObject {
     /// iPhone's person is 「あなた」; someone who left has no name (nil).
     func heartGiver(_ heart: GroupHeart) -> (avatarName: String, shownName: String?) {
         if let me, heart.participantID == me {
-            return (memberName(me, fallback: heart.displayName), "あなた")
+            return (memberName(me, fallback: heart.displayName), NSLocalizedString("あなた", comment: ""))
         }
         let name = memberName(heart.participantID, fallback: heart.displayName)
         let left = shownWindow?.members.contains { $0.id == heart.participantID } == false
@@ -838,7 +838,7 @@ final class GroupWindowScreenModel: ObservableObject {
                 if identifier == nil {
                     guard let url = await store.imageURL(photoID: entry.id, windowID: windowID),
                           let jpeg = try? Data(contentsOf: url) else {
-                        actionMessage = "写真を読み込めませんでした。"
+                        actionMessage = NSLocalizedString("写真を読み込めませんでした。", comment: "")
                         return
                     }
                     try await service.requestMemoryImportAuthorization()
@@ -3560,7 +3560,7 @@ struct GroupWindowListSection: View {
                             .frame(minHeight: 44)
                         }
                         .accessibilityLabel(FamilyNotebookPlusMark.isShown(for: membershipAccess)
-                            ? NSLocalizedString("まどを作る、Plus", comment: "") : "まどを作る")
+                            ? NSLocalizedString("まどを作る、Plus", comment: "") : NSLocalizedString("まどを作る", comment: ""))
                         .accessibilityIdentifier("group-window-empty-create")
                     }
                 }
@@ -3884,7 +3884,7 @@ private struct KnownWindowCard: View {
 
     /// A window known to be paused says so offline too, as a loaded card does (11/7).
     private var detail: String {
-        [entry.isPaused ? "止まっています" : nil, subtitle.isEmpty ? nil : subtitle]
+        [entry.isPaused ? NSLocalizedString("止まっています", comment: "") : nil, subtitle.isEmpty ? nil : subtitle]
             .compactMap { $0 }.joined(separator: NSLocalizedString("・", comment: ""))
     }
 

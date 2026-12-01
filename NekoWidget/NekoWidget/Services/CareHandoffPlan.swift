@@ -18,7 +18,7 @@ struct CareCat: Codable, Equatable, Identifiable {
     enum HealthStatus: String, Codable, CaseIterable {
         case unknown, none, recorded
         var title: String {
-            switch self { case .unknown: NSLocalizedString("未確認", comment: ""); case .none: NSLocalizedString("なし", comment: ""); case .recorded: "あり" }
+            switch self { case .unknown: NSLocalizedString("未確認", comment: ""); case .none: NSLocalizedString("なし", comment: ""); case .recorded: NSLocalizedString("あり", comment: "") }
         }
     }
     var id = UUID()
@@ -402,7 +402,7 @@ struct CareHandoffDisclosure {
         // Round 2: the house, once on page 1, only what is written.
         fields += Self.houseFields(plan: plan)
         if contacts {
-            add("飼い主の連絡先", plan.contact)
+            add(NSLocalizedString("飼い主の連絡先", comment: ""), plan.contact)
             add(NSLocalizedString("つながらないときの連絡先", comment: ""), plan.backupContact)
             add(NSLocalizedString("かかりつけの動物病院", comment: ""), plan.veterinarian)
         }
@@ -462,7 +462,7 @@ struct CareHandoffDisclosure {
     func fields(cat: CareCat) -> [(String, String)] {
         var fields = notes(cat: cat)
         if let food = cat.usualFood, !food.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            fields.append(("いつものごはん", food))
+            fields.append((NSLocalizedString("いつものごはん", comment: ""), food))
         }
         for (index, meal) in cat.meals.enumerated() {
             // Only what was written; an empty meal is not printed.
@@ -471,7 +471,7 @@ struct CareHandoffDisclosure {
             if parts.isEmpty { continue }
             fields.append((String(format: NSLocalizedString("ごはん %@", comment: ""), "\(index + 1)"), parts.map { String(format: NSLocalizedString("%@：%@", comment: ""), NSLocalizedString($0.0, comment: ""), $0.1) }.joined(separator: "\n")))
         }
-        fields += [(NSLocalizedString("水", comment: ""), cat.water), ("トイレ", cat.toilet), ("接し方・苦手なこと", cat.handling)]
+        fields += [(NSLocalizedString("水", comment: ""), cat.water), (NSLocalizedString("トイレ", comment: ""), cat.toilet), (NSLocalizedString("接し方・苦手なこと", comment: ""), cat.handling)]
         if health && cat.healthStatus != .unknown { fields.append((NSLocalizedString("薬・アレルギー", comment: ""), cat.healthText)) }
         return Self.written(fields)
     }
@@ -507,7 +507,7 @@ struct CareHandoffDisclosure {
             return text.isEmpty ? trimmed(legacy) : text
         }
         return written([
-            ("飼い主の連絡先", pick(household?.ownerContact?.value, plan.contact)),
+            (NSLocalizedString("飼い主の連絡先", comment: ""), pick(household?.ownerContact?.value, plan.contact)),
             (NSLocalizedString("つながらないときの連絡先", comment: ""), pick(household?.backupContact?.value, plan.backupContact)),
         ])
     }

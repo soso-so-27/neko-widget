@@ -396,7 +396,7 @@ class PlusPurchaseFoundationTests(unittest.TestCase):
         # 「購入を復元」; a purchase still needs canPurchase and a price.
         self.assertIn(".disabled(isWorking || (!purchaseRestores && (!canPurchase || offer == nil)))", view)
         self.assertIn("if purchaseRestores { onRestore() } else { onPurchase() }", view)
-        self.assertIn('static let restoreTitle = "購入を復元"', model)
+        self.assertIn('static let restoreTitle = NSLocalizedString("購入を復元", comment: "")', model)
         self.assertIn("guard canPurchase, let presentedOffer = offer else { return .unavailable }", model)
 
     def test_purchase_screen_keeps_terms_and_privacy_links(self) -> None:
@@ -508,7 +508,7 @@ class PlusPurchaseFoundationTests(unittest.TestCase):
         persistence = source("NekoWidget/Services/AppRecordPersistence.swift")
         # 11/7: this iPhone already has Plus there, so the same check is named for it.
         self.assertIn('Button { authentication.restoreMembership() } label: {\n'
-                      '                    WorkingLabel(title: NSLocalizedString("Plusをもう一度確かめる", comment: ""), workingTitle: "確認しています…", '
+                      '                    WorkingLabel(title: NSLocalizedString("Plusをもう一度確かめる", comment: ""), workingTitle: NSLocalizedString("確認しています…", comment: ""), '
                       'working: authentication.membershipRestoring)', persistence)
 
     def test_empty_purchase_history_opens_paid_entry_points_without_unlocking_access(self) -> None:

@@ -142,7 +142,7 @@ struct OfficialWindowStatusPresentation {
         case .paused: NSLocalizedString("また届くようになったら、ここで見られます。", comment: "")
         case .verificationExpired: NSLocalizedString("「もう一度確認」を押してください。", comment: "")
         case .photosExpired: NSLocalizedString("少し待ってから、もう一度お試しください。", comment: "")
-        case .failed, .imageUnavailable: "少し待ってから、もう一度お試しください。"
+        case .failed, .imageUnavailable: NSLocalizedString("少し待ってから、もう一度お試しください。", comment: "")
         case .noPublication: NSLocalizedString("新しい写真が出たら、このまどに届きます。", comment: "")
         case .notChecked: NSLocalizedString("受け取るかどうかは、見てから決められます。", comment: "")
         }
@@ -464,7 +464,7 @@ struct OfficialWindowWidgetGuide: View {
 
     var body: some View {
         WidgetPlacementGuideView(onComplete: { dismiss() }, onSkip: { dismiss() },
-                                 closeTitle: "閉じる", windowName: displayName)
+                                 closeTitle: NSLocalizedString("閉じる", comment: ""), windowName: displayName)
     }
 }
 

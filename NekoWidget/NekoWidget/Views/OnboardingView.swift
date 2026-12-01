@@ -460,8 +460,8 @@ private struct OnboardingPhotoPermissionPage: View {
                     .accessibilityIdentifier("onboarding-photo-permission-allow")
                     .accessibilityHint(
                         isRequestReady
-                            ? "写真へのアクセス方法を選びます"
-                            : "アプリの準備が終わると操作できます"
+                            ? NSLocalizedString("写真へのアクセス方法を選びます", comment: "")
+                            : NSLocalizedString("アプリの準備が終わると操作できます", comment: "")
                     )
                 }
 

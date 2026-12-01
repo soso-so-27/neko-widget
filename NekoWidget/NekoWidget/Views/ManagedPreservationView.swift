@@ -208,7 +208,7 @@ struct ManagedPreservationView: View {
             if coordinator.isBusy {
                 Section {
                     ProgressView(coordinator.copyState == .saving || coordinator.copyState == .checking
-                                 ? coordinator.copyState.title : "確認しています…")
+                                 ? coordinator.copyState.title : NSLocalizedString("確認しています…", comment: ""))
                 }
             }
             if exporter.preparing { PreservationExportProgressSection(coordinator: coordinator) }

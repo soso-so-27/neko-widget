@@ -24,7 +24,7 @@ enum MemoryPhotoJPEGExportError: LocalizedError, Equatable {
         case .photoUnavailable:
             NSLocalizedString("この写真が写真アプリに見つかりませんでした。", comment: "")
         case .imageUnavailable:
-            "写真を読み込めませんでした。"
+            NSLocalizedString("写真を読み込めませんでした。", comment: "")
         case .couldNotCreateJPEG:
             NSLocalizedString("写真を書き出せませんでした。", comment: "")
         }

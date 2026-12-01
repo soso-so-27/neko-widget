@@ -809,7 +809,7 @@ private struct EvacuationCatView: View {
                             otherPhotos: otherPhotos, store: store, reuseStore: reuseStore, profiles: profiles)
                     } label: {
                         // 11/22: 「あり」 once chosen; nothing at the side before.
-                        LabeledContent(isGuest ? NSLocalizedString("名前と飼い主と一緒の写真", comment: "") : "飼い主と一緒の写真") {
+                        LabeledContent(isGuest ? NSLocalizedString("名前と飼い主と一緒の写真", comment: "") : NSLocalizedString("飼い主と一緒の写真", comment: "")) {
                             if cat.photos["withOwner"] != nil { Text("あり") }
                         }
                         .modifier(ToolEmptyValueSpoken(word: cat.photos["withOwner"] == nil ? ToolEmptyValue.none : nil))

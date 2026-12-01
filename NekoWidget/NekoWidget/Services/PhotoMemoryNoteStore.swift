@@ -113,7 +113,7 @@ enum PhotoMemoryNoteReadState: Equatable, Sendable {
     func actionTitle(hasNote: Bool) -> String {
         switch self {
         case .idle, .loading: NSLocalizedString("メモを読み込み中", comment: "")
-        case .loaded: hasNote ? "メモを編集" : NSLocalizedString("メモを書く", comment: "")
+        case .loaded: hasNote ? NSLocalizedString("メモを編集", comment: "") : NSLocalizedString("メモを書く", comment: "")
         case .failed: NSLocalizedString("メモを開く", comment: "")
         }
     }

@@ -713,7 +713,7 @@ final class FamilyNotebookPrototypeSharing: FamilyNotebookSharingService {
         let cat = CatCareStore.shared.state?.cats.first { $0.catID == toolCatID }
         let day = try? FamilyNotebookPrivateFarewell.day(json: UserDefaults.standard.string(forKey: CatFarewell.key) ?? "",
                                                          toolCatID: toolCatID, profileID: cat?.profileID)
-        return (day, cat?.name?.value ?? "この子")
+        return (day, cat?.name?.value ?? NSLocalizedString("この子", comment: ""))
     }
 
     func loadFarewellSharing(toolCatID: UUID) async throws -> FamilyFarewellSharingState {

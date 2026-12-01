@@ -96,8 +96,8 @@ struct CatProfileTransferView: View {
                     // is not changed, one over the limit does not come).
                     ForEach(item.plan.added) { profile in
                         Section(profile.name) {
-                            Text(dateText("誕生日", profile.dates.birthday, approximate: profile.dates.birthdayIsApproximate))
-                            Text(dateText("迎えた日", profile.dates.adoptionDay, approximate: profile.dates.adoptionDayIsApproximate))
+                            Text(dateText(NSLocalizedString("誕生日", comment: ""), profile.dates.birthday, approximate: profile.dates.birthdayIsApproximate))
+                            Text(dateText(NSLocalizedString("迎えた日", comment: ""), profile.dates.adoptionDay, approximate: profile.dates.adoptionDayIsApproximate))
                             if let kind = profile.primaryKind {
                                 Text(String(format: NSLocalizedString("成長アルバムで使う日：%@", comment: ""), "\(kind == .birthday ? NSLocalizedString("誕生日", comment: "") : NSLocalizedString("迎えた日", comment: ""))"))
                                     .foregroundStyle(.secondary)

@@ -14,7 +14,7 @@ struct ToolMemoSheet<Content: View>: View {
     let faceLabel: String
     let content: Content
 
-    init(kind: String, name: String, date: Date, face: UIImage? = nil, faceLabel: String = "顔の写真",
+    init(kind: String, name: String, date: Date, face: UIImage? = nil, faceLabel: String = NSLocalizedString("顔の写真", comment: ""),
          @ViewBuilder content: () -> Content) {
         self.kind = kind; self.name = name; self.date = date
         self.face = face; self.faceLabel = faceLabel

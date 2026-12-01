@@ -20,7 +20,7 @@ enum GroupRecoveryWords {
     /// 11/19: その画面の中の、始めるボタン
     static let start = NSLocalizedString("引き継ぐ", comment: "")
     /// 名前を開けないまど
-    static let unnamedWindow = "まど"
+    static let unnamedWindow = NSLocalizedString("まど", comment: "")
 
     static let checkingTitle = NSLocalizedString("確認しています", comment: "")
     static let unavailableTitle = NSLocalizedString("つながりませんでした", comment: "")
@@ -29,7 +29,7 @@ enum GroupRecoveryWords {
     static let syncAction = NSLocalizedString("このiPhoneの情報を送り直す", comment: "")
     static let syncSaved = NSLocalizedString("このiPhoneの情報を送り直しました。", comment: "")
     static let syncFailed = NSLocalizedString("送り直せませんでした。", comment: "")
-    static let retry = "もう一度"
+    static let retry = NSLocalizedString("もう一度", comment: "")
 
     static let foundTitle = NSLocalizedString("前のiPhoneのまどがあります", comment: "")
     static let foundMessage = NSLocalizedString("このiPhoneでも続けますか。", comment: "")
@@ -42,16 +42,16 @@ enum GroupRecoveryWords {
     static let noProviderTitle = NSLocalizedString("前の写真は開けません", comment: "")
     static let noProviderMessage = NSLocalizedString("新しく続けることはできます。まどの名前は付け直します。", comment: "")
     static let freshContinue = NSLocalizedString("新しく続ける", comment: "")
-    static let freshNameHeader = "まどの名前"
-    static let freshNamePlaceholder = "例：実家のまど"
+    static let freshNameHeader = NSLocalizedString("まどの名前", comment: "")
+    static let freshNamePlaceholder = NSLocalizedString("例：実家のまど", comment: "")
 
     static let needsOriginalTitle = NSLocalizedString("前のiPhoneが必要です", comment: "")
     static let needsOriginalMessage = NSLocalizedString("前のiPhoneでアプリを一度開くか、もう一度招待してもらってください。", comment: "")
 
     static let deviceLimitTitle = NSLocalizedString("使えるiPhoneは3台までです", comment: "")
     static let deviceLimitMessage = NSLocalizedString("外すiPhoneを選んでください。", comment: "")
-    static let removeDevice = "外す"
-    static let keepDevice = "キャンセル"
+    static let removeDevice = NSLocalizedString("外す", comment: "")
+    static let keepDevice = NSLocalizedString("キャンセル", comment: "")
     static let removeDeviceMessage = NSLocalizedString("外したiPhoneでは、この人として入っているまどと家族の手帳が見られなくなります。", comment: "")
     static func removeDeviceQuestion(_ modelName: String) -> String { String(format: NSLocalizedString("%@ を外しますか", comment: ""), "\(modelName)") }
     static func registered(_ date: String) -> String { String(format: NSLocalizedString("%@ に登録", comment: ""), "\(date)") }

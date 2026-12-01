@@ -373,7 +373,7 @@ struct AlbumView: View {
     private func sectionTitle(for group: CuratedAlbumGroup) -> String {
         switch group {
         case .all:
-            "すべて"
+            NSLocalizedString("すべて", comment: "")
         case .time:
             NSLocalizedString("成長・年ごと", comment: "")
         case .cuteness:
@@ -828,7 +828,7 @@ struct CuratedAlbumDetailView: View {
             .buttonStyle(.plain)
             .accessibilityLabel(photoAccessibilityLabel(photo))
             .accessibilityValue(
-                selectedIdentifiers.contains(photo.localIdentifier) ? NSLocalizedString("選択中", comment: "") : "未選択"
+                selectedIdentifiers.contains(photo.localIdentifier) ? NSLocalizedString("選択中", comment: "") : NSLocalizedString("未選択", comment: "")
             )
         } else {
             NavigationLink(
@@ -1442,7 +1442,7 @@ struct LikedPhotosView: View {
         let date = photo.creationDate.map { $0.formatted(.dateTime.year().month().day()) }
         return NavigationLink(value: MemoriesRoute.memoryNote(record.id)) {
             AlbumOverviewCard(identifier: photo.localIdentifier, catBoundingBox: photo.catBoundingBox,
-                title: record.note.text, subtitle: ["メモ", date].compactMap { $0 }.joined(separator: " · "),
+                title: record.note.text, subtitle: [NSLocalizedString("メモ", comment: ""), date].compactMap { $0 }.joined(separator: " · "),
                 isMovie: false, isNew: false, networkAccessAllowed: true, isCompact: true)
         }
         .buttonStyle(.plain)
@@ -2715,7 +2715,7 @@ struct PhotoBrowserView: View {
         dayCollectionDate: Date? = nil,
         rediscoveryStore: PersonalRediscoveryStore? = nil,
         memoryNoteStore: PhotoMemoryNoteStore = .shared,
-        navigationTitle: String = "写真",
+        navigationTitle: String = NSLocalizedString("写真", comment: ""),
         legacyBirthday: Date? = nil
     ) {
         let constructionStartedAtUptime = ProcessInfo.processInfo.systemUptime
@@ -2963,7 +2963,7 @@ struct PhotoBrowserView: View {
         let saved = confirmedMemorySavedStates[photo.localIdentifier] ?? photo.isLiked
         let noteState = personalNote.state(for: photo.localIdentifier)
         return HStack(spacing: 0) {
-            quickAction(saved ? "bookmark.fill" : "bookmark", "お気に入り", tinted: saved,
+            quickAction(saved ? "bookmark.fill" : "bookmark", NSLocalizedString("お気に入り", comment: ""), tinted: saved,
                         identifier: "photo-browser-bookmark") {
                 // The requested state, never a toggle of a stale display.
                 if !saved {
@@ -2984,7 +2984,7 @@ struct PhotoBrowserView: View {
             .symbolEffect(.bounce, value: favoriteAddedTaps)
             .sensoryFeedback(.impact(weight: .light), trigger: favoriteAddedTaps)
 
-            quickAction("square.and.pencil", "メモ", tinted: personalNote.note(for: photo.localIdentifier) != nil,
+            quickAction("square.and.pencil", NSLocalizedString("メモ", comment: ""), tinted: personalNote.note(for: photo.localIdentifier) != nil,
                         identifier: "photo-memory-note-open") {
                 personalNotePhoto = photo
             }
@@ -3216,7 +3216,7 @@ struct PhotoBrowserView: View {
                     .accessibilityIdentifier("photo-browser-showcase-added")
                     .id(noticeID)
                     // 11/14: it goes in three seconds, so VoiceOver reads it as it shows.
-                    .onAppear { AccessibilityNotification.Announcement("見せる写真に追加しました").post() }
+                    .onAppear { AccessibilityNotification.Announcement(NSLocalizedString("見せる写真に追加しました", comment: "")).post() }
                     .task {
                         try? await Task.sleep(for: .seconds(3))
                         if !Task.isCancelled { showcaseNoticeID = nil }

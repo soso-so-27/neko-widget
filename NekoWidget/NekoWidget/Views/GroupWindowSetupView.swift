@@ -203,10 +203,10 @@ enum GroupWindowPresentation {
     /// 「あなた · まどを作った人 · iPhone 2台」, or 「参加しました」.
     static func memberDetail(_ member: GroupMember, in window: GroupWindow) -> String {
         var parts: [String] = []
-        if member.id == window.myParticipantID { parts.append("あなた") }
+        if member.id == window.myParticipantID { parts.append(NSLocalizedString("あなた", comment: "")) }
         if member.role == .owner { parts.append(NSLocalizedString("まどを作った人", comment: "")) }
         if member.devices.count > 1 { parts.append(String(format: NSLocalizedString("iPhone %@台", comment: ""), "\(member.devices.count)")) }
-        return parts.isEmpty ? "メンバー" : parts.joined(separator: " · ")
+        return parts.isEmpty ? NSLocalizedString("メンバー", comment: "") : parts.joined(separator: " · ")
     }
 
     static func initial(_ name: String) -> String {
@@ -915,7 +915,7 @@ struct GroupWindowMembersView: View {
             && member.id != window.myParticipantID
         let hidden = hiddenMembers.first { $0.id == member.id && member.id != window.myParticipantID }
         let caption: String? = running == "外す:\(member.id)" ? NSLocalizedString("外しています…", comment: "")
-            : hidden.map { $0.blocked == true ? NSLocalizedString("ブロック中", comment: "") : "表示しない" }
+            : hidden.map { $0.blocked == true ? NSLocalizedString("ブロック中", comment: "") : NSLocalizedString("表示しない", comment: "") }
             ?? Self.memberCaption(isMe: member.id == window.myParticipantID, isOwner: member.role == .owner)
         // 11/26: one's own name under one's own face (its letter came from
         // it, and it is what the family sees), 「あなた」 in the line below.
@@ -1621,7 +1621,7 @@ struct GroupJoinView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(model.nameTooLong ? GroupDisplayName.tooLongMessage : NSLocalizedString("まどを作った人に、この名前が届きます。", comment: ""))
                     .foregroundStyle(model.nameTooLong ? .red : .secondary)
-                GroupWindowStandardsAgreement(action: "参加する")
+                GroupWindowStandardsAgreement(action: NSLocalizedString("参加する", comment: ""))
             }
         }
     }

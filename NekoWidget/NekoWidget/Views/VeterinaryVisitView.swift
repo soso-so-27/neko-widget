@@ -33,7 +33,7 @@ enum SavedToolCatChoices {
             let a = careGroups[id] ?? [], b = evacuationGroups[id] ?? []
             // Duplicate identity within a tool is ambiguous, even if names agree.
             guard a.count <= 1, b.count <= 1 else { return nil }
-            let sources = [a.isEmpty ? nil : "預けるとき", b.isEmpty ? nil : "避難に備える"].compactMap { $0 }
+            let sources = [a.isEmpty ? nil : NSLocalizedString("預けるとき", comment: ""), b.isEmpty ? nil : NSLocalizedString("避難に備える", comment: "")].compactMap { $0 }
             return Choice(id: id, name: a.first?.1 ?? b.first!.1, source: sources.joined(separator: NSLocalizedString("・", comment: "")))
         }.sorted {
             $0.name == $1.name ? $0.id.uuidString < $1.id.uuidString : $0.name.localizedStandardCompare($1.name) == .orderedAscending
@@ -705,7 +705,7 @@ private struct VeterinaryConsultationView: View {
         errorSection
     }
     private var noticedPage: some View {
-        pushed("家で気付いたこと", focuses: visit?.completedAt == nil) { focus in
+        pushed(NSLocalizedString("家で気付いたこと", comment: ""), focuses: visit?.completedAt == nil) { focus in
             noticedRows(focus)
             pageNotes([observations])
         }
@@ -774,7 +774,7 @@ private struct VeterinaryConsultationView: View {
         }.padding(.vertical, 6)
     }
     private var questionsPage: some View {
-        pushed("先生に聞きたいこと", focuses: visit?.completedAt == nil) { focus in
+        pushed(NSLocalizedString("先生に聞きたいこと", comment: ""), focuses: visit?.completedAt == nil) { focus in
             questionsRows(focus)
             pageNotes([questions])
         }

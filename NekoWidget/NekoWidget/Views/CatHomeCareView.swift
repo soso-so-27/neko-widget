@@ -205,7 +205,7 @@ private struct CatHomeFamilyNotebookRow: View {
     /// button marked before, 11/7); waiting to be let in.
     private var value: CatHomeCareCore.Value? {
         if model.hasFamily {
-            if sharing.pause != nil { return CatHomeCareCore.Value(text: "止まっています", tone: .unfinished) }
+            if sharing.pause != nil { return CatHomeCareCore.Value(text: NSLocalizedString("止まっています", comment: ""), tone: .unfinished) }
             if model.hasNewFromFamily { return CatHomeCareCore.Value(text: NSLocalizedString("新しい書き込み", comment: ""), tone: .soon) }
             return nil
         }

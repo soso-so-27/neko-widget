@@ -182,7 +182,7 @@ actor VeterinaryVisitStore {
             let liveVisit = live.first { $0["id"] as? String == input["id"] as? String }
             let liveEntries = liveVisit?["entries"] as? [Object] ?? []
             let isPartial = input["catName"] == nil
-            let catName = (input["catName"] as? String) ?? "猫"
+            let catName = (input["catName"] as? String) ?? NSLocalizedString("猫", comment: "")
             visit.merge(["catName": catName, "observations": "", "questions": ""]) { value, _ in value }
             if isPartial { visit["familyRecordID"] = input["id"] }
             visit["entries"] = (input["entries"] as? [Object] ?? []).compactMap { inputEntry -> Object? in

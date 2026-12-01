@@ -1424,7 +1424,7 @@ struct MainTabView: View {
 
     private func showcaseScopeTitle(_ scopeID: String) -> String {
         catProfilesPresentation.profiles.first(where: { $0.identifier == scopeID })?.displayName
-            ?? (scopeID.isEmpty ? "すべての猫" : "前に選んだ写真")
+            ?? (scopeID.isEmpty ? NSLocalizedString("すべての猫", comment: "") : NSLocalizedString("前に選んだ写真", comment: ""))
     }
 
     private var unregisteredCatPhotos: [PhotoPresentation] {
@@ -1598,7 +1598,7 @@ struct MainTabView: View {
 
     private var photoLibraryCatPicker: some View {
         Menu {
-            photoLibraryCatButton("すべての猫", identifier: nil)
+            photoLibraryCatButton(NSLocalizedString("すべての猫", comment: ""), identifier: nil)
             ForEach(catProfilesPresentation.profiles) { profile in
                 photoLibraryCatButton(profile.displayName, identifier: profile.identifier)
             }

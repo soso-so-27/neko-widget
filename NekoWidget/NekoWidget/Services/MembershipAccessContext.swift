@@ -257,7 +257,7 @@ struct MembershipRestoreButton: View {
     @State private var running = false
     @State private var found = false
 
-    init(title: String = "購入を復元", look: Look = .prominent,
+    init(title: String = NSLocalizedString("購入を復元", comment: ""), look: Look = .prominent,
          identifier: String = "membership-restore-submit", showsFound: Bool = true,
          restored: @escaping () -> Void = {}) {
         self.title = title

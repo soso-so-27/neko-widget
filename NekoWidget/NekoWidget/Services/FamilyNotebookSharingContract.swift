@@ -129,7 +129,7 @@ enum FamilySharingError: Error, Equatable, Sendable {
         case .payerAlreadyChosen: NSLocalizedString("ほかの家族のPlusで、先に共有が戻りました。あなたのPlusはそのまま使えます。", comment: "")
         // 11/22 (1122n): the app's one sentence for no connection.
         case .offline: NSLocalizedString("接続できません。電波のあるところで、もう一度お試しください。", comment: "")
-        case .rateLimited: "少し待ってから、もう一度お試しください。"
+        case .rateLimited: NSLocalizedString("少し待ってから、もう一度お試しください。", comment: "")
         case .serviceUnavailable: NSLocalizedString("いまは使えません。少し待ってから、もう一度お試しください。", comment: "")
         case .unknownOutcome: NSLocalizedString("結果を確かめています。少し待ってから開き直してください。", comment: "")
         case .upgradeRequired: NSLocalizedString("この手帳は新しい版で書けます（アプリを更新してください）", comment: "")

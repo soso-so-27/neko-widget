@@ -680,7 +680,7 @@ struct UnassignedCatPhotosView: View {
     let photos: [CatProfilePhotoPresentation]
     let profiles: [CatProfilePresentation]
     let actions: CatProfilesViewActions
-    var navigationTitle = "未分類の写真"
+    var navigationTitle = NSLocalizedString("未分類の写真", comment: "")
     /// A picker opened from one cat's page starts with that cat selected while
     /// preserving any other explicit profile assignments on the same photo.
     var preselectedProfileIdentifier: String? = nil
@@ -944,8 +944,8 @@ struct CatProfilePhotoPicker: View {
     let photos: [CatProfilePhotoPresentation]
     let selectedIdentifier: String?
     let choose: (String) async -> Bool
-    var progressTitle = "保存中…"
-    var failureMessage = "選択を保存できませんでした。もう一度お試しください。"
+    var progressTitle = NSLocalizedString("保存中…", comment: "")
+    var failureMessage = NSLocalizedString("選択を保存できませんでした。もう一度お試しください。", comment: "")
     /// Offered after `photos` under `otherHeading` (the key photo: the other
     /// cat photos, which `choose` first adds to this cat).
     var otherPhotos: [CatProfilePhotoPresentation] = []

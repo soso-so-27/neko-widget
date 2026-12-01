@@ -246,7 +246,7 @@ struct ShowcasePhotoView: View {
     private var visibleTitle: String {
         guard initialScopeID != nil else { return title }
         return profiles.first(where: { $0.identifier == scopeID })?.displayName
-            ?? (scopeID.isEmpty ? "すべての猫" : "前に選んだ写真")
+            ?? (scopeID.isEmpty ? NSLocalizedString("すべての猫", comment: "") : NSLocalizedString("前に選んだ写真", comment: ""))
     }
 
     /// 「むぎの9枚」, or 「うちの猫の9枚」 for all cats (11/8).
@@ -1049,7 +1049,7 @@ struct ShowcasePreparationView: View {
 
     private var scopeTitle: String {
         profiles.first(where: { $0.identifier == scopeID })?.displayName
-            ?? (scopeID.isEmpty ? "すべての猫" : "前に選んだ写真")
+            ?? (scopeID.isEmpty ? NSLocalizedString("すべての猫", comment: "") : NSLocalizedString("前に選んだ写真", comment: ""))
     }
 
     private var knownIdentifiers: Set<String> {

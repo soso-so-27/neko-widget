@@ -82,7 +82,7 @@ class WidgetGuideTests(unittest.TestCase):
         # has the system 「戻る」 alone.
         self.assertIn("} else if let closeTitle {", GUIDE)
         self.assertIn("if closeTitle != nil && !showsCloseButton {", GUIDE)
-        self.assertIn('closeTitle: "閉じる", showsCloseButton: false)', source("NekoWidget/Views/SettingsView.swift"))
+        self.assertIn('closeTitle: NSLocalizedString("閉じる", comment: ""), showsCloseButton: false)', source("NekoWidget/Views/SettingsView.swift"))
         self.assertIn('.accessibilityIdentifier("widget-placement-close")', GUIDE)
         self.assertIn("Button(action: onComplete) {\n                        Text(closeTitle)", GUIDE)
 

@@ -645,7 +645,7 @@ struct CatCareDetailView: View {
         }
     }
 
-    static func photoTitle(_ role: CatCarePhotoRole) -> String { role == .face ? "顔の写真" : "全身の写真" }
+    static func photoTitle(_ role: CatCarePhotoRole) -> String { role == .face ? NSLocalizedString("顔の写真", comment: "") : NSLocalizedString("全身の写真", comment: "") }
 
     private func photoFile(_ role: CatCarePhotoRole) -> URL? {
         guard let ref = currentRecord?.identifyingPhoto(role)?.value ?? nil,
@@ -862,11 +862,11 @@ struct CatCareDetailView: View {
                      identifier: "cat-care-life-dates") { showsLifeDatesEditor = true }
         }
         if let farewell {
-            sheetRow("旅立った日", "star", value: CatFarewell.text(farewell), filled: true,
+            sheetRow(NSLocalizedString("旅立った日", comment: ""), "star", value: CatFarewell.text(farewell), filled: true,
                      identifier: "cat-care-farewell") { showsFarewellEditor = true }
         }
         if let farewellSharing, farewell != nil || farewellSharing.sharedDay != nil {
-            sheetRow(farewell == nil ? NSLocalizedString("家族が記録した旅立った日", comment: "") : "家族の手帳", "person.2",
+            sheetRow(farewell == nil ? NSLocalizedString("家族が記録した旅立った日", comment: "") : NSLocalizedString("家族の手帳", comment: ""), "person.2",
                      value: FamilyNotebookWords.farewellStatus(farewellSharing), filled: true,
                      identifier: "cat-care-farewell-family") { showsFarewellSharing = true }
         }
@@ -1026,7 +1026,7 @@ struct CatCareDetailView: View {
     /// this 「…」, not a choice inside 「…を削除しますか？」 (a sad day was
     /// led to 「削除」 and 「元に戻せません」).
     private var moreMenu: some View {
-        ToolMoreMenu(destructiveTitle: "この子を削除", itemIdentifier: "cat-profile-delete",
+        ToolMoreMenu(destructiveTitle: NSLocalizedString("この子を削除", comment: ""), itemIdentifier: "cat-profile-delete",
                      menuIdentifier: "cat-care-more-menu") {
             deleteFailed = false
             showsDeleteConfirmation = true
@@ -1151,14 +1151,14 @@ struct CatCareDetailView: View {
     /// Like アレルギー: 「なし」 is an answer too, so a healthy cat's page can be all filled in.
     private var conditionsPicker: some View {
         ToolChoiceRow(title: NSLocalizedString("持病", comment: ""), systemImage: "heart.text.square", selection: $draft.conditionsStatus,
-                      choices: [(CatCareConditionsStatus.unknown, ToolEmptyValue.unset), (CatCareConditionsStatus.none, NSLocalizedString("なし", comment: "")), (CatCareConditionsStatus.recorded, "あり")])
+                      choices: [(CatCareConditionsStatus.unknown, ToolEmptyValue.unset), (CatCareConditionsStatus.none, NSLocalizedString("なし", comment: "")), (CatCareConditionsStatus.recorded, NSLocalizedString("あり", comment: ""))])
         .familyNotebookNote(catID, .conditions)
         .accessibilityIdentifier("cat-care-conditions-status")
     }
 
     private var allergyPicker: some View {
         ToolChoiceRow(title: NSLocalizedString("アレルギー", comment: ""), systemImage: "allergens", selection: $draft.allergyStatus,
-                      choices: [(CatCareAllergy.Status.unknown, ToolEmptyValue.unset), (CatCareAllergy.Status.none, NSLocalizedString("なし", comment: "")), (CatCareAllergy.Status.recorded, "あり")])
+                      choices: [(CatCareAllergy.Status.unknown, ToolEmptyValue.unset), (CatCareAllergy.Status.none, NSLocalizedString("なし", comment: "")), (CatCareAllergy.Status.recorded, NSLocalizedString("あり", comment: ""))])
         .familyNotebookNote(catID, .allergyStatus)
         .accessibilityIdentifier("cat-care-allergy-status")
     }
@@ -1504,7 +1504,7 @@ struct CatCareProgress {
         let next = tools.map { ($0.0, $0.1.filter { !$0 }.count, $0.1.count) }
             .filter { $0.1 > 0 }
             .min { ($0.1, $0.0) < ($1.1, $1.0) }
-        nextHint = next.map { String(format: NSLocalizedString("あと%@つで「%@」の項目がそろいます", comment: ""), "\($0.1)", "\($0.0)") }
+        nextHint = next.map { String(format: NSLocalizedString("あと%@つで「%@」の項目がそろいます", comment: ""), "\($0.1)", NSLocalizedString($0.0, comment: "")) }
         nextGroup = next.map { ($0.2 - $0.1, $0.2) }
     }
 }
@@ -1705,7 +1705,7 @@ struct CatCareListEditor: Identifiable {
     /// The record being changed; nil adds a new one.
     var entryID: UUID? = nil
 
-    static let saveFailedSentence = "保存できませんでした。もう一度お試しください。"
+    static let saveFailedSentence = NSLocalizedString("保存できませんでした。もう一度お試しください。", comment: "")
     static let deletedMeanwhileSentence = NSLocalizedString("この記録は削除されています。", comment: "")
 
     enum Result {

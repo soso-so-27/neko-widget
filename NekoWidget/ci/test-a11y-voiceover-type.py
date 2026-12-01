@@ -132,7 +132,7 @@ class WindowTiles(unittest.TestCase):
 
 class PassingLines(unittest.TestCase):
     def test_they_are_read_when_shown(self):
-        self.assertIn('AccessibilityNotification.Announcement("見せる写真に追加しました").post()', LIKED)
+        self.assertIn('AccessibilityNotification.Announcement(NSLocalizedString("見せる写真に追加しました", comment: "")).post()', LIKED)
         self.assertIn("if let message { AccessibilityNotification.Announcement(message).post() }", OFFICIAL)
         self.assertIn(".announcesWhenShown(model.actionMessage)", WINDOW)
 
@@ -183,7 +183,7 @@ class WidgetPhoto(unittest.TestCase):
     def test_cloudy_says_its_state_and_the_capsule_what_clearing_shows(self):
         label = self.label()
         self.assertLess(label.index("selection.revealedAt == nil"), label.index("entry.officialPhoto"))
-        self.assertIn('"くもりのまど" : NSLocalizedString("くもりのまど。作品がとどきました", comment: "")', label)
+        self.assertIn('"くもりのまど", comment: "") : NSLocalizedString("くもりのまど。作品がとどきました", comment: "")', label)
         self.assertIn('? NSLocalizedString("くもりを晴らして、きょうの1枚を見る", comment: "") : NSLocalizedString("くもりを晴らして、作品を見る", comment: "")', WIDGET)
         self.assertNotIn("きょうのまどのくもりを晴らす", WIDGET)
         # The visible words stay (11/15: with a shorter form, in CloudyWindowDayText).

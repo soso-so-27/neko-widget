@@ -736,7 +736,7 @@ final class ManagedPreservationCoordinator: ObservableObject {
             try self.check(ticket)
             self.pendingToolBackupDate = saved.index.createdAt
             try await ToolBackupTransfer.upload(saved, client: self.client) { completed, total in
-                await MainActor.run { if self.viewEpoch == ticket { self.toolBackupProgress = ToolBackupProgress.message("保存", completed: completed, total: total) } }
+                await MainActor.run { if self.viewEpoch == ticket { self.toolBackupProgress = ToolBackupProgress.message(NSLocalizedString("保存", comment: ""), completed: completed, total: total) } }
             }
             guard try await self.requireCurrentOwner(ticket) == owner else { throw ManagedPreservationError.staleSession }
             self.statusMessage = NSLocalizedString("ツールの記録と写真を保存しました。この時点の内容に復元できます。", comment: "")
@@ -769,7 +769,7 @@ final class ManagedPreservationCoordinator: ObservableObject {
             self.toolBackupProgress = NSLocalizedString("コピーの削除を続けています…", comment: "")
             defer { if self.viewEpoch == ticket { self.toolBackupProgress = nil } }
             try await ToolBackupTransfer.delete(saved.index, client: self.client) { completed, total in
-                await MainActor.run { if self.viewEpoch == ticket { self.toolBackupProgress = ToolBackupProgress.message("削除", completed: completed, total: total) } }
+                await MainActor.run { if self.viewEpoch == ticket { self.toolBackupProgress = ToolBackupProgress.message(NSLocalizedString("削除", comment: ""), completed: completed, total: total) } }
             }
             try self.check(ticket)
             self.pendingToolDeletions = try ToolBackupFiles.pendingDeletions(owner: saved.owner)
@@ -787,7 +787,7 @@ final class ManagedPreservationCoordinator: ObservableObject {
             defer { if self.viewEpoch == ticket { self.toolBackupProgress = nil } }
             try await ToolBackupTransfer.confirmPendingAttemptBeforeDeletion(pending, client: self.client)
             try await ToolBackupTransfer.delete(pending.index, client: self.client) { completed, total in
-                await MainActor.run { if self.viewEpoch == ticket { self.toolBackupProgress = ToolBackupProgress.message("削除", completed: completed, total: total) } }
+                await MainActor.run { if self.viewEpoch == ticket { self.toolBackupProgress = ToolBackupProgress.message(NSLocalizedString("削除", comment: ""), completed: completed, total: total) } }
             }
             guard try await self.requireCurrentOwner(ticket) == owner else { throw ManagedPreservationError.staleSession }
             let folder = ToolBackupFiles.directory(pending.id)
@@ -878,7 +878,7 @@ final class ManagedPreservationCoordinator: ObservableObject {
                 self.toolBackupProgress = NSLocalizedString("コピーを削除しています…", comment: "")
                 defer { if self.viewEpoch == ticket { self.toolBackupProgress = nil } }
                 try await ToolBackupTransfer.delete(index, client: self.client) { completed, total in
-                    await MainActor.run { if self.viewEpoch == ticket { self.toolBackupProgress = ToolBackupProgress.message("削除", completed: completed, total: total) } }
+                    await MainActor.run { if self.viewEpoch == ticket { self.toolBackupProgress = ToolBackupProgress.message(NSLocalizedString("削除", comment: ""), completed: completed, total: total) } }
                 }
             } else { try await self.client.delete(original.record) }
             try self.check(ticket)

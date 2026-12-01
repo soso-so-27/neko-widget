@@ -2562,8 +2562,8 @@ private extension View {
 /// Outside the UIKit pager, so its actions always reach SwiftUI.
 enum BookPageAccess {
     static let label = NSLocalizedString("ページをめくる", comment: "")
-    static let next = "次のページ"
-    static let previous = "前のページ"
+    static let next = NSLocalizedString("次のページ", comment: "")
+    static let previous = NSLocalizedString("前のページ", comment: "")
 
     static func value(index: Int, count: Int) -> String { String(format: NSLocalizedString("%@ページ中%@ページ目", comment: ""), "\(count)", "\(index + 1)") }
 

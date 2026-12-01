@@ -196,7 +196,7 @@ struct GroupShareComposer: View {
                             .accessibilityIdentifier("group-share-caption-footer")
                         if let error = model.captionError { Text(error).foregroundStyle(.secondary) }
                         if let message = model.message { Text(message).foregroundStyle(.secondary) }
-                        Button(model.sending ? "届けています" : "届ける") { Task { await model.send() } }
+                        Button(model.sending ? NSLocalizedString("届けています", comment: "") : NSLocalizedString("届ける", comment: "")) { Task { await model.send() } }
                             .disabled(model.sending || model.captionError != nil)
                             .accessibilityIdentifier("group-share-send")
                     }

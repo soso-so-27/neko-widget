@@ -297,7 +297,7 @@ final class EvacuationStore: ObservableObject {
         let contact = trimmed(plan.contact).isEmpty ? trimmed(household?.ownerContact?.value) : trimmed(plan.contact)
         let backup = trimmed(household?.backupContact?.value)
         let vet = (household?.vet?.value).map { [trimmed($0.name), trimmed($0.phone)].filter { !$0.isEmpty }.joined(separator: " ") } ?? ""
-        return [("飼い主の連絡先", contact), (NSLocalizedString("つながらないときの連絡先", comment: ""), backup), (NSLocalizedString("かかりつけ病院", comment: ""), vet)]
+        return [(NSLocalizedString("飼い主の連絡先", comment: ""), contact), (NSLocalizedString("つながらないときの連絡先", comment: ""), backup), (NSLocalizedString("かかりつけ病院", comment: ""), vet)]
             .compactMap { line -> (String, String)? in
                 if !line.1.isEmpty { return line }
                 return includeEmpty ? (line.0, NSLocalizedString("未記入", comment: "")) : nil
@@ -402,19 +402,19 @@ final class EvacuationStore: ObservableObject {
                 trimmed(place.conditions).isEmpty ? nil : NSLocalizedString("受け入れの条件：", comment: "") + place.conditions,
                 trimmed(place.telephone).isEmpty ? nil : NSLocalizedString("電話：", comment: "") + place.telephone
             ].compactMap { $0 }
-            return (trimmed(place.name).isEmpty ? "行き先の候補" : place.name, lines.joined(separator: "\n"))
+            return (trimmed(place.name).isEmpty ? NSLocalizedString("行き先の候補", comment: "") : place.name, lines.joined(separator: "\n"))
         }
         let household = CatCareStore.shared.state?.household
         let meeting = household?.meetingPlace == nil ? trimmed(plan.familyMeetingMemo) : trimmed(household?.meetingPlace?.value)
-        if !meeting.isEmpty { places.append(("家族の集合場所と連絡方法", meeting)) }
+        if !meeting.isEmpty { places.append((NSLocalizedString("家族の集合場所と連絡方法", comment: ""), meeting)) }
         places += contactLines()
         var records = [
             // The one 「最後に見直した日」 opens the paper copy (11/8).
             EvacuationShareRecord(name: String(format: NSLocalizedString("持ち出すもの（%@）", comment: ""), "\(needed.count)"), photos: [],
-                fields: supplies.isEmpty ? [("持ち物", "まだありません")] : supplies, reviewedAt: plan.lastReadyDate,
+                fields: supplies.isEmpty ? [(NSLocalizedString("持ち物", comment: ""), NSLocalizedString("まだありません", comment: ""))] : supplies, reviewedAt: plan.lastReadyDate,
                 includesPrivateInformation: true, heading: NSLocalizedString("避難の備え", comment: "")),
-            EvacuationShareRecord(name: "行き先と連絡先", photos: [],
-                fields: places.isEmpty ? [("行き先", "まだありません")] : places, reviewedAt: nil,
+            EvacuationShareRecord(name: NSLocalizedString("行き先と連絡先", comment: ""), photos: [],
+                fields: places.isEmpty ? [(NSLocalizedString("行き先", comment: ""), NSLocalizedString("まだありません", comment: ""))] : places, reviewedAt: nil,
                 includesPrivateInformation: true, heading: NSLocalizedString("避難の備え", comment: ""), showsReviewDate: false)
         ]
         // The owner's own copy: everything, chip, proofs and the photo with the owner included.

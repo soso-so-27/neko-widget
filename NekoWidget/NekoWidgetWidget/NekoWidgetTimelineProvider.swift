@@ -370,7 +370,7 @@ struct NekoWidgetTimelineProvider: AppIntentTimelineProvider {
             var entry = NekoWidgetEntry(date: date, localIdentifier: planned.photo.photoID,
                 cacheFilename: (planned.isCloudy ? planned.photo.cloudy : planned.photo.clear).filename(for: variant),
                 imageVariant: variant, photoSourceIdentifier: sourceID, familySourceDigest: nil,
-                usesFamilySpecificImage: true, windowDisplayName: "くもりのまど",
+                usesFamilySpecificImage: true, windowDisplayName: NSLocalizedString("くもりのまど", comment: ""),
                 isLiked: likes.records[planned.photo.photoID]?.isLiked ?? false,
                 isLikeInteractionEnabled: false, isBookmarked: false, isBookmarkInteractionEnabled: false,
                 familyHeartStatus: .hidden, familyActionsRequireApp: false, emptyStateReason: .none)
@@ -447,7 +447,7 @@ struct NekoWidgetTimelineProvider: AppIntentTimelineProvider {
         guard let windowID = PublicWindowDefinition.windowID(from: sourceID),
               let definition = OfficialWindowConfiguration.definition(for: windowID) else {
             return .empty(at: now, imageVariant: variant, photoSourceIdentifier: sourceID,
-                          windowDisplayName: "前のまど", emptyStateReason: .sourceUnavailable)
+                          windowDisplayName: NSLocalizedString("前のまど", comment: ""), emptyStateReason: .sourceUnavailable)
         }
         let store = OfficialWindowStore.forWindow(definition)
         let state = store.snapshot()
@@ -609,7 +609,7 @@ struct NekoWidgetTimelineProvider: AppIntentTimelineProvider {
                               emptyStateReason: .needsApp)
             }
             return .empty(at: now, imageVariant: variant, photoSourceIdentifier: sourceID,
-                          windowDisplayName: "前のまど", emptyStateReason: .sourceUnavailable)
+                          windowDisplayName: NSLocalizedString("前のまど", comment: ""), emptyStateReason: .sourceUnavailable)
         }
         guard let fileName = cached.imageFileName, GroupWidgetCache.imageURL(for: cached) != nil else {
             return .empty(at: now, imageVariant: variant, photoSourceIdentifier: sourceID,

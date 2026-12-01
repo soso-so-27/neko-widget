@@ -517,7 +517,7 @@ struct PhotosPreparingPlaceholder: View {
 /// keeps the usual empty state. People with photos never see either.
 enum PhotosEmptyStatePolicy {
     static let windowMemberLine = NSLocalizedString("まどに届いた写真は、まどのタブで見られます。", comment: "")
-    static let openWindowsAction = "まどを開く"
+    static let openWindowsAction = NSLocalizedString("まどを開く", comment: "")
 
     static func pointsToWindows(scanFinished: Bool, catPhotoCount: Int, isWindowMember: Bool) -> Bool {
         scanFinished && catPhotoCount == 0 && isWindowMember
@@ -818,7 +818,7 @@ struct HomeView: View {
             // button taken away), so its height never changes during a pass.
             Group {
                 Label(scan.hasFailed ? NSLocalizedString("写真を最後まで探せませんでした", comment: "")
-                      : scan.isPaused ? NSLocalizedString("写真を探すのを一時停止しています", comment: "") : "猫の写真を探しています",
+                      : scan.isPaused ? NSLocalizedString("写真を探すのを一時停止しています", comment: "") : NSLocalizedString("猫の写真を探しています", comment: ""),
                       systemImage: scan.hasFailed ? "exclamationmark.triangle" : "photo.badge.clock")
                     .font(.subheadline)
                 if scan.hasFailed || scan.isPaused {
@@ -1098,7 +1098,7 @@ struct HomeView: View {
             } description: {
                 Text(scan.isPaused
                     ? NSLocalizedString("アプリに戻ると、探すのを続けます。", comment: "")
-                    : "見つかるとここに表示します。")
+                    : NSLocalizedString("見つかるとここに表示します。", comment: ""))
             }
             .frame(maxWidth: .infinity, minHeight: 280)
         }

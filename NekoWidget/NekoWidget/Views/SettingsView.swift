@@ -184,7 +184,7 @@ struct AutoSaveSettingsRow: View {
         LabeledContent {
             Text(persistence.settingsUnusable != nil ? NSLocalizedString("保存できていません", comment: "")
                 : !persistence.enabled ? NSLocalizedString("オフ", comment: "")
-                : persistence.planEnded ? "止まっています"
+                : persistence.planEnded ? NSLocalizedString("止まっています", comment: "")
                 : persistence.needsAttention ? NSLocalizedString("保存できていません", comment: "")
                 // 11/16: the save server's pause for everyone, not this iPhone's failure.
                 : persistence.showsIntakePaused ? AppRecordPersistence.intakePausedRowValue
@@ -722,7 +722,7 @@ struct SettingsView: View {
                         .accessibilityIdentifier("settings-photo-access-change")
                     }
                 } else {
-                    SettingsActionRow("写真へのアクセスを許可", systemImage: "photo", action: requestPhotoAccess)
+                    SettingsActionRow(NSLocalizedString("写真へのアクセスを許可", comment: ""), systemImage: "photo", action: requestPhotoAccess)
                         .accessibilityIdentifier("settings-photo-permission")
                 }
             } header: {
@@ -1560,7 +1560,7 @@ struct WidgetPlacementGuidePage: View {
 
     var body: some View {
         WidgetPlacementGuideView(onComplete: { dismiss() }, onSkip: { dismiss() },
-                                 closeTitle: "閉じる", showsCloseButton: false)
+                                 closeTitle: NSLocalizedString("閉じる", comment: ""), showsCloseButton: false)
             .navigationBarTitleDisplayMode(.inline)
     }
 }

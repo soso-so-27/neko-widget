@@ -48,7 +48,7 @@ struct CatCandidateCurationView: View {
                         showsRestoreAllConfirmation = true
                     } label: {
                         Label(
-                            isRestoringAll ? NSLocalizedString("戻しています…", comment: "") : "すべて猫の写真に戻す",
+                            isRestoringAll ? NSLocalizedString("戻しています…", comment: "") : NSLocalizedString("すべて猫の写真に戻す", comment: ""),
                             systemImage: "arrow.uturn.backward.circle"
                         )
                     }

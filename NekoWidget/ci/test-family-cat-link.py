@@ -133,7 +133,7 @@ class AskedOnce(unittest.TestCase):
         self.assertIn("catch { linkFailed = true }", link)
         self.assertIn(".alert(FamilyNotebookWords.linkFailedTitle, isPresented: $linkFailed)", HOME)
         self.assertIn('static let linkFailedTitle = NSLocalizedString("つなげませんでした", comment: "")', NOTEBOOK)
-        self.assertIn('static let linkFailedMessage = "少し待ってから、もう一度お試しください。"', NOTEBOOK)
+        self.assertIn('static let linkFailedMessage = NSLocalizedString("少し待ってから、もう一度お試しください。", comment: "")', NOTEBOOK)
 
     def test_an_answer_is_kept_and_written_once(self):
         remember = block(NOTEBOOK, "func rememberLinkAnswer(_ cat: UUID, linked: Bool = false) {")

@@ -161,7 +161,7 @@ struct SeasonalMoviePresentation: Codable, Identifiable, Hashable, Sendable {
     let scenes: [SeasonalMovieCandidate]
 
     var id: Date { quarterStart }
-    var title: String { "季節のムービー" }
+    var title: String { NSLocalizedString("季節のムービー", comment: "") }
 
     var periodTitle: String {
         if startYearNumber == endYearNumber {

@@ -948,8 +948,8 @@ enum LostCatFlyerRenderer {
             }
             if !compact { return layout(draft, format: format, compact: true) }
             // Still too long: name the field to shorten, beside that field.
-            let labels = ["features": "特徴", "advice": NSLocalizedString("「見かけた方へ」", comment: ""), "place": "場所",
-                          "collar": NSLocalizedString("首輪の説明", comment: ""), "contact": "連絡先"]
+            let labels = ["features": NSLocalizedString("特徴", comment: ""), "advice": NSLocalizedString("「見かけた方へ」", comment: ""), "place": NSLocalizedString("場所", comment: ""),
+                          "collar": NSLocalizedString("首輪の説明", comment: ""), "contact": NSLocalizedString("連絡先", comment: "")]
             var tallest: String?
             for id in ["features", "advice", "place", "collar", "contact"] {
                 if let height = heights[id], height > (tallest.flatMap { heights[$0] } ?? 0) { tallest = id }
@@ -1015,7 +1015,7 @@ enum LostCatFlyerRenderer {
         var issues: [String: String] = [:]
         var heights: [String: CGFloat] = [:]
         var texts: [PositionedText] = []
-        let labels = ["name": "名前", "place": "場所", "contact": "連絡先"]
+        let labels = ["name": NSLocalizedString("名前", comment: ""), "place": NSLocalizedString("場所", comment: ""), "contact": NSLocalizedString("連絡先", comment: "")]
         func field(_ original: String, id: String, maxSize: CGFloat, minSize: CGFloat, lines: CGFloat,
                    weight: UIFont.Weight, measuredWidth: CGFloat) -> TextBlock? {
             let value = original.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")

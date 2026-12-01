@@ -363,7 +363,7 @@ struct EvacuationPlan: Codable, Equatable {
         guard let item = nearestExpiry(now: now, calendar: calendar, departed: departed),
               let text = item.expiryText(now: now, calendar: calendar) else { return nil }
         let title = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        let name = title.isEmpty ? "持ち物" : title
+        let name = title.isEmpty ? NSLocalizedString("持ち物", comment: "") : title
         return text == NSLocalizedString("期限切れ", comment: "") ? String(format: NSLocalizedString("%@が期限切れ", comment: ""), name) : String(format: NSLocalizedString("%@の%@", comment: ""), name, text)
     }
 

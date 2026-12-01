@@ -22,7 +22,7 @@ struct MomentPhotoDeliveryProgress: Equatable, Identifiable, Sendable {
         case .waiting: return NSLocalizedString("時間がかかっています", comment: "")
         default:
             if now.timeIntervalSince(startedAt) >= 10 { return NSLocalizedString("時間がかかっています", comment: "") }
-            return phase == .preparing ? "写真を準備しています" : "届けています"
+            return phase == .preparing ? NSLocalizedString("写真を準備しています", comment: "") : NSLocalizedString("届けています", comment: "")
         }
     }
 

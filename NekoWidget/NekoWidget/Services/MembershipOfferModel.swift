@@ -327,7 +327,7 @@ final class MembershipOfferModel: ObservableObject {
         return false
 #endif
     }
-    static let restoreTitle = "購入を復元"
+    static let restoreTitle = NSLocalizedString("購入を復元", comment: "")
     /// 11/24: the one line while the main button restores.
     static let restoreLine = NSLocalizedString("購入を確かめられません。買い直す必要はありません。", comment: "")
 

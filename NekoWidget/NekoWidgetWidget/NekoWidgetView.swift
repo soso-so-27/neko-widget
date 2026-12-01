@@ -327,7 +327,7 @@ struct NekoWidgetView: View {
     /// While cloudy only the state; the capsule says what clearing shows.
     private var loadedPhotoAccessibilityLabel: String {
         if let selection = entry.cloudyWindowSelection, selection.revealedAt == nil {
-            return selection.albumPeriod == nil ? "くもりのまど" : NSLocalizedString("くもりのまど。作品がとどきました", comment: "")
+            return selection.albumPeriod == nil ? NSLocalizedString("くもりのまど", comment: "") : NSLocalizedString("くもりのまど。作品がとどきました", comment: "")
         }
         if let photo = entry.officialPhoto { return String(format: NSLocalizedString("%@。%@の写真", comment: ""), "\(entry.windowDisplayName)", "\(photo.displayCatName)") }
         guard isWindowPhoto

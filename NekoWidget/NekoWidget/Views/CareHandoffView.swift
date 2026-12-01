@@ -467,7 +467,7 @@ extension CareCatEditor {
     private func aboutSection(_ cat: CareCat) -> some View {
         Section {
             if !profiles.contains(where: { $0.identifier == cat.profileID }) {
-                NavigationLink { namePage } label: { textRow("名前", "textformat", [cat.name]) }
+                NavigationLink { namePage } label: { textRow(NSLocalizedString("名前", comment: ""), "textformat", [cat.name]) }
                     .accessibilityIdentifier("care-row-name")
             }
             NavigationLink { photoPage } label: { photoLabel(cat) }
@@ -547,7 +547,7 @@ extension CareCatEditor {
     }
 
     private var namePage: some View {
-        pushed("名前", focuses: true) { focus in
+        pushed(NSLocalizedString("名前", comment: ""), focuses: true) { focus in
             Section {
                 CareField(label: NSLocalizedString("猫の名前", comment: ""), example: NSLocalizedString("例：むぎ", comment: ""), identifier: "care-cat-name", text: text(\.name), limit: 80,
                           isPrefilled: cat?.prefilledFields?.contains("name") == true, focus: focus)
@@ -556,7 +556,7 @@ extension CareCatEditor {
     }
 
     private var photoPage: some View {
-        pushed("写真") { _ in
+        pushed(NSLocalizedString("写真", comment: "")) { _ in
             if let cat { photoRows(cat) }
         }
     }

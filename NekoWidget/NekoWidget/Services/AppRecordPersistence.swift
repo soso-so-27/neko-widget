@@ -985,7 +985,7 @@ final class AppRecordPersistence: ObservableObject {
         }
     }
     nonisolated static let consentVersion = "app-records-automatic-v1"
-    @Published private(set) var title = "自動保存はオフです" { didSet { failing = false; retriesByItself = false; intakePaused = false } }
+    @Published private(set) var title = NSLocalizedString("自動保存はオフです", comment: "") { didSet { failing = false; retriesByItself = false; intakePaused = false } }
     /// 11/16: the save server has paused new saves for everyone (S08:
     /// PRESERVATION_INTAKE_PAUSED and its kind). Not about Plus, nothing the
     /// person can do; the loop goes on by itself and continues once it opens.
@@ -1179,7 +1179,7 @@ final class AppRecordPersistence: ObservableObject {
         let intent = requestedIntent ?? saveIntent.ticket()
         let saved = await stillSaved(accepted)
         guard (try? saveIntent.require(intent)) != nil else { return }
-        guard enabled else { title = "自動保存はオフです"; detail = nil; return }
+        guard enabled else { title = NSLocalizedString("自動保存はオフです", comment: ""); detail = nil; return }
         // A cleanup failure is not an upload failure. Keep its retry scheduled,
         // including when the last retirement ID was already durably removed.
         requested = true
@@ -1487,13 +1487,13 @@ final class AppRecordPersistence: ObservableObject {
     func pause() {
         saveIntent.invalidate()
         enabled = false; requested = false; conflict = false
-        title = "自動保存はオフです"; detail = nil
+        title = NSLocalizedString("自動保存はオフです", comment: ""); detail = nil
         cleanupYield = true; cachedIndex = nil; cachedMembership = nil
         planEnded = false; waitingForEditor = false; flushEdits()
         do {
             guard var value = try binding() else { return }
             value.enabled = false; try write(value)
-            title = "自動保存はオフです"
+            title = NSLocalizedString("自動保存はオフです", comment: "")
         } catch { report(error) }
     }
     /// 11/21: signed out of, or deleting, the 保存 account. Saving cannot go
@@ -1509,7 +1509,7 @@ final class AppRecordPersistence: ObservableObject {
             // The settings could not be written now: still off in this run,
             // with no error shown for a save nobody can resume here.
             enabled = false; requested = false
-            title = "自動保存はオフです"; detail = nil
+            title = NSLocalizedString("自動保存はオフです", comment: ""); detail = nil
         }
     }
     func retry() async { flushEdits(); requested = true; conflict = false; nextAttempt = .distantPast; await synchronize() }
@@ -1719,7 +1719,7 @@ final class AppRecordPersistence: ObservableObject {
     /// Runs before `busy` is taken, with no await, so an idle second of the
     /// loop publishes nothing. A thrown error is handled after `busy`.
     private func bindingWithWork() throws -> Binding? {
-        guard let value = try binding(), value.enabled else { title = "自動保存はオフです"; return nil }
+        guard let value = try binding(), value.enabled else { title = NSLocalizedString("自動保存はオフです", comment: ""); return nil }
         try AppRecordDataset.requireScope(owner: value.owner, origin: value.origin)
         // Every live store commit and foreground entry requests work. An
         // idle timer must not reassemble years of notes every eight seconds.
@@ -2076,8 +2076,8 @@ final class AppRecordPersistence: ObservableObject {
     /// Steps inside a save and failures that retry by themselves all read as saving.
     var shownTitle: String {
         if failing && intakePaused { return Self.intakePausedTitle }
-        if failing { return retriesByItself ? "保存中…" : title }
-        return [NSLocalizedString("保存待ちの変更があります", comment: ""), NSLocalizedString("保存の準備中…", comment: ""), NSLocalizedString("保存の途中です", comment: "")].contains(title) ? "保存中…" : title
+        if failing { return retriesByItself ? NSLocalizedString("保存中…", comment: "") : title }
+        return [NSLocalizedString("保存待ちの変更があります", comment: ""), NSLocalizedString("保存の準備中…", comment: ""), NSLocalizedString("保存の途中です", comment: "")].contains(title) ? NSLocalizedString("保存中…", comment: "") : title
     }
     var shownDetail: String? {
         if failing && intakePaused { return Self.intakePausedDetail }
@@ -2648,7 +2648,7 @@ struct AppRecordSettingsView: View {
                 Label("Plusを確認しています", systemImage: "arrow.clockwise.icloud")
                     .accessibilityIdentifier("app-record-save-status")
                 Button { authentication.restoreMembership() } label: {
-                    WorkingLabel(title: NSLocalizedString("Plusをもう一度確かめる", comment: ""), workingTitle: "確認しています…", working: authentication.membershipRestoring)
+                    WorkingLabel(title: NSLocalizedString("Plusをもう一度確かめる", comment: ""), workingTitle: NSLocalizedString("確認しています…", comment: ""), working: authentication.membershipRestoring)
                 }
                     .disabled(authentication.membershipRestoring)
                     .accessibilityIdentifier("app-record-membership-restore")
@@ -2767,12 +2767,12 @@ struct AppRecordSettingsView: View {
                 if authentication.membership == nil
                     || (authentication.membership?.canSave != true && purchases.entitlementState == .checking) {
                     // 11/24 (D3): not while Plus is still being checked.
-                    mainButton("確認しています…") { }
+                    mainButton(NSLocalizedString("確認しています…", comment: "")) { }
                         .disabled(true)
                         .accessibilityIdentifier("app-record-membership-checking")
                 } else {
                     // 11/12 (review 22): the one thing to do here, as the main button.
-                    mainButton("保存を始める") { start() }
+                    mainButton(NSLocalizedString("保存を始める", comment: "")) { start() }
                         .disabled(persistence.busy || authentication.isBusy)
                         .accessibilityIdentifier("app-record-enable")
                 }
@@ -2835,12 +2835,12 @@ struct AppRecordSettingsView: View {
         if persistence.conflict {
             Text("ほかのiPhoneでも保存しています。どちらの記録を使うか選んでください。")
             Button { confirmsLocal = true } label: {
-                WorkingLabel(title: "このiPhoneの記録を使う", workingTitle: NSLocalizedString("切り替えています…", comment: ""),
+                WorkingLabel(title: NSLocalizedString("このiPhoneの記録を使う", comment: ""), workingTitle: NSLocalizedString("切り替えています…", comment: ""),
                              working: running == "このiPhoneの記録を使う")
             }
             .disabled(persistence.busy)
             Button { confirmsRemote = true } label: {
-                WorkingLabel(title: "ほかのiPhoneの記録を使う", workingTitle: NSLocalizedString("切り替えています…", comment: ""),
+                WorkingLabel(title: NSLocalizedString("ほかのiPhoneの記録を使う", comment: ""), workingTitle: NSLocalizedString("切り替えています…", comment: ""),
                              working: running == "ほかのiPhoneの記録を使う")
             }
             .disabled(persistence.busy)
@@ -2862,7 +2862,7 @@ struct AppRecordSettingsView: View {
 
     /// 11/24 (F1): the screen's one Plus button, as its main button.
     private var plusOfferButton: some View {
-        mainButton(plusEnded ? NSLocalizedString("Plusを再開する", comment: "") : "Plusを始める") { showsPlusOffer = true }
+        mainButton(plusEnded ? NSLocalizedString("Plusを再開する", comment: "") : NSLocalizedString("Plusを始める", comment: "")) { showsPlusOffer = true }
             .accessibilityIdentifier("plus-offer-entry-preservation")
     }
 

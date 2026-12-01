@@ -52,7 +52,7 @@ final class FamilyNotebookPrototype: ObservableObject {
         return "familyNotebook.seen.v1." + person + "." + id.uuidString.lowercased() + "." + (store?.localDirectory.lastPathComponent ?? "")
     }
 
-    static let me = FamilyNotebookAuthor(personID: "this-iphone", displayName: "あなた")
+    static let me = FamilyNotebookAuthor(personID: "this-iphone", displayName: NSLocalizedString("あなた", comment: ""))
     /// The other person in the test buttons. Not a real member.
     static var tryout: FamilyNotebookAuthor {
         FamilyNotebookAuthor(personID: "tryout-family", displayName: CommandLine.arguments.contains("--localized-family-entry") ? "Alex" : "家族（試し）")
@@ -2301,7 +2301,7 @@ struct FamilyNotebookInviteView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 20) {
-                FamilyNotebookInvitationCard(from: "あなた", cats: model.catNames)
+                FamilyNotebookInvitationCard(from: NSLocalizedString("あなた", comment: ""), cats: model.catNames)
                     .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                 Spacer()
                 Button(action: send) {
@@ -2517,7 +2517,7 @@ struct FamilyNotebookJoinView: View {
                     .buttonStyle(.borderedProminent)
                     .disabled(sharing.isWorking || preview == nil || (sharing.service.sendsInvitations && (try? GroupWire.name(displayName)) == nil))
                     .accessibilityIdentifier("family-notebook-join")
-                    GroupWindowStandardsAgreement(action: "参加する", isFamilyNotebook: true)
+                    GroupWindowStandardsAgreement(action: NSLocalizedString("参加する", comment: ""), isFamilyNotebook: true)
                 }
                 if result == nil && previewError == nil && !(inFamily && !otherFamilyLink) {
                     Button("今はやめておく") { dismiss() }
@@ -2572,7 +2572,7 @@ struct FamilyNotebookNameView: View {
                     guard let valid = try? GroupWire.name(name) else { return }
                     GroupDisplayName.remember(valid); confirmed()
                 }.disabled((try? GroupWire.name(name)) == nil)
-                GroupWindowStandardsAgreement(action: "この名前で手帳を作る", isFamilyNotebook: true)
+                GroupWindowStandardsAgreement(action: NSLocalizedString("この名前で手帳を作る", comment: ""), isFamilyNotebook: true)
             }
             .navigationTitle("家族で使う名前")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("キャンセル") { dismiss() } } }
@@ -2962,7 +2962,7 @@ enum FamilyNotebookWords {
     static let sameChildQuestion = NSLocalizedString("このiPhoneの子と同じですか。", comment: "")
     /// 11/19: linking to this iPhone's cat did not go (it used to say nothing).
     static let linkFailedTitle = NSLocalizedString("つなげませんでした", comment: "")
-    static let linkFailedMessage = "少し待ってから、もう一度お試しください。"
+    static let linkFailedMessage = NSLocalizedString("少し待ってから、もう一度お試しください。", comment: "")
 
     /// 11/15: this iPhone's Plus was found, but the family does not see it yet.
     static let familyAwaitsPlus = NSLocalizedString("家族の手帳には、まだPlusが届いていません。少しおいて、もう一度確かめてください。", comment: "")
@@ -3081,7 +3081,7 @@ enum FamilyNotebookWords {
         case .callWhen: NSLocalizedString("連絡してほしいとき", comment: "")
         case .healthStatus: NSLocalizedString("体調", comment: "")
         case .healthDetails: NSLocalizedString("体調のくわしいこと", comment: "")
-        default: "記録"
+        default: NSLocalizedString("記録", comment: "")
         }
     }
 
@@ -3092,7 +3092,7 @@ enum FamilyNotebookWords {
         case .neutered: [(CatCareTriState.unknown.rawValue, NSLocalizedString("未記入", comment: "")), (CatCareTriState.yes.rawValue, NSLocalizedString("済み", comment: "")), (CatCareTriState.no.rawValue, NSLocalizedString("まだ", comment: ""))]
         case .indoorOnly: [(CatCareTriState.unknown.rawValue, NSLocalizedString("未記入", comment: "")), (CatCareTriState.yes.rawValue, NSLocalizedString("室内だけ", comment: "")), (CatCareTriState.no.rawValue, NSLocalizedString("外にも出る", comment: ""))]
         case .allergyStatus: [(CatCareAllergy.Status.unknown.rawValue, NSLocalizedString("未確認", comment: "")), (CatCareAllergy.Status.none.rawValue, NSLocalizedString("なし", comment: "")),
-                              (CatCareAllergy.Status.recorded.rawValue, "あり")]
+                              (CatCareAllergy.Status.recorded.rawValue, NSLocalizedString("あり", comment: ""))]
         default: nil
         }
     }
@@ -3336,7 +3336,7 @@ private struct FamilyReportRepliesRow: View {
 /// relay, a limit), and the person saw a working connection.
 enum FamilyNotebookOfflineText {
     static let title = NSLocalizedString("家族の手帳を読み込めませんでした。", comment: "")
-    static let next = "少し待ってから、もう一度お試しください。"
+    static let next = NSLocalizedString("少し待ってから、もう一度お試しください。", comment: "")
     static let sentence = title + next
 }
 

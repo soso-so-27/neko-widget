@@ -66,11 +66,11 @@ struct InitialScanView: View {
                             ProgressView()
                                 .controlSize(.large)
                             Text(scan.isPreparingGroupedAlbums
-                                ? "新しいアルバムを準備しています"
+                                ? NSLocalizedString("新しいアルバムを準備しています", comment: "")
                                 : NSLocalizedString("このiPhoneの猫写真を探しています", comment: ""))
                                 .font(.title3.weight(.semibold))
                             Text(scan.isPreparingGroupedAlbums
-                                ? "「人といっしょ」「おでかけ」などのアルバムを作っています。"
+                                ? NSLocalizedString("「人といっしょ」「おでかけ」などのアルバムを作っています。", comment: "")
                                 : NSLocalizedString("まず新しい写真500枚を調べます。", comment: ""))
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
@@ -242,7 +242,7 @@ struct InitialScanView: View {
     private var continueButtonTitle: String {
         if let continueButtonTitleOverride { return continueButtonTitleOverride }
         if isFinalZero { return NSLocalizedString("写真を見る", comment: "") }
-        return scan.hasFinalResult ? "写真を見る" : NSLocalizedString("続きは「写真」で", comment: "")
+        return scan.hasFinalResult ? NSLocalizedString("写真を見る", comment: "") : NSLocalizedString("続きは「写真」で", comment: "")
     }
 }
 

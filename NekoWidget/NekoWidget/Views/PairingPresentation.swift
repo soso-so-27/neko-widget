@@ -30,7 +30,7 @@ struct PairingAvailabilityPresentation: Equatable, Sendable {
         Self(
             title: NSLocalizedString("まどを読み込めません", comment: ""),
             detail: detail,
-            retryButtonTitle: "もう一度読み込む"
+            retryButtonTitle: NSLocalizedString("もう一度読み込む", comment: "")
         )
     }
 
@@ -198,7 +198,7 @@ struct PairingGuidancePresentation: Equatable, Sendable {
                     : NSLocalizedString("あなたは、まどを作った人です", comment: ""),
                 nextActionTitle: NSLocalizedString("このまどはつながっています", comment: ""),
                 nextActionDetail: NSLocalizedString("写真は、自分で選んだものだけを1枚ずつ届けます。", comment: ""),
-                refreshButtonTitle: "もう一度読み込む"
+                refreshButtonTitle: NSLocalizedString("もう一度読み込む", comment: "")
             )
         case .failed:
             return Self(

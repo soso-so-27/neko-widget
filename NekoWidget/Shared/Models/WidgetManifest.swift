@@ -322,7 +322,7 @@ enum WidgetStuckState: Equatable, Sendable {
 
     var title: String {
         switch self {
-        case .preparing: return "写真を準備しています"
+        case .preparing: return NSLocalizedString("写真を準備しています", comment: "")
         case .photoAccessNeeded: return NSLocalizedString("写真の許可が必要です", comment: "")
         case .noCatPhotos: return NSLocalizedString("猫の写真がまだありません", comment: "")
         case .unreadable: return NSLocalizedString("いまは出せません", comment: "")

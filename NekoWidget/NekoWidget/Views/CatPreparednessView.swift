@@ -426,7 +426,7 @@ struct LostCatDraftView: View {
                 .accessibilityIdentifier("lost-cat-row-photo")
             if !profiles.contains(where: { $0.identifier == key }) {
                 NavigationLink { namePage(issues) } label: {
-                    textRow("名前", "textformat", draft.name, issue: issues["name"])
+                    textRow(NSLocalizedString("名前", comment: ""), "textformat", draft.name, issue: issues["name"])
                 }
                 .accessibilityIdentifier("lost-cat-row-name")
             }
@@ -437,12 +437,12 @@ struct LostCatDraftView: View {
             NavigationLink { collarPage(issues) } label: { collarLabel(issues) }
                 .accessibilityIdentifier("lost-cat-row-collar")
             NavigationLink { placePage(issues) } label: {
-                textRow("最後に見かけた場所", "mappin.and.ellipse", draft.lastSeenNear, issue: issues["place"])
+                textRow(NSLocalizedString("最後に見かけた場所", comment: ""), "mappin.and.ellipse", draft.lastSeenNear, issue: issues["place"])
             }
             .accessibilityIdentifier("lost-cat-row-place")
             dateRow
             NavigationLink { contactPage(issues) } label: {
-                textRow("連絡先", "phone", draft.contact, issue: issues["contact"])
+                textRow(NSLocalizedString("連絡先", comment: ""), "phone", draft.contact, issue: issues["contact"])
             }
             .accessibilityIdentifier("lost-cat-row-contact")
             NavigationLink { advicePage(issues) } label: {
@@ -497,7 +497,7 @@ struct LostCatDraftView: View {
     }
 
     private var photoPage: some View {
-        pushed("写真") { _ in
+        pushed(NSLocalizedString("写真", comment: "")) { _ in
             Section { photoRows }
         }
         // Opened from this page, so presented from it.
@@ -550,9 +550,9 @@ struct LostCatDraftView: View {
             ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
         return tiles {
             // 11/12 (round 2): the same names as in 「この子のこと」.
-            photoTile("顔の写真", role: .face, image: faceImage,
+            photoTile(NSLocalizedString("顔の写真", comment: ""), role: .face, image: faceImage,
                       file: faceImage == nil ? nil : tileFile(draft.faceFileName, draft.bodyFileName))
-            photoTile("全身の写真", role: .body, image: bodyImage,
+            photoTile(NSLocalizedString("全身の写真", comment: ""), role: .body, image: bodyImage,
                       file: bodyImage == nil || draft.faceFileName == nil ? nil : tileFile(draft.bodyFileName))
         }
         .padding(.vertical, 4)
@@ -582,7 +582,7 @@ struct LostCatDraftView: View {
     }
 
     private func namePage(_ issues: [String: String]) -> some View {
-        pushed("名前", focuses: true) { focus in
+        pushed(NSLocalizedString("名前", comment: ""), focuses: true) { focus in
             Section {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("名前（任意）").font(.subheadline).foregroundStyle(.secondary)
@@ -615,7 +615,7 @@ struct LostCatDraftView: View {
     }
 
     private func collarPage(_ issues: [String: String]) -> some View {
-        pushed("首輪") { focus in
+        pushed(NSLocalizedString("首輪", comment: "")) { focus in
             Section {
                 Picker("首輪", selection: collarChoice) {
                     ForEach(Collar.allCases, id: \.self) { Text(NSLocalizedString($0.rawValue, comment: "")).tag($0) }
@@ -631,7 +631,7 @@ struct LostCatDraftView: View {
     }
 
     private func placePage(_ issues: [String: String]) -> some View {
-        pushed("最後に見かけた場所", focuses: true) { focus in
+        pushed(NSLocalizedString("最後に見かけた場所", comment: ""), focuses: true) { focus in
             Section {
                 VStack(alignment: .leading, spacing: 4) {
                     VStack(alignment: .leading, spacing: 8) {
@@ -648,7 +648,7 @@ struct LostCatDraftView: View {
     }
 
     private func contactPage(_ issues: [String: String]) -> some View {
-        pushed("連絡先", focuses: true) { focus in
+        pushed(NSLocalizedString("連絡先", comment: ""), focuses: true) { focus in
             Section {
                 VStack(alignment: .leading, spacing: 4) {
                     VStack(alignment: .leading, spacing: 8) {
@@ -946,9 +946,9 @@ struct LostCatDraftView: View {
     }
     private var requiredFields: [String] {
         var values: [String] = []
-        if faceImage == nil { values.append("写真") }
-        if draft.lastSeenNear.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { values.append("場所") }
-        if draft.contact.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { values.append("連絡先") }
+        if faceImage == nil { values.append(NSLocalizedString("写真", comment: "")) }
+        if draft.lastSeenNear.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { values.append(NSLocalizedString("場所", comment: "")) }
+        if draft.contact.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { values.append(NSLocalizedString("連絡先", comment: "")) }
         return values
     }
     private var canPreview: Bool {
@@ -1106,7 +1106,7 @@ struct LostCatDraftView: View {
 private struct LostCatPhotoChoiceView: View {
     let ownPhotos: [CatProfilePhotoPresentation]
     let allPhotos: [CatProfilePhotoPresentation]
-    var title = "写真を選ぶ"
+    var title = NSLocalizedString("写真を選ぶ", comment: "")
     @Binding var photoItem: PhotosPickerItem?
     let photoError: String?
     let loadingPhoto: Bool
@@ -1240,8 +1240,8 @@ struct LostCatPhotoCropView: View {
                 Slider(value: $zoom, in: 1...4) { Text("写真の拡大") }
                 HStack(spacing: 12) {
                     nudgeButton(NSLocalizedString("左へ", comment: ""), "arrow.left") { nudge(-1, 0) }
-                    nudgeButton("上へ", "arrow.up") { nudge(0, -1) }
-                    nudgeButton("下へ", "arrow.down") { nudge(0, 1) }
+                    nudgeButton(NSLocalizedString("上へ", comment: ""), "arrow.up") { nudge(0, -1) }
+                    nudgeButton(NSLocalizedString("下へ", comment: ""), "arrow.down") { nudge(0, 1) }
                     nudgeButton(NSLocalizedString("右へ", comment: ""), "arrow.right") { nudge(1, 0) }
                 }
                 .disabled(zoom <= 1)

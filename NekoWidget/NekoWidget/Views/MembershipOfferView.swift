@@ -394,7 +394,7 @@ struct MembershipOfferView: View {
                     HStack(spacing: 8) {
                         if isWorking && running != "購入を復元" { ProgressView().tint(.white) }
                         Text(purchaseTitle ?? offer?.purchaseTitle
-                             ?? (isWorking ? "料金を確認中…" : MembershipOfferPresentation.startTitle))
+                             ?? (isWorking ? NSLocalizedString("料金を確認中…", comment: "") : MembershipOfferPresentation.startTitle))
                             .font(.headline)
                             .fixedSize(horizontal: false, vertical: true)
                     }
