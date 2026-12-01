@@ -3,6 +3,7 @@ import XCTest
 
 final class LocalizationFoundationTests: XCTestCase {
     func testJapaneseTrialAndStorefrontPriceRetainTheirOriginalText() {
+        XCTAssertEqual(Bundle.main.preferredLocalizations.first, "ja")
         let day = Calendar.nekoGregorian.date(from: DateComponents(year: 2026, month: 12, day: 15))!
         let offer = MembershipOfferPresentation.monthly(displayPrice: "¥980", trialPeriod: "14日間",
                                                         isPreview: true, trialEnd: day)

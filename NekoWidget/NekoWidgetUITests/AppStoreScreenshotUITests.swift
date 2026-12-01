@@ -236,7 +236,8 @@ final class AppStoreScreenshotUITests: XCTestCase {
         start.tap()
         let next = app.buttons["initial-scan-continue"]
         XCTAssertTrue(next.waitForExistence(timeout: 10))
-        XCTAssertEqual(next.label, app.buttons["initial-scan-zero-nowa"].exists ? "Get started" : "Later")
+        XCTAssertTrue(app.staticTexts["No cat photos found"].waitForExistence(timeout: 10))
+        XCTAssertEqual(next.label, "Get started")
         app.terminate()
     }
 
