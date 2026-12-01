@@ -143,7 +143,7 @@ struct LostCatEmergencyEntryView: View {
     private var catList: some View {
         List {
             ToolCatPicker(profiles: profiles, select: { lastKey = $0.identifier },
-                          purpose: "探す猫を選んでください。まだいなければ追加します。") {}
+                          purpose: NSLocalizedString("探す猫を選んでください。まだいなければ追加します。", comment: "")) {}
         }
         .navigationTitle("迷子のとき").navigationBarTitleDisplayMode(.inline)
     }
@@ -156,12 +156,12 @@ struct LostCatEmergencyEntryView: View {
 
     private func guestName(_ key: String) -> String {
         let name = draftStore.drafts[key]?.name ?? CatPreparednessStore.shared.record(for: key).name
-        return name.isEmpty ? "まだ登録していない猫" : name
+        return name.isEmpty ? NSLocalizedString("まだ登録していない猫", comment: "") : name
     }
 
     private func guestLabel(_ key: String) -> String {
-        guard let draft = draftStore.drafts[key] else { return CatPreparednessStore.shared.record(for: key).name.isEmpty ? "まだ登録していない猫" : CatPreparednessStore.shared.record(for: key).name }
-        let name = draft.name.isEmpty ? "まだ登録していない猫" : draft.name
+        guard let draft = draftStore.drafts[key] else { return CatPreparednessStore.shared.record(for: key).name.isEmpty ? NSLocalizedString("まだ登録していない猫", comment: "") : CatPreparednessStore.shared.record(for: key).name }
+        let name = draft.name.isEmpty ? NSLocalizedString("まだ登録していない猫", comment: "") : draft.name
         return "\(name)・\(draft.updatedAt.formatted(date: .abbreviated, time: .shortened))"
     }
 }
@@ -446,7 +446,7 @@ struct LostCatDraftView: View {
             }
             .accessibilityIdentifier("lost-cat-row-contact")
             NavigationLink { advicePage(issues) } label: {
-                textRow("見かけた方へ", "hand.raised", draft.approachAdvice, issue: issues["advice"])
+                textRow(NSLocalizedString("見かけた方へ", comment: ""), "hand.raised", draft.approachAdvice, issue: issues["advice"])
             }
             .accessibilityIdentifier("lost-cat-row-advice")
         } header: {
@@ -461,7 +461,7 @@ struct LostCatDraftView: View {
     /// 「顔・全身」, 「顔だけ」 or 「なし」: what the flyer will show; red while
     /// a photo could not be read.
     private var photoLabel: ToolValueRow {
-        let value = faceImage == nil ? ToolEmptyValue.none : (bodyImage == nil ? "顔だけ" : "顔・全身")
+        let value = faceImage == nil ? ToolEmptyValue.none : (bodyImage == nil ? NSLocalizedString("顔だけ", comment: "") : NSLocalizedString("顔・全身", comment: ""))
         return ToolValueRow(title: "写真", systemImage: "photo", value: value,
                             filled: faceImage != nil, problem: photoError != nil)
     }
@@ -476,7 +476,7 @@ struct LostCatDraftView: View {
     /// no page of its own. 11/12 (round 2): with the chevron every row that
     /// opens something has, and `ToolEmptyValue.unset` until a day is chosen (「不明」).
     private var dateRow: some View {
-        ToolSheetRow(row: ToolValueRow(title: "日時", systemImage: "clock",
+        ToolSheetRow(row: ToolValueRow(title: NSLocalizedString("日時", comment: ""), systemImage: "clock",
                                        value: draft.lastSeenAt.map(LostCatPublicDraft.lastSeenText) ?? ToolEmptyValue.unset,
                                        filled: draft.lastSeenAt != nil)) {
             pendingDate = draft.lastSeenAt ?? Date()
@@ -505,7 +505,7 @@ struct LostCatDraftView: View {
             NavigationStack {
                 LostCatPhotoChoiceView(
                     ownPhotos: ownPhotos, allPhotos: sortedPhotos,
-                    title: role == .face ? "顔・毛柄がわかる写真" : "全身がわかる写真",
+                    title: role == .face ? NSLocalizedString("顔・毛柄がわかる写真", comment: "") : NSLocalizedString("全身がわかる写真", comment: ""),
                     photoItem: $pendingPhotoItem, photoError: photoError,
                     loadingPhoto: photoBusy,
                     choose: { identifier in await chooseLibraryPhoto(identifier, role: role) },
@@ -575,7 +575,7 @@ struct LostCatDraftView: View {
                 selectedRole = nil
             } catch {
                 guard !Task.isCancelled, photoRequest == request, key == owner else { return }
-                photoError = "写真を読み込めませんでした。別の写真を選ぶか、もう一度お試しください。"
+                photoError = NSLocalizedString("写真を読み込めませんでした。別の写真を選ぶか、もう一度お試しください。", comment: "")
             }
             if photoRequest == request { photoBusy = false; pendingPhotoItem = nil }
         }
@@ -600,11 +600,11 @@ struct LostCatDraftView: View {
     private func featuresPage(_ issues: [String: String]) -> some View {
         pushed(NSLocalizedString("見分ける特徴", comment: ""), focuses: true) { focus in
             Section {
-                textEntry("見分ける特徴（任意）", text: textBinding(\.features, field: "features"), field: .features,
+                textEntry(NSLocalizedString("見分ける特徴（任意）", comment: ""), text: textBinding(\.features, field: "features"), field: .features,
                           limit: LostCatFlyerRenderer.featuresLimit,
-                          example: "例：茶白。胸と足先が白く、しっぽは長い。左耳の先に切れ込み。", issues: issues, focus: focus)
+                          example: NSLocalizedString("例：茶白。胸と足先が白く、しっぽは長い。左耳の先に切れ込み。", comment: ""), issues: issues, focus: focus)
                 if let line = CatCareLostCat.publicLine(catCareRecord), !draft.features.contains(line) {
-                    Button("「\(line)」を特徴に足す", systemImage: "plus") {
+                    Button(String(format: NSLocalizedString("「%@」を特徴に足す", comment: ""), "\(line)"), systemImage: "plus") {
                         let current = draft.features.trimmingCharacters(in: .whitespacesAndNewlines)
                         textBinding(\.features, field: "features").wrappedValue = current.isEmpty ? line : line + "。" + current
                     }
@@ -622,9 +622,9 @@ struct LostCatDraftView: View {
                 }
                 .accessibilityIdentifier("lost-cat-collar-choice")
                 if collarChoice.wrappedValue == .present {
-                    textEntry("首輪の色・模様", text: collarDetail, field: .collar,
+                    textEntry(NSLocalizedString("首輪の色・模様", comment: ""), text: collarDetail, field: .collar,
                               limit: LostCatFlyerRenderer.collarLimit,
-                              example: "例：赤い布製、鈴付き", minimumLines: 1, issues: issues, focus: focus)
+                              example: NSLocalizedString("例：赤い布製、鈴付き", comment: ""), minimumLines: 1, issues: issues, focus: focus)
                 }
             }
         }
@@ -679,11 +679,11 @@ struct LostCatDraftView: View {
     }
 
     private func advicePage(_ issues: [String: String]) -> some View {
-        pushed("見かけた方へ", focuses: true) { focus in
+        pushed(NSLocalizedString("見かけた方へ", comment: ""), focuses: true) { focus in
             Section {
-                textEntry("見かけた方へ（任意）", text: $draft.approachAdvice, field: .advice,
+                textEntry(NSLocalizedString("見かけた方へ（任意）", comment: ""), text: $draft.approachAdvice, field: .advice,
                           limit: LostCatFlyerRenderer.adviceLimit,
-                          example: "例：追いかけず、見かけた場所をお知らせください。お礼をいたします", minimumLines: 2,
+                          example: NSLocalizedString("例：追いかけず、見かけた場所をお知らせください。お礼をいたします", comment: ""), minimumLines: 2,
                           issues: issues, focus: focus)
             }
         }
@@ -694,11 +694,11 @@ struct LostCatDraftView: View {
     @ViewBuilder private var reportSection: some View {
         if let profile = profiles.first(where: { $0.identifier == key }) {
             let fields = CatCareSummary.lostCatReportFields(catCareRecord)
-            ToolCatCareSection(title: "届け出の情報", lines: fields, subject: .profile(profile),
-                               footer: "チラシ・画像には載りません。",
+            ToolCatCareSection(title: NSLocalizedString("届け出の情報", comment: ""), lines: fields, subject: .profile(profile),
+                               footer: NSLocalizedString("チラシ・画像には載りません。", comment: ""),
                                identifier: "lost-cat-report", editIdentifier: "lost-cat-open-cat-care",
                                profiles: profiles) {
-                Button(reportCopied ? "コピーしました" : "まとめてコピー") {
+                Button(reportCopied ? "コピーしました" : NSLocalizedString("まとめてコピー", comment: "")) {
                     UIPasteboard.general.string = Self.reportCopy(name: profile.displayName, fields: fields)
                     reportCopied = true
                 }
@@ -770,7 +770,7 @@ struct LostCatDraftView: View {
         do {
             if faceImage == nil, let face = catCarePhoto(.face) { try commitPhoto(face, role: .face) }
             if bodyImage == nil, let body = catCarePhoto(.body) { try commitPhoto(body, role: .body) }
-        } catch { photoError = "写真を読み込めませんでした。別の写真を選ぶか、もう一度お試しください。" }
+        } catch { photoError = NSLocalizedString("写真を読み込めませんでした。別の写真を選ぶか、もう一度お試しください。", comment: "") }
     }
 
     /// A new draft starts from 「この子のこと」: coat, marks and photos, so a
@@ -838,8 +838,8 @@ struct LostCatDraftView: View {
                 .accessibilityLabel(title)
                 .accessibilityIdentifier("lost-cat-\(field)"), focus: focus)
             if FieldCount.isShown(text.wrappedValue.count, limit: limit) {
-                Text("\(text.wrappedValue.count) / \(limit)文字"
-                     + (text.wrappedValue.count > limit ? "（\(text.wrappedValue.count - limit)文字多い）" : ""))
+                Text(String(format: NSLocalizedString("%@ / %@文字", comment: ""), "\(text.wrappedValue.count)", "\(limit)")
+                     + (text.wrappedValue.count > limit ? String(format: NSLocalizedString("（%@文字多い）", comment: ""), "\(text.wrappedValue.count - limit)") : ""))
                     .font(.caption).monospacedDigit()
                     .foregroundStyle(text.wrappedValue.count > limit ? Color.red : Color.secondary)
                     .frame(maxWidth: .infinity, alignment: .trailing)
@@ -916,8 +916,8 @@ struct LostCatDraftView: View {
         })
     }
     private func guestLabel(_ guestKey: String) -> String {
-        guard let saved = store.drafts[guestKey] else { return "まだ登録していない猫" }
-        return saved.name.isEmpty ? "まだ登録していない猫・\(saved.updatedAt.formatted(date: .abbreviated, time: .omitted))" : saved.name
+        guard let saved = store.drafts[guestKey] else { return NSLocalizedString("まだ登録していない猫", comment: "") }
+        return saved.name.isEmpty ? String(format: NSLocalizedString("まだ登録していない猫・%@", comment: ""), "\(saved.updatedAt.formatted(date: .abbreviated, time: .omitted))") : saved.name
     }
     /// The name the flyer and the 「見つかりました」 image print.
     private var publicName: String {
@@ -1046,7 +1046,7 @@ struct LostCatDraftView: View {
             savedDraft = draft
             bodyImage = nil
             photoError = nil
-        } catch { photoError = "写真を外せませんでした。もう一度お試しください。" }
+        } catch { photoError = NSLocalizedString("写真を外せませんでした。もう一度お試しください。", comment: "") }
     }
     private func cancelPhotoLoad() {
         photoRequest = UUID()
@@ -1069,7 +1069,7 @@ struct LostCatDraftView: View {
             return true
         } catch {
             if photoRequest == request, key == owner {
-                photoError = "写真を読み込めませんでした。別の写真を選ぶか、もう一度お試しください。"
+                photoError = NSLocalizedString("写真を読み込めませんでした。別の写真を選ぶか、もう一度お試しください。", comment: "")
                 photoBusy = false
             }
             return false
@@ -1167,7 +1167,7 @@ private struct LostCatPhotoChoiceView: View {
                         }
                         .buttonStyle(.plain)
                         .disabled(busy || loadingPhoto)
-                        .accessibilityLabel(ToolPhotoLabel.text("この写真を選ぶ", date: photo.creationDate))
+                        .accessibilityLabel(ToolPhotoLabel.text(NSLocalizedString("この写真を選ぶ", comment: ""), date: photo.creationDate))
                         .accessibilityIdentifier("lost-cat-candidate-\(photo.localIdentifier)")
                     }
                 }.padding()
@@ -1239,10 +1239,10 @@ struct LostCatPhotoCropView: View {
                 }
                 Slider(value: $zoom, in: 1...4) { Text("写真の拡大") }
                 HStack(spacing: 12) {
-                    nudgeButton("左へ", "arrow.left") { nudge(-1, 0) }
+                    nudgeButton(NSLocalizedString("左へ", comment: ""), "arrow.left") { nudge(-1, 0) }
                     nudgeButton("上へ", "arrow.up") { nudge(0, -1) }
                     nudgeButton("下へ", "arrow.down") { nudge(0, 1) }
-                    nudgeButton("右へ", "arrow.right") { nudge(1, 0) }
+                    nudgeButton(NSLocalizedString("右へ", comment: ""), "arrow.right") { nudge(1, 0) }
                 }
                 .disabled(zoom <= 1)
                 if failed { Text("保存できませんでした。もう一度お試しください。").font(.footnote).foregroundStyle(.red) }
@@ -1320,7 +1320,7 @@ private struct LostCatGuideView<Report: View>: View {
                 .disabled(!editable)
                 report()
                 Section("3  写真で周囲に知らせる") {
-                    ToolImportantInformation(text: "チラシを貼るときは、その場所の管理者に確かめてください。")
+                    ToolImportantInformation(text: NSLocalizedString("チラシを貼るときは、その場所の管理者に確かめてください。", comment: ""))
                         .quietRow()
                 }
                 Section {
@@ -1348,7 +1348,7 @@ private struct LostCatGuideView<Report: View>: View {
                 }
             }
             .buttonStyle(.borderless)
-            .accessibilityValue(day.map { "連絡済み \(LostCatText.day($0))" } ?? NSLocalizedString("まだ", comment: ""))
+            .accessibilityValue(day.map { String(format: NSLocalizedString("連絡済み %@", comment: ""), "\(LostCatText.day($0))") } ?? NSLocalizedString("まだ", comment: ""))
             .accessibilityIdentifier("lost-cat-office-\(office.rawValue)")
             Spacer(minLength: 8)
             if day != nil {
@@ -1442,7 +1442,7 @@ private struct LostCatPreviewView: View {
                     }.buttonStyle(.plain).padding(.horizontal).padding(.vertical, 4)
                 } else { ProgressView().padding() }
                 if format.sharesPost {
-                    Button(copied ? "文章をコピーしました" : "投稿する文章をコピー", systemImage: "doc.on.doc") {
+                    Button(copied ? NSLocalizedString("文章をコピーしました", comment: "") : NSLocalizedString("投稿する文章をコピー", comment: ""), systemImage: "doc.on.doc") {
                         UIPasteboard.general.string = draft.message; copied = true; onMade()
                     }.font(.subheadline).padding()
                 }
@@ -1577,7 +1577,7 @@ private struct LostCatFoundView: View {
                         .accessibilityLabel("ひとこと（任意）")
                         .accessibilityIdentifier("lost-cat-found-message")
                     if FieldCount.isShown(message.count, limit: LostCatText.foundMessageLimit) {
-                        Text("\(message.count) / \(LostCatText.foundMessageLimit)文字")
+                        Text(String(format: NSLocalizedString("%@ / %@文字", comment: ""), "\(message.count)", "\(LostCatText.foundMessageLimit)"))
                             .font(.caption).monospacedDigit()
                             .foregroundStyle(message.count > LostCatText.foundMessageLimit ? Color.red : Color.secondary)
                             .frame(maxWidth: .infinity, alignment: .trailing)
@@ -1894,7 +1894,7 @@ struct LostCatDraftFixtureView: View {
         let foreign = manager.temporaryDirectory.appendingPathComponent("lost-cat-fixture-" + UUID().uuidString)
         try manager.createDirectory(at: foreign, withIntermediateDirectories: false)
         defer { try? manager.removeItem(at: foreign) }
-        let saved = foreign.appendingPathComponent("迷子の猫.png")
+        let saved = foreign.appendingPathComponent(NSLocalizedString("迷子の猫.png", comment: ""))
         try Data("user-saved-copy".utf8).write(to: saved)
         let invalid = manager.temporaryDirectory.appendingPathComponent("lost-cat-export-not-a-uuid-" + UUID().uuidString)
         try manager.createDirectory(at: invalid, withIntermediateDirectories: true)

@@ -54,7 +54,9 @@ final class FamilyNotebookPrototype: ObservableObject {
 
     static let me = FamilyNotebookAuthor(personID: "this-iphone", displayName: "あなた")
     /// The other person in the test buttons. Not a real member.
-    static let tryout = FamilyNotebookAuthor(personID: "tryout-family", displayName: "家族（試し）")
+    static var tryout: FamilyNotebookAuthor {
+        FamilyNotebookAuthor(personID: "tryout-family", displayName: CommandLine.arguments.contains("--localized-family-entry") ? "Alex" : "家族（試し）")
+    }
     private static let tryoutDevice = "tryout-device"
 
     /// The items of 「この子のこと」 that go back and forth one by one.
@@ -957,7 +959,7 @@ final class FamilyNotebookPrototype: ObservableObject {
 
     /// 「ミケ・接し方」
     func place(of operation: FamilyNotebookOperation) -> String {
-        name(of: operation.target.familyCatID) + "・" + FamilyNotebookWords.label(operation.target.field ?? .note)
+        String(format: NSLocalizedString("%@・%@", comment: ""), name(of: operation.target.familyCatID), FamilyNotebookWords.label(operation.target.field ?? .note))
     }
 
     /// The family, you first. Like Apple's family and shared lists, nobody
@@ -1105,7 +1107,11 @@ final class FamilyNotebookPrototype: ObservableObject {
 
     private func firstLinkedCat() -> (UUID, UUID)? {
         guard let care = CatCareStore.shared.state else { return nil }
+        let reviewProfile = "11111111-1111-4111-8111-111111111111"
         for mapping in snapshot?.mappings ?? [] where mapping.recordID == nil {
+            if CommandLine.arguments.contains("--localized-family-entry"),
+               let toolID = mapping.toolCatID, let record = care.record(catID: toolID),
+               record.profileID?.uuidString != reviewProfile && record.catID.uuidString != reviewProfile { continue }
             if let toolID = mapping.toolCatID, care.record(catID: toolID) != nil,
                state(mapping.familyCatID, .name)?.isDeleted != true { return (mapping.familyCatID, toolID) }
         }
@@ -1590,7 +1596,7 @@ struct FamilyNotebookView: View {
             }
 #if DEBUG || INTERNAL_PRESENTATION
             if model.isReal { sendDiagnosticsSection }
-            if !model.isReal { Section {
+            if !model.isReal && !CommandLine.arguments.contains("--localized-family-entry") { Section {
                 DisclosureGroup("テスト用") {
                     Button("家族が書いたときを試す") { model.tryFamilyWrite() }
                     Button("2 人が同時に直したときを試す") { model.tryConflict() }
@@ -3020,12 +3026,12 @@ enum FamilyNotebookWords {
 
     static func label(_ field: FamilyNotebookField) -> String {
         switch field {
-        case .name: "名前"
-        case .sex: "性別"
+        case .name: NSLocalizedString("名前", comment: "")
+        case .sex: NSLocalizedString("性別", comment: "")
         case .neutered: NSLocalizedString("去勢・避妊", comment: "")
         case .indoorOnly: NSLocalizedString("飼い方", comment: "")  // 11/20: was 「室内飼い」, as in CatCareView
-        case .birthday: "誕生日"
-        case .adoptionDay: "迎えた日"
+        case .birthday: NSLocalizedString("誕生日", comment: "")
+        case .adoptionDay: NSLocalizedString("迎えた日", comment: "")
         case .coat: NSLocalizedString("毛色・柄", comment: "")
         case .marks: NSLocalizedString("見分ける特徴", comment: "")
         case .microchip: NSLocalizedString("マイクロチップ", comment: "")
@@ -3034,32 +3040,32 @@ enum FamilyNotebookWords {
         case .allergyText: NSLocalizedString("アレルギーの内容", comment: "")
         case .specialDiet: NSLocalizedString("療法食など", comment: "")
         case .water: NSLocalizedString("水", comment: "")
-        case .litter: "トイレ"
-        case .temperament: "接し方・苦手なこと"
+        case .litter: NSLocalizedString("トイレ", comment: "")
+        case .temperament: NSLocalizedString("接し方・苦手なこと", comment: "")
         case .vetName: NSLocalizedString("病院の名前", comment: "")
         case .vetPhone: NSLocalizedString("病院の電話", comment: "")
         case .vetNote: NSLocalizedString("病院のメモ", comment: "")
         // The tools' fields, so 最近の書き込み never shows an internal name
         // such as 「grams」 or 「usualFood」 (11/6).
-        case .farewellDay: "旅立った日"
+        case .farewellDay: NSLocalizedString("旅立った日", comment: "")
         case .position: NSLocalizedString("並び順", comment: "")
-        case .sharingEnded: "共有"
+        case .sharingEnded: NSLocalizedString("共有", comment: "")
         case .measuredOn: NSLocalizedString("体重を量った日", comment: "")
-        case .grams: "体重"
-        case .medicationName: "薬の名前"
+        case .grams: NSLocalizedString("体重", comment: "")
+        case .medicationName: NSLocalizedString("薬の名前", comment: "")
         case .dose: NSLocalizedString("薬の量", comment: "")
         case .schedule: NSLocalizedString("飲ませる時間", comment: "")
         case .startedOn: NSLocalizedString("始めた日", comment: "")
         case .endedOn: NSLocalizedString("終えた日", comment: "")
-        case .note, .text: "メモ"
-        case .kind: "種類"
+        case .note, .text: NSLocalizedString("メモ", comment: "")
+        case .kind: NSLocalizedString("種類", comment: "")
         case .givenOn: NSLocalizedString("受けた日", comment: "")
         case .nextDueOn: NSLocalizedString("次の予定", comment: "")
-        case .time: "時間"
+        case .time: NSLocalizedString("時間", comment: "")
         case .food, .meals: NSLocalizedString("ごはん", comment: "")
         case .amount: NSLocalizedString("量", comment: "")
         case .order: NSLocalizedString("順番", comment: "")
-        case .catName: "猫の名前"
+        case .catName: NSLocalizedString("猫の名前", comment: "")
         case .observations: NSLocalizedString("診察のときの様子", comment: "")
         case .questions: NSLocalizedString("聞きたいこと", comment: "")
         case .completedAt: NSLocalizedString("終えた日", comment: "")
@@ -3068,8 +3074,8 @@ enum FamilyNotebookWords {
         case .recipient: NSLocalizedString("預け先", comment: "")
         case .period: NSLocalizedString("預ける期間", comment: "")
         case .request: NSLocalizedString("お願い", comment: "")
-        case .usualFood: "いつものごはん"
-        case .toilet: "トイレ"
+        case .usualFood: NSLocalizedString("いつものごはん", comment: "")
+        case .toilet: NSLocalizedString("トイレ", comment: "")
         case .handling: NSLocalizedString("接し方", comment: "")
         case .important: NSLocalizedString("大事なこと", comment: "")
         case .callWhen: NSLocalizedString("連絡してほしいとき", comment: "")

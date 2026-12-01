@@ -594,7 +594,8 @@ class ReviewScreenshotWorkflowTests(unittest.TestCase):
         # variantShot("<name>", large, ...): the standard size and `<name>_ax5`.
         for base in re.findall(r'variantShot\("([A-Za-z0-9_]+)"', self.ui_test):
             captured |= {base, base + "_ax5"}
-        self.assertEqual(captured, set(self.collector.FULL_SCREENS))
+        details = {"locale_en_" + name for name in ("received", "family_entry", "vet", "flyer", "trial", "backup")}
+        self.assertEqual(captured, set(self.collector.FULL_SCREENS) | details)
         self.assertEqual(len(self.collector.FULL_SCREENS), len(set(self.collector.FULL_SCREENS)))
         se_block = self.ui_test.split("static let seScreens: Set<String> = [", 1)[1].split("]", 1)[0]
         self.assertEqual(set(re.findall(r'"([A-Za-z0-9_]+)"', se_block)), set(self.collector.SE_SCREENS))
@@ -603,9 +604,10 @@ class ReviewScreenshotWorkflowTests(unittest.TestCase):
         self.assertEqual(len(methods), len(set(methods)))
         full_run = self.workflow.split("else\n            methods=(", 1)[1].split(")", 1)[0].split()
         # Localization compares two languages with its own explicitly selected fixture walk.
-        self.assertEqual(set(full_run) | {"testLocalizedJourney"}, set(methods))
+        self.assertEqual(set(full_run) | {"testLocalizedJourney", "testUSDetails", "testUSFirstRun"}, set(methods))
         for size in ("light", "se"):
             localized = self.collector.expected_screens(size, "testLocalizedJourney", self.ui_test)
+            self.assertEqual(set(self.collector.expected_screens(size, "testUSDetails", self.ui_test)), details)
             self.assertEqual(len(localized), 16)
             self.assertIn("locale_en_notebook", localized)
             self.assertIn("locale_ja_notebook", localized)

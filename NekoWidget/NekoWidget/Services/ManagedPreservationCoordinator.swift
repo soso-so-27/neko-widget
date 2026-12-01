@@ -283,10 +283,10 @@ final class ManagedPreservationCoordinator: ObservableObject {
             switch self {
             case .deviceOnly: "このiPhoneだけ"
             case .saving: "保存中…"
-            case .stored: "保存済み"
+            case .stored: NSLocalizedString("保存済み", comment: "")
             case .failed: "保存できませんでした"
-            case .needsConfirmation: "保存できたか確かめてください"
-            case .checking: "保存できたか確かめています…"
+            case .needsConfirmation: NSLocalizedString("保存できたか確かめてください", comment: "")
+            case .checking: NSLocalizedString("保存できたか確かめています…", comment: "")
             }
         }
     }
@@ -461,7 +461,7 @@ final class ManagedPreservationCoordinator: ObservableObject {
             case .failure(let error):
                 await self.client.cancelSignIn()
                 if (error as? ASAuthorizationError)?.code == .canceled {
-                    self.statusMessage = "サインインをキャンセルしました。写真やメモは送られていません。"
+                    self.statusMessage = NSLocalizedString("サインインをキャンセルしました。写真やメモは送られていません。", comment: "")
                     return
                 }
                 if let appleError = error as? ASAuthorizationError {
@@ -490,7 +490,7 @@ final class ManagedPreservationCoordinator: ObservableObject {
             }
             NotificationCenter.default.post(name: .appRecordAccountEnded, object: nil)
             try self.check(ticket)
-            self.statusMessage = "サインアウトしました。保存した記録は消えていません。"
+            self.statusMessage = NSLocalizedString("サインアウトしました。保存した記録は消えていません。", comment: "")
         }
     }
 
@@ -629,7 +629,7 @@ final class ManagedPreservationCoordinator: ObservableObject {
             guard try await self.requireCurrentOwner(ticket) == owner else { throw ManagedPreservationError.staleSession }
             self.membership = result; self.membershipMessage = nil
             self.retention = nil
-            self.statusMessage = "このアカウントでPlusを使えるようになりました。購入や写真の保存は始まっていません。"
+            self.statusMessage = NSLocalizedString("このアカウントでPlusを使えるようになりました。購入や写真の保存は始まっていません。", comment: "")
         }
     }
 
@@ -699,14 +699,14 @@ final class ManagedPreservationCoordinator: ObservableObject {
                 if let known = error as? ManagedPreservationError,
                    known == .membershipRequired || known == .accessUnconfirmed {
                     self.membership = nil
-                    self.membershipMessage = "Plusを確認できませんでした。「もう一度確認」を押してから、もう一度お試しください。"
+                    self.membershipMessage = NSLocalizedString("Plusを確認できませんでした。「もう一度確認」を押してから、もう一度お試しください。", comment: "")
                 }
                 throw error
             }
             try self.check(ticket)
             self.setCopyState(.stored, owner: owner)
             self.saveFailureCode = nil; self.saveFailureMessage = nil
-            self.statusMessage = "選んだ記録のコピーを保存しました。元の写真やメモはそのままです。"
+            self.statusMessage = NSLocalizedString("選んだ記録のコピーを保存しました。元の写真やメモはそのままです。", comment: "")
             try await self.loadFirstPage(ticket)
         }
     }
@@ -715,7 +715,7 @@ final class ManagedPreservationCoordinator: ObservableObject {
         guard consentToToolBackup, membership?.canSave == true, !isBusy else { return }
         run { ticket in
             let owner = try await self.requireCurrentOwner(ticket)
-            self.toolBackupProgress = "保存する内容を確認しています…"
+            self.toolBackupProgress = NSLocalizedString("保存する内容を確認しています…", comment: "")
             defer { if self.viewEpoch == ticket { self.toolBackupProgress = nil } }
             let sourceID = self.toolBackupSource
             let pending = try ToolBackupFiles.pending(owner: owner, sourceSnapshotID: sourceID)
@@ -739,7 +739,7 @@ final class ManagedPreservationCoordinator: ObservableObject {
                 await MainActor.run { if self.viewEpoch == ticket { self.toolBackupProgress = ToolBackupProgress.message("保存", completed: completed, total: total) } }
             }
             guard try await self.requireCurrentOwner(ticket) == owner else { throw ManagedPreservationError.staleSession }
-            self.statusMessage = "ツールの記録と写真を保存しました。この時点の内容に復元できます。"
+            self.statusMessage = NSLocalizedString("ツールの記録と写真を保存しました。この時点の内容に復元できます。", comment: "")
             self.consentToToolBackup = false
             try await self.loadFirstPage(ticket)
         }
@@ -749,16 +749,16 @@ final class ManagedPreservationCoordinator: ObservableObject {
         guard record.document.toolBackup?.kind == "index", !isBusy else { return }
         run { ticket in
             let owner = try await self.requireCurrentOwner(ticket)
-            self.toolBackupProgress = "ツールの記録を復元中…"
+            self.toolBackupProgress = NSLocalizedString("ツールの記録を復元中…", comment: "")
             defer { if self.viewEpoch == ticket { self.toolBackupProgress = nil } }
             let saved = try await PreservationBulkRead.run {
                 try await ToolBackupTransfer.restore(record, client: self.client) { completed, total in
-                    await MainActor.run { if self.viewEpoch == ticket { self.toolBackupProgress = ToolBackupProgress.message("復元", completed: completed, total: total) } }
+                    await MainActor.run { if self.viewEpoch == ticket { self.toolBackupProgress = ToolBackupProgress.message(NSLocalizedString("復元", comment: ""), completed: completed, total: total) } }
                 }
             }
             guard try await self.requireCurrentOwner(ticket) == owner else { throw ManagedPreservationError.staleSession }
             self.restoredToolBackup = saved
-            self.statusMessage = "復元しました。「復元したツール」から通信なしでも開けます。元の記録はそのままです。"
+            self.statusMessage = NSLocalizedString("復元しました。「復元したツール」から通信なしでも開けます。元の記録はそのままです。", comment: "")
         }
     }
 
@@ -766,14 +766,14 @@ final class ManagedPreservationCoordinator: ObservableObject {
         guard !isBusy else { return }
         run { ticket in
             guard try await self.requireCurrentOwner(ticket) == saved.owner else { throw ManagedPreservationError.staleSession }
-            self.toolBackupProgress = "コピーの削除を続けています…"
+            self.toolBackupProgress = NSLocalizedString("コピーの削除を続けています…", comment: "")
             defer { if self.viewEpoch == ticket { self.toolBackupProgress = nil } }
             try await ToolBackupTransfer.delete(saved.index, client: self.client) { completed, total in
                 await MainActor.run { if self.viewEpoch == ticket { self.toolBackupProgress = ToolBackupProgress.message("削除", completed: completed, total: total) } }
             }
             try self.check(ticket)
             self.pendingToolDeletions = try ToolBackupFiles.pendingDeletions(owner: saved.owner)
-            self.statusMessage = "このコピーを削除しました。ほかのコピーで使う写真は残っています。"
+            self.statusMessage = NSLocalizedString("このコピーを削除しました。ほかのコピーで使う写真は残っています。", comment: "")
             try await self.loadFirstPage(ticket)
         }
     }
@@ -783,7 +783,7 @@ final class ManagedPreservationCoordinator: ObservableObject {
         run { ticket in
             let owner = try await self.requireCurrentOwner(ticket)
             guard let pending = try ToolBackupFiles.pending(owner: owner, sourceSnapshotID: self.toolBackupSource) else { return }
-            self.toolBackupProgress = "途中のコピーを削除しています…"
+            self.toolBackupProgress = NSLocalizedString("途中のコピーを削除しています…", comment: "")
             defer { if self.viewEpoch == ticket { self.toolBackupProgress = nil } }
             try await ToolBackupTransfer.confirmPendingAttemptBeforeDeletion(pending, client: self.client)
             try await ToolBackupTransfer.delete(pending.index, client: self.client) { completed, total in
@@ -797,7 +797,7 @@ final class ManagedPreservationCoordinator: ObservableObject {
                 if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
             }
             self.pendingToolBackupDate = nil
-            self.statusMessage = "途中のコピーを削除しました。ツールの記録は残っているので、保存し直せます。"
+            self.statusMessage = NSLocalizedString("途中のコピーを削除しました。ツールの記録は残っているので、保存し直せます。", comment: "")
             try await self.loadFirstPage(ticket)
         }
     }
@@ -823,13 +823,13 @@ final class ManagedPreservationCoordinator: ObservableObject {
                 }
                 self.setCopyState(.stored, owner: owner)
                 self.saveFailureCode = nil; self.saveFailureMessage = nil
-                self.statusMessage = "選んだ写真とメモは保存されています。"
+                self.statusMessage = NSLocalizedString("選んだ写真とメモは保存されています。", comment: "")
                 try await self.loadFirstPage(ticket)
             } catch {
                 try self.check(ticket)
                 if self.copyState != .stored, (error as? ManagedPreservationError) == .notFound {
                     self.setCopyState(.failed, owner: owner)
-                    self.statusMessage = "この記録は保存されていませんでした。元の写真とメモはこのiPhoneに残っているので、もう一度保存できます。"
+                    self.statusMessage = NSLocalizedString("この記録は保存されていませんでした。元の写真とメモはこのiPhoneに残っているので、もう一度保存できます。", comment: "")
                     return
                 }
                 if self.copyState != .stored {
@@ -861,7 +861,7 @@ final class ManagedPreservationCoordinator: ObservableObject {
             }
             self.removePendingMemo(self.editingDraftID, owner: owner)
             self.selected = updated; self.editedText = updated.document.text
-            self.statusMessage = "保存したコピーのメモを更新しました。このiPhoneのメモはそのままです。"
+            self.statusMessage = NSLocalizedString("保存したコピーのメモを更新しました。このiPhoneのメモはそのままです。", comment: "")
             self.records = self.records.map { $0.id == updated.record.id ? updated.record : $0 }
             self.nextCursor = nil; self.hasMore = false
         }
@@ -875,7 +875,7 @@ final class ManagedPreservationCoordinator: ObservableObject {
                 guard part.kind == "index", let bytes = Data(base64Encoded: part.payload) else { throw ToolBackupError.invalid }
                 let index = try JSONDecoder().decode(ToolBackupIndex.self, from: bytes)
                 guard index.snapshotID == original.record.id else { throw ToolBackupError.invalid }
-                self.toolBackupProgress = "コピーを削除しています…"
+                self.toolBackupProgress = NSLocalizedString("コピーを削除しています…", comment: "")
                 defer { if self.viewEpoch == ticket { self.toolBackupProgress = nil } }
                 try await ToolBackupTransfer.delete(index, client: self.client) { completed, total in
                     await MainActor.run { if self.viewEpoch == ticket { self.toolBackupProgress = ToolBackupProgress.message("削除", completed: completed, total: total) } }
@@ -883,7 +883,7 @@ final class ManagedPreservationCoordinator: ObservableObject {
             } else { try await self.client.delete(original.record) }
             try self.check(ticket)
             self.selected = nil; self.editedText = ""
-            self.statusMessage = "保存したコピーを削除しました。このiPhoneの写真やメモは消えていません。"
+            self.statusMessage = NSLocalizedString("保存したコピーを削除しました。このiPhoneの写真やメモは消えていません。", comment: "")
             try await self.loadFirstPage(ticket)
         }
     }
@@ -1104,14 +1104,14 @@ final class ManagedPreservationCoordinator: ObservableObject {
         pendingToolBackupDate = (try? ToolBackupFiles.pending(owner: owner, sourceSnapshotID: toolBackupSource))?.index.createdAt
         do { pendingToolDeletions = try ToolBackupFiles.pendingDeletions(owner: owner) }
         catch {
-            errorMessage = "途中で止まった削除を確かめられませんでしたが、ほかのコピーは見られます。"
+            errorMessage = NSLocalizedString("途中で止まった削除を確かめられませんでしたが、ほかのコピーは見られます。", comment: "")
         }
         copyState = copyStates[owner] ?? .deviceOnly
         var ownDrafts: [UUID: ManagedPreservationSessionStore.PendingMemo] = [:]
         do {
             ownDrafts = Dictionary(uniqueKeysWithValues: try draftStore.pendingMemos(ownerId: owner).map { ($0.id, $0) })
         } catch {
-            draftRecoveryWarning = "まだ保存していないメモを読み込めません。iPhoneのロックを解除してから、一覧を更新してください。保存した記録は開けます。"
+            draftRecoveryWarning = NSLocalizedString("まだ保存していないメモを読み込めません。iPhoneのロックを解除してから、一覧を更新してください。保存した記録は開けます。", comment: "")
         }
         for value in volatileDrafts.values where value.ownerId == owner { ownDrafts[value.id] = value }
         pendingMemoDrafts = ownDrafts.values.sorted { $0.id.uuidString < $1.id.uuidString }
@@ -1256,7 +1256,7 @@ final class ManagedPreservationCoordinator: ObservableObject {
             guard current.record.revision == memo.baseRevision else { throw ManagedPreservationError.conflict }
             self.editingDraftID = memo.id
             self.selected = current; self.editedText = memo.text
-            self.statusMessage = "保存していなかったメモを戻しました。内容を確かめて、「メモを保存」を押してください。"
+            self.statusMessage = NSLocalizedString("保存していなかったメモを戻しました。内容を確かめて、「メモを保存」を押してください。", comment: "")
         }
     }
 
@@ -1272,7 +1272,7 @@ final class ManagedPreservationCoordinator: ObservableObject {
             self.hasUnsecuredMemo = !self.unsecuredMemoIDs.isEmpty
             if !self.hasUnsecuredMemo {
                 self.draftRecoveryWarning = nil
-                self.statusMessage = "メモをこのiPhoneに残しました。「メモを保存」を押すまで、保存したコピーは変わりません。"
+                self.statusMessage = NSLocalizedString("メモをこのiPhoneに残しました。「メモを保存」を押すまで、保存したコピーは変わりません。", comment: "")
             }
         }
     }
@@ -1313,7 +1313,7 @@ final class ManagedPreservationCoordinator: ObservableObject {
         }
         catch {
             unsecuredMemoIDs.insert(memo.id)
-            draftRecoveryWarning = "メモをこのiPhoneに保存できず、いまはこの画面にだけ残っています。閉じると消えるおそれがあるので、文章をコピーしておいてください。"
+            draftRecoveryWarning = NSLocalizedString("メモをこのiPhoneに保存できず、いまはこの画面にだけ残っています。閉じると消えるおそれがあるので、文章をコピーしておいてください。", comment: "")
         }
         if isSignedIn {
             pendingMemoDrafts.removeAll { $0.id == memo.id }
@@ -1331,7 +1331,7 @@ final class ManagedPreservationCoordinator: ObservableObject {
             hasUnsecuredMemo = !unsecuredMemoIDs.isEmpty
             if !hasUnsecuredMemo { draftRecoveryWarning = nil }
         } catch {
-            draftRecoveryWarning = "前の下書きを消せませんでした。保存されている最新のメモと見比べて、同じ内容を二重に保存しないようにしてください。"
+            draftRecoveryWarning = NSLocalizedString("前の下書きを消せませんでした。保存されている最新のメモと見比べて、同じ内容を二重に保存しないようにしてください。", comment: "")
         }
     }
 

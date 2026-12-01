@@ -17,7 +17,7 @@ struct PairingBuildPresentation {
         let visibleBuild = build?.trimmingCharacters(in: .whitespacesAndNewlines)
         let resolvedVersion = visibleVersion.flatMap { $0.isEmpty ? nil : $0 } ?? "-"
         let resolvedBuild = visibleBuild.flatMap { $0.isEmpty ? nil : $0 } ?? "-"
-        return "バージョン \(resolvedVersion)（Build \(resolvedBuild)）"
+        return String(format: NSLocalizedString("バージョン %@（Build %@）", comment: ""), "\(resolvedVersion)", "\(resolvedBuild)")
     }
 }
 
@@ -28,15 +28,15 @@ struct PairingAvailabilityPresentation: Equatable, Sendable {
 
     static func temporarilyUnavailable(detail: String) -> Self {
         Self(
-            title: "まどを読み込めません",
+            title: NSLocalizedString("まどを読み込めません", comment: ""),
             detail: detail,
             retryButtonTitle: "もう一度読み込む"
         )
     }
 
     static let consentRequired = Self(
-        title: "相手とつながっています",
-        detail: "写真を届けるには、新しい内容を読んで同意してください。",
+        title: NSLocalizedString("相手とつながっています", comment: ""),
+        detail: NSLocalizedString("写真を届けるには、新しい内容を読んで同意してください。", comment: ""),
         retryButtonTitle: nil
     )
 }
@@ -123,90 +123,90 @@ struct PairingGuidancePresentation: Equatable, Sendable {
         switch phase {
         case .unpaired:
             return Self(
-                roleTitle: "まだまどにつながっていません",
-                nextActionTitle: "はじめに、このiPhoneですることを選んでください",
-                nextActionDetail: "新しく作る、招待に参加する、別のiPhoneを追加する、の3つから選びます。",
+                roleTitle: NSLocalizedString("まだまどにつながっていません", comment: ""),
+                nextActionTitle: NSLocalizedString("はじめに、このiPhoneですることを選んでください", comment: ""),
+                nextActionDetail: NSLocalizedString("新しく作る、招待に参加する、別のiPhoneを追加する、の3つから選びます。", comment: ""),
                 refreshButtonTitle: nil
             )
         case .creatingInvitation:
             return Self(
-                roleTitle: "あなたは、まどを作る人です",
-                nextActionTitle: "招待を準備しています",
-                nextActionDetail: "この画面を閉じずに少しお待ちください。",
+                roleTitle: NSLocalizedString("あなたは、まどを作る人です", comment: ""),
+                nextActionTitle: NSLocalizedString("招待を準備しています", comment: ""),
+                nextActionDetail: NSLocalizedString("この画面を閉じずに少しお待ちください。", comment: ""),
                 refreshButtonTitle: nil
             )
         case .awaitingInvitee:
             return Self(
-                roleTitle: "あなたは、まどを作った人です",
-                nextActionTitle: "次は、招待コードを相手へ送ってください",
-                nextActionDetail: "相手がコードを入力したら、「相手が参加したか確認」を押してください。",
-                refreshButtonTitle: "相手が参加したか確認"
+                roleTitle: NSLocalizedString("あなたは、まどを作った人です", comment: ""),
+                nextActionTitle: NSLocalizedString("次は、招待コードを相手へ送ってください", comment: ""),
+                nextActionDetail: NSLocalizedString("相手がコードを入力したら、「相手が参加したか確認」を押してください。", comment: ""),
+                refreshButtonTitle: NSLocalizedString("相手が参加したか確認", comment: "")
             )
         case .joining:
             return Self(
-                roleTitle: "あなたは、招待された人です",
-                nextActionTitle: "招待コードを確認しています",
-                nextActionDetail: "この画面を閉じずに少しお待ちください。",
+                roleTitle: NSLocalizedString("あなたは、招待された人です", comment: ""),
+                nextActionTitle: NSLocalizedString("招待コードを確認しています", comment: ""),
+                nextActionDetail: NSLocalizedString("この画面を閉じずに少しお待ちください。", comment: ""),
                 refreshButtonTitle: nil
             )
         case .claimingRecovery:
             return Self(
-                roleTitle: "このiPhone：追加するiPhone",
-                nextActionTitle: "追加コードを確認しています",
-                nextActionDetail: "相手のiPhoneが作った追加コードで、同じまどを使えるようにします。",
+                roleTitle: NSLocalizedString("このiPhone：追加するiPhone", comment: ""),
+                nextActionTitle: NSLocalizedString("追加コードを確認しています", comment: ""),
+                nextActionDetail: NSLocalizedString("相手のiPhoneが作った追加コードで、同じまどを使えるようにします。", comment: ""),
                 refreshButtonTitle: nil
             )
         case .pendingRecoveryApproval:
             return Self(
-                roleTitle: "このiPhone：追加するiPhone",
-                nextActionTitle: "相手と12語を見比べてください",
-                nextActionDetail: "相手のiPhoneで同じ12語を確認してもらいます。すでに使っているiPhoneは解除されません。",
-                refreshButtonTitle: "承認されたか確認"
+                roleTitle: NSLocalizedString("このiPhone：追加するiPhone", comment: ""),
+                nextActionTitle: NSLocalizedString("相手と12語を見比べてください", comment: ""),
+                nextActionDetail: NSLocalizedString("相手のiPhoneで同じ12語を確認してもらいます。すでに使っているiPhoneは解除されません。", comment: ""),
+                refreshButtonTitle: NSLocalizedString("承認されたか確認", comment: "")
             )
         case .recoveryAwaitingCompletion:
             return Self(
-                roleTitle: "このiPhone：追加するiPhone",
-                nextActionTitle: "iPhoneの追加を完了しています",
-                nextActionDetail: "相手のiPhoneによる承認は済んでいます。この画面を閉じずに少しお待ちください。",
-                refreshButtonTitle: "完了したか確認"
+                roleTitle: NSLocalizedString("このiPhone：追加するiPhone", comment: ""),
+                nextActionTitle: NSLocalizedString("iPhoneの追加を完了しています", comment: ""),
+                nextActionDetail: NSLocalizedString("相手のiPhoneによる承認は済んでいます。この画面を閉じずに少しお待ちください。", comment: ""),
+                refreshButtonTitle: NSLocalizedString("完了したか確認", comment: "")
             )
         case .pendingApproval:
             return Self(
-                roleTitle: "あなたは、招待された人です",
-                nextActionTitle: "まどを作った人と12語を見比べてください",
-                nextActionDetail: "12語が違うときは進めずに、招待をやり直してください。",
-                refreshButtonTitle: "承認されたか確認"
+                roleTitle: NSLocalizedString("あなたは、招待された人です", comment: ""),
+                nextActionTitle: NSLocalizedString("まどを作った人と12語を見比べてください", comment: ""),
+                nextActionDetail: NSLocalizedString("12語が違うときは進めずに、招待をやり直してください。", comment: ""),
+                refreshButtonTitle: NSLocalizedString("承認されたか確認", comment: "")
             )
         case .approvalRequired:
             return Self(
-                roleTitle: "あなたは、まどを作った人です",
-                nextActionTitle: "相手と12語が同じなら承認してください",
-                nextActionDetail: "承認するまで、相手は写真を見られません。",
+                roleTitle: NSLocalizedString("あなたは、まどを作った人です", comment: ""),
+                nextActionTitle: NSLocalizedString("相手と12語が同じなら承認してください", comment: ""),
+                nextActionDetail: NSLocalizedString("承認するまで、相手は写真を見られません。", comment: ""),
                 refreshButtonTitle: nil
             )
         case .awaitingCompletion:
             return Self(
-                roleTitle: "あなたは、まどを作った人です",
-                nextActionTitle: "相手のiPhoneで完了するのを待っています",
-                nextActionDetail: "相手のiPhoneで完了すると、まどがつながります。",
-                refreshButtonTitle: "つながったか確認"
+                roleTitle: NSLocalizedString("あなたは、まどを作った人です", comment: ""),
+                nextActionTitle: NSLocalizedString("相手のiPhoneで完了するのを待っています", comment: ""),
+                nextActionDetail: NSLocalizedString("相手のiPhoneで完了すると、まどがつながります。", comment: ""),
+                refreshButtonTitle: NSLocalizedString("つながったか確認", comment: "")
             )
         case .paired:
             return Self(
                 roleTitle: role == .invitee
-                    ? "あなたは、招待された人です"
-                    : "あなたは、まどを作った人です",
-                nextActionTitle: "このまどはつながっています",
-                nextActionDetail: "写真は、自分で選んだものだけを1枚ずつ届けます。",
+                    ? NSLocalizedString("あなたは、招待された人です", comment: "")
+                    : NSLocalizedString("あなたは、まどを作った人です", comment: ""),
+                nextActionTitle: NSLocalizedString("このまどはつながっています", comment: ""),
+                nextActionDetail: NSLocalizedString("写真は、自分で選んだものだけを1枚ずつ届けます。", comment: ""),
                 refreshButtonTitle: "もう一度読み込む"
             )
         case .failed:
             return Self(
                 roleTitle: role == .invitee
-                    ? "招待されたまどに参加できませんでした"
-                    : "まどを作れませんでした",
-                nextActionTitle: "まどがまだつながっていません",
-                nextActionDetail: "下のボタンから続けてください。",
+                    ? NSLocalizedString("招待されたまどに参加できませんでした", comment: "")
+                    : NSLocalizedString("まどを作れませんでした", comment: ""),
+                nextActionTitle: NSLocalizedString("まどがまだつながっていません", comment: ""),
+                nextActionDetail: NSLocalizedString("下のボタンから続けてください。", comment: ""),
                 refreshButtonTitle: nil
             )
         }
@@ -235,21 +235,21 @@ struct DeviceChangeGuidancePresentation: Equatable, Sendable {
         switch currentDevice {
         case .newIPhone:
             return Self(
-                newIPhoneTitle: "追加するiPhone（このiPhone）",
-                newIPhoneDetail: "相手のiPhoneから届いた追加コードを入力します。",
-                previousIPhoneTitle: "すでに使っているiPhone",
-                previousIPhoneDetail: "何もしなくて大丈夫です。そのまま使えます。",
-                partnerIPhoneTitle: "相手のiPhone",
-                partnerIPhoneDetail: "追加コードを作り、12語を確認してこのiPhoneを承認します。"
+                newIPhoneTitle: NSLocalizedString("追加するiPhone（このiPhone）", comment: ""),
+                newIPhoneDetail: NSLocalizedString("相手のiPhoneから届いた追加コードを入力します。", comment: ""),
+                previousIPhoneTitle: NSLocalizedString("すでに使っているiPhone", comment: ""),
+                previousIPhoneDetail: NSLocalizedString("何もしなくて大丈夫です。そのまま使えます。", comment: ""),
+                partnerIPhoneTitle: NSLocalizedString("相手のiPhone", comment: ""),
+                partnerIPhoneDetail: NSLocalizedString("追加コードを作り、12語を確認してこのiPhoneを承認します。", comment: "")
             )
         case .partnerIPhone:
             return Self(
-                newIPhoneTitle: "追加するiPhone",
-                newIPhoneDetail: "このiPhoneで作った追加コードを入力します。",
-                previousIPhoneTitle: "相手がすでに使っているiPhone",
-                previousIPhoneDetail: "何もしなくて大丈夫です。そのまま使えます。",
-                partnerIPhoneTitle: "相手のiPhone（このiPhone）",
-                partnerIPhoneDetail: "このiPhoneで、相手のiPhoneの追加を承認します。"
+                newIPhoneTitle: NSLocalizedString("追加するiPhone", comment: ""),
+                newIPhoneDetail: NSLocalizedString("このiPhoneで作った追加コードを入力します。", comment: ""),
+                previousIPhoneTitle: NSLocalizedString("相手がすでに使っているiPhone", comment: ""),
+                previousIPhoneDetail: NSLocalizedString("何もしなくて大丈夫です。そのまま使えます。", comment: ""),
+                partnerIPhoneTitle: NSLocalizedString("相手のiPhone（このiPhone）", comment: ""),
+                partnerIPhoneDetail: NSLocalizedString("このiPhoneで、相手のiPhoneの追加を承認します。", comment: "")
             )
         }
     }

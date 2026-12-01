@@ -290,7 +290,7 @@ struct GrowthAlbumDetailView: View {
     private func accessibilityLabel(for item: GrowthAlbumItem) -> String {
         let date = item.photo.creationDate?.formatted(.dateTime.year().month().day())
             ?? "撮影日不明"
-        return "\(item.label)、\(date)の猫の写真"
+        return String(format: NSLocalizedString("%@、%@の猫の写真", comment: ""), "\(item.label)", "\(date)")
     }
 
     private func timelineRangeLabel(
@@ -352,15 +352,15 @@ private struct GrowthPhotoReplacementSheet: View {
                         .buttonStyle(.plain)
                         .accessibilityLabel(
                             photo.localIdentifier == selectedIdentifier
-                                ? "選択中の一枚"
-                                : "この一枚を選ぶ"
+                                ? NSLocalizedString("選択中の一枚", comment: "")
+                                : NSLocalizedString("この一枚を選ぶ", comment: "")
                         )
                         .accessibilityAddTraits(photo.localIdentifier == selectedIdentifier ? .isSelected : [])
                     }
                 }
                 .padding(16)
             }
-            .navigationTitle("\(period.label)の一枚を選ぶ")
+            .navigationTitle(String(format: NSLocalizedString("%@の一枚を選ぶ", comment: ""), "\(period.label)"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

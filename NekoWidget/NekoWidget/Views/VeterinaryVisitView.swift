@@ -34,7 +34,7 @@ enum SavedToolCatChoices {
             // Duplicate identity within a tool is ambiguous, even if names agree.
             guard a.count <= 1, b.count <= 1 else { return nil }
             let sources = [a.isEmpty ? nil : "預けるとき", b.isEmpty ? nil : "避難に備える"].compactMap { $0 }
-            return Choice(id: id, name: a.first?.1 ?? b.first!.1, source: sources.joined(separator: "・"))
+            return Choice(id: id, name: a.first?.1 ?? b.first!.1, source: sources.joined(separator: NSLocalizedString("・", comment: "")))
         }.sorted {
             $0.name == $1.name ? $0.id.uuidString < $1.id.uuidString : $0.name.localizedStandardCompare($1.name) == .orderedAscending
         }

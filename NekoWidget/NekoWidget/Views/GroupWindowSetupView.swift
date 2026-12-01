@@ -135,7 +135,7 @@ enum GroupWindowPresentation {
     static func pausedOwnerPhrase(_ window: GroupWindow) -> String {
         let name = window.members.first { $0.id == window.ownerParticipantID }?.displayName
             ?? window.members.first { $0.role == .owner }?.displayName
-        return name.map { "作った" + GroupDisplayName.withSan($0) } ?? NSLocalizedString("まどを作った人", comment: "")
+        return name.map { String(format: NSLocalizedString("作った%@", comment: ""), GroupDisplayName.withSan($0)) } ?? NSLocalizedString("まどを作った人", comment: "")
     }
 
     static func isPaused(_ window: GroupWindow) -> Bool {

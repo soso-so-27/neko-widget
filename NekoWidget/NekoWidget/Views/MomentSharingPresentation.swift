@@ -14,14 +14,14 @@ struct MomentPhotoDeliveryProgress: Equatable, Identifiable, Sendable {
     func title(at now: Date) -> String {
         switch phase {
         case .accepted: return "届けました"
-        case .supportRequired: return "いまはこのまどに届けられません"
-        case .supportUnverified: return "届けられるか確かめられません"
-        case .quotaWaiting: return "届けられる時間まで待っています"
-        case .attention: return "確認が必要です"
-        case .resultUnknown: return "届いたか分かりません"
-        case .waiting: return "時間がかかっています"
+        case .supportRequired: return NSLocalizedString("いまはこのまどに届けられません", comment: "")
+        case .supportUnverified: return NSLocalizedString("届けられるか確かめられません", comment: "")
+        case .quotaWaiting: return NSLocalizedString("届けられる時間まで待っています", comment: "")
+        case .attention: return NSLocalizedString("確認が必要です", comment: "")
+        case .resultUnknown: return NSLocalizedString("届いたか分かりません", comment: "")
+        case .waiting: return NSLocalizedString("時間がかかっています", comment: "")
         default:
-            if now.timeIntervalSince(startedAt) >= 10 { return "時間がかかっています" }
+            if now.timeIntervalSince(startedAt) >= 10 { return NSLocalizedString("時間がかかっています", comment: "") }
             return phase == .preparing ? "写真を準備しています" : "届けています"
         }
     }
@@ -29,15 +29,15 @@ struct MomentPhotoDeliveryProgress: Equatable, Identifiable, Sendable {
     func detail(at now: Date) -> String? {
         switch phase {
         case .accepted: return nil
-        case .supportRequired: return "写真はこのiPhoneに残しています。まどを作った人がPlusを続けると、また届けられます。"
-        case .supportUnverified: return "写真は残してあり、あとでもう一度試します。買い直す必要はありません。"
-        case .attention: return "タップして、どうすればいいか確かめてください。"
-        case .resultUnknown: return "届いているかもしれません。送り直す前に、「届けている写真」で確かめてください。"
-        case .quotaWaiting: return "届けられる時間になったら自動で届けます。送り直さなくて大丈夫です。"
-        case .waiting: return "自動でもう一度試すので、送り直さなくて大丈夫です。"
+        case .supportRequired: return NSLocalizedString("写真はこのiPhoneに残しています。まどを作った人がPlusを続けると、また届けられます。", comment: "")
+        case .supportUnverified: return NSLocalizedString("写真は残してあり、あとでもう一度試します。買い直す必要はありません。", comment: "")
+        case .attention: return NSLocalizedString("タップして、どうすればいいか確かめてください。", comment: "")
+        case .resultUnknown: return NSLocalizedString("届いているかもしれません。送り直す前に、「届けている写真」で確かめてください。", comment: "")
+        case .quotaWaiting: return NSLocalizedString("届けられる時間になったら自動で届けます。送り直さなくて大丈夫です。", comment: "")
+        case .waiting: return NSLocalizedString("自動でもう一度試すので、送り直さなくて大丈夫です。", comment: "")
         default:
             return now.timeIntervalSince(startedAt) >= 10
-                ? "写真は残してあるので、送り直さなくて大丈夫です。" : nil
+                ? NSLocalizedString("写真は残してあるので、送り直さなくて大丈夫です。", comment: "") : nil
         }
     }
 
@@ -340,26 +340,26 @@ struct MomentOutgoingOutcomeGroupPresentation: Equatable, Identifiable, Sendable
 
     var title: String {
         switch reason {
-        case .sensitiveContent: "安全のため届けなかった写真 \(count)枚"
-        case .invalidPhoto: "準備できなかった写真 \(count)枚"
-        case .photoTooLarge: "大きすぎて届けられなかった写真 \(count)枚"
-        case .preparationExpired: "時間内に準備できなかった写真 \(count)枚"
-        case .preparationFailed: "途中で止まった写真 \(count)枚"
+        case .sensitiveContent: String(format: NSLocalizedString("安全のため届けなかった写真 %@枚", comment: ""), "\(count)")
+        case .invalidPhoto: String(format: NSLocalizedString("準備できなかった写真 %@枚", comment: ""), "\(count)")
+        case .photoTooLarge: String(format: NSLocalizedString("大きすぎて届けられなかった写真 %@枚", comment: ""), "\(count)")
+        case .preparationExpired: String(format: NSLocalizedString("時間内に準備できなかった写真 %@枚", comment: ""), "\(count)")
+        case .preparationFailed: String(format: NSLocalizedString("途中で止まった写真 %@枚", comment: ""), "\(count)")
         }
     }
 
     var detail: String {
         switch reason {
         case .sensitiveContent:
-            "センシティブな内容の可能性があるため、届けませんでした。届けるために用意したコピーは削除します。"
+            NSLocalizedString("センシティブな内容の可能性があるため、届けませんでした。届けるために用意したコピーは削除します。", comment: "")
         case .invalidPhoto:
-            "写真をうまく準備できなかったため、届けませんでした。届けるために用意したコピーは削除します。"
+            NSLocalizedString("写真をうまく準備できなかったため、届けませんでした。届けるために用意したコピーは削除します。", comment: "")
         case .photoTooLarge:
-            "写真が大きすぎて、届けられませんでした。届けるために用意したコピーは削除します。"
+            NSLocalizedString("写真が大きすぎて、届けられませんでした。届けるために用意したコピーは削除します。", comment: "")
         case .preparationExpired:
-            "準備に時間がかかりすぎたため、届けませんでした。届けるために用意したコピーは削除します。"
+            NSLocalizedString("準備に時間がかかりすぎたため、届けませんでした。届けるために用意したコピーは削除します。", comment: "")
         case .preparationFailed:
-            "途中で止まったため届けず、届けるために用意したコピーは削除します。もう一度お試しください。"
+            NSLocalizedString("途中で止まったため届けず、届けるために用意したコピーは削除します。もう一度お試しください。", comment: "")
         }
     }
 }
@@ -401,85 +401,85 @@ struct MomentOutgoingStatusPresentation: Equatable, Identifiable, Sendable {
 
     var title: String {
         switch kind {
-        case .supportRequired: "いまは届けられない写真（\(count)枚）"
-        case .supportUnverified: "届けられるか確かめられない写真（\(count)枚）"
-        case .safetyCheckWaiting: "準備を待っている写真 \(count)枚"
-        case .preparing: "写真を準備中 \(count)枚"
-        case .preparationRetryWaiting: "準備をやり直す写真 \(count)枚"
+        case .supportRequired: String(format: NSLocalizedString("いまは届けられない写真（%@枚）", comment: ""), "\(count)")
+        case .supportUnverified: String(format: NSLocalizedString("届けられるか確かめられない写真（%@枚）", comment: ""), "\(count)")
+        case .safetyCheckWaiting: String(format: NSLocalizedString("準備を待っている写真 %@枚", comment: ""), "\(count)")
+        case .preparing: String(format: NSLocalizedString("写真を準備中 %@枚", comment: ""), "\(count)")
+        case .preparationRetryWaiting: String(format: NSLocalizedString("準備をやり直す写真 %@枚", comment: ""), "\(count)")
         case .waiting:
             hasOtherRetryReason || isServerRuntimeUnavailable
-                ? "まだ届けられていません（\(count)枚）"
-                : "届ける順番待ち \(count)枚"
-        case .dailyQuotaWaiting: "今日届けられる上限に達しました（\(count)枚が待っています）"
-        case .sending: "届けています \(count)枚"
-        case .confirming: "届いたか確かめています \(count)枚"
-        case .resultUnknown: "届いたか分からない写真 \(count)枚"
-        case .failed: "届けられなかった写真 \(count)枚"
+                ? String(format: NSLocalizedString("まだ届けられていません（%@枚）", comment: ""), "\(count)")
+                : String(format: NSLocalizedString("届ける順番待ち %@枚", comment: ""), "\(count)")
+        case .dailyQuotaWaiting: String(format: NSLocalizedString("今日届けられる上限に達しました（%@枚が待っています）", comment: ""), "\(count)")
+        case .sending: String(format: NSLocalizedString("届けています %@枚", comment: ""), "\(count)")
+        case .confirming: String(format: NSLocalizedString("届いたか確かめています %@枚", comment: ""), "\(count)")
+        case .resultUnknown: String(format: NSLocalizedString("届いたか分からない写真 %@枚", comment: ""), "\(count)")
+        case .failed: String(format: NSLocalizedString("届けられなかった写真 %@枚", comment: ""), "\(count)")
         }
     }
 
     var detail: String {
         switch kind {
         case .supportRequired:
-            return "まどを作った人のPlusが切れているため、いまは届けられません。写真はこのiPhoneに残してあり、届いた写真もこれまでどおり見られます。"
+            return NSLocalizedString("まどを作った人のPlusが切れているため、いまは届けられません。写真はこのiPhoneに残してあり、届いた写真もこれまでどおり見られます。", comment: "")
         case .supportUnverified:
-            return "このまどに届けられるか確かめられなかったため、写真を残してあとでもう一度試します。買い直す必要はありません。"
+            return NSLocalizedString("このまどに届けられるか確かめられなかったため、写真を残してあとでもう一度試します。買い直す必要はありません。", comment: "")
         case .safetyCheckWaiting:
-            return "これから届ける準備をします。まだ届けていません。"
+            return NSLocalizedString("これから届ける準備をします。まだ届けていません。", comment: "")
         case .preparing:
-            return "届ける準備をしています。まだ届けていません。"
+            return NSLocalizedString("届ける準備をしています。まだ届けていません。", comment: "")
         case .preparationRetryWaiting:
             var reasons: [String] = []
             if requiresSensitiveContentWarning {
                 reasons.append(
-                    "「設定」→「プライバシーとセキュリティ」→「センシティブな内容の警告」をオンにすると届けられる写真があります。"
+                    NSLocalizedString("「設定」→「プライバシーとセキュリティ」→「センシティブな内容の警告」をオンにすると届けられる写真があります。", comment: "")
                 )
             }
             if isOutboxCapacityBlocked {
-                reasons.append("届ける写真がたまっているため、順番を待っている写真があります。")
+                reasons.append(NSLocalizedString("届ける写真がたまっているため、順番を待っている写真があります。", comment: ""))
             }
             if hasOtherRetryReason || reasons.isEmpty {
-                reasons.append("準備をもう一度試すのを待っている写真があります。")
+                reasons.append(NSLocalizedString("準備をもう一度試すのを待っている写真があります。", comment: ""))
             }
-            reasons.append("どの写真もまだ届けていません。")
+            reasons.append(NSLocalizedString("どの写真もまだ届けていません。", comment: ""))
             return reasons.joined(separator: " ")
         case .waiting:
             var reasons: [String] = []
             if isServerRuntimeUnavailable {
-                reasons.append("つながりにくいため、届いたかまだ分からない写真があります。")
+                reasons.append(NSLocalizedString("つながりにくいため、届いたかまだ分からない写真があります。", comment: ""))
             }
             if hasOtherRetryReason {
-                reasons.append("届けられなかった写真があります。時間をおいて自動でもう一度試します。")
+                reasons.append(NSLocalizedString("届けられなかった写真があります。時間をおいて自動でもう一度試します。", comment: ""))
             }
             if reasons.isEmpty {
-                return "届ける順番を待っています。"
+                return NSLocalizedString("届ける順番を待っています。", comment: "")
             }
-            reasons.append("まだ届いていません。")
+            reasons.append(NSLocalizedString("まだ届いていません。", comment: ""))
             return reasons.joined(separator: " ")
         case .dailyQuotaWaiting:
-            return "まだ届けていません。届けられる時間になったら自動で届けるので、送り直さなくて大丈夫です。"
+            return NSLocalizedString("まだ届けていません。届けられる時間になったら自動で届けるので、送り直さなくて大丈夫です。", comment: "")
         case .sending:
             var reasons: [String] = []
             if isServerRuntimeUnavailable {
-                reasons.append("つながりにくいため、届いたかまだ分からない写真があります。")
+                reasons.append(NSLocalizedString("つながりにくいため、届いたかまだ分からない写真があります。", comment: ""))
             }
             if hasOtherRetryReason {
-                reasons.append("届けるのをもう一度試している写真があります。")
+                reasons.append(NSLocalizedString("届けるのをもう一度試している写真があります。", comment: ""))
             }
             if reasons.isEmpty {
-                return "届けています。まだ相手には届いていません。"
+                return NSLocalizedString("届けています。まだ相手には届いていません。", comment: "")
             }
-            reasons.append("まだ届いていません。")
+            reasons.append(NSLocalizedString("まだ届いていません。", comment: ""))
             return reasons.joined(separator: " ")
         case .confirming:
-            return "届いたか確かめています。終わるまでは取り消せません。"
+            return NSLocalizedString("届いたか確かめています。終わるまでは取り消せません。", comment: "")
         case .resultUnknown:
-            return "届いたかどうか分かりませんでした。届いている場合もあるため自動では送り直さず、届けるために用意したコピーは削除します。"
+            return NSLocalizedString("届いたかどうか分かりませんでした。届いている場合もあるため自動では送り直さず、届けるために用意したコピーは削除します。", comment: "")
         case .failed:
             if isSharedPhotoCapacityBlocked {
-                return "このまどに残せる写真・メモがいっぱいです。今回の写真は届けていません（これまでの写真は残っています）。"
+                return NSLocalizedString("このまどに残せる写真・メモがいっぱいです。今回の写真は届けていません（これまでの写真は残っています）。", comment: "")
             }
-            return "届けられませんでした（自動では送り直しません）。届けるために用意したコピーは削除するので、必要ならもう一度写真を選んでください。"
+            return NSLocalizedString("届けられませんでした（自動では送り直しません）。届けるために用意したコピーは削除するので、必要ならもう一度写真を選んでください。", comment: "")
         }
     }
 }
@@ -491,13 +491,13 @@ struct MomentLatestServerAcceptancePresentation: Equatable, Sendable {
     let unreceivedExpiresAt: Date?
     let recipientCount: Int?
 
-    var title: String { "最後に届けた写真" }
+    var title: String { NSLocalizedString("最後に届けた写真", comment: "") }
 
     var detail: String {
         if let recipientCount {
-            return "\(recipientCount)人に届けました。相手のiPhoneに届いたか、見たかどうかは、まだ分かりません。"
+            return String(format: NSLocalizedString("%@人に届けました。相手のiPhoneに届いたか、見たかどうかは、まだ分かりません。", comment: ""), "\(recipientCount)")
         }
-        return "届けました。相手のiPhoneに届いたか、見たかどうかは、まだ分かりません。"
+        return NSLocalizedString("届けました。相手のiPhoneに届いたか、見たかどうかは、まだ分かりません。", comment: "")
     }
 }
 
@@ -551,16 +551,16 @@ struct MomentSentRecordPresentation: Equatable, Identifiable, Sendable {
     var title: String {
         switch deliveryState {
         case .serverAccepted: "届けました"
-        case .recipientDeviceArrivalConfirmed: "相手に届きました"
+        case .recipientDeviceArrivalConfirmed: NSLocalizedString("相手に届きました", comment: "")
         }
     }
 
     var detail: String {
         switch deliveryState {
         case .serverAccepted:
-            "届けました。相手のiPhoneに届いたかは、まだ分かりません。"
+            NSLocalizedString("届けました。相手のiPhoneに届いたかは、まだ分かりません。", comment: "")
         case .recipientDeviceArrivalConfirmed:
-            "相手のiPhoneに届きました。相手が写真を見たかどうかは分かりません。"
+            NSLocalizedString("相手のiPhoneに届きました。相手が写真を見たかどうかは分かりません。", comment: "")
         }
     }
 }
@@ -622,7 +622,7 @@ struct MomentOutgoingPresentation: Equatable, Sendable {
         guard !statuses.isEmpty || !outcomes.isEmpty else { return nil }
         if statuses.count == 1, outcomes.isEmpty,
            let status = statuses.first, status.kind == .dailyQuotaWaiting {
-            return "上限のため待っています \(status.count)枚"
+            return String(format: NSLocalizedString("上限のため待っています %@枚", comment: ""), "\(status.count)")
         }
         let unknown = statuses.filter { $0.kind == .resultUnknown }.reduce(0) { $0 + $1.count }
         let failed = statuses.filter { $0.kind == .failed }.reduce(0) { $0 + $1.count }
@@ -639,15 +639,15 @@ struct MomentOutgoingPresentation: Equatable, Sendable {
         var parts: [String] = []
         let paused = statuses.filter { $0.kind == .supportRequired }.reduce(0) { $0 + $1.count }
         let unverified = statuses.filter { $0.kind == .supportUnverified }.reduce(0) { $0 + $1.count }
-        if paused > 0 { parts.append("いまは届けられない \(paused)枚") }
-        if unverified > 0 { parts.append("届けられるか確認中 \(unverified)枚") }
-        if unknown > 0 { parts.append("届いたか分からない \(unknown)枚") }
-        if failed > 0 { parts.append("届けられなかった \(failed)枚") }
-        if outcomeCount > 0 { parts.append("届けなかった \(outcomeCount)枚") }
-        if settings > 0 { parts.append("設定の変更が必要 \(settings)枚") }
-        if retrying > 0 { parts.append("もう一度試す予定 \(retrying)枚") }
-        if waiting > 0 { parts.append("順番待ち \(waiting)枚") }
-        if progressing > 0 { parts.append("届けている途中 \(progressing)枚") }
+        if paused > 0 { parts.append(String(format: NSLocalizedString("いまは届けられない %@枚", comment: ""), "\(paused)")) }
+        if unverified > 0 { parts.append(String(format: NSLocalizedString("届けられるか確認中 %@枚", comment: ""), "\(unverified)")) }
+        if unknown > 0 { parts.append(String(format: NSLocalizedString("届いたか分からない %@枚", comment: ""), "\(unknown)")) }
+        if failed > 0 { parts.append(String(format: NSLocalizedString("届けられなかった %@枚", comment: ""), "\(failed)")) }
+        if outcomeCount > 0 { parts.append(String(format: NSLocalizedString("届けなかった %@枚", comment: ""), "\(outcomeCount)")) }
+        if settings > 0 { parts.append(String(format: NSLocalizedString("設定の変更が必要 %@枚", comment: ""), "\(settings)")) }
+        if retrying > 0 { parts.append(String(format: NSLocalizedString("もう一度試す予定 %@枚", comment: ""), "\(retrying)")) }
+        if waiting > 0 { parts.append(String(format: NSLocalizedString("順番待ち %@枚", comment: ""), "\(waiting)")) }
+        if progressing > 0 { parts.append(String(format: NSLocalizedString("届けている途中 %@枚", comment: ""), "\(progressing)")) }
         return parts.joined(separator: "・")
     }
 

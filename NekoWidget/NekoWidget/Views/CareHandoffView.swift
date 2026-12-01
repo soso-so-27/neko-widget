@@ -61,7 +61,7 @@ struct CareHandoffView: View {
             } else if stripCats.isEmpty {
                 // No cat yet: add one here.
                 List {
-                    ToolCatPicker(profiles: profiles, select: { select(profileID: $0.identifier, name: $0.displayName) }, purpose: "猫を追加すると、預ける人に渡すメモを作れます。") {}
+                    ToolCatPicker(profiles: profiles, select: { select(profileID: $0.identifier, name: $0.displayName) }, purpose: NSLocalizedString("猫を追加すると、預ける人に渡すメモを作れます。", comment: "")) {}
                     CareHandoffDetachedPhotos(store: store)
                 }
                     .safeAreaInset(edge: .bottom) { CareSaveNotice(store: store) }
@@ -82,7 +82,7 @@ struct CareHandoffView: View {
                         Section {
                             Text("お世話メモはありません。").foregroundStyle(.secondary)
                             ForEach(openableCats.count == 1 ? openableCats : []) { cat in
-                                Button("\(cat.name)のお世話メモを作る") { select(cat) }
+                                Button(String(format: NSLocalizedString("%@のお世話メモを作る", comment: ""), "\(cat.name)")) { select(cat) }
                                     .accessibilityIdentifier("care-create-\(cat.id)")
                             }
                         }
@@ -314,8 +314,8 @@ private struct CareCatEditor: View {
         })
     }
     /// Common signs to call about. The owner picks; nothing is judged here.
-    static let callWhenChoices = ["丸1日ごはんを食べない", "何度も吐く", "おしっこが出ていない",
-                                  "隠れて出てこない", "ぐったりしている", "けがをした", "外に出てしまった"]
+    static let callWhenChoices = [NSLocalizedString("丸1日ごはんを食べない", comment: ""), NSLocalizedString("何度も吐く", comment: ""), NSLocalizedString("おしっこが出ていない", comment: ""),
+                                  NSLocalizedString("隠れて出てこない", comment: ""), NSLocalizedString("ぐったりしている", comment: ""), NSLocalizedString("けがをした", comment: ""), NSLocalizedString("外に出てしまった", comment: "")]
 
     private func subject(_ cat: CareCat) -> CatCareSubject {
         profiles.first(where: { $0.identifier == cat.profileID }).map(CatCareSubject.profile)
@@ -393,13 +393,13 @@ private struct CareCatEditor: View {
     }
     /// 11/12: delete is not part of writing the memo; it sits in 「…」.
     private var moreMenu: some View {
-        ToolMoreMenu(destructiveTitle: "このお世話メモを削除", itemIdentifier: "care-delete",
+        ToolMoreMenu(destructiveTitle: NSLocalizedString("このお世話メモを削除", comment: ""), itemIdentifier: "care-delete",
                      menuIdentifier: "care-more-menu") { deleteRequested = true }
             .disabled(cat == nil)
     }
     /// The one way forward: the button has the name of what it makes (11/8 型).
     private var bottomBar: some View {
-        ToolMakeBar(missing: initialized && disclosure.catIDs.isEmpty ? ["お願いする猫"] : [],
+        ToolMakeBar(missing: initialized && disclosure.catIDs.isEmpty ? [NSLocalizedString("お願いする猫", comment: "")] : [],
                     top: { CareSaveNotice(store: store) }) {
             Button { makeMemo() } label: {
                 Label("お世話メモを作る", systemImage: "doc.text").frame(maxWidth: .infinity)
@@ -414,7 +414,7 @@ private struct CareCatEditor: View {
         var chosen = disclosure
         chosen.catIDs.formIntersection(store.plan.cats.map(\.id))
         do { preview = CarePreview(record: try store.shareRecord(chosen)); error = nil }
-        catch { self.error = (error as? CareHandoffError)?.errorDescription ?? "表示できませんでした。もう一度お試しください。" }
+        catch { self.error = (error as? CareHandoffError)?.errorDescription ?? NSLocalizedString("表示できませんでした。もう一度お試しください。", comment: "") }
     }
 
     @ViewBuilder private var formContent: some View {
@@ -440,7 +440,7 @@ private struct CareCatEditor: View {
     @ViewBuilder private func footnoteSection(_ cat: CareCat) -> some View {
         if cat.familyDetached == true {
             Section {
-                ToolImportantInformation(text: "このメモは、家族の手帳には入っていません。")
+                ToolImportantInformation(text: NSLocalizedString("このメモは、家族の手帳には入っていません。", comment: ""))
                     .quietRow()
             }
         }
@@ -485,7 +485,7 @@ extension CareCatEditor {
     /// 「載せる」 with the photo, 「載せない」 after 「このメモには載せない」,
     /// 「なし」 when 「この子のこと」 has no face photo yet.
     private func photoLabel(_ cat: CareCat) -> ToolValueRow {
-        let value = cat.photoRemoved == true ? "載せない" : (memoPhoto(cat) != nil ? "載せる" : ToolEmptyValue.none)
+        let value = cat.photoRemoved == true ? NSLocalizedString("載せない", comment: "") : (memoPhoto(cat) != nil ? NSLocalizedString("載せる", comment: "") : ToolEmptyValue.none)
         return ToolValueRow(title: "写真", systemImage: "photo", value: value, filled: value != ToolEmptyValue.none)
     }
 
@@ -507,7 +507,7 @@ extension CareCatEditor {
     private var requestLabel: ToolValueRow {
         let chosen = disclosure.catIDs
         let plan = store.plan
-        return textRow("期間とお願い", "calendar", [plan.requestText(\.period, \.period, chosen: chosen),
+        return textRow(NSLocalizedString("期間とお願い", comment: ""), "calendar", [plan.requestText(\.period, \.period, chosen: chosen),
                                                   plan.requestText(\.recipient, \.recipient, chosen: chosen),
                                                   plan.requestText(\.request, \.request, chosen: chosen)])
     }
@@ -519,18 +519,18 @@ extension CareCatEditor {
     /// way to switch the cat the page shows (the menu in the bar does that).
     private var catsLabel: ToolValueRow {
         let chosen = store.plan.cats.filter { disclosure.catIDs.contains($0.id) }
-        let value = chosen.isEmpty ? ToolEmptyValue.none : chosen.map(\.displayName).joined(separator: "・")
-        return ToolValueRow(title: "お願いする猫", systemImage: "cat", value: value, filled: !chosen.isEmpty)
+        let value = chosen.isEmpty ? ToolEmptyValue.none : chosen.map(\.displayName).joined(separator: NSLocalizedString("・", comment: ""))
+        return ToolValueRow(title: NSLocalizedString("お願いする猫", comment: ""), systemImage: "cat", value: value, filled: !chosen.isEmpty)
     }
     private var includeLabel: ToolValueRow {
         let value: String
         switch (disclosure.health, disclosure.contacts) {
-        case (true, true): value = "薬・連絡先を載せる"
-        case (true, false): value = "薬を載せる"
-        case (false, true): value = "連絡先を載せる"
-        case (false, false): value = "載せない"
+        case (true, true): value = NSLocalizedString("薬・連絡先を載せる", comment: "")
+        case (true, false): value = NSLocalizedString("薬を載せる", comment: "")
+        case (false, true): value = NSLocalizedString("連絡先を載せる", comment: "")
+        case (false, false): value = NSLocalizedString("載せない", comment: "")
         }
-        return ToolValueRow(title: "載せるもの", systemImage: "checklist", value: value,
+        return ToolValueRow(title: NSLocalizedString("載せるもの", comment: ""), systemImage: "checklist", value: value,
                             filled: disclosure.health || disclosure.contacts)
     }
 }
@@ -582,7 +582,7 @@ extension CareCatEditor {
     private var importantPage: some View {
         pushed(NSLocalizedString("まず伝えたいこと", comment: ""), focuses: true) { focus in
             Section {
-                CareField(label: NSLocalizedString("まず伝えたいこと", comment: ""), example: "例：玄関を開ける前に、猫が別の部屋にいるか確認", identifier: "care-important", text: text(\.important),
+                CareField(label: NSLocalizedString("まず伝えたいこと", comment: ""), example: NSLocalizedString("例：玄関を開ける前に、猫が別の部屋にいるか確認", comment: ""), identifier: "care-important", text: text(\.important),
                           showsLabel: false, focus: focus, lines: 3...8)
             }
         }
@@ -591,7 +591,7 @@ extension CareCatEditor {
     private var callWhenPage: some View {
         pushed(NSLocalizedString("こんなときは連絡を", comment: ""), focuses: true) { focus in
             Section {
-                CareField(label: NSLocalizedString("こんなときは連絡を", comment: ""), example: "例：丸1日ごはんを食べない、何度も吐く、トイレに行ってもおしっこが出ない",
+                CareField(label: NSLocalizedString("こんなときは連絡を", comment: ""), example: NSLocalizedString("例：丸1日ごはんを食べない、何度も吐く、トイレに行ってもおしっこが出ない", comment: ""),
                           identifier: "care-call-when",
                           text: Binding(get: { self.cat?.callWhen ?? "" }, set: { new in
                               store.editCat(id) { $0.callWhen = new.isEmpty ? nil : new }
@@ -623,12 +623,12 @@ extension CareCatEditor {
                 set: { new in store.update { $0.setRequestText(new, key, planKey, chosen: disclosure.catIDs) } })
     }
     private var requestPage: some View {
-        pushed("期間とお願い", focuses: true) { focus in
+        pushed(NSLocalizedString("期間とお願い", comment: ""), focuses: true) { focus in
             Section {
-                CareField(label: NSLocalizedString("お願いする相手", comment: ""), example: "例：お母さん", identifier: "care-recipient", text: request(\.recipient, \.recipient),
+                CareField(label: NSLocalizedString("お願いする相手", comment: ""), example: NSLocalizedString("例：お母さん", comment: ""), identifier: "care-recipient", text: request(\.recipient, \.recipient),
                           focus: focus)
-                CareField(label: "期間", example: "例：10月5日 夜〜10月7日 朝", identifier: "care-period", text: request(\.period, \.period))
-                CareField(label: NSLocalizedString("ほかにお願いしたいこと", comment: ""), example: "例：お世話が終わったら写真を1枚送ってください", identifier: "care-request", text: request(\.request, \.request))
+                CareField(label: "期間", example: NSLocalizedString("例：10月5日 夜〜10月7日 朝", comment: ""), identifier: "care-period", text: request(\.period, \.period))
+                CareField(label: NSLocalizedString("ほかにお願いしたいこと", comment: ""), example: NSLocalizedString("例：お世話が終わったら写真を1枚送ってください", comment: ""), identifier: "care-request", text: request(\.request, \.request))
             }
         }
     }
@@ -642,20 +642,20 @@ extension CareCatEditor {
         pushed(NSLocalizedString("家の中のこと", comment: ""), focuses: true) { focus in
             // Round 2 (11/8): the house, once for every cat. No address or keys.
             Section {
-                CareField(label: NSLocalizedString("フードと砂の置き場所", comment: ""), example: "例：洗面所の棚の下", identifier: "care-house-food",
+                CareField(label: NSLocalizedString("フードと砂の置き場所", comment: ""), example: NSLocalizedString("例：洗面所の棚の下", comment: ""), identifier: "care-house-food",
                           text: house(\.houseFoodPlace), limit: 1000, focus: focus)
-                CareField(label: NSLocalizedString("キャリーの場所", comment: ""), example: "例：玄関の物入れ", identifier: "care-house-carrier",
+                CareField(label: NSLocalizedString("キャリーの場所", comment: ""), example: NSLocalizedString("例：玄関の物入れ", comment: ""), identifier: "care-house-carrier",
                           text: house(\.houseCarrierPlace), limit: 1000)
-                CareField(label: NSLocalizedString("隠れる場所", comment: ""), example: "例：ベッドの下、押し入れの奥", identifier: "care-house-hiding",
+                CareField(label: NSLocalizedString("隠れる場所", comment: ""), example: NSLocalizedString("例：ベッドの下、押し入れの奥", comment: ""), identifier: "care-house-hiding",
                           text: house(\.houseHidingPlace), limit: 1000)
-                CareField(label: "ほかに", example: "例：エアコンは27度のままにしてください", identifier: "care-house-other",
+                CareField(label: NSLocalizedString("ほかに", comment: ""), example: NSLocalizedString("例：エアコンは27度のままにしてください", comment: ""), identifier: "care-house-other",
                           text: house(\.houseOther), limit: 2000)
-            } footer: { ToolImportantInformation(text: "住所や鍵の番号は、別の方法で伝えてください。") }
+            } footer: { ToolImportantInformation(text: NSLocalizedString("住所や鍵の番号は、別の方法で伝えてください。", comment: "")) }
         }
     }
 
     private var catsPage: some View {
-        pushed("お願いする猫") { _ in
+        pushed(NSLocalizedString("お願いする猫", comment: "")) { _ in
             Section {
                 ForEach(cats) { cat in catChoice(cat) }
                 // A cat with a profile but no memo yet; a tap makes it and chooses it.
@@ -676,7 +676,7 @@ extension CareCatEditor {
                     .foregroundStyle(selected ? Color.accentColor : Color.secondary)
             }.frame(minHeight: 44).contentShape(Rectangle())
         }.buttonStyle(.plain)
-            .accessibilityValue(selected ? "選択済み" : "未選択")
+            .accessibilityValue(selected ? NSLocalizedString("選択済み", comment: "") : "未選択")
             .accessibilityIdentifier("care-select-\(cat.id.uuidString)")
     }
     private func profileChoice(_ profile: CatProfilePresentation) -> some View {
@@ -693,7 +693,7 @@ extension CareCatEditor {
     }
 
     private var includePage: some View {
-        pushed("載せるもの") { _ in
+        pushed(NSLocalizedString("載せるもの", comment: "")) { _ in
             Section {
                 Toggle("薬・持病・アレルギーを載せる", isOn: $disclosure.health).accessibilityIdentifier("care-disclose-health")
                 Toggle("連絡先・動物病院を載せる", isOn: $disclosure.contacts).accessibilityIdentifier("care-disclose-contacts")
@@ -734,7 +734,7 @@ extension CareCatEditor {
                                     using: reuseStore, access: actionAccess) else {
             // A failed save is shown by CareSaveNotice; say it here only otherwise.
             if store.isFullOfCats { error = AppLimitCopy.catsInTool }
-            else if store.saveError == nil { error = "\(profile.displayName)のお世話メモを作れませんでした。もう一度押してください。" }
+            else if store.saveError == nil { error = String(format: NSLocalizedString("%@のお世話メモを作れませんでした。もう一度押してください。", comment: ""), "\(profile.displayName)") }
             return
         }
         disclosure.catIDs.insert(id); error = nil
@@ -851,10 +851,10 @@ private struct CareDisplayView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 // 11/12: what is left out is said above the sheet, not on it.
-                if !record.includesHealth { ToolMemoNotice(text: "薬・持病・アレルギーは載せていません") }
-                if !record.includesContacts { ToolMemoNotice(text: "連絡先・動物病院は載せていません") }
-                ToolMemoSheet(kind: record.heading, name: record.cats.map(\.name).joined(separator: "・"),
-                              date: record.createdAt, face: single?.photo, faceLabel: "渡す猫の写真") {
+                if !record.includesHealth { ToolMemoNotice(text: NSLocalizedString("薬・持病・アレルギーは載せていません", comment: "")) }
+                if !record.includesContacts { ToolMemoNotice(text: NSLocalizedString("連絡先・動物病院は載せていません", comment: "")) }
+                ToolMemoSheet(kind: record.heading, name: record.cats.map(\.name).joined(separator: NSLocalizedString("・", comment: "")),
+                              date: record.createdAt, face: single?.photo, faceLabel: NSLocalizedString("渡す猫の写真", comment: "")) {
                     sheetBody
                 }
                 if let error { Text(error).foregroundStyle(.red) }
@@ -896,7 +896,7 @@ private struct CareDisplayView: View {
                 Text(cat.name).font(.title2.bold())
                 Spacer(minLength: 0)
                 if let photo = cat.photo {
-                    ToolMemoPhoto(image: photo, label: "渡す猫の写真", aspect: 1).frame(width: 60, height: 60)
+                    ToolMemoPhoto(image: photo, label: NSLocalizedString("渡す猫の写真", comment: ""), aspect: 1).frame(width: 60, height: 60)
                 }
             }
             fields(cat.fields)
@@ -937,7 +937,7 @@ private struct CareDisplayView: View {
             let made = try CareHandoffExporter.create(record, pdf: pdf)
             retainedDirectory = made.directory; export = made; error = nil
             onMade()
-        } catch { self.error = "作れませんでした。空き容量やメモの長さを確かめてください。" }
+        } catch { self.error = NSLocalizedString("作れませんでした。空き容量やメモの長さを確かめてください。", comment: "") }
     }
 }
 

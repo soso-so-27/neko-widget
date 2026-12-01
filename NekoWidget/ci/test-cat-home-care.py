@@ -89,7 +89,7 @@ class PageOrder(unittest.TestCase):
 class Card(unittest.TestCase):
     def test_only_rows_with_data_in_this_order_with_identifiers(self):
         entries = block(VIEW, "private var entries: [Entry] {")
-        order = ['id: "birthday", title: "誕生日"', 'id: "vaccine", title: "ワクチン"',
+        order = ['id: "birthday", title: "誕生日"', 'id: "vaccine", title: NSLocalizedString("ワクチン", comment: "")',
                  'id: "vet", title: "病院"', 'id: "weight", title: "体重"']
         self.assertEqual([entries.index(item) for item in order], sorted(entries.index(item) for item in order))
         card = block(VIEW, "struct CatHomeCareCard: View {")
@@ -149,9 +149,9 @@ class Card(unittest.TestCase):
         self.assertIn("VeterinaryNextVisitPage(catKeys:", link)
         self.assertLess(link.index("CatHomeRoute(tool: .vet"), link.index("VeterinaryNextVisitPage("))
         page = block(VET, "struct VeterinaryNextVisitPage: View {")
-        self.assertIn('ToolPushedPage(title: "次に行く日", leave: { flushSave() })', page)
+        self.assertIn('ToolPushedPage(title: NSLocalizedString("次に行く日", comment: ""), leave: { flushSave() })', page)
         self.assertIn('Toggle("次に行く日を記録", isOn: $hasNextVisit)', page)
-        self.assertIn('DatePicker("次に行く日", selection: $nextVisitDay, displayedComponents: .date)', page)
+        self.assertIn('DatePicker(NSLocalizedString("次に行く日", comment: ""), selection: $nextVisitDay, displayedComponents: .date)', page)
         # Saved as a finished memo's 「診察のあと」 is.
         self.assertIn("store.saveResults(draft, expectedRevision: draft.revision, base: base)", page)
         # The memo the row reads (CatHomeCareCore.vet): finished ones only.

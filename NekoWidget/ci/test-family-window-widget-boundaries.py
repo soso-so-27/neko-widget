@@ -184,7 +184,7 @@ class WordingPass1112Tests(unittest.TestCase):
         self.assertIn('"\\(member.displayName)")', notebook)
         self.assertIn('"\\(presentation.monthNumber)月の作品"', source("NekoWidget/Views/MonthlyWindowView.swift"))
         # 11/22: the archive names the movie only while it ships.
-        self.assertIn('static let reflectionsTitle = SeasonalMovieRelease.isAvailable ? "月の作品・季節のムービー" : "月の作品"',
+        self.assertIn('static let reflectionsTitle = SeasonalMovieRelease.isAvailable ? NSLocalizedString("月の作品・季節のムービー", comment: "") : NSLocalizedString("月の作品", comment: "")',
                       source("NekoWidget/Views/LikedPhotosView.swift"))
         self.assertIn('return "このまどは終わりました。"', source("NekoWidget/Views/GroupWindowSetupView.swift"))
         self.assertIn('"前のまど"', source("NekoWidgetWidget/NekoWidgetConfigurationIntent.swift"))
@@ -1226,7 +1226,7 @@ try MomentSharingStateStore.verifyPrivateAlias()
         self.assertIn('"memories-monthly-window"', album_root)
         self.assertIn('"albums-seasonal-movie"', album_root)
         # The album root opens one combined archive of months and movies (#397).
-        self.assertIn('NavigationLink("これまでの" + Self.reflectionsTitle, value: MemoriesRoute.reflectionsArchive)', album_root)
+        self.assertIn('NavigationLink(NSLocalizedString("これまでの", comment: "") + Self.reflectionsTitle, value: MemoriesRoute.reflectionsArchive)', album_root)
         self.assertIn("ForEach(months)", album_root)
         self.assertIn("ForEach(seasonalMovies)", album_root)
         self.assertIn("sections: albumSections", album_root)
@@ -1265,7 +1265,7 @@ try MomentSharingStateStore.verifyPrivateAlias()
         self.assertNotIn("memories-section-jump-bar", memory_view)
         self.assertNotIn("Array(photos.prefix(6))", memory_view)
         self.assertNotIn("NavigationLink(value: MemoriesRoute.favorites)", memory_view)
-        self.assertIn('NavigationLink("これまでの" + Self.reflectionsTitle, value: MemoriesRoute.reflectionsArchive)', memory_view)
+        self.assertIn('NavigationLink(NSLocalizedString("これまでの", comment: "") + Self.reflectionsTitle, value: MemoriesRoute.reflectionsArchive)', memory_view)
         self.assertIn("albumsView().periodArchive(showsMovies: false)", main_tab)
         self.assertIn("albumsView().periodArchive(showsMovies: true)", main_tab)
         destinations = section(
@@ -2694,7 +2694,7 @@ try MomentSharingStateStore.verifyPrivateAlias()
         self.assertNotIn("旅立った日を記録", section(care, "@ViewBuilder private var deleteActions: some View {", "private func delete("))
         self.assertIn("元に戻せません。", section(care, "private var form: some View {", "var body: some View {"))
         self.assertNotIn("openParts", care)
-        self.assertIn('sheetRow("誕生日・迎えた日", "birthday.cake", value: profile.lifeDatesSummary,', care)
+        self.assertIn('sheetRow(NSLocalizedString("誕生日・迎えた日", comment: ""), "birthday.cake", value: profile.lifeDatesSummary,', care)
         self.assertIn('"cat-care-life-dates"', care)
         # The album link is not offered on the cat's page (この子のこと). 11/13: its
         # one entry is in the 写真 tab beside 「この子の写真を追加」 (CatHomePolish1113Tests).
@@ -3131,7 +3131,7 @@ try MomentSharingStateStore.verifyPrivateAlias()
         presentation = source("NekoWidget/Views/PairingPresentation.swift")
         self.assertIn('forInfoDictionaryKey: "CFBundleShortVersionString"', presentation)
         self.assertIn('forInfoDictionaryKey: "CFBundleVersion"', presentation)
-        self.assertIn('return "バージョン \\(resolvedVersion)（Build \\(resolvedBuild)）"', presentation)
+        self.assertIn('return String(format: NSLocalizedString("バージョン %@（Build %@）", comment: ""), "\\(resolvedVersion)", "\\(resolvedBuild)")', presentation)
 
 
 
@@ -3292,7 +3292,7 @@ class AppDrawingWasteTests(unittest.TestCase):
         self.assertIn("try AppRecordDataset.requireScope(owner: value.owner, origin: value.origin)", work)
         self.assertNotIn("await", work)
         # A thrown binding error is still handled inside, while busy.
-        body = section(persistence, "        var phase = \"保存設定を確認\"", "try AppRecordEditingLease.requireIdle()")
+        body = section(persistence, "        var phase = NSLocalizedString(\"保存設定を確認\", comment: \"\")", "try AppRecordEditingLease.requireIdle()")
         self.assertIn("guard var value = try starting.get() else { return }", body)
 
 
@@ -3628,7 +3628,7 @@ class CatCareTests(unittest.TestCase):
         self.assertIn("Shown in full on screen and on paper", core)
         self.assertNotIn("suffix(4)", view)
         # 11/12: the number has a page of its own, with the same example and keyboard.
-        self.assertIn('Self(title: NSLocalizedString("マイクロチップ番号", comment: ""), systemImage: "number", example: "15桁の数字", path: \\.microchip,\n'
+        self.assertIn('Self(title: NSLocalizedString("マイクロチップ番号", comment: ""), systemImage: "number", example: NSLocalizedString("15桁の数字", comment: ""), path: \\.microchip,\n'
                       '             identifier: "cat-care-microchip", keyboard: .numberPad, isMicrochip: true)', view)
         # Vaccination proof can come from Photos.
         self.assertIn("証明の写真を選ぶ", view)
@@ -3709,7 +3709,7 @@ class LostCatToolReview1108Tests(unittest.TestCase):
         self.assertNotIn("validationIssues", preview)
         # Every A4 or SNS overflow names a field, so a red line is always beside it.
         self.assertNotIn('issues["layout"]', renderer)
-        self.assertIn('"\\(format.issueName)に入りきりません。\\(label)を短くしてください。"', renderer)
+        self.assertIn('"\\(format.issueName)", "\\(label)")', renderer)
         self.assertIn('"features": "特徴"', renderer)
         # The SNS image stays 1080x1350: letters and photo shrink, the canvas never grows.
         self.assertIn("private static let socialSize = CGSize(width: 1080, height: 1350)", renderer)
@@ -3775,7 +3775,7 @@ class LostCatToolReview1108Tests(unittest.TestCase):
         self.assertIn("report()", step2)
         # The poster notice is said once, in step 3.
         self.assertEqual(view.count("チラシを貼るとき"), 1)
-        self.assertIn('ToolImportantInformation(text: "チラシを貼るときは、その場所の管理者に確かめてください。")', guide)
+        self.assertIn('ToolImportantInformation(text: NSLocalizedString("チラシを貼るときは、その場所の管理者に確かめてください。", comment: ""))', guide)
         # まとめてコピー carries only written lines.
         report = section(view, "@ViewBuilder private var reportSection", "private var catCareRecord")
         self.assertIn("Self.reportCopy(name: profile.displayName, fields: fields)", report)
@@ -3840,7 +3840,7 @@ class LostCatToolReview1108Tests(unittest.TestCase):
         self.assertIn("if !profiles.contains(where: { $0.identifier == key }) {", rows)
         for label, key in (("名前", "name"), ("見分ける特徴", "features"), ("最後に見かけた場所", "place"),
                            ("連絡先", "contact"), ("見かけた方へ", "advice")):
-            word = f'NSLocalizedString("{label}", comment: "")' if label == "見分ける特徴" else f'"{label}"'
+            word = f'NSLocalizedString("{label}", comment: "")' if label in ("見分ける特徴", "見かけた方へ") else f'"{label}"'
             self.assertIn(f'textRow({word}, ', rows)
             self.assertIn(f'issue: issues["{key}"])', rows)
         # A field with something to fix for the flyer is red on its row.
@@ -3848,11 +3848,11 @@ class LostCatToolReview1108Tests(unittest.TestCase):
         self.assertIn('value: issue ?? words ?? ToolEmptyValue.unwritten', text_row)
         self.assertIn("problem: issue != nil", text_row)
         self.assertIn('problem: issues["collar"] != nil', view)
-        self.assertIn('value = faceImage == nil ? ToolEmptyValue.none : (bodyImage == nil ? "顔だけ" : "顔・全身")', view)
+        self.assertIn('value = faceImage == nil ? ToolEmptyValue.none : (bodyImage == nil ? NSLocalizedString("顔だけ", comment: "") : NSLocalizedString("顔・全身", comment: ""))', view)
         # 日時 opens the date sheet at once, as 体重 does in 病院.
         date = section(view, "private var dateRow: some View {", "// MARK: Pages each row opens (11/12)")
         self.assertIn("showsDatePicker = true", date)
-        self.assertIn('ToolValueRow(title: "日時"', date)
+        self.assertIn('ToolValueRow(title: NSLocalizedString("日時", comment: "")', date)
         self.assertNotIn("NavigationLink", date)
         # The prefill note stays on the page, under the rows.
         self.assertIn('.accessibilityIdentifier("lost-cat-prefill-note")', rows)
@@ -3879,13 +3879,13 @@ class LostCatToolReview1108Tests(unittest.TestCase):
     def test_input_examples_and_empty_state_sentences(self) -> None:
         view = source("NekoWidget/Views/CatPreparednessView.swift")
         self.assertIn('TextField("例：○○町2丁目・○○公園の近く", text: $draft.lastSeenNear)', view)
-        self.assertIn('example: "例：追いかけず、見かけた場所をお知らせください。お礼をいたします"', view)
+        self.assertIn('example: NSLocalizedString("例：追いかけず、見かけた場所をお知らせください。お礼をいたします"', view)
         profiles = source("NekoWidget/Views/CatProfilesView.swift")
         picker = section(profiles, "struct ToolCatPicker<Legacy: View>: View {", ".alert(")
         self.assertIn("var purpose: String? = nil", picker)
         self.assertIn('if let purpose { Text(purpose).accessibilityIdentifier("tool-profile-purpose") }', picker)
-        self.assertIn('purpose: "探す猫を選んでください。まだいなければ追加します。"', view)
-        self.assertIn('purpose: "猫を追加すると、預ける人に渡すメモを作れます。"',
+        self.assertIn('purpose: NSLocalizedString("探す猫を選んでください。まだいなければ追加します。", comment: "")', view)
+        self.assertIn('purpose: NSLocalizedString("猫を追加すると、預ける人に渡すメモを作れます。", comment: "")',
                       source("NekoWidget/Views/CareHandoffView.swift"))
 
 
@@ -4456,8 +4456,8 @@ class CareHandoffReviewTests(unittest.TestCase):
         # cat's folded 「この子のこと」 row (11/8), not again on the make page.
         self.assertIn("folded: true)", section(self.view, "@ViewBuilder private func catCareSection(", "static func isFilled("))
         # 11/12 (round 2): the row says how many, VoiceOver hears which.
-        self.assertIn('value: missing.isEmpty ? "そろっています" : "あと\\(missing.count)つ"', source("NekoWidget/Views/CatCareView.swift"))
-        self.assertIn('.accessibilityHint(missing.isEmpty ? "" : "まだ：" + missing.joined(separator: "・"))',
+        self.assertIn('value: missing.isEmpty ? NSLocalizedString("そろっています", comment: "") : String(format: NSLocalizedString("あと%@つ", comment: ""), "\\(missing.count)")', source("NekoWidget/Views/CatCareView.swift"))
+        self.assertIn('.accessibilityHint(missing.isEmpty ? "" : NSLocalizedString("まだ：", comment: "") + missing.joined(separator: NSLocalizedString("・", comment: "")))',
                       source("NekoWidget/Views/CatCareView.swift"))
         self.assertNotIn("まだ書いていないこと", self.view)
 
@@ -4572,7 +4572,7 @@ class CareHandoffReviewTests(unittest.TestCase):
         self.assertEqual(order, sorted(order))
         self.assertIn("if !profiles.contains(where: { $0.identifier == cat.profileID }) {", about)
         photo_label = section(editor, "private func photoLabel(", "private var requestSection")
-        self.assertIn('cat.photoRemoved == true ? "載せない" : (memoPhoto(cat) != nil ? "載せる" : ToolEmptyValue.none)', photo_label)
+        self.assertIn('cat.photoRemoved == true ? NSLocalizedString("載せない", comment: "") : (memoPhoto(cat) != nil ? NSLocalizedString("載せる", comment: "") : ToolEmptyValue.none)', photo_label)
         # The photo's page keeps the face photo slot and its two buttons.
         photo = section(editor, "@ViewBuilder private func photoRows(", "private var importantPage")
         for part in ('"care-photo-open"', '"このメモには載せない"', '"このメモにも写真を載せる"'):
@@ -4599,7 +4599,7 @@ class CareHandoffReviewTests(unittest.TestCase):
         cats = section(editor, "private var catsLabel: ToolValueRow {", "private var includeLabel: ToolValueRow {")
         # 11/12 (round 2): every chosen cat by name, so the row reads as the
         # cats this memo is for, not a second cat switcher.
-        self.assertIn('chosen.isEmpty ? ToolEmptyValue.none : chosen.map(' + chr(92) + '.displayName).joined(separator: "・")', cats)
+        self.assertIn('chosen.isEmpty ? ToolEmptyValue.none : chosen.map(' + chr(92) + '.displayName).joined(separator: NSLocalizedString("・", comment: ""))', cats)
         self.assertNotIn("匹", cats)
         include = section(editor, "private var includeLabel: ToolValueRow {", "// MARK: Pages each row opens (11/12)")
         for value in ('"薬・連絡先を載せる"', '"薬を載せる"', '"連絡先を載せる"', '"載せない"'):
@@ -4623,7 +4623,7 @@ class CareHandoffReviewTests(unittest.TestCase):
                         section(editor, "private func lifecycle<", "private var moreMenu").index("initialize()"))
         # One bar: 「あと：お願いする猫」 and 「お世話メモを作る」, as on the second page.
         bar = section(editor, "private var bottomBar: some View {", "private func makeMemo() {")
-        self.assertIn('ToolMakeBar(missing: initialized && disclosure.catIDs.isEmpty ? ["お願いする猫"] : [],', bar)
+        self.assertIn('ToolMakeBar(missing: initialized && disclosure.catIDs.isEmpty ? [NSLocalizedString("お願いする猫", comment: "")] : [],', bar)
         self.assertIn("top: { CareSaveNotice(store: store) }", bar)
         self.assertIn(".disabled(!initialized || disclosure.catIDs.isEmpty || store.saveError != nil)", bar)
         self.assertIn('.accessibilityIdentifier("care-preview-open")', bar)
@@ -4707,11 +4707,11 @@ class CareHandoffRoundTwoTests(unittest.TestCase):
         self.assertIn("fields += Self.houseFields(plan: plan)", common)
         per_cat = section(self.plan, "func fields(cat: CareCat) -> [(String, String)] {", "/// Contacts from 「この子のこと」's household")
         self.assertNotIn("house", per_cat)
-        for label in ('label: NSLocalizedString("フードと砂の置き場所", comment: "")', 'label: NSLocalizedString("キャリーの場所", comment: "")', 'label: NSLocalizedString("隠れる場所", comment: "")', 'label: "ほかに"'):
+        for label in ('label: NSLocalizedString("フードと砂の置き場所", comment: "")', 'label: NSLocalizedString("キャリーの場所", comment: "")', 'label: NSLocalizedString("隠れる場所", comment: "")', 'label: NSLocalizedString("ほかに", comment: "")'):
             self.assertIn(label, self.making)
         # No address or keys: the note stays, under the house notes.
         house = section(self.making, 'identifier: "care-house-food"', 'ForEach(cats) { cat in')
-        self.assertIn('ToolImportantInformation(text: "住所や鍵の番号は、別の方法で伝えてください。")', house)
+        self.assertIn('ToolImportantInformation(text: NSLocalizedString("住所や鍵の番号は、別の方法で伝えてください。", comment: ""))', house)
         # 11/12: as a Section's only row the note is a quiet footnote, not a card.
         views = ROOT / "NekoWidget/Views"
         handoff = (views / "CareHandoffView.swift").read_text(encoding="utf-8")
@@ -4720,7 +4720,7 @@ class CareHandoffRoundTwoTests(unittest.TestCase):
         self.assertIn("listRowBackground(Color.clear)", quiet)
         self.assertIn('Text(text).font(.footnote).foregroundStyle(.secondary)', quiet)
         # As a section footer it is already quiet: unchanged.
-        self.assertIn('} footer: { ToolImportantInformation(text: "住所や鍵の番号は、別の方法で伝えてください。") }\n', handoff)
+        self.assertIn('} footer: { ToolImportantInformation(text: NSLocalizedString("住所や鍵の番号は、別の方法で伝えてください。", comment: "")) }\n', handoff)
         for name, text in (("EvacuationPreparationView.swift", "災害のときは、まず自分と家族の安全を守ってください。"),
                            ("EvacuationPreparationView.swift", "まず自分と家族の安全を守ってください。"),
                            ("EvacuationPreparationView.swift", "病歴・連絡先・ワクチンの証明・マイクロチップ番号は、必要な相手にだけ見せてください。"),
@@ -4728,7 +4728,7 @@ class CareHandoffRoundTwoTests(unittest.TestCase):
                            ("VeterinaryVisitView.swift", "飼い主の記録をまとめたもので、医療の判断ではありません。様子がおかしいときは、迷わず動物病院に連絡してください。")):
             swift = (views / name).read_text(encoding="utf-8")
             call = 'ToolImportantInformation(text: "' + text + '")\n'
-            if name == "VeterinaryVisitView.swift":
+            if name in ("VeterinaryVisitView.swift", "CatPreparednessView.swift"):
                 call = 'ToolImportantInformation(text: NSLocalizedString("' + text + '", comment: ""))\n'
             self.assertIn(call, swift, name)
             self.assertTrue(swift[swift.index(call) + len(call):].lstrip(" ").startswith(".quietRow()"), (name, text))
@@ -5075,7 +5075,7 @@ class CatCareRowListPage1112Tests(unittest.TestCase):
         for gone in ("folded(", "openParts", "isOpen"):
             self.assertNotIn(gone, self.detail)
         for title, key in (("基本", "basics"), ("健康", "health"), ("暮らし", "living"), ("家の情報", "household")):
-            word = f'NSLocalizedString("{title}", comment: "")' if title == "暮らし" else f'"{title}"'
+            word = f'NSLocalizedString("{title}", comment: "")'
             self.assertIn(f'partHeader({word}, progress.{key}, key: "{key}")', self.detail)
         header = section(self.detail, "private func partHeader(", "private static func rowLabel(")
         # 11/20: no 「3 / 7」. 11/23: no green check once full either.
@@ -5109,7 +5109,7 @@ class CatCareRowListPage1112Tests(unittest.TestCase):
                         "例：療法食、ほかの猫と分けてあげる", "例：1日2回とりかえる", "例：システムトイレ・1日2回そうじ",
                         "例：抱っこが苦手", "例：090-1234-5678", "例：家族の名前と電話番号", "例：みどり動物病院",
                         "例：03-1234-5678"):
-            self.assertIn(f'example: "{example}"', items)
+            self.assertIn(f'example: NSLocalizedString("{example}", comment: "")', items)
         for identifier in ('"cat-care-microchip", keyboard: .numberPad', '"cat-care-conditions-text"',
                            '"cat-care-vet-phone", note: .vetPhone, keyboard: .phonePad'):
             self.assertIn(identifier, items)
@@ -5203,7 +5203,7 @@ class ToolTemplateTests(unittest.TestCase):
         content = section(care, "@ViewBuilder private var formContent: some View {", "private func headerSection(")
         self.assertLess(content.index("aboutSection(cat)"), content.index("catCareSection(cat)"))
         self.assertIn('CareField(label: NSLocalizedString("まず伝えたいこと", comment: "")', care)
-        self.assertIn('ToolImportantInformation(text: "住所や鍵の番号は、別の方法で伝えてください。")', care)
+        self.assertIn('ToolImportantInformation(text: NSLocalizedString("住所や鍵の番号は、別の方法で伝えてください。", comment: ""))', care)
         evacuation = source("NekoWidget/Views/EvacuationPreparationView.swift")
         # 11/7: the page has the link's name (11/22: 「この子のこと」, was 「猫の情報」).
         bottom = section(evacuation, '}.navigationTitle("この子のこと")', ".navigationDestination(item: $preview)")
@@ -5349,7 +5349,7 @@ class ToolAccessibilityTests(unittest.TestCase):
         crop = section(lost, "struct LostCatPhotoCropView: View {", "private func clamped(")
         for name in ("上へ動かす", "下へ動かす", "左へ動かす", "右へ動かす"):
             self.assertIn(name, crop)
-        self.assertIn('nudgeButton("左へ"', crop)
+        self.assertIn('nudgeButton(NSLocalizedString("左へ", comment: "")', crop)
         # Large text stacks the two photo tiles.
         self.assertIn("AnyLayout(VStackLayout(spacing: 12))", lost)
         self.assertNotIn("frame(minWidth: 36, minHeight: 36)", lost)
@@ -5457,7 +5457,7 @@ class WorkingFeedbackTests(unittest.TestCase):
             ),
             "NekoWidget/Services/AppRecordPersistence.swift": (
                 'WorkingLabel(title: "Plusをもう一度確かめる", workingTitle: "確認しています…", working: authentication.membershipRestoring)',
-                'workingTitle: "切り替えています…"',
+                'workingTitle: NSLocalizedString("切り替えています…"',
             ),
             "NekoWidget/Views/MembershipOfferView.swift": (
                 'WorkingLabel(title: "購入を復元", workingTitle: "確認しています…"',
@@ -5944,7 +5944,7 @@ class AutoSaveScreenLayoutTests(unittest.TestCase):
                  body.index("offSection"),
                  body.index("savingActions"),
                  body.index('header: { Text("保存されているもの") }'),
-                 body.index('NavigationLink("自動保存のアカウント")'),
+                 body.index('NavigationLink(NSLocalizedString("自動保存のアカウント", comment: ""))'),
                  body.index('"app-record-cat-profile-transfer"'),
                  body.index('"app-record-pause"')]
         self.assertEqual(order, sorted(order))
@@ -5990,9 +5990,9 @@ class ToolPageReview349Tests(unittest.TestCase):
         label = section(box, "private func foldedLabel(", "@ViewBuilder")
         # 11/12 (round 2): the same row as every other row of the tool.
         self.assertIn('ToolValueRow(title: title, systemImage: "pawprint",', label)
-        self.assertIn('value: missing.isEmpty ? "そろっています" : "あと\\(missing.count)つ",', label)
+        self.assertIn('value: missing.isEmpty ? NSLocalizedString("そろっています", comment: "") : String(format: NSLocalizedString("あと%@つ", comment: ""), "\\(missing.count)"),', label)
         self.assertIn("filled: missing.isEmpty)", label)
-        self.assertIn('.accessibilityHint(missing.isEmpty ? "" : "まだ：" + missing.joined(separator: "・"))', label)
+        self.assertIn('.accessibilityHint(missing.isEmpty ? "" : NSLocalizedString("まだ：", comment: "") + missing.joined(separator: NSLocalizedString("・", comment: "")))', label)
         self.assertNotIn(".font(.caption)", label)
         # The open box keeps its rows and its link.
         open_box = body[body.index("} else {\n                readRows("):]
@@ -6030,9 +6030,9 @@ class ToolPageReview349Tests(unittest.TestCase):
         for line in care.splitlines():
             if "このメモには載せない" in line or "このメモにも写真を載せる" in line:
                 self.assertNotIn(".destructive", line)
-        self.assertIn('Button("\\(title)を外す", systemImage: "minus.circle", role: .destructive)',
+        self.assertIn('Button(String(format: NSLocalizedString("%@を外す", comment: ""), "\\(title)"), systemImage: "minus.circle", role: .destructive)',
                       source("NekoWidget/Views/CatCareView.swift"))
-        self.assertIn('Button("\(role.title)を外す", systemImage: "minus.circle", role: .destructive)', evac)
+        self.assertIn('Button(String(format: NSLocalizedString("%@を外す", comment: ""), "\\(role.title)"), systemImage: "minus.circle", role: .destructive)', evac)
         self.assertNotIn('Button("\(role.title)を外す", role: .destructive)', evac)
 
 
@@ -7142,7 +7142,7 @@ class OnePlaceSettingsTests(unittest.TestCase):
         self.assertIn("GroupWindowClientProvider.production != nil || ManagedPreservationConfiguration.current.isEnabled", choices)
         saving = source("NekoWidget/Services/AppRecordPersistence.swift")
         self.assertNotIn("アカウント（削除・サインアウト）", saving)
-        self.assertIn('NavigationLink("自動保存のアカウント") { ManagedPreservationView() }', saving)
+        self.assertIn('NavigationLink(NSLocalizedString("自動保存のアカウント", comment: "")) { ManagedPreservationView() }', saving)
         # The delete button and its confirmation exist only on the deletion entry.
         view = source("NekoWidget/Views/ManagedPreservationView.swift")
         self.assertEqual(view.count('"preservation-account-delete"'), 1)
@@ -7509,14 +7509,14 @@ class ToolConsistency1108Tests(unittest.TestCase):
         # 11/12: delete is not part of writing the memo; it sits in 「…」, with
         # the same question first. The family note is the last thing on the page.
         more = section(editor, "private var moreMenu: some View {", "private var bottomBar: some View {")
-        self.assertIn('ToolMoreMenu(destructiveTitle: "このお世話メモを削除", itemIdentifier: "care-delete",', more)
+        self.assertIn('ToolMoreMenu(destructiveTitle: NSLocalizedString("このお世話メモを削除", comment: ""), itemIdentifier: "care-delete",', more)
         self.assertIn('menuIdentifier: "care-more-menu") { deleteRequested = true }', more)
         self.assertNotIn('Button("このお世話メモを削除", role: .destructive)', self.care)
         self.assertIn('confirmationDialog("この子のお世話メモを削除しますか？", isPresented: $deleteRequested', editor)
         content = section(editor, "@ViewBuilder private var formContent: some View {", "private func headerSection(")
         self.assertLess(content.index("catCareSection(cat)"), content.index("footnoteSection(cat)"))
         self.assertLess(content.index("errorSection"), content.index("footnoteSection(cat)"))
-        self.assertIn('ToolImportantInformation(text: "このメモは、家族の手帳には入っていません。")\n                    .quietRow()', editor)
+        self.assertIn('ToolImportantInformation(text: NSLocalizedString("このメモは、家族の手帳には入っていません。", comment: ""))\n                    .quietRow()', editor)
         self.assertNotIn("前に入れた内容", content)
         page = section(self.evacuation, "private struct EvacuationCatView: View {", '}.navigationTitle("この子のこと")')
         self.assertIn('Button("この子の避難用の記録を削除", role: .destructive) { deleteRequested = true }\n                }', page)
@@ -7539,7 +7539,7 @@ class ToolConsistency1108Tests(unittest.TestCase):
                      'systemImage: "arrow.clockwise"', 'Button("まとめてコピー", systemImage:', 'systemImage: "plus.circle"'):
             self.assertNotIn(gone, self.lost)
         # Adds keep 「+」.
-        self.assertIn('Button("「\\(line)」を特徴に足す", systemImage: "plus")', self.lost)
+        self.assertIn('Button(String(format: NSLocalizedString("「%@」を特徴に足す", comment: ""), "\\(line)"), systemImage: "plus")', self.lost)
         self.assertIn('Button("おすすめの持ち物を足す", systemImage: "plus")', self.evacuation)
         self.assertIn('Button("持ち物を追加", systemImage: "plus")', self.evacuation)
         hub = section(self.evacuation, "struct EvacuationPreparationView: View {", "private func makeBook()")
@@ -7562,7 +7562,7 @@ class ToolConsistency1108Tests(unittest.TestCase):
 
     def test_buttons_say_what_happened_and_no_mechanism_is_a_task(self) -> None:
         # まとめてコピー says it copied, as 「投稿する文章をコピー」 does.
-        self.assertIn('Button(reportCopied ? "コピーしました" : "まとめてコピー") {', self.lost)
+        self.assertIn('Button(reportCopied ? "コピーしました" : NSLocalizedString("まとめてコピー", comment: "")) {', self.lost)
         self.assertIn("reportCopied = true", self.lost)
         self.assertIn(".sheet(isPresented: $showsGuide, onDismiss: { reportCopied = false })", self.lost)
         self.assertIn('.accessibilityIdentifier("lost-cat-copy-report")', self.lost)
@@ -7627,7 +7627,7 @@ class ScreenTextTrimTests(unittest.TestCase):
         self.assertIn("if catPhotos.isEmpty {", no_work)
         self.assertEqual(album.count('"まだ作品はありません"'), 1)
         self.assertIn("if letters.isEmpty && lettersAreFinal {\n                        noWorkYet", album)
-        self.assertIn('return "\(month)月の作品は、\(nextMonth)月1日にとどきます。"', album)
+        self.assertIn('return String(format: NSLocalizedString("%@月の作品は、%@月1日にとどきます。", comment: ""), AlbumPrototype.monthName(month), AlbumPrototype.monthName(nextMonth))', album)
         self.assertIn("Calendar(identifier: .gregorian)", section(album, "static func noWorkLine(", "static func cover("))
         self.assertIn('"この月は写真が少なく、作品はありません。"', album)
 
@@ -7805,7 +7805,7 @@ class LostCatRoundTwoTests(unittest.TestCase):
             self.assertNotIn(left_out, small)
         self.assertIn('id: "contact", maxSize: compact ? 18 : 22, minSize: 16,', small)
         self.assertIn("if !compact { return smallLayout(draft, compact: true) }", small)
-        self.assertIn('"\\(LostCatOutput.smallPaper.issueName)に入りきりません。\\(label)を短くしてください。"', small)
+        self.assertIn('"\\(LostCatOutput.smallPaper.issueName)", "\\(label)")', small)
         self.assertIn('if contactValue.isEmpty { issues["contact"] =', small)
         self.assertIn('if placeValue.isEmpty { issues["place"] =', small)
         self.assertIn("if let lastSeen = draft.lastSeenDescription {", small)
@@ -7866,7 +7866,7 @@ class IdentifyingPhotosOnePlace1109Tests(unittest.TestCase):
         self.assertIn('Button("写真を選び直す", systemImage: "photo")', photos)
         self.assertIn('Button("切り取る", systemImage: "crop")', photos)
         # Taking one off sits in the slot's menu (349), and is saved as an answer.
-        self.assertIn('Button("\\(title)を外す", systemImage: "minus.circle", role: .destructive) {\n'
+        self.assertIn('Button(String(format: NSLocalizedString("%@を外す", comment: ""), "\\(title)"), systemImage: "minus.circle", role: .destructive) {\n'
                       '                            setPhoto(nil, role)', photos)
         self.assertIn('header: {\n            Text("見分ける写真")', photos)
         self.assertIn('static func photoTitle(_ role: CatCarePhotoRole) -> String { role == .face ? "顔の写真" : "全身の写真" }',
@@ -8108,7 +8108,7 @@ class MemoCaptionOneWayTests(unittest.TestCase):
         # 11/11: names are self-chosen nicknames, so a まど photo's sender line
         # is 「ママから」 everywhere (app, Widget, favorites, spoken labels).
         cache = source("Shared/Sharing/GroupWidgetCache.swift")
-        self.assertIn('static func from(_ name: String) -> String { plain(name) + "から" }', cache)
+        self.assertIn('static func from(_ name: String) -> String { String(format: NSLocalizedString("%@から", comment: ""), plain(name)) }', cache)
         for root in ("NekoWidget", "Shared", "NekoWidgetWidget"):
             for path in (ROOT / root).rglob("*.swift"):
                 text = path.read_text(encoding="utf-8")
@@ -8214,8 +8214,8 @@ class PresubmitFixes1110Tests(unittest.TestCase):
              "\\(AutoSaveWording.contents)を保存して、新しいiPhoneに戻せる"])
         # 11/24 (A1): one wording for what 自動保存 keeps, in every place that names it.
         saving = source("NekoWidget/Services/AppRecordPersistence.swift")
-        self.assertIn('static let contents = "この子のこととメモ"', saving)
-        self.assertIn('static let startLine = "\\(AutoSaveWording.contents)を自動で保存して、新しいiPhoneに戻せます。"', saving)
+        self.assertIn('static let contents = NSLocalizedString("この子のこととメモ", comment: "")', saving)
+        self.assertIn('static let startLine = String(format: NSLocalizedString("%@を自動で保存して、新しいiPhoneに戻せます。", comment: ""), "\\(AutoSaveWording.contents)")', saving)
         model = source("NekoWidget/Services/MembershipOfferModel.swift")
         # 11/24: the sheet's line above the heading said the value row again; gone.
         self.assertIn("case .preservation: nil", model)
@@ -8657,7 +8657,7 @@ class HandoverOutputsLook1112Tests(unittest.TestCase):
         care = section(self.care, "private struct CareDisplayView: View {", "private struct CareActivitySheet")
         vet = section(self.vet, "private struct VeterinaryReadView: View {", "private enum VeterinaryDayWeight {")
         evacuation = section(self.evacuation, "private struct EvacuationDisplayView: View {", "private struct EvacuationActivitySheet")
-        self.assertIn("ToolMemoSheet(kind: record.heading, name: record.cats.map(\\.name).joined(separator: \"・\"),", care)
+        self.assertIn('ToolMemoSheet(kind: record.heading, name: record.cats.map(\\.name).joined(separator: NSLocalizedString("・", comment: "")),', care)
         self.assertIn('ToolMemoSheet(kind: "診察メモ", name: displayName ?? visit.catName, date: Date(), face: face)', vet)
         self.assertIn('ToolMemoSheet(kind: "避難メモ", name: record.name, date: made)', evacuation)
         for page in (care, vet, evacuation):
@@ -8668,10 +8668,10 @@ class HandoverOutputsLook1112Tests(unittest.TestCase):
         self.assertIn('ToolbarItem(placement: .cancellationAction) { Button("閉じる") { dismiss() } }', vet)
         self.assertNotIn("toolbar {", care)
         # Notices stay above the sheet as quiet footnotes.
-        self.assertLess(care.index('ToolMemoNotice(text: "薬・持病・アレルギーは載せていません")'), care.index("ToolMemoSheet("))
-        self.assertLess(care.index('ToolMemoNotice(text: "連絡先・動物病院は載せていません")'), care.index("ToolMemoSheet("))
+        self.assertLess(care.index('ToolMemoNotice(text: NSLocalizedString("薬・持病・アレルギーは載せていません", comment: ""))'), care.index("ToolMemoSheet("))
+        self.assertLess(care.index('ToolMemoNotice(text: NSLocalizedString("連絡先・動物病院は載せていません", comment: ""))'), care.index("ToolMemoSheet("))
         # Identifiers and labels are kept.
-        for kept in ('"care-share-pdf"', '"care-share-images"', 'faceLabel: "渡す猫の写真"'):
+        for kept in ('"care-share-pdf"', '"care-share-images"', 'faceLabel: NSLocalizedString("渡す猫の写真", comment: "")'):
             self.assertIn(kept, care)
         for kept in ('"vet-reading"', '"vet-reading-weight"', '"vet-export-pdf"', '"vet-export-images"'):
             self.assertIn(kept, vet)
@@ -8809,7 +8809,7 @@ class ToolsLookRoundTwo1112Tests(unittest.TestCase):
         # 持ち出すもの (11/22: on 「いま避難する」): the place only when written,
         # never the same gray sentence.
         packing = section(self.evacuation, "private struct EvacuationNowView", "/// 環境省「人とペットの災害対策ガイドライン」")
-        self.assertIn("let detail = [item.location, item.quantity].filter { !$0.isEmpty }.joined(separator: \"・\")", packing)
+        self.assertIn('let detail = [item.location, item.quantity].filter { !$0.isEmpty }.joined(separator: NSLocalizedString("・", comment: ""))', packing)
         self.assertIn("if !detail.isEmpty {", packing)
         self.assertNotIn("未記入", packing)
 
@@ -8847,7 +8847,7 @@ class ToolsLookRoundTwo1112Tests(unittest.TestCase):
         for name, text, needle in (
                 ("vet records", self.vet, 'count == 0 ? ToolEmptyValue.none : String(format: NSLocalizedString("%@件", comment: ""), "\\(count)")'),
                 ("lost photo", self.lost, "faceImage == nil ? ToolEmptyValue.none :"),
-                ("care photo", self.handoff, '"載せる" : ToolEmptyValue.none'),
+                ("care photo", self.handoff, '"載せる", comment: "") : ToolEmptyValue.none'),
                 ("care cats", self.handoff, "chosen.isEmpty ? ToolEmptyValue.none :"),
                 ("evac items", self.evacuation, "if needed.isEmpty { return (ToolEmptyValue.none, false, false) }")):
             self.assertIn(needle, text, name)
@@ -8864,7 +8864,7 @@ class ToolsLookRoundTwo1112Tests(unittest.TestCase):
         self.assertIn(".accessibilityHidden(true)", chevron)
         # Rows that open a sheet or a form instead of a page.
         self.assertIn('ToolSheetRow(row: ToolValueRow(title: "体重"', self.vet)
-        self.assertIn('ToolSheetRow(row: ToolValueRow(title: "日時"', self.lost)
+        self.assertIn('ToolSheetRow(row: ToolValueRow(title: NSLocalizedString("日時", comment: "")', self.lost)
         self.assertIn("ToolSheetRow(row: ToolValueRow(title: title, systemImage: systemImage, value: value, filled: filled),",
                       self.care)
         # No ToolValueRow sits in a plain Button without the chevron.
@@ -9378,7 +9378,7 @@ class CatHomePolish1113Tests(unittest.TestCase):
         self.assertIn("photos: profile.confirmedPhotos,", sheet)
         self.assertIn("choose: { await chooseKeyPhoto($0, for: profile) },", sheet)
         self.assertIn("otherPhotos: profile.otherKeyPhotoCandidates,", sheet)
-        self.assertIn('otherHeading: "ほかの猫の写真"', sheet)
+        self.assertIn('otherHeading: NSLocalizedString("ほかの猫の写真", comment: "")', sheet)
         choose = section(self.care, "private func chooseKeyPhoto(", "private var isProfile: Bool {")
         self.assertIn("guard await profileActions.confirmProfileMembership(profile.identifier, [identifier]) else { return false }",
                       choose)

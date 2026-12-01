@@ -190,7 +190,7 @@ struct EvacuationPreparationView: View {
             showing = EvacuationPreviewItem(record: try store.shareRecord(catID: cat.id, disclosure: store.disclosure(for: cat.id)))
             showError = nil
         } catch {
-            showError = (error as? EvacuationStorageError)?.errorDescription ?? "表示できませんでした。もう一度お試しください。"
+            showError = (error as? EvacuationStorageError)?.errorDescription ?? NSLocalizedString("表示できませんでした。もう一度お試しください。", comment: "")
         }
     }
 
@@ -354,7 +354,7 @@ private struct EvacuationNowView: View {
                                     Text(name(of: cat)).font(.caption).foregroundStyle(.secondary)
                                 }
                                 // The place and the amount, only what is written.
-                                let detail = [item.location, item.quantity].filter { !$0.isEmpty }.joined(separator: "・")
+                                let detail = [item.location, item.quantity].filter { !$0.isEmpty }.joined(separator: NSLocalizedString("・", comment: ""))
                                 if !detail.isEmpty { Text(detail).font(.subheadline).foregroundStyle(.secondary) }
                                 EvacuationExpiryLine(item: item)
                             }
@@ -435,7 +435,7 @@ private struct EvacuationNowView: View {
             showing = EvacuationPreviewItem(record: try store.shareRecord(catID: cat.id, disclosure: store.disclosure(for: cat.id)))
             showError = nil
         } catch {
-            showError = (error as? EvacuationStorageError)?.errorDescription ?? "表示できませんでした。もう一度お試しください。"
+            showError = (error as? EvacuationStorageError)?.errorDescription ?? NSLocalizedString("表示できませんでした。もう一度お試しください。", comment: "")
         }
     }
 
@@ -859,7 +859,7 @@ private struct EvacuationCatView: View {
                         do { preview = EvacuationPreviewItem(record: try store.shareRecord(catID: id, disclosure: disclosure.wrappedValue)); error = nil }
                         catch {
                             self.error = (error as? EvacuationStorageError)?.errorDescription
-                                ?? "表示できませんでした。もう一度お試しください。"
+                                ?? NSLocalizedString("表示できませんでした。もう一度お試しください。", comment: "")
                         }
                     } label: {
                         Label("避難メモを見せる", systemImage: "rectangle.portrait.on.rectangle.portrait").frame(maxWidth: .infinity)
@@ -914,7 +914,7 @@ private struct EvacuationCatEditor: View {
                                           actionsIdentifier: "evacuation-photo-actions-\(role.rawValue)",
                                           choose: { photoRole = role }) {
                                 Button("写真を選び直す", systemImage: "photo") { photoRole = role }
-                                Button("\(role.title)を外す", systemImage: "minus.circle", role: .destructive) {
+                                Button(String(format: NSLocalizedString("%@を外す", comment: ""), "\(role.title)"), systemImage: "minus.circle", role: .destructive) {
                                     store.editCat(id) { $0.photos.removeValue(forKey: role.rawValue) }
                                 }
                             }

@@ -101,14 +101,16 @@ final class ReviewScreenshotUITests: XCTestCase {
         let family = launch(fixture + ["--app-store-screenshot-cat-care", "--family-report-replies-fixture", "--localized-family-entry"], tools: true, english: true)
         shot("locale_en_family_entry", family) {
             guard tapTab(family, "main-tab-tools", "Your cat") else { return "Your cat missing" }
-            let gear = family.buttons["tools-settings-button"]
-            guard gear.waitForExistence(timeout: 10), reveal(gear, family) else { return "Settings missing" }
-            gear.tap()
-            let notebook = family.buttons["settings-family-notebook"]
-            guard reveal(notebook, family, maximumSwipes: 15) else { return "Family Notebook missing" }
-            notebook.tap()
-            let row = family.buttons["family-notebook-recent-more"].firstMatch
-            guard reveal(row, family, maximumSwipes: 10) else { return "Family entry missing" }
+            guard chooseHomeCat(family, Self.mike) else { return "Cat profile missing" }
+            let card = family.descendants(matching: .any)["tools-cat-" + Self.mike].firstMatch
+            guard reveal(card, family) else { return "Cat care entry missing" }
+            card.tap()
+            let row = family.descendants(matching: .any)["cat-care-temperament-row"].firstMatch
+            guard reveal(row, family, maximumSwipes: 14) else { return "Family entry missing" }
+            row.tap()
+            let field = family.descendants(matching: .any)["cat-care-temperament"].firstMatch
+            guard field.waitForExistence(timeout: 10),
+                  (field.value as? String)?.contains("Milo likes short cuddles") == true else { return "Written family entry missing" }
             return nil
         }
         family.terminate()

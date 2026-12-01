@@ -62,7 +62,7 @@ enum ReadablePreservationExport {
         guard count <= 200_000 else { throw ToolBackupError.capacity }
         let id = UUID()
         let directory = temporaryDirectory.appendingPathComponent("ReadablePreservationExports/" + id.uuidString, isDirectory: true)
-        let payload = PhotoMemoryNoteExportPayload(id: id, fileURL: directory.appendingPathComponent("ねこのまど.zip"), directory: directory)
+        let payload = PhotoMemoryNoteExportPayload(id: id, fileURL: directory.appendingPathComponent(NSLocalizedString("ねこのまど.zip", comment: "")), directory: directory)
         var writer: StoredZIP64Writer?
         var created = false
         do {
@@ -205,22 +205,22 @@ enum ReadablePreservationExport {
                     let folder = prefix + ReadablePreservationText.folder(tool)
                     let photoPaths = Dictionary(uniqueKeysWithValues: snapshot.files.filter {
                         $0.path.hasPrefix(tool + "/") && $0.path.hasSuffix(".jpg")
-                    }.map { (String($0.path.split(separator: "/")[1]), prefix + "写真のコピー/" + $0.path) })
+                    }.map { (String($0.path.split(separator: "/")[1]), prefix + NSLocalizedString("写真のコピー/", comment: "") + $0.path) })
                     let rendered: (text: String, count: Int)
                     if let renderContents { rendered = try await renderContents(tool, data, photoPaths) }
                     else { rendered = try ReadablePreservationText.render(data, title: ReadablePreservationText.title(tool), photoPaths: photoPaths) }
-                    try append(folder + "/元の記録.json", data)
-                    try append(folder + "/記録.txt", Data(rendered.text.utf8))
+                    try append(folder + NSLocalizedString("/元の記録.json", comment: ""), data)
+                    try append(folder + NSLocalizedString("/記録.txt", comment: ""), Data(rendered.text.utf8))
                     // AppRecordJSON reconstructs the exact original JSON bytes;
                     // split transport fragments are not independent JSON files.
                     for file in snapshot.files where file.path.hasPrefix(tool + "/") && file.path.hasSuffix(".jpg") {
                         let bytes = try ToolBackupFiles.read(assembled.appendingPathComponent(file.path), maximum: 20 * 1024 * 1024)
-                        try append(prefix + "写真のコピー/" + file.path, bytes)
+                        try append(prefix + NSLocalizedString("写真のコピー/", comment: "") + file.path, bytes)
                     }
                     let photos = snapshot.files.filter { $0.path.hasPrefix(tool + "/") && $0.path.hasSuffix(".jpg") }.map(\.path).sorted()
-                    let links = photos.map { "写真のコピー/" + $0 }.joined(separator: "\n")
-                    try append(folder + "/写真の一覧.txt", Data(("写真のコピー（\(photos.count)枚）\n同じ保存分のフォルダから開けます。\n" + links + "\n").utf8))
-                    summary.append("\(prefix)\(ReadablePreservationText.title(tool))：\(rendered.count)件、写真\(photos.count)枚")
+                    let links = photos.map { NSLocalizedString("写真のコピー/", comment: "") + $0 }.joined(separator: "\n")
+                    try append(folder + NSLocalizedString("/写真の一覧.txt", comment: ""), Data((String(format: NSLocalizedString("写真のコピー（%@枚）\n同じ保存分のフォルダから開けます。\n", comment: ""), "\(photos.count)") + links + "\n").utf8))
+                    summary.append(String(format: NSLocalizedString("%@%@：%@件、写真%@枚", comment: ""), "\(prefix)", "\(ReadablePreservationText.title(tool))", "\(rendered.count)", "\(photos.count)"))
                     await progress(toolNumber + 1, tools.count)
                 }
                 try FileManager.default.removeItem(at: assembled)
@@ -229,7 +229,7 @@ enum ReadablePreservationExport {
                 try await assemble(index(head.snapshotID, expectedHash: head.indexHash), prefix: "")
             }
             for id in legacyTools.sorted(by: { $0.uuidString < $1.uuidString }) {
-                try await assemble(index(id, expectedHash: nil), prefix: "以前に保存したコピー/ツール/" + id.uuidString + "/")
+                try await assemble(index(id, expectedHash: nil), prefix: NSLocalizedString("以前に保存したコピー/ツール/", comment: "") + id.uuidString + "/")
             }
             await phase(.writing)
             await progress(0, copies.count)
@@ -239,7 +239,7 @@ enum ReadablePreservationExport {
                 let jpeg: Data?
                 if document.photoFile == nil { jpeg = nil }
                 else { jpeg = try ToolBackupFiles.read(input.appendingPathComponent(id.uuidString + ".jpg"), maximum: 20 * 1024 * 1024) }
-                let folder = "以前に保存したコピー/メモと写真/" + id.uuidString.lowercased() + "/"
+                let folder = NSLocalizedString("以前に保存したコピー/メモと写真/", comment: "") + id.uuidString.lowercased() + "/"
                 let files = try PhotoMemoryNoteExporter.archiveFiles(text: document.text,
                     capturedAt: document.capturedAt, writtenAt: document.writtenAt, updatedAt: document.updatedAt,
                     catNames: document.catNames, jpegData: jpeg, weight: document.weight)
@@ -247,13 +247,13 @@ enum ReadablePreservationExport {
                 await progress(copyNumber + 1, copies.count)
             }
             guard head != nil || !copies.isEmpty || !legacyTools.isEmpty else { throw PhotoMemoryNoteExportError.emptyRecords }
-            summary.append("以前に1枚ずつ保存したコピー：\(copies.count)件")
+            summary.append(String(format: NSLocalizedString("以前に1枚ずつ保存したコピー：%@件", comment: ""), "\(copies.count)"))
             let date = ISO8601DateFormatter().string(from: writtenAt)
-            let readme = "ねこのまど — 保存したもの\n書き出した日時：\(date)（世界標準時。日本の時間は9時間あと）\n\n" + summary.joined(separator: "\n")
-                + "\n\n記録.txtはそのまま読めます。元の記録.jsonには、保存した内容が入っています。\n"
-                + "写真のコピーには、保存した写真だけが入っています。写真アプリのすべての写真ではありません。\n"
-                + "以前に保存したコピーは、今の記録とは別のフォルダにあります。\n"
-            try append("はじめにお読みください.txt", Data(readme.utf8))
+            let readme = String(format: NSLocalizedString("ねこのまど — 保存したもの\n書き出した日時：%@（世界標準時。日本の時間は9時間あと）\n\n", comment: ""), "\(date)") + summary.joined(separator: "\n")
+                + NSLocalizedString("\n\n記録.txtはそのまま読めます。元の記録.jsonには、保存した内容が入っています。\n", comment: "")
+                + NSLocalizedString("写真のコピーには、保存した写真だけが入っています。写真アプリのすべての写真ではありません。\n", comment: "")
+                + NSLocalizedString("以前に保存したコピーは、今の記録とは別のフォルダにあります。\n", comment: "")
+            try append(NSLocalizedString("はじめにお読みください.txt", comment: ""), Data(readme.utf8))
             try archive.finish(); try archive.close(); writer = nil
             try FileManager.default.removeItem(at: input)
             let assemblyRoot = directory.appendingPathComponent("assembled")
@@ -276,9 +276,9 @@ enum ReadablePreservationText {
     static let titles = ["CatIdentity": "猫のこと", "PhotoMemoryNotes": "メモ", "FamilyNotebook": "家族の手帳",
         "CareHandoff": "お世話の引き継ぎ", "EvacuationPreparation": "避難の準備", "VeterinaryVisits": "診察メモ",
         "ShowcasePhotos": "お気に入りの写真", "LostCatDrafts": "迷子のチラシ", "CatPreparedness": "猫の備え", "CatCare": "お世話の記録"]
-    static func title(_ tool: String) -> String { titles[tool] ?? tool }
+    static func title(_ tool: String) -> String { titles[tool].map { NSLocalizedString($0, comment: "") } ?? tool }
     static func folder(_ tool: String) -> String {
-        ["CatIdentity", "PhotoMemoryNotes", "FamilyNotebook"].contains(tool) ? title(tool) : "ツールの記録/" + title(tool)
+        ["CatIdentity", "PhotoMemoryNotes", "FamilyNotebook"].contains(tool) ? title(tool) : NSLocalizedString("ツールの記録/", comment: "") + title(tool)
     }
     static let labels = ["name": "名前", "displayName": "名前", "nickname": "呼び名", "text": "本文", "note": "メモ", "notes": "メモ", "memo": "メモ",
         "title": "題名", "body": "本文", "description": "説明", "cats": "猫", "catName": "猫の名前", "catNames": "猫の名前",
@@ -360,24 +360,24 @@ enum ReadablePreservationText {
             let indentation = String(repeating: "  ", count: depth)
             if let object = value as? [String: Any] {
                 if let deleted = object["deletedAt"], !(deleted is NSNull) {
-                    lines.append(indentation + "削除した記録です。以前の内容は元の記録.jsonに残っています。")
+                    lines.append(indentation + NSLocalizedString("削除した記録です。以前の内容は元の記録.jsonに残っています。", comment: ""))
                     return
                 }
                 let collection = ["notes", "records", "drafts"].contains(key ?? "")
                 for (offset, name) in object.keys.sorted().filter({ !bookkeeping.contains($0) }).enumerated() {
-                    let label = collection ? "記録\(offset + 1)" : labels[name] ?? (UUID(uuidString: name) == nil ? name : "記録")
-                    lines.append(indentation + label + "：")
+                    let label = collection ? String(format: NSLocalizedString("記録%@", comment: ""), "\(offset + 1)") : labels[name].map { NSLocalizedString($0, comment: "") } ?? (UUID(uuidString: name) == nil ? name : NSLocalizedString("記録", comment: ""))
+                    lines.append(indentation + label + NSLocalizedString("：", comment: ""))
                     try walk(object[name]!, depth: depth + 1, key: name)
                 }
             } else if let array = value as? [Any] {
-                if array.isEmpty { lines.append(indentation + "なし") }
+                if array.isEmpty { lines.append(indentation + NSLocalizedString("なし", comment: "")) }
                 for (offset, item) in array.enumerated() {
                     lines.append(indentation + "【\(offset + 1)】")
                     try walk(item, depth: depth + 1, key: key)
                 }
-            } else if value is NSNull { lines.append(indentation + "未記入") }
+            } else if value is NSNull { lines.append(indentation + NSLocalizedString("未記入", comment: "")) }
             else if let number = value as? NSNumber {
-                if CFGetTypeID(number) == CFBooleanGetTypeID() { lines.append(indentation + (number.boolValue ? "はい" : "いいえ")) }
+                if CFGetTypeID(number) == CFBooleanGetTypeID() { lines.append(indentation + (number.boolValue ? NSLocalizedString("はい", comment: "") : NSLocalizedString("いいえ", comment: ""))) }
                 else if let key, ["createdAt", "updatedAt", "writtenAt", "capturedAt", "date", "completedAt", "reviewedAt", "checkedAt", "confirmedAt", "lastSeenAt", "flyerMadeAt",
                                         "expirySetAt", "reviewRestartedAt",
                                         "lastMadeAt", "expiresAt", "checkStartedAt", "lastCheckedAt", "contactedAt", "nextCheckAt"].contains(key) {
@@ -385,7 +385,7 @@ enum ReadablePreservationText {
                 } else { lines.append(indentation + number.stringValue) }
             } else {
                 let text = String(describing: value)
-                lines.append(indentation + (key.flatMap { valueWords[$0]?[text] } ?? photoPaths[text] ?? text))
+                lines.append(indentation + (key.flatMap { valueWords[$0]?[text] }.map { NSLocalizedString($0, comment: "") } ?? photoPaths[text] ?? text))
             }
         }
         try walk(value, depth: 0)
@@ -402,10 +402,10 @@ enum ReadablePreservationText {
 /// operations as the current notebook, and never silently drop a conflict.
 enum FamilyNotebookReadableText {
     static func render(_ copies: [FamilyNotebookSnapshot]) throws -> (text: String, count: Int) {
-        let collections: [FamilyNotebookCollection: String] = [.cat: "猫のこと", .weight: "体重", .medication: "薬",
-            .vaccination: "ワクチン", .meal: "ごはん", .visit: "診察メモ", .visitEntry: "診察メモの記録",
-            .handoff: "お世話の引き継ぎ", .handoffMeal: "ごはんのお願い"]
-        var lines = ["家族の手帳", "", "今の記録です。以前の内容も元の記録.jsonに残っています。"], count = 0
+        let collections: [FamilyNotebookCollection: String] = [.cat: NSLocalizedString("猫のこと", comment: ""), .weight: "体重", .medication: "薬",
+            .vaccination: "ワクチン", .meal: "ごはん", .visit: "診察メモ", .visitEntry: NSLocalizedString("診察メモの記録", comment: ""),
+            .handoff: NSLocalizedString("お世話の引き継ぎ", comment: ""), .handoffMeal: NSLocalizedString("ごはんのお願い", comment: "")]
+        var lines = [NSLocalizedString("家族の手帳", comment: ""), "", NSLocalizedString("今の記録です。以前の内容も元の記録.jsonに残っています。", comment: "")], count = 0
         let dates = ISO8601DateFormatter()
         func value(_ input: FamilyNotebookValue?, field: FamilyNotebookField? = nil) -> String {
             if field == .adoptionDay, let input, let date = try? FamilyNotebookAdoptionDate.decode(input) {
@@ -416,16 +416,16 @@ enum FamilyNotebookReadableText {
             case .integer(let number): return String(number)
             case .decimal(let number): return String(number)
             case .date(let date): return dates.string(from: date)
-            case .clear, .none: return "未記入"
+            case .clear, .none: return NSLocalizedString("未記入", comment: "")
             }
         }
         for (offset, snapshot) in copies.enumerated() {
             try Task.checkCancellation()
-            lines.append("\n【手帳\(offset + 1)】")
+            lines.append(String(format: NSLocalizedString("\n【手帳%@】", comment: ""), "\(offset + 1)"))
             let cats = Set(snapshot.operations.map { $0.target.familyCatID }).sorted { $0.uuidString < $1.uuidString }
             for (catNumber, cat) in cats.enumerated() {
                 let name = snapshot.fieldState(for: .init(familyCatID: cat, field: .name)).flatMap { $0.isDeleted ? nil : $0.operation.value }
-                lines.append("\n猫\(catNumber + 1)：" + (name == nil ? "名前未記入" : value(name)))
+                lines.append(String(format: NSLocalizedString("\n猫%@：", comment: ""), "\(catNumber + 1)") + (name == nil ? NSLocalizedString("名前未記入", comment: "") : value(name)))
                 let targets = Set(snapshot.operations.map(\.target)).filter { $0.familyCatID == cat && $0.field != nil }
                     .sorted {
                         ($0.collection.rawValue, $0.recordID?.uuidString ?? "", $0.field?.rawValue ?? "")
@@ -436,12 +436,12 @@ enum FamilyNotebookReadableText {
                     try Task.checkCancellation()
                     guard let state = snapshot.fieldState(for: target), !state.isDeleted, let field = target.field else { continue }
                     let group = target.collection.rawValue + (target.recordID?.uuidString ?? "")
-                    if group != previous { lines.append("\n" + (collections[target.collection] ?? "記録")); previous = group; count += 1 }
-                    let label = ReadablePreservationText.labels[field.rawValue] ?? field.rawValue
-                    lines.append(label + "：" + value(state.operation.value, field: field))
-                    lines.append("  書いた人：" + FamilyNotebookAuthorName.shown(state.operation.author, operations: snapshot.operations) + "／" + dates.string(from: state.operation.editedAt))
+                    if group != previous { lines.append("\n" + (collections[target.collection].map { NSLocalizedString($0, comment: "") } ?? NSLocalizedString("記録", comment: ""))); previous = group; count += 1 }
+                    let label = ReadablePreservationText.labels[field.rawValue].map { NSLocalizedString($0, comment: "") } ?? field.rawValue
+                    lines.append(label + NSLocalizedString("：", comment: "") + value(state.operation.value, field: field))
+                    lines.append(NSLocalizedString("  書いた人：", comment: "") + FamilyNotebookAuthorName.shown(state.operation.author, operations: snapshot.operations) + NSLocalizedString("／", comment: "") + dates.string(from: state.operation.editedAt))
                     for alternative in state.history where alternative.isConcurrentConflict {
-                        lines.append("  同じころに書かれた内容：" + value(alternative.operation.value, field: field) + "（" + FamilyNotebookAuthorName.shown(alternative.operation.author, operations: snapshot.operations) + "）")
+                        lines.append(NSLocalizedString("  同じころに書かれた内容：", comment: "") + value(alternative.operation.value, field: field) + NSLocalizedString("（", comment: "") + FamilyNotebookAuthorName.shown(alternative.operation.author, operations: snapshot.operations) + NSLocalizedString("）", comment: ""))
                     }
                 }
             }

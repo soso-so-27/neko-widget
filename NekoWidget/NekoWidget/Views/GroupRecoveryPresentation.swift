@@ -14,71 +14,71 @@ protocol GroupRecoveryCommandHandling: AnyObject {
 /// 画面の文。状態 1 つ＋ 1 文＋ボタン。仕組みの言葉は書かない。
 enum GroupRecoveryWords {
     // まどが複数あるときの一覧の題
-    static let entry = "前のiPhoneのまど"
+    static let entry = NSLocalizedString("前のiPhoneのまど", comment: "")
     /// 11/19: 設定 → 家族とまど の行と、その画面の題（まどと家族の手帳の両方を引き継ぐ）
-    static let settingsEntry = "前のiPhoneから引き継ぐ"
+    static let settingsEntry = NSLocalizedString("前のiPhoneから引き継ぐ", comment: "")
     /// 11/19: その画面の中の、始めるボタン
-    static let start = "引き継ぐ"
+    static let start = NSLocalizedString("引き継ぐ", comment: "")
     /// 名前を開けないまど
     static let unnamedWindow = "まど"
 
-    static let checkingTitle = "確認しています"
-    static let unavailableTitle = "つながりませんでした"
-    static let serverDisabledTitle = "機種変更の確認はいま使えません"
-    static let noRootsTitle = "前のiPhoneのまどが見つかりません"
-    static let syncAction = "このiPhoneの情報を送り直す"
-    static let syncSaved = "このiPhoneの情報を送り直しました。"
-    static let syncFailed = "送り直せませんでした。"
+    static let checkingTitle = NSLocalizedString("確認しています", comment: "")
+    static let unavailableTitle = NSLocalizedString("つながりませんでした", comment: "")
+    static let serverDisabledTitle = NSLocalizedString("機種変更の確認はいま使えません", comment: "")
+    static let noRootsTitle = NSLocalizedString("前のiPhoneのまどが見つかりません", comment: "")
+    static let syncAction = NSLocalizedString("このiPhoneの情報を送り直す", comment: "")
+    static let syncSaved = NSLocalizedString("このiPhoneの情報を送り直しました。", comment: "")
+    static let syncFailed = NSLocalizedString("送り直せませんでした。", comment: "")
     static let retry = "もう一度"
 
-    static let foundTitle = "前のiPhoneのまどがあります"
-    static let foundMessage = "このiPhoneでも続けますか。"
-    static let continueButton = "続ける"
-    static let notNow = "今はしない"
+    static let foundTitle = NSLocalizedString("前のiPhoneのまどがあります", comment: "")
+    static let foundMessage = NSLocalizedString("このiPhoneでも続けますか。", comment: "")
+    static let continueButton = NSLocalizedString("続ける", comment: "")
+    static let notNow = NSLocalizedString("今はしない", comment: "")
 
-    static let waitingTitle = "もう少しで見られます"
-    static let waitingMessage = "前のiPhoneでアプリを開くと、続きが届きます。"
+    static let waitingTitle = NSLocalizedString("もう少しで見られます", comment: "")
+    static let waitingMessage = NSLocalizedString("前のiPhoneでアプリを開くと、続きが届きます。", comment: "")
 
-    static let noProviderTitle = "前の写真は開けません"
-    static let noProviderMessage = "新しく続けることはできます。まどの名前は付け直します。"
-    static let freshContinue = "新しく続ける"
+    static let noProviderTitle = NSLocalizedString("前の写真は開けません", comment: "")
+    static let noProviderMessage = NSLocalizedString("新しく続けることはできます。まどの名前は付け直します。", comment: "")
+    static let freshContinue = NSLocalizedString("新しく続ける", comment: "")
     static let freshNameHeader = "まどの名前"
     static let freshNamePlaceholder = "例：実家のまど"
 
-    static let needsOriginalTitle = "前のiPhoneが必要です"
-    static let needsOriginalMessage = "前のiPhoneでアプリを一度開くか、もう一度招待してもらってください。"
+    static let needsOriginalTitle = NSLocalizedString("前のiPhoneが必要です", comment: "")
+    static let needsOriginalMessage = NSLocalizedString("前のiPhoneでアプリを一度開くか、もう一度招待してもらってください。", comment: "")
 
-    static let deviceLimitTitle = "使えるiPhoneは3台までです"
-    static let deviceLimitMessage = "外すiPhoneを選んでください。"
+    static let deviceLimitTitle = NSLocalizedString("使えるiPhoneは3台までです", comment: "")
+    static let deviceLimitMessage = NSLocalizedString("外すiPhoneを選んでください。", comment: "")
     static let removeDevice = "外す"
     static let keepDevice = "キャンセル"
-    static let removeDeviceMessage = "外したiPhoneでは、この人として入っているまどと家族の手帳が見られなくなります。"
-    static func removeDeviceQuestion(_ modelName: String) -> String { "\(modelName) を外しますか" }
-    static func registered(_ date: String) -> String { "\(date) に登録" }
+    static let removeDeviceMessage = NSLocalizedString("外したiPhoneでは、この人として入っているまどと家族の手帳が見られなくなります。", comment: "")
+    static func removeDeviceQuestion(_ modelName: String) -> String { String(format: NSLocalizedString("%@ を外しますか", comment: ""), "\(modelName)") }
+    static func registered(_ date: String) -> String { String(format: NSLocalizedString("%@ に登録", comment: ""), "\(date)") }
 
-    static let revokedTitle = "このまどには戻れません"
+    static let revokedTitle = NSLocalizedString("このまどには戻れません", comment: "")
 
-    static let chooseTitle = "どちらを使いますか"
-    static let choose = "こちらを使う"
-    static let inNothing = "まだどこにも入っていない"
+    static let chooseTitle = NSLocalizedString("どちらを使いますか", comment: "")
+    static let choose = NSLocalizedString("こちらを使う", comment: "")
+    static let inNothing = NSLocalizedString("まだどこにも入っていない", comment: "")
     /// 11/19: この iPhone に残っていた本人の候補の行に添える（一番上に並べる）。
-    static let usedOnThisIPhone = "このiPhoneで使っていた"
+    static let usedOnThisIPhone = NSLocalizedString("このiPhoneで使っていた", comment: "")
     static let familyNotebook = "家族の手帳"
     /// 家族の手帳が鍵を待つ間の 1 行（家族か前の iPhone の、どれかが この iPhone を迎え入れる）。
-    static let notebookWaiting = "家族のiPhoneか、前のiPhoneで ねこのまど を開くと、このiPhoneに手帳が戻ります。"
+    static let notebookWaiting = NSLocalizedString("家族のiPhoneか、前のiPhoneで ねこのまど を開くと、このiPhoneに手帳が戻ります。", comment: "")
 
     /// 本人の 1 つを、入っている所で言う（作った日や順番では選ばせない）。
     static func describe(windowCount: Int, openableWindowNames: [String], inFamilyNotebook: Bool) -> String {
         var parts: [String] = []
         if windowCount > 0 {
             if let first = openableWindowNames.first(where: { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) {
-                parts.append(windowCount == 1 ? "みんなのまど『\(first)』" : "みんなのまど『\(first)』ほか \(windowCount - 1) つ")
+                parts.append(windowCount == 1 ? String(format: NSLocalizedString("みんなのまど『%@』", comment: ""), "\(first)") : String(format: NSLocalizedString("みんなのまど『%@』ほか %@ つ", comment: ""), "\(first)", "\(windowCount - 1)"))
             } else {
-                parts.append("まど \(windowCount) つ")
+                parts.append(String(format: NSLocalizedString("まど %@ つ", comment: ""), "\(windowCount)"))
             }
         }
         if inFamilyNotebook { parts.append(familyNotebook) }
-        return parts.isEmpty ? inNothing : parts.joined(separator: "・") + "に入っている"
+        return parts.isEmpty ? inNothing : parts.joined(separator: "・") + NSLocalizedString("に入っている", comment: "")
     }
 }
 
