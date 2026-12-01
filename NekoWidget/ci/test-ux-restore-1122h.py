@@ -29,7 +29,7 @@ VERIFY = source("ci/verify-onboarding-presentation.swift")
 
 class RestoreEntryTests(unittest.TestCase):
     def test_copy_is_pinned(self):
-        self.assertIn('static let purposeRestoreAction = "前のiPhoneから戻す"', COPY)
+        self.assertIn('static let purposeRestoreAction = NSLocalizedString("前のiPhoneから戻す", comment: "")', COPY)
         self.assertIn('OnboardingPresentationCopy.purposeRestoreAction == "前のiPhoneから戻す"', VERIFY)
 
     def test_quiet_button_under_the_main_button_and_above_the_invitation_line(self):

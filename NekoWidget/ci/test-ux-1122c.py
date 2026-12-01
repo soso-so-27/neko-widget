@@ -37,7 +37,7 @@ UI_SHOTS = source("NekoWidgetUITests/ReviewScreenshotUITests.swift")
 
 class WidgetGuideTests(unittest.TestCase):
     def test_next_walks_through_the_steps(self):
-        self.assertIn('static let widgetNextAction = "つぎへ"', COPY)
+        self.assertIn('static let widgetNextAction = NSLocalizedString("つぎへ", comment: "")', COPY)
         buttons = section(GUIDE, ".safeAreaInset(edge: .bottom) {", "/// A secondary button")
         self.assertIn("} else if page < steps.count - 1 {", buttons)
         self.assertIn("withAnimation { page += 1 }", buttons)
@@ -47,7 +47,7 @@ class WidgetGuideTests(unittest.TestCase):
         self.assertIn("TabView(selection: $page)", GUIDE)
 
     def test_last_step_waits_instead_of_a_button(self):
-        self.assertIn('static let widgetWaitingText = "ホーム画面に置くのを待っています"', COPY)
+        self.assertIn('static let widgetWaitingText = NSLocalizedString("ホーム画面に置くのを待っています", comment: "")', COPY)
         waiting = section(GUIDE, "} else {\n                    // The last step", "// 「あとで」")
         self.assertIn("ProgressView()", waiting)
         self.assertIn("Text(OnboardingPresentationCopy.widgetWaitingText)", waiting)

@@ -20,11 +20,26 @@ extension Calendar {
     }
 }
 
+/// The app's chosen language and the user's regional formats are separate inputs.
+enum NekoDisplayLocale {
+    static var usesEnglish: Bool {
+        Bundle.main.localizations.contains("en") && Bundle.main.preferredLocalizations.first == "en"
+    }
+
+    static var dateLocale: Locale {
+        usesEnglish ? .autoupdatingCurrent : Locale(identifier: "ja_JP")
+    }
+
+    static func includesJapaneseCatDay(english: Bool = usesEnglish, region: Locale.Region? = Locale.current.region) -> Bool {
+        !english || region?.identifier == "JP"
+    }
+}
+
 extension Date {
     /// The day as exports print it (PDFs, sheets): 「2026/11/09」, 西暦 and
-    /// Japanese even when the iPhone shows 令和 or 仏暦.
+    /// the original numeric format for Japanese.
     func nekoExportText(time: Date.FormatStyle.TimeStyle = .omitted) -> String {
-        formatted(Date.FormatStyle(date: .numeric, time: time, locale: Locale(identifier: "ja_JP"),
+        formatted(Date.FormatStyle(date: .numeric, time: time, locale: NekoDisplayLocale.dateLocale,
                                    calendar: .nekoGregorian, timeZone: .current))
     }
 }

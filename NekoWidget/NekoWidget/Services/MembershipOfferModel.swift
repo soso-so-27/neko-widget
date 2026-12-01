@@ -163,25 +163,32 @@ struct MembershipOfferPresentation: Equatable {
     var trialPeriod: String? = nil
 
     /// The button without a trial: the price is said once, under it (11/10).
-    static let startTitle = "Plusを始める"
+    static let startTitle = NSLocalizedString("Plusを始める", comment: "")
 
     /// The headline under the button: what is billed and that it renews, as
     /// prominent as the trial (guideline 3.1.2).
-    var billingLine: String { afterTrialText ?? "\(priceText)（自動更新）" }
+    var billingLine: String { afterTrialText ?? String(format: NSLocalizedString("%@（自動更新）", comment: ""), priceText) }
 
     /// One formatting path for the live offer and its previews.
     /// `displayPrice` and `trialPeriod` are StoreKit's values as given.
     static func monthly(displayPrice: String, trialPeriod: String?, isPreview: Bool, trialEnd: Date? = nil) -> Self {
-        let price = "月額\(displayPrice)"
+        let price = String(format: NSLocalizedString("月額%@", comment: ""), displayPrice)
         guard let trialPeriod else {
-            return Self(priceText: price, renewalText: "1か月ごとに自動で更新されます。次の更新日の24時間前までに解約すれば、次の料金はかかりません。",
+            return Self(priceText: price, renewalText: NSLocalizedString("1か月ごとに自動で更新されます。次の更新日の24時間前までに解約すれば、次の料金はかかりません。", comment: ""),
                         trialText: nil, purchaseTitle: startTitle,
                         afterTrialText: nil, isPreview: isPreview)
         }
-        return Self(priceText: price,
-                    renewalText: trialEnd.map { "\(PlusRenewalPresentation.monthDay($0, calendar: .nekoGregorian))まで無料。そのあと 月額\(displayPrice)で、1か月ごとに自動で更新されます。次の更新日の24時間前までに解約すれば、次の料金はかかりません。" } ?? "無料期間が終わると、1か月ごとに自動で更新されます。無料期間が終わる24時間前までに解約すれば、料金はかかりません。",
-                    trialText: "\(trialPeriod)無料", purchaseTitle: "\(trialPeriod)無料で試す",
-                    afterTrialText: "その後 \(price)（自動更新）", isPreview: isPreview,
+        let renewalText = trialEnd.map { end in
+            let date = NekoDisplayLocale.usesEnglish
+                ? end.formatted(Date.FormatStyle(locale: NekoDisplayLocale.dateLocale, calendar: .nekoGregorian).month(.wide).day())
+                : PlusRenewalPresentation.monthDay(end, calendar: .nekoGregorian)
+            let format = NSLocalizedString("%@まで無料。そのあと 月額%@で、1か月ごとに自動で更新されます。次の更新日の24時間前までに解約すれば、次の料金はかかりません。", comment: "")
+            return String(format: format, date, displayPrice)
+        } ?? NSLocalizedString("無料期間が終わると、1か月ごとに自動で更新されます。無料期間が終わる24時間前までに解約すれば、料金はかかりません。", comment: "")
+        return Self(priceText: price, renewalText: renewalText,
+                    trialText: String(format: NSLocalizedString("%@無料", comment: ""), trialPeriod),
+                    purchaseTitle: String(format: NSLocalizedString("%@無料で試す", comment: ""), trialPeriod),
+                    afterTrialText: String(format: NSLocalizedString("その後 %@（自動更新）", comment: ""), price), isPreview: isPreview,
                     trialPeriod: trialPeriod)
     }
 }
@@ -943,6 +950,24 @@ private final class MembershipStoreKitClient {
     private static func periodText(_ period: Product.SubscriptionPeriod, count: Int) -> String? {
         let (value, overflow) = period.value.multipliedReportingOverflow(by: count)
         guard !overflow, value > 0 else { return nil }
+        if NekoDisplayLocale.usesEnglish {
+            var components = DateComponents()
+            let unit: NSCalendar.Unit
+            switch period.unit {
+            case .day: components.day = value; unit = .day
+            case .week: components.weekOfMonth = value; unit = .weekOfMonth
+            case .month: components.month = value; unit = .month
+            case .year: components.year = value; unit = .year
+            @unknown default: return nil
+            }
+            let formatter = DateComponentsFormatter()
+            var calendar = Calendar.nekoGregorian
+            calendar.locale = NekoDisplayLocale.dateLocale
+            formatter.calendar = calendar
+            formatter.allowedUnits = unit
+            formatter.unitsStyle = .full
+            return formatter.string(from: components)
+        }
         switch period.unit {
         case .day: return "\(value)日間"
         case .week: return "\(value)週間"

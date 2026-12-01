@@ -2938,7 +2938,7 @@ try MomentSharingStateStore.verifyPrivateAlias()
         # 11/12: opened from 設定 (closeTitle), one more last step says how to
         # change what the Widget shows. Not at first launch, not for a window.
         self.assertIn(
-            'static let widgetChangeSourceStep = "出す写真を変えるには、ウィジェットを長押しして「ウィジェットを編集」→「表示する写真」。まども選べます。"',
+            'static let widgetChangeSourceStep = NSLocalizedString("出す写真を変えるには、ウィジェットを長押しして「ウィジェットを編集」→「表示する写真」。まども選べます。", comment: "")',
             presentation,
         )
         self.assertIn("closeTitle != nil && windowName == nil", guide)
@@ -2947,8 +2947,8 @@ try MomentSharingStateStore.verifyPrivateAlias()
         # 11/22: 「つぎへ」 walks through the steps; the last one waits for
         # the Widget instead of a button that seemed to place it. The button
         # never says it was placed.
-        self.assertIn('static let widgetNextAction = "つぎへ"', presentation)
-        self.assertIn('static let widgetWaitingText = "ホーム画面に置くのを待っています"', presentation)
+        self.assertIn('static let widgetNextAction = NSLocalizedString("つぎへ", comment: "")', presentation)
+        self.assertIn('static let widgetWaitingText = NSLocalizedString("ホーム画面に置くのを待っています", comment: "")', presentation)
         self.assertNotIn("widgetAction", presentation)
         self.assertNotIn('"置きました"', presentation)
         # 11/12: the guide's last step uses the Widget's own words.

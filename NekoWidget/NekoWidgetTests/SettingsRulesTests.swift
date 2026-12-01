@@ -1,6 +1,42 @@
 import XCTest
 @testable import NekoWidget
 
+final class LocalizationFoundationTests: XCTestCase {
+    func testJapaneseTrialAndStorefrontPriceRetainTheirOriginalText() {
+        let day = Calendar.nekoGregorian.date(from: DateComponents(year: 2026, month: 12, day: 15))!
+        let offer = MembershipOfferPresentation.monthly(displayPrice: "¥980", trialPeriod: "14日間",
+                                                        isPreview: true, trialEnd: day)
+        XCTAssertEqual(offer.priceText, "月額¥980")
+        XCTAssertEqual(offer.billingLine, "その後 月額¥980（自動更新）")
+        XCTAssertEqual(offer.purchaseTitle, "14日間無料で試す")
+        XCTAssertEqual(offer.renewalText, "12月15日まで無料。そのあと 月額¥980で、1か月ごとに自動で更新されます。次の更新日の24時間前までに解約すれば、次の料金はかかりません。")
+        XCTAssertEqual(day.nekoExportText(), day.formatted(Date.FormatStyle(date: .numeric, time: .omitted,
+            locale: Locale(identifier: "ja_JP"), calendar: .nekoGregorian, timeZone: .current)))
+    }
+
+    func testLanguageAndContentRegionAreIndependent() {
+        let us = Locale.Region("US"), jp = Locale.Region("JP")
+        XCTAssertTrue(NekoDisplayLocale.includesJapaneseCatDay(english: false, region: jp))
+        XCTAssertTrue(NekoDisplayLocale.includesJapaneseCatDay(english: false, region: us))
+        XCTAssertTrue(NekoDisplayLocale.includesJapaneseCatDay(english: true, region: jp))
+        XCTAssertFalse(NekoDisplayLocale.includesJapaneseCatDay(english: true, region: us))
+    }
+
+    func testBothLocalizationsShipInAppAndExtensions() throws {
+        let plugIns = try XCTUnwrap(Bundle.main.builtInPlugInsURL)
+        let extensions = try FileManager.default.contentsOfDirectory(at: plugIns, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "appex" }
+        XCTAssertGreaterThanOrEqual(extensions.count, 2)
+        for bundle in [Bundle.main] + (try extensions.map { try XCTUnwrap(Bundle(url: $0)) }) {
+            for (lang, expected) in [("ja", "猫を探す"), ("en", "Find cat photos")] {
+                let url = try XCTUnwrap(bundle.url(forResource: lang, withExtension: "lproj"))
+                let table = try XCTUnwrap(Bundle(url: url))
+                XCTAssertEqual(table.localizedString(forKey: "猫を探す", value: "missing", table: nil), expected)
+            }
+        }
+    }
+}
+
 /// 11/24: when 設定 and 自動保存 show a row, apart from the views.
 /// Synthetic values only: no network, no purchase, no photos.
 @MainActor

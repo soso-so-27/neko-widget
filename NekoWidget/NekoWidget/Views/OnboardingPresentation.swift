@@ -95,23 +95,23 @@ enum OnboardingPresentationCopy {
     /// Page one has one job: the Photos permission. People come from the
     /// site knowing what the app is, so it says what happens next, answers
     /// the one worry (the photos stay on the iPhone), and asks. No feature list.
-    static let purposeTitle = "iPhoneの中の猫の写真を、ぜんぶ見つけます。"
-    static let purposeBody = "写真はiPhoneの中だけで探します。外には送りません。"
-    static let purposeAction = "猫を探す"
+    static let purposeTitle = NSLocalizedString("iPhoneの中の猫の写真を、ぜんぶ見つけます。", comment: "")
+    static let purposeBody = NSLocalizedString("写真はiPhoneの中だけで探します。外には送りません。", comment: "")
+    static let purposeAction = NSLocalizedString("猫を探す", comment: "")
     static let purposeFootnote = ""
     /// 11/14 (family journey A1): people who installed from an invitation
     /// land here with nothing about it. One quiet line, not a button: the
     /// link itself opens the join screen over this page.
-    static let purposeInvitationLine = "招待を受けた方は、届いたリンクをもう一度開いてください。"
+    static let purposeInvitationLine = NSLocalizedString("招待を受けた方は、届いたリンクをもう一度開いてください。", comment: "")
     /// 11/22 (A7): a new iPhone saw only the ordinary first run; restoring
     /// was 設定 → 自動保存. One quiet button opens that same screen.
-    static let purposeRestoreAction = "前のiPhoneから戻す"
+    static let purposeRestoreAction = NSLocalizedString("前のiPhoneから戻す", comment: "")
 
     // The promise is said once, on page one (and on Home's card for anyone
     // who skipped). Page two is the windows and the Photos dialog only: its
     // own title repeated page one (11/10).
-    static let permissionAction = "写真へのアクセスを許可"
-    static let permissionSkipAction = "あとで"
+    static let permissionAction = NSLocalizedString("写真へのアクセスを許可", comment: "")
+    static let permissionSkipAction = NSLocalizedString("あとで", comment: "")
 
     /// Page three shows the cats as they are found: a grid that fills, a count,
     /// and the one next step (place the Widget). From the first cat the title
@@ -119,70 +119,70 @@ enum OnboardingPresentationCopy {
     /// under it until the scan is final (11/12: most people left before the
     /// title ever changed). Before the first cat it shows no count: 「いま 0枚」
     /// read as a failure (11/10).
-    static let scanTitle = "猫を探しています"
-    static let scanFoundTitle = "猫の写真が見つかりました"
+    static let scanTitle = NSLocalizedString("猫を探しています", comment: "")
+    static let scanFoundTitle = NSLocalizedString("猫の写真が見つかりました", comment: "")
     static let scanBodyLines = [
-        "アプリを開いている間、新しい写真から順に探します。"
+        NSLocalizedString("アプリを開いている間、新しい写真から順に探します。", comment: "")
     ]
     /// Said under the count until the scan is final, once a cat was found
     /// and the title already says so (11/12).
-    static let scanStillSearching = "まだ探しています"
-    static let scanWidgetAction = "ウィジェットを置く"
+    static let scanStillSearching = NSLocalizedString("まだ探しています", comment: "")
+    static let scanWidgetAction = NSLocalizedString("ウィジェットを置く", comment: "")
     /// The quiet way past the Widget: straight into the 写真 tab.
-    static let scanContinueAction = "あとで"
+    static let scanContinueAction = NSLocalizedString("あとで", comment: "")
 
     /// No cat in the photos (11/12): said plainly, with the one next step
     /// that fits. It never blames access the person already gave.
-    static let scanZeroTitle = "猫の写真は見つかりませんでした"
-    static let scanZeroBody = "猫の写真を撮ると、ここに出ます。"
-    static let scanZeroLimitedBody = "猫の写真を追加で選ぶと、ここに出ます。"
-    static let scanZeroLimitedAction = "写真を追加で選ぶ"
-    static let scanZeroStartAction = "はじめる"
+    static let scanZeroTitle = NSLocalizedString("猫の写真は見つかりませんでした", comment: "")
+    static let scanZeroBody = NSLocalizedString("猫の写真を撮ると、ここに出ます。", comment: "")
+    static let scanZeroLimitedBody = NSLocalizedString("猫の写真を追加で選ぶと、ここに出ます。", comment: "")
+    static let scanZeroLimitedAction = NSLocalizedString("写真を追加で選ぶ", comment: "")
+    static let scanZeroStartAction = NSLocalizedString("はじめる", comment: "")
     /// The official window, so the Widget has a cat to show meanwhile.
-    static let scanZeroNowaAction = "のわのまどを見る"
+    static let scanZeroNowaAction = NSLocalizedString("のわのまどを見る", comment: "")
 
     static let widgetTitleLines = [
-        "ホーム画面に、",
-        "猫写真をひとつ。"
+        NSLocalizedString("ホーム画面に、", comment: ""),
+        NSLocalizedString("猫写真をひとつ。", comment: "")
     ]
-    static let widgetBody = "見つけた猫写真を、ホーム画面でも楽しめます。\n置き方は下のとおりです。"
+    static let widgetBody = NSLocalizedString("見つけた猫写真を、ホーム画面でも楽しめます。\n置き方は下のとおりです。", comment: "")
     static let widgetModernPlacementSteps = [
-        "ホーム画面の何もないところを長押し",
-        "左上の「編集」→「ウィジェットを追加」",
-        "「ねこのまど」を探し、好きな大きさで追加"
+        NSLocalizedString("ホーム画面の何もないところを長押し", comment: ""),
+        NSLocalizedString("左上の「編集」→「ウィジェットを追加」", comment: ""),
+        NSLocalizedString("「ねこのまど」を探し、好きな大きさで追加", comment: "")
     ]
     static let widgetLegacyPlacementSteps = [
-        "ホーム画面の何もないところを長押し",
-        "左上の「＋」をタップ",
-        "「ねこのまど」を探し、好きな大きさで追加"
+        NSLocalizedString("ホーム画面の何もないところを長押し", comment: ""),
+        NSLocalizedString("左上の「＋」をタップ", comment: ""),
+        NSLocalizedString("「ねこのまど」を探し、好きな大きさで追加", comment: "")
     ]
     /// The last step when the guide is opened from 設定 (11/12): how to change
     /// what the placed Widget shows.
-    static let widgetChangeSourceStep = "出す写真を変えるには、ウィジェットを長押しして「ウィジェットを編集」→「表示する写真」。まども選べます。"
+    static let widgetChangeSourceStep = NSLocalizedString("出す写真を変えるには、ウィジェットを長押しして「ウィジェットを編集」→「表示する写真」。まども選べます。", comment: "")
     /// 11/22: the guide's button walks through the steps. On the last step
     /// there is no button: the app waits for the Widget and shows 「置けました」
     /// when the person comes back with it placed.
-    static let widgetNextAction = "つぎへ"
-    static let widgetWaitingText = "ホーム画面に置くのを待っています"
+    static let widgetNextAction = NSLocalizedString("つぎへ", comment: "")
+    static let widgetWaitingText = NSLocalizedString("ホーム画面に置くのを待っています", comment: "")
     /// The last step of the guide, in the Widget's own words: its tag reads
     /// 「タップで、きょうの1枚」 (NekoWidgetView), never 「札」. 11/24: what
     /// happens, without a name (「くもりのまど」) the person has not met yet.
-    static let widgetCloudyStep = "置くと、写真はくもって出ます。「タップで、きょうの1枚」を押すと晴れます。"
-    static let widgetLaterAction = "あとで"
+    static let widgetCloudyStep = NSLocalizedString("置くと、写真はくもって出ます。「タップで、きょうの1枚」を押すと晴れます。", comment: "")
+    static let widgetLaterAction = NSLocalizedString("あとで", comment: "")
     /// 11/24: the last step's quiet way out. The person may have placed the
     /// Widget already, so not 「あとで」; it goes where 「あとで」 goes.
-    static let widgetLastStepAction = "写真を見る"
+    static let widgetLastStepAction = NSLocalizedString("写真を見る", comment: "")
 
     /// The first run's last screen once WidgetKit sees the Widget (11/10):
     /// one state, one sentence, one button. Plus is not offered here.
-    static let widgetPlacedTitle = "置けました"
-    static let widgetPlacedBody = "ホーム画面の「タップで、きょうの1枚」を押すと、きょうの写真が出ます。"
-    static let widgetPlacedAction = "写真を見る"
+    static let widgetPlacedTitle = NSLocalizedString("置けました", comment: "")
+    static let widgetPlacedBody = NSLocalizedString("ホーム画面の「タップで、きょうの1枚」を押すと、きょうの写真が出ます。", comment: "")
+    static let widgetPlacedAction = NSLocalizedString("写真を見る", comment: "")
 
     /// Page two, when the app's own records could not be read: the Photos
     /// request cannot start, so the button tries the loading again (11/10).
-    static let loadFailedTitle = "読み込めませんでした"
-    static let loadFailedAction = "もう一度"
+    static let loadFailedTitle = NSLocalizedString("読み込めませんでした", comment: "")
+    static let loadFailedAction = NSLocalizedString("もう一度", comment: "")
 
 }
 

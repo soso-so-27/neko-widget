@@ -51,7 +51,7 @@ NOTEBOOK_SERVER = read("SharingService/migrations/0055_family_notebook_admission
 
 class InvitationLineTests(unittest.TestCase):
     def test_first_screen_has_one_quiet_line(self):
-        self.assertIn('static let purposeInvitationLine = "招待を受けた方は、届いたリンクをもう一度開いてください。"',
+        self.assertIn('static let purposeInvitationLine = NSLocalizedString("招待を受けた方は、届いたリンクをもう一度開いてください。", comment: "")',
                       ONBOARDING_COPY)
         purpose = section(ONBOARDING, "private struct OnboardingPurposePage: View", "struct OnboardingWindowMosaic: View")
         line = section(purpose, "Text(OnboardingPresentationCopy.purposeInvitationLine)",

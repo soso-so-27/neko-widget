@@ -118,7 +118,7 @@ enum CuratedAlbumID: Hashable, Identifiable, Sendable {
         case .together: "人といっしょ"
         case .multipleCats: "猫たちがいっしょ"
         case .outing: "おでかけ"
-        case .catDay: "2月22日"
+        case .catDay: NSLocalizedString("2月22日", comment: "")
         }
     }
 
@@ -433,7 +433,10 @@ struct CuratedAlbumBuilder {
 
     private let calendar: Calendar
 
-    init(timeZone: TimeZone = .current) {
+    private let includesJapaneseCatDay: Bool
+
+    init(timeZone: TimeZone = .current, includesJapaneseCatDay: Bool = NekoDisplayLocale.includesJapaneseCatDay()) {
+        self.includesJapaneseCatDay = includesJapaneseCatDay
         var calendar = Calendar(identifier: .gregorian)
         calendar.locale = Locale(identifier: "en_US_POSIX")
         calendar.timeZone = timeZone
@@ -476,11 +479,11 @@ struct CuratedAlbumBuilder {
             album(.outing, group: .special, photos: analyzed.filter {
                 $0.albumIsOuting == true
             }),
-            album(.catDay, group: .special, photos: photos.filter {
+            album(.catDay, group: .special, photos: includesJapaneseCatDay ? photos.filter {
                 guard let capturedAt = $0.creationDate else { return false }
                 return calendar.component(.month, from: capturedAt) == 2
                     && calendar.component(.day, from: capturedAt) == 22
-            })
+            } : [])
         ])
 
         return [
