@@ -121,7 +121,7 @@ final class ReviewScreenshotUITests: XCTestCase {
     func testUSDetails() {
         let window = launch(fixture + ["--group-window-screens-fixture", "--group-window-hearts-fixture"], english: true)
         shot("locale_en_received", window) {
-            guard openFixtureWindow(window, name: "Family window") else { return "Window did not open" }
+            guard openFixtureWindow(window, name: "Family window", tabLabel: "Window") else { return "Window did not open" }
             let photo = window.descendants(matching: .any).matching(identifier: "group-photo-tile-photo").firstMatch
             guard photo.waitForExistence(timeout: 15), reveal(photo, window) else { return "Received photo missing" }
             guard window.buttons["group-window-open-members"].exists else { return "Received photo feed missing" }
@@ -188,7 +188,9 @@ final class ReviewScreenshotUITests: XCTestCase {
         let app = launch(["--us-first-run-preview"], environment: ["NEKO_RESET_ONBOARDING_FOR_UI_TESTS": "1"], english: true)
         func tap(_ id: String) -> Bool {
             let button = app.buttons[id].firstMatch
-            guard button.waitForExistence(timeout: 12), reveal(button, app, maximumSwipes: 15) else {
+            // A row below the SE viewport can be absent from a lazy Settings list until it scrolls.
+            _ = button.waitForExistence(timeout: 2)
+            guard reveal(button, app, maximumSwipes: 15) else {
                 XCTFail("Could not reach " + id); return false
             }
             button.tap()
@@ -197,7 +199,9 @@ final class ReviewScreenshotUITests: XCTestCase {
         guard tap("onboarding-purpose-start"), tap("onboarding-photo-permission-skip") else { return }
         XCTAssertTrue(tapTab(app, "main-tab-photos", "Photos"))
         XCTAssertTrue(tapTab(app, "main-tab-tools", "Your cat"))
-        guard tap("tools-settings-button"), tap("settings-guide"), tap("settings-widget-placement-guide") else { return }
+        guard tap("tools-settings-button") else { return }
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
+        guard tap("settings-guide"), tap("settings-widget-placement-guide") else { return }
         XCTAssertTrue(app.descendants(matching: .any)["widget-placement-steps"].firstMatch.waitForExistence(timeout: 10))
         back(app); back(app); back(app)
         XCTAssertTrue(tapTab(app, "main-tab-windows", "Window"))
@@ -1347,8 +1351,13 @@ final class ReviewScreenshotUITests: XCTestCase {
     }
 
     @MainActor
-    private func openFixtureWindow(_ app: XCUIApplication, name: String = "実家のまど") -> Bool {
-        guard tapTab(app, "main-tab-windows", "まど") else { return false }
+    private func openFixtureWindow(_ app: XCUIApplication, name: String = "実家のまど", tabLabel: String = "まど") -> Bool {
+        let tab = app.tabBars.buttons[tabLabel].firstMatch
+        if tab.waitForExistence(timeout: 2), tab.isHittable {
+            tab.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        } else if !tapTab(app, "main-tab-windows", tabLabel) {
+            return false
+        }
         let room = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
         guard room.waitForExistence(timeout: 20) else { return false }
         room.tap()
