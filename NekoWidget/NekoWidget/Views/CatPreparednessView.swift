@@ -468,7 +468,7 @@ struct LostCatDraftView: View {
     private func collarLabel(_ issues: [String: String]) -> ToolValueRow {
         let choice = collarChoice.wrappedValue
         let detail = collarDetail.wrappedValue
-        let value = choice == .present && !detail.isEmpty ? detail : choice.rawValue
+        let value = choice == .present && !detail.isEmpty ? detail : NSLocalizedString(choice.rawValue, comment: "")
         return ToolValueRow(title: NSLocalizedString("首輪", comment: ""), systemImage: "circle.dashed", value: issues["collar"] ?? value,
                             filled: choice != .unknown, problem: issues["collar"] != nil)
     }

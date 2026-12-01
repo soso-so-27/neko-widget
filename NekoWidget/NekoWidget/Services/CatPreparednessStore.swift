@@ -443,6 +443,13 @@ struct LostCatPublicDraft {
     let faceImage: UIImage
     let bodyImage: UIImage?
 
+    var displayedCollar: String {
+        switch collar {
+        case "あり", "なし", "不明": return NSLocalizedString(collar, comment: "")
+        default: return collar
+        }
+    }
+
     /// 「11月8日（日）18時ごろ」. Nil when the day is not known: the row is left out.
     var lastSeenDescription: String? {
         lastSeenAt.map(Self.lastSeenText)
@@ -470,7 +477,7 @@ struct LostCatPublicDraft {
         var parts = [NSLocalizedString("猫を探しています。", comment: "")]
         if let name = filled(name) { parts.append(name) }
         if let features = filled(features) { parts.append(String(format: NSLocalizedString("特徴：%@", comment: ""), features)) }
-        if let collar = filled(collar) { parts.append(String(format: NSLocalizedString("首輪：%@", comment: ""), collar)) }
+        if let collar = filled(displayedCollar) { parts.append(String(format: NSLocalizedString("首輪：%@", comment: ""), collar)) }
         if let place = filled(lastSeenNear) { parts.append(String(format: NSLocalizedString("最後に見かけた場所：%@", comment: ""), place)) }
         if let lastSeenDescription { parts.append(String(format: NSLocalizedString("最後に見かけた日時：%@", comment: ""), lastSeenDescription)) }
         if let advice = filled(approachAdvice) { parts.append(advice) }
@@ -905,7 +912,7 @@ enum LostCatFlyerRenderer {
                       id: "advice", maxSize: paper ? (compact ? 14 : 20) : (compact ? 33 : 36),
                       minSize: paper ? 14 : 27, lines: 4,
                       weight: .regular, measuredWidth: width))
-        prepend(field(draft.collar.isEmpty ? "" : String(format: NSLocalizedString("首輪：%@", comment: ""), draft.collar),
+        prepend(field(draft.collar.isEmpty ? "" : String(format: NSLocalizedString("首輪：%@", comment: ""), draft.displayedCollar),
                       id: "collar", maxSize: paper ? (compact ? 14 : 22) : (compact ? 33 : 40),
                       minSize: paper ? 14 : 29, lines: 3,
                       weight: .regular, measuredWidth: width))

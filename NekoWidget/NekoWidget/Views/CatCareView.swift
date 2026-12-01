@@ -1269,7 +1269,7 @@ struct CatCareDetailView: View {
 
     private var vaccinationSummary: String {
         guard let latest = currentRecord?.activeVaccinations.first else {
-            return draft.vaccinationStatus == CatCareVaccinationStatus.none ? CatCareVaccinationStatus.noneText : ToolEmptyValue.unwritten
+            return draft.vaccinationStatus == CatCareVaccinationStatus.none ? NSLocalizedString(CatCareVaccinationStatus.noneText, comment: "") : ToolEmptyValue.unwritten
         }
         return "\(latest.kind)（\(CatCareFormat.day(latest.givenOn))）"
     }
