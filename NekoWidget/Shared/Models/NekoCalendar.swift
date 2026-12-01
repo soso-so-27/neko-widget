@@ -43,6 +43,16 @@ enum NekoDisplayLocale {
         return String(format: NSLocalizedString("%@枚", comment: ""), number)
     }
 
+    static func monthCount(_ months: Int) -> String {
+        if usesEnglish && months == 1 { return "1 month" }
+        return String(format: NSLocalizedString("%@か月", comment: ""), String(months))
+    }
+
+    /// Japanese count templates supply their own counter after the number.
+    static func photoQuantityArgument(_ number: String) -> String {
+        usesEnglish ? photoCount(number) : number
+    }
+
     static var dateLocale: Locale {
         usesEnglish ? .autoupdatingCurrent : Locale(identifier: "ja_JP")
     }

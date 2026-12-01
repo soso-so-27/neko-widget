@@ -1114,7 +1114,7 @@ struct MonthlyStoryView: View {
     }
 
     /// 「10月の9枚」: the app's nines are named by when, the user's own by 自慢.
-    private func cardTitle(_ count: Int) -> String { String(format: NSLocalizedString("%@月の%@枚", comment: ""), AlbumPrototype.monthName(letter.monthNumber), "\(count)") }
+    private func cardTitle(_ count: Int) -> String { String(format: NSLocalizedString("%@月の%@枚", comment: ""), AlbumPrototype.monthName(letter.monthNumber), NekoDisplayLocale.photoQuantityArgument(String(count))) }
 
 #endif
     var body: some View {
@@ -1727,7 +1727,7 @@ private struct YearBookView: View {
 
     private var paper: Color { MonthlyBookView.paper }
     private var ink: Color { MonthlyBookView.ink }
-    private var cardTitle: String { String(format: NSLocalizedString("%@年の%@枚", comment: ""), "\(year)", "\(nine.count)") }
+    private var cardTitle: String { String(format: NSLocalizedString("%@年の%@枚", comment: ""), "\(year)", NekoDisplayLocale.photoQuantityArgument(String(nine.count))) }
 
     private var shareInput: StoryCardShareInput? {
         guard isBuilt, !nine.isEmpty else { return nil }
@@ -1913,7 +1913,7 @@ private struct YearBookView: View {
                 Rectangle().fill(ink.opacity(0.25)).frame(height: 0.5).padding(.vertical, 14)
                 Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 6) {
                     colophonRow(NSLocalizedString("写真", comment: ""), NekoDisplayLocale.photoCount(String(photoCount)))
-                    colophonRow(NSLocalizedString("月", comment: ""), String(format: NSLocalizedString("%@か月", comment: ""), "\(monthCount)"))
+                    colophonRow(NSLocalizedString("月", comment: ""), NekoDisplayLocale.monthCount(monthCount))
                     colophonRow(NSLocalizedString("届いた日", comment: ""), String(format: NSLocalizedString("%@年%@月%@日", comment: ""), "\(year)", "\(AlbumPrototype.yearArrival.month)", "\(AlbumPrototype.yearArrival.day)"))
                 }
                 .font(.system(.caption, design: .serif))
@@ -1971,7 +1971,7 @@ private struct YearStoryContentView: View {
     @State private var names = NSLocalizedString("うちの子", comment: "")
     @State private var isBuilt = false
 
-    private var cardTitle: String { String(format: NSLocalizedString("%@年の%@枚", comment: ""), "\(year)", "\(nine.count)") }
+    private var cardTitle: String { String(format: NSLocalizedString("%@年の%@枚", comment: ""), "\(year)", NekoDisplayLocale.photoQuantityArgument(String(nine.count))) }
 
     private var cardShareInput: StoryCardShareInput? {
         guard isBuilt, !nine.isEmpty else { return nil }
@@ -2270,7 +2270,7 @@ struct MonthlyBookView: View {
         guard isShown, let nine = leaves.first(where: { if case .nine = $0 { return true } else { return false } }),
               case let .nine(photos, names) = nine else { return nil }
         return .init(library: key.library, periodIdentifier: letter.periodIdentifier, photos: photos,
-                     title: String(format: NSLocalizedString("%@　%@月の%@枚", comment: ""), "\(names)", AlbumPrototype.monthName(letter.monthNumber), "\(photos.count)"))
+                     title: String(format: NSLocalizedString("%@　%@月の%@枚", comment: ""), "\(names)", AlbumPrototype.monthName(letter.monthNumber), NekoDisplayLocale.photoQuantityArgument(String(photos.count))))
     }
 
     /// The story's pages as a book: a trio becomes a page and a spread, and
@@ -2481,7 +2481,7 @@ struct MonthlyBookView: View {
         case let .nine(photos, names):
             VStack(alignment: .leading, spacing: 14) {
                 Spacer(minLength: 0)
-                Text(verbatim: String(format: NSLocalizedString("%@月の%@枚", comment: ""), AlbumPrototype.monthName(letter.monthNumber), "\(photos.count)"))
+                Text(verbatim: String(format: NSLocalizedString("%@月の%@枚", comment: ""), AlbumPrototype.monthName(letter.monthNumber), NekoDisplayLocale.photoQuantityArgument(String(photos.count))))
                     .font(.system(.title, design: .serif))
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 3), spacing: 3) {
                     ForEach(photos) { photo in

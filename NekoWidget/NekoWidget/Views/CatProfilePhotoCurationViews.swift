@@ -787,7 +787,7 @@ struct UnassignedCatPhotosView: View {
                     addSelectedPhotos(to: profileID)
                 } label: {
                     let catName = profiles.first(where: { $0.identifier == profileID })?.displayName ?? NSLocalizedString("この子", comment: "")
-                    Text(isSaving ? NSLocalizedString("追加中…", comment: "") : String(format: NSLocalizedString("%@に%@枚追加", comment: ""), "\(catName)", "\(selection.count.formatted())"))
+                    Text(isSaving ? NSLocalizedString("追加中…", comment: "") : String(format: NSLocalizedString("%@に%@枚追加", comment: ""), "\(catName)", NekoDisplayLocale.photoQuantityArgument(selection.count.formatted())))
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)

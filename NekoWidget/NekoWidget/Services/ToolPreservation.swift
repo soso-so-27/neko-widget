@@ -90,7 +90,7 @@ struct ToolBackupIndex: Codable, Equatable, Sendable {
     }
     var contentsSummary: String {
         let photos = files.filter { $0.path.hasSuffix(".jpg") }.count
-        return String(format: NSLocalizedString("ツールの内容・写真%@枚", comment: ""), "\(photos)")
+        return String(format: NSLocalizedString("ツールの内容・写真%@枚", comment: ""), NekoDisplayLocale.photoQuantityArgument(String(photos)))
     }
     static func contentsSummary(for part: ToolBackupPart) -> String? {
         guard part.kind == "index", (try? part.validate(photo: false)) != nil,

@@ -3388,7 +3388,7 @@ struct PhotoBrowserView: View {
             guard date >= birthday else { return nil }
             let components = CloudyWindowStore.calendar.dateComponents([.year, .month], from: birthday, to: date)
             let years = components.year ?? 0, months = components.month ?? 0
-            return years == 0 ? String(format: NSLocalizedString("生後%@か月ごろ", comment: ""), "\(months)") : String(format: NSLocalizedString("%@歳ごろ", comment: ""), "\(years)")
+            return years == 0 ? String(format: NSLocalizedString("生後%@か月ごろ", comment: ""), NekoDisplayLocale.usesEnglish ? NekoDisplayLocale.monthCount(months) : String(months)) : String(format: NSLocalizedString("%@歳ごろ", comment: ""), "\(years)")
         }
         if profiles.isEmpty, let legacyBirthday { return ageText(since: legacyBirthday) }
         let assigned = assignmentsByPhotoIdentifier[photo.localIdentifier] ?? []

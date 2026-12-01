@@ -115,6 +115,7 @@ const expectedMigrationNames = [
   "0095_mado_push_registration_lifetime.sql",
   "0096_notification_language.sql",
   "0097_family_local_day.sql",
+  "0098_us_language.sql",
 ];
 
 const databaseGateColumns = [

@@ -233,7 +233,7 @@ struct CatHomeFacts {
         guard birthday <= now else { return nil }
         let parts = calendar.dateComponents([.year, .month], from: birthday, to: now)
         let years = parts.year ?? 0, months = parts.month ?? 0
-        if years == 0 { return String(format: NSLocalizedString("%@か月", comment: ""), "\(months)") }
+        if years == 0 { return NekoDisplayLocale.monthCount(months) }
         return months == 0 ? String(format: NSLocalizedString("%@歳", comment: ""), "\(years)") : String(format: NSLocalizedString("%@歳%@か月", comment: ""), "\(years)", "\(months)")
     }
 
