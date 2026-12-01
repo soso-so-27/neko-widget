@@ -970,7 +970,7 @@ class NotebookCleanup1119Tests(unittest.TestCase):
         self.assertIn('Button("この猫を手帳から外す", role: .destructive) { confirming = true }', cat_row)
         self.assertNotIn(".swipeActions(", cat_row)
         self.assertIn('WorkingLabel(title: "この日付の共有をやめる"', NOTEBOOK)
-        self.assertIn('static let dissolveDetail = "家族みんなの共有が終わります。書いたものは、それぞれのiPhoneに残ります。"',
+        self.assertIn('static let dissolveDetail = NSLocalizedString("家族みんなの共有が終わります。書いたものは、それぞれのiPhoneに残ります。", comment: "")',
                       NOTEBOOK)
 
     def test_paused_says_one_sentence(self):

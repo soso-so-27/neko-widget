@@ -287,8 +287,8 @@ class DisabledReleaseConfigTests(unittest.TestCase):
         # 11/11: 外観 (自動・ライト・ダーク), set on the windows so sheets follow;
         # only the real root takes it, never a fixture.
         self.assertLess(body.index("AppAppearanceRow()"), body.index("                notificationSettingsRow"))
-        for part in ('static let key = "app.appearance.v1"', 'case .system: "自動"', 'case .light: "ライト"',
-                     'case .dark: "ダーク"', "window.overrideUserInterfaceStyle = style",
+        for part in ('static let key = "app.appearance.v1"', 'case .system: NSLocalizedString("自動", comment: "")', 'case .light: NSLocalizedString("ライト", comment: "")',
+                     'case .dark: NSLocalizedString("ダーク", comment: "")', "window.overrideUserInterfaceStyle = style",
                      'Label("外観", systemImage: "circle.lefthalf.filled")',
                      '.accessibilityIdentifier("settings-appearance")'):
             self.assertIn(part, settings)
