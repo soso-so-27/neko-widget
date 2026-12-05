@@ -1,3 +1,4 @@
+#if !NEKO_HOST_APP || (DEBUG && MADO_SHARE_CAPTURE && targetEnvironment(simulator))
 import SwiftUI
 #if os(iOS)
 import UIKit
@@ -280,4 +281,37 @@ struct GroupShareComposer: View {
         }
     }
 }
+#endif
+
+#if NEKO_HOST_APP && DEBUG && MADO_SHARE_CAPTURE && targetEnvironment(simulator)
+/// The real share view and its initial-selection logic, hosted on a disposable simulator.
+struct GroupShareComposerCapture: View {
+    private struct FixtureService: GroupShareServing {
+        func destinations() async throws -> [GroupWindow] {
+            try await GroupWindowScreenFixture.shared.windows()
+        }
+
+        func send(jpeg: Data, caption: String?, windowID: String, operationID: UUID) async throws {
+            throw GroupClientError.offline
+        }
+    }
+
+    @StateObject private var model: GroupShareComposerModel
+
+    init() {
+        if CommandLine.arguments.contains("--two-windows") {
+            GroupDeliverySuggestions.rememberDelivery(to: "fixture-friends", at: .now)
+        } else {
+            GroupDeliverySuggestions.left("fixture-window")
+            GroupDeliverySuggestions.left("fixture-friends")
+        }
+        let jpeg = AppStoreScreenshotFixture.image(for: "app-store-screenshot-fixture-7")?.jpegData(compressionQuality: 0.9)
+        _model = StateObject(wrappedValue: GroupShareComposerModel(jpeg: jpeg ?? Data(), service: FixtureService()))
+    }
+
+    var body: some View {
+        GroupShareComposer(model: model, cancel: {}, finish: {})
+    }
+}
+#endif
 #endif

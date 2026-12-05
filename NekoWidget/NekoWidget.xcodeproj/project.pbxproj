@@ -371,6 +371,7 @@
 		820B4E9890F1E3946B5DD818 /* GroupShareCreateRequest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 883A79798C1B57281136345B /* GroupShareCreateRequest.swift */; };
 		930A5FC692981CFD61757ABE /* GroupDeliverySuggestions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7961714C84D8136A52367832 /* GroupDeliverySuggestions.swift */; };
 		BA9C9EBDDB0BDE19B2680538 /* GroupShareComposer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8D2F64B9372951AAC3F9853 /* GroupShareComposer.swift */; };
+		DA1204E00000000000000001 /* GroupShareComposer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8D2F64B9372951AAC3F9853 /* GroupShareComposer.swift */; };
 		3F1877C47647FDCAD99A0191 /* GroupShareService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F645D70492B4FC08806DCE3C /* GroupShareService.swift */; };
 		26D5C1CCD443263E9D51A919 /* GroupWindowCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2610200000000000000001 /* GroupWindowCore.swift */; };
 		35AD245E9AF73767DFBE1403 /* GroupWidgetCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC2610200000000000000009 /* GroupWidgetCache.swift */; };
@@ -1585,6 +1586,7 @@
 				CD2611050330000000000002 /* FamilyNotebookSharedCatRow.swift in Sources */,
 				CC2610200000000000000002 /* GroupWindowSetupView.swift in Sources */,
 				CC2610200000000000000006 /* GroupWindowView.swift in Sources */,
+				DA1204E00000000000000001 /* GroupShareComposer.swift in Sources */,
 				CC2610200000000000000008 /* GroupWindowLocalPhotoStore.swift in Sources */,
 				100000000000000000000139 /* ToggleWidgetLikeIntent.swift in Sources */,
 				CC261020000000000000000D /* SendGroupWidgetHeartIntent.swift in Sources */,

@@ -600,7 +600,7 @@ struct MainTabView: View {
         .task {
             if CommandLine.arguments.contains("--capture-prior-delivery"),
                let rooms = try? await GroupWindowScreenFixture.shared.windows(), let room = rooms.last {
-                GroupDeliverySuggestions.rememberDelivery(to: room.id, at: Date().addingTimeInterval(-86_400))
+                GroupDeliverySuggestions.rememberDelivery(to: room.id, at: Date().addingTimeInterval(-2 * 86_400))
                 GroupDeliverySuggestions.donate(room)
             }
         }

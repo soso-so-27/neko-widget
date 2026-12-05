@@ -1,8 +1,5 @@
 import ImageIO
 import PhotosUI
-#if DEBUG && MADO_SHARE_CAPTURE && targetEnvironment(simulator)
-import Photos
-#endif
 import SwiftUI
 import UIKit
 import WidgetKit
@@ -967,11 +964,22 @@ final class GroupWindowScreenModel: ObservableObject {
         defer { try? FileManager.default.removeItem(at: file) }
         let jpeg: Data
         do {
-            let exported = try await PhotoLibraryJPEGExporter().export(localIdentifier: localIdentifier)
-#if os(iOS)
-            try exported.jpeg.write(to: file, options: [.atomic, .completeFileProtection])
+            let source: Data
+#if DEBUG && MADO_SHARE_CAPTURE && targetEnvironment(simulator)
+            if client is GroupWindowScreenFixture, CommandLine.arguments.contains("--mado-delivery-capture"),
+               let image = AppStoreScreenshotFixture.image(for: localIdentifier) {
+                guard let data = image.jpegData(compressionQuality: 0.9) else { throw GroupClientError.invalidResponse }
+                source = data
+            } else {
+                source = try await PhotoLibraryJPEGExporter().export(localIdentifier: localIdentifier).jpeg
+            }
 #else
-            try exported.jpeg.write(to: file, options: .atomic)
+            source = try await PhotoLibraryJPEGExporter().export(localIdentifier: localIdentifier).jpeg
+#endif
+#if os(iOS)
+            try source.write(to: file, options: [.atomic, .completeFileProtection])
+#else
+            try source.write(to: file, options: .atomic)
 #endif
             jpeg = try MomentShareIngressService().prepare(fromFileURL: file).canonicalJPEG
         } catch {
@@ -4422,19 +4430,15 @@ struct GroupIdentityDeletionView: View {
 actor GroupWindowScreenFixture: GroupWindowMediaClient {
     static let shared = GroupWindowScreenFixture()
 #if MADO_SHARE_CAPTURE && targetEnvironment(simulator)
-    static var capturePhotos: [PhotoPresentation] {
+    static let capturePhotos: [PhotoPresentation] = {
         guard !CommandLine.arguments.contains("--no-recent-cat") else { return [] }
-        // Fresh simulators also include Apple's six historical sample photos.
-        let options = PHFetchOptions()
-        options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
-        let assets = PHAsset.fetchAssets(with: .image, options: options)
-        let names: Set<String> = ["cat-gray-portrait.png", "cat-orange-square.png", "cat-tuxedo-landscape.png"]
-        return (0..<assets.count).compactMap { index in
-            let asset = assets.object(at: index)
-            guard PHAssetResource.assetResources(for: asset).contains(where: { names.contains($0.originalFilename) }) else { return nil }
-            return PhotoPresentation(localIdentifier: asset.localIdentifier, creationDate: asset.creationDate)
+        // None was taken today. Only the three taken after the delivery two days ago should appear.
+        let now = Date()
+        return [25, 26, 27, 72].enumerated().map { index, hours in
+            PhotoPresentation(localIdentifier: "app-store-screenshot-fixture-\(7 + index)",
+                              creationDate: now.addingTimeInterval(-Double(hours) * 3600))
         }
-    }
+    }()
 #endif
 
     private let members = GroupWindowFixture(scenario: GroupWindowUIFixture.scenario, now: GroupWindowUIFixture.fixtureNow)

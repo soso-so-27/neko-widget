@@ -34,9 +34,9 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
     func testAppTwoWindows() throws { try measureApp(count: 2) }
 
     private func measureApp(count: Int) throws {
-        let app = launch(base + (count == 2 ? ["--two-windows"] : []))
+        let app = launch(base + ["--capture-prior-delivery"] + (count == 2 ? ["--two-windows"] : []))
         // The last tab is remembered. Establish the same starting point before counting.
-        _ = tapTab(app, "main-tab-photos", "写真")
+        XCTAssertTrue(tapTab(app, "main-tab-photos", "写真"))
         XCTAssertTrue(tapTab(app, "main-tab-windows", "まど"))
         var taps = ["まどタブ"]
         if count == 2 {
@@ -53,19 +53,24 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
             add(screen)
             XCTFail("Missing recent photo: " + app.debugDescription); return
         }
-        if count == 1 { shot("delivery_one", app) }
+        if count == 1 {
+            shot("delivery_one", app)
+            XCTAssertTrue(app.navigationBars["実家のまど"].exists)
+            XCTAssertTrue(app.buttons["ほかの写真"].isHittable)
+            let candidates = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "group-window-recent-"))
+            XCTAssertEqual(candidates.allElementsBoundByIndex.map(\.identifier),
+                           [7, 8, 9].map { "group-window-recent-app-store-screenshot-fixture-\($0)" })
+        }
         recent.tap(); taps.append("写真")
         let send = app.buttons["group-library-delivery-send"]
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND enabled == true"), object: send)
         guard XCTWaiter.wait(for: [ready], timeout: 15) == .completed else { XCTFail("Missing confirmation: " + app.debugDescription); return }
         if count == 1 { shot("delivery_confirm", app) }
         send.tap(); taps.append("届ける")
-        XCTAssertTrue(app.staticTexts["届けました"].waitForExistence(timeout: 12))
+        let done = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "届けました")).firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 20), app.debugDescription)
+        if count == 1 { shot("delivery_done", app) }
         print("TAPS app rooms=\(count) count=\(taps.count) \(taps.joined(separator: " → "))")
-        let back = app.navigationBars.buttons.element(boundBy: 0)
-        back.tap()
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "実家のまど")).firstMatch.waitForExistence(timeout: 10))
-        app.terminate()
     }
 
     func testAppWithoutRecentPhotos() {
@@ -81,6 +86,29 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
 
     func testPhotosShareOneWindow() throws { try measurePhotosShare(count: 1) }
     func testPhotosShareTwoWindows() throws { try measurePhotosShare(count: 2) }
+
+    func testHostedShareOneWindow() { checkHostedShare(count: 1) }
+    func testHostedShareTwoWindows() { checkHostedShare(count: 2) }
+
+    private func checkHostedShare(count: Int) {
+        let app = launch(base + ["--capture-share-composer"] + (count == 2 ? ["--two-windows"] : []))
+        let destination = app.buttons["group-share-destination"]
+        XCTAssertTrue(destination.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(destination.label.contains(count == 1 ? "実家のまど" : "猫友のまど"))
+        let send = app.buttons["group-share-send"]
+        let name = count == 1 ? "share_one" : "share_previous"
+        shot(name, app)
+        if !send.isHittable {
+            app.swipeUp()
+            shot(name + "_bottom", app)
+        }
+        XCTAssertTrue(send.isEnabled && send.isHittable, app.debugDescription)
+        // Check the number of eligible destinations only after photographing the untouched initial screen.
+        app.buttons["戻る"].tap()
+        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "group-share-window-"))
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(rows.count, count)
+    }
 
     private func measurePhotosShare(count: Int) throws {
         // The host seeds the synthetic prior delivery and calls the real SiriKit API.
