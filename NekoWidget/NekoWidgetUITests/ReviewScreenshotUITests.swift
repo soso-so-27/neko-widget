@@ -14,6 +14,7 @@ final class ReviewScreenshotUITests: XCTestCase {
     static let seScreens: Set<String> = [
         "purchase_expired",
         "10_cat_home", "10b_cat_home_second_cat", "10c_cat_home_no_cat", "10d_cat_home_no_photo",
+        "lost_save_error",
         "11_cat_care_top", "12_vet_bottom", "14_lost_bottom", "16_care_bottom",
         "23_plus_offer_top", "23_plus_offer_bottom", "24_settings_top", "28_onboarding_1",
         // この子 under stress: every capture on iPhone SE too.
@@ -49,6 +50,31 @@ final class ReviewScreenshotUITests: XCTestCase {
         XCTAssertTrue(action.isEnabled)
         XCTAssertEqual(app.staticTexts["membership-offer-message"].label, "有効な購入が見つかりません。")
         shot("purchase_expired", app) { nil }
+    }
+
+    @MainActor
+    func test34LostDraftSaveFailure() {
+        let app = launch(["--lost-cat-draft-ui-fixture", "--lost-cat-fail-next-save"])
+        let guide = app.buttons["lost-cat-row-guide"]
+        XCTAssertTrue(guide.waitForExistence(timeout: 15))
+        guide.tap()
+        let office = app.buttons["lost-cat-office-police"]
+        XCTAssertTrue(reveal(office, app))
+        office.tap()
+        app.buttons["閉じる"].tap()
+        let retry = app.buttons["もう一度保存する"]
+        XCTAssertTrue(retry.waitForExistence(timeout: 5))
+        XCTAssertTrue(retry.isHittable)
+        XCTAssertTrue(app.staticTexts["保存できませんでした"].isHittable)
+        XCTAssertFalse(app.buttons["チラシを作る"].exists)
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == %@", "もう一度保存する")).count, 1)
+        shot("lost_save_error", app) { nil }
+        retry.tap()
+        XCTAssertTrue(retry.waitForNonExistence(timeout: 5))
+        for _ in 0..<3 { app.swipeDown() }
+        guide.tap()
+        XCTAssertTrue(reveal(office, app))
+        XCTAssertTrue((office.value as? String)?.contains("連絡済み") == true)
     }
 
     // MARK: - 写真

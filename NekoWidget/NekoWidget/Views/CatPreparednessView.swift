@@ -256,8 +256,11 @@ struct LostCatDraftView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) { catMenu }
             }
-            .announcesWhenShown(photoError)
-            .toolBottomBar { bottomBar(issues) }
+            .announcesWhenShown(saveError ? "保存できませんでした" : photoError)
+            .toolBottomBar {
+                if saveError { saveErrorBar }
+                else { bottomBar(issues) }
+            }
     }
 
     @ViewBuilder private func formContent(_ issues: [String: String]) -> some View {
@@ -268,7 +271,6 @@ struct LostCatDraftView: View {
         guideSection
         flyerSection(issues).disabled(!loaded)
         foundSection
-        saveErrorSection
     }
 
     /// 「先にすること」, its own first section; opens the guide as before.
@@ -311,21 +313,16 @@ struct LostCatDraftView: View {
         }
     }
 
-    @ViewBuilder private var saveErrorSection: some View {
-        if saveError {
-            Section {
-                Label("保存できませんでした", systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.red)
-                Button {
-                    if loaded { saveNow() }
-                    else { load(initialKey, name: initialName) }
-                } label: {
-                    Text("もう一度保存する")
-                        .frame(maxWidth: .infinity, minHeight: 36)
-                }
-                .buttonStyle(.bordered)
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
+    private var saveErrorBar: some View {
+        ToolMakeBar {
+            Text("保存できませんでした")
+                .font(.footnote).foregroundStyle(.red)
+        } action: {
+            Button {
+                if loaded { saveNow() }
+                else { load(initialKey, name: initialName) }
+            } label: {
+                Text("もう一度保存する").frame(maxWidth: .infinity)
             }
         }
     }
@@ -1718,6 +1715,9 @@ struct LostCatDraftFixtureView: View {
                         _ = try LostCatDraftStore.shared.replacePhoto(wide.jpegData(compressionQuality: 0.9)!,
                             role: .body, draft: draft, for: fixtureKey)
                     } catch { return }
+                }
+                if CommandLine.arguments.contains("--lost-cat-fail-next-save") {
+                    LostCatDraftStore.shared.failNextFixtureSave = true
                 }
                 prepared = true
             }

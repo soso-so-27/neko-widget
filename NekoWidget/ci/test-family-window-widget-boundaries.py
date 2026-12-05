@@ -3808,8 +3808,7 @@ class LostCatToolReview1108Tests(unittest.TestCase):
         order = ["ToolCatNameHeader(name: ToolCatNameHeader.showsName(catCount: profiles.count, menuInBar: !menuHidden)",
                  "guideSection",
                  "flyerSection(issues).disabled(!loaded)",
-                 "foundSection",
-                 "saveErrorSection"]
+                 "foundSection"]
         content = section(form, "@ViewBuilder private func formContent(", "private var guideSection: some View {")
         positions = [content.index(text) for text in order]
         self.assertEqual(positions, sorted(positions))
@@ -3819,9 +3818,11 @@ class LostCatToolReview1108Tests(unittest.TestCase):
         self.assertIn('.accessibilityLabel("先にすること：探す・届け出る")', guide)
         self.assertIn('} icon: { Image(systemName: "info.circle") }', guide)
         self.assertIn('.accessibilityIdentifier("lost-cat-row-guide")', guide)
-        found = section(form, "@ViewBuilder private var foundSection", "@ViewBuilder private var saveErrorSection")
+        found = section(form, "@ViewBuilder private var foundSection", "private var saveErrorBar")
         self.assertIn("if loaded, draft.hasIncident {", found)
-        self.assertIn('Label("保存できませんでした"', form)
+        self.assertIn("if saveError { saveErrorBar }", form)
+        self.assertIn('Text("保存できませんでした")', form)
+        self.assertNotIn("saveErrorBar", content)
         # 11/8: a failed refresh of earlier text is not announced.
         self.assertNotIn("前に入れた内容を読み込めませんでした。", view)
         self.assertNotIn("まず探す・届け出る", view)
@@ -7715,7 +7716,7 @@ class LostCatRoundTwoTests(unittest.TestCase):
         self.assertIn('parts.append("次に確かめる日 \\(day)")', self.model)
 
     def test_found_is_quiet_and_never_deletes_by_itself(self) -> None:
-        entry = section(self.form, "if loaded, draft.hasIncident {", "if saveError {")
+        entry = section(self.form, "if loaded, draft.hasIncident {", "private var saveErrorBar")
         self.assertIn("Button { openFound() } label: {", entry)
         self.assertIn('.accessibilityIdentifier("lost-cat-found")', entry)
         for loud in ("role: .destructive", ".red", ".borderedProminent"):
