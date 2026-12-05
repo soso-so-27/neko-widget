@@ -93,6 +93,111 @@ final class FamilyJourneyTests: XCTestCase {
         XCTAssertFalse(fresh.restoresInsteadOfPurchase)
     }
 
+    private typealias AuthorityReply = Result<BillingAuthoritativeEntitlementStatus, BillingClientError>
+
+    private actor PurchaseAuthority {
+        var replies: [AuthorityReply]
+        init(_ replies: [AuthorityReply]) { self.replies = replies }
+
+        func fetch() throws -> BillingAuthoritativeEntitlement {
+            let status = try (replies.count > 1 ? replies.removeFirst() : replies[0]).get()
+            let now = Int(Date().timeIntervalSince1970 * 1_000)
+            return .init(status: status, productId: "jp.sample.plus",
+                         accessUntilMs: status.grantsAccess ? now + 60_000 : nil,
+                         authorityStaleAtMs: now + 60_000, evaluatedAtMs: now,
+                         provisional: false, grantsPlus: status.grantsAccess)
+        }
+    }
+
+    private func purchaseStore(_ replies: AuthorityReply...) -> PlusPurchaseStore {
+        let authority = PurchaseAuthority(replies)
+        let store = PlusPurchaseStore(configuration: .init(isEnabled: true, monthlyProductID: "jp.sample.plus",
+                                                           annualProductID: nil),
+                                      fetchAuthoritativeEntitlement: { try await authority.fetch() })
+        store.billingBudget = BillingCallBudget()
+        return store
+    }
+
+    func testRepurchaseWaitsForActiveAfterAnOldServerDenial() async {
+        for status in [BillingAuthoritativeEntitlementStatus.expired, .revoked] {
+            let store = purchaseStore(.success(status), .success(.active))
+            defer { store.stop() }
+            let first = await store.confirmRecordedPurchase(recordedAt: .now)
+            XCTAssertEqual(first, .awaitingServerConfirmation)
+            XCTAssertTrue(store.awaitingServerConfirmation)
+            XCTAssertFalse(store.entitlementState.grantsPlus)
+            XCTAssertFalse(store.canStartNewPurchase)
+            let waiting = await MembershipOfferModel.preview(purchases: store)
+            XCTAssertEqual(waiting.purchaseTitle, "購入の確認待ちです")
+
+            let recheck = await store.refreshServerAuthority()
+            XCTAssertEqual(recheck, .confirmed)
+            XCTAssertTrue(store.entitlementState.grantsPlus)
+            XCTAssertFalse(store.awaitingServerConfirmation)
+        }
+    }
+
+    func testPersistentExpiryOffersRestoreOnlyAtTheOriginalDeadline() async {
+        let store = purchaseStore(.success(.expired))
+        defer { store.stop() }
+        let recordedAt = Date()
+        let deadline = recordedAt.addingTimeInterval(PlusPurchaseStore.serverConfirmationWindow)
+        var now = recordedAt
+        store.confirmationNow = { now }
+        let first = await store.confirmRecordedPurchase(recordedAt: recordedAt)
+        XCTAssertEqual(first, .awaitingServerConfirmation)
+        now = deadline.addingTimeInterval(-1)
+        let beforeDeadline = await store.refreshServerAuthority()
+        XCTAssertEqual(beforeDeadline, .indeterminate)
+        XCTAssertTrue(store.awaitingServerConfirmation)
+        now = deadline
+        let atDeadline = await store.refreshServerAuthority()
+        XCTAssertEqual(atDeadline, .denied)
+        XCTAssertEqual(store.entitlementState, .inactive)
+        XCTAssertFalse(store.awaitingServerConfirmation)
+        let offer = await MembershipOfferModel.preview(purchases: store)
+        XCTAssertEqual(offer.message, "有効な購入が見つかりません。")
+        XCTAssertEqual(offer.purchaseTitle, "購入を復元")
+        XCTAssertTrue(offer.restoresInsteadOfPurchase)
+    }
+
+    func testExpiryOutsideAPurchaseWaitIsDeniedImmediately() async {
+        let store = purchaseStore(.success(.expired))
+        defer { store.stop() }
+        let result = await store.refreshServerAuthority()
+        XCTAssertEqual(result, .denied)
+        XCTAssertEqual(store.entitlementState, .inactive)
+        XCTAssertFalse(store.awaitingServerConfirmation)
+    }
+
+    func testTransportFailureAnd503KeepWaitingEvenAtTheDeadline() async {
+        for failure in [BillingClientError.transportUnavailable, .requestRejected(status: 503, code: nil)] {
+            let store = purchaseStore(.failure(failure))
+            defer { store.stop() }
+            let recordedAt = Date()
+            let first = await store.confirmRecordedPurchase(recordedAt: recordedAt)
+            XCTAssertEqual(first, .awaitingServerConfirmation)
+            store.confirmationNow = { recordedAt.addingTimeInterval(PlusPurchaseStore.serverConfirmationWindow) }
+            let recheck = await store.refreshServerAuthority()
+            XCTAssertEqual(recheck, .indeterminate)
+            XCTAssertTrue(store.awaitingServerConfirmation)
+            XCTAssertFalse(store.entitlementState.grantsPlus)
+            XCTAssertFalse(store.canStartNewPurchase)
+        }
+    }
+
+    func testRecordedPurchaseWithNoServerDecisionYetKeepsWaiting() async {
+        let store = PlusPurchaseStore(fetchAuthoritativeEntitlement: {
+            .init(status: .unconfirmed, productId: nil, accessUntilMs: nil, authorityStaleAtMs: nil,
+                  evaluatedAtMs: 1, provisional: false, grantsPlus: false)
+        })
+        store.billingBudget = BillingCallBudget()
+        let result = await store.confirmRecordedPurchase(recordedAt: .now)
+        XCTAssertEqual(result, .awaitingServerConfirmation)
+        XCTAssertFalse(store.canStartNewPurchase)
+        store.stop()
+    }
+
     func testServerConfirmationIsAskedAgainAFewTimesWithinTwoMinutes() {
         // 1115q: three tries in the first minute (5, 20 and 45 s after the
         // purchase); the billing relay allows 10 calls a minute.

@@ -201,6 +201,7 @@ enum PlusProductAvailability: Equatable, Sendable {
 
 enum PlusPurchaseOutcome: Equatable, Sendable {
     case purchased
+    case denied
     case awaitingServerConfirmation
     case pending
     case cancelled
@@ -331,7 +332,7 @@ final class PlusPurchaseStore: ObservableObject {
         var encounteredUnverifiedOrUnsupported = false
     }
 
-    private enum ServerAuthorityRefresh {
+    enum ServerAuthorityRefresh: Equatable {
         case confirmed
         case denied
         case indeterminate
@@ -354,6 +355,7 @@ final class PlusPurchaseStore: ObservableObject {
     private var serverConfirmationRecheckTask: Task<Void, Never>?
     /// 10 minutes after a purchase the server had not confirmed yet.
     private var serverConfirmationDeadline: Date?
+    var confirmationNow: () -> Date = Date.init
     private var authorityAllowsNewPurchase = false
     private var purchaseEligibilityGeneration: UInt64 = 0
     private var usesLiveCache = false
@@ -672,20 +674,13 @@ final class PlusPurchaseStore: ObservableObject {
                             ),
                             billingAccountID
                         )
+                        let recordedAt = confirmationNow()
                         await transaction.finish()
                         pendingProductID = nil
-                        switch await refreshServerAuthority() {
-                        case .confirmed:
-                            return .purchased
-                        case .denied, .indeterminate:
-                            awaitingServerConfirmation = true
-                            recheckServerConfirmationAfterPurchase()
-                            return .awaitingServerConfirmation
-                        }
+                        return await confirmRecordedPurchase(recordedAt: recordedAt)
                     } catch {
-                        awaitingServerConfirmation = true
+                        recheckServerConfirmationAfterPurchase(recordedAt: confirmationNow())
                         markServerConfirmationIndeterminate()
-                        recheckServerConfirmationAfterPurchase()
                         return .awaitingServerConfirmation
                     }
                 case .unverified:
@@ -708,13 +703,28 @@ final class PlusPurchaseStore: ObservableObject {
         }
     }
 
+    /// StoreKit's verified event has already been recorded and finished.
+    func confirmRecordedPurchase(recordedAt: Date) async -> PlusPurchaseOutcome {
+        recheckServerConfirmationAfterPurchase(recordedAt: recordedAt)
+        switch await refreshServerAuthority() {
+        case .confirmed:
+            return .purchased
+        case .denied:
+            return .denied
+        case .indeterminate:
+            // Another read may have resolved the purchase while this one was in flight.
+            if !awaitingServerConfirmation { return entitlementState.grantsPlus ? .purchased : .denied }
+            return .awaitingServerConfirmation
+        }
+    }
+
     /// 11/15 (TestFlight 378): just after a purchase the server's first answer
     /// may not be Plus yet (it reads Apple's subscription status as the
     /// transaction arrives; that time it took about 4 minutes), and nothing
     /// asked again until 「購入を復元」. Ask again by itself, as 「購入を復元」's
     /// re-check does: the signed transaction is sent again (the server reads
     /// Apple's status again) and only the server's answer may grant Plus.
-    /// Nothing is bought, restored or extended here. First these five tries,
+    /// Nothing is bought, restored or extended here. First these three tries,
     /// then every 30 s until 10 minutes after the purchase, only while the
     /// app is in front and wherever the person is (the Plus screen may be
     /// closed). In the background it stops; coming back resumes it
@@ -833,16 +843,18 @@ final class PlusPurchaseStore: ObservableObject {
         await refreshAfterForegroundEntry()
     }
 
-    private func recheckServerConfirmationAfterPurchase() {
-        serverConfirmationDeadline = Date().addingTimeInterval(Self.serverConfirmationWindow)
+    private func recheckServerConfirmationAfterPurchase(recordedAt: Date) {
+        authorityGeneration &+= 1
+        awaitingServerConfirmation = true
+        serverConfirmationDeadline = recordedAt.addingTimeInterval(Self.serverConfirmationWindow)
         runServerConfirmationRechecks(first: Self.serverConfirmationRecheckDelays)
     }
 
     /// Called when the app comes to the front (its own refresh there is the
     /// one immediate check). Continues the remaining time; never a second loop.
     func resumeServerConfirmationRechecksIfDue() {
-        guard serverConfirmationRecheckTask == nil, let deadline = serverConfirmationDeadline,
-              Date() < deadline, !entitlementState.grantsPlus else { return }
+        guard serverConfirmationRecheckTask == nil, serverConfirmationDeadline != nil,
+              awaitingServerConfirmation, !entitlementState.grantsPlus else { return }
         runServerConfirmationRechecks(first: [])
     }
 
@@ -863,10 +875,13 @@ final class PlusPurchaseStore: ObservableObject {
                 var delays = first
                 while true {
                     let delay = delays.isEmpty ? Self.serverConfirmationFollowUpInterval : delays.removeFirst()
-                    do { try await Task.sleep(for: delay) } catch { return }
+                    guard let deadline = self?.serverConfirmationDeadline, let now = self?.confirmationNow() else { return }
+                    let remaining = deadline.timeIntervalSince(now)
+                    // Wake at the deadline. If billing is busy then, keep its normal cadence.
+                    let wait = remaining > 0 ? min(delay, .seconds(remaining)) : delay
+                    do { try await Task.sleep(for: wait) } catch { return }
                     guard let store = self, !Task.isCancelled else { return }
-                    guard let deadline = store.serverConfirmationDeadline, Date() < deadline,
-                          !store.entitlementState.grantsPlus else {
+                    guard !store.entitlementState.grantsPlus else {
                         store.finishServerConfirmationRechecks(); return
                     }
                     // In the background: stop here; coming back to the front resumes.
@@ -876,15 +891,21 @@ final class PlusPurchaseStore: ObservableObject {
                     // the billing relay's limit, this try is skipped too (1115q).
                     guard !store.isPurchasing, !store.isRestoring,
                           store.allowsAutomaticBillingCheck() else { continue }
+                    // Make one last eligible read at or after the deadline. A
+                    // denial seen before it cannot settle the purchase.
+                    let finalCheck = store.confirmationNow() >= deadline
                     await store.refreshAfterForegroundEntry()
                     guard !Task.isCancelled else { return }
-                    if store.entitlementState.grantsPlus { store.finishServerConfirmationRechecks(); return }
-                    // A verified purchase the server has not confirmed yet is
-                    // still waiting; never an offer to buy it again.
-                    store.awaitingServerConfirmation = true
+                    if finalCheck || !store.awaitingServerConfirmation { store.finishServerConfirmationRechecks(); return }
                 }
             }
         }
+    }
+
+    private func endPurchaseConfirmation() {
+        awaitingServerConfirmation = false
+        serverConfirmationRecheckTask?.cancel()
+        finishServerConfirmationRechecks()
     }
 
     private func finishServerConfirmationRechecks() {
@@ -1177,7 +1198,7 @@ final class PlusPurchaseStore: ObservableObject {
     }
 
     @discardableResult
-    private func refreshServerAuthority() async -> ServerAuthorityRefresh {
+    func refreshServerAuthority() async -> ServerAuthorityRefresh {
         canStartNewPurchase = false
         authorityAllowsNewPurchase = false
         guard let fetchAuthoritativeEntitlement else {
@@ -1213,13 +1234,12 @@ final class PlusPurchaseStore: ObservableObject {
                 throw BillingClientError.credentialChanged
             }
             if authority.status == .unconfirmed {
-                authorityAllowsNewPurchase = authority.productId == nil
+                authorityAllowsNewPurchase = !awaitingServerConfirmation && authority.productId == nil
                     && authority.accessUntilMs == nil && authority.authorityStaleAtMs == nil
                 discardCachedAuthority()
                 if authorityAllowsNewPurchase {
                     hasBillingIssue = false
                     entitlementState = .inactive
-                    awaitingServerConfirmation = false
                     return .denied
                 }
                 markServerConfirmationIndeterminate()
@@ -1227,10 +1247,7 @@ final class PlusPurchaseStore: ObservableObject {
             }
             hasBillingIssue = authority.status == .billingRetry
             guard authority.status.grantsAccess else {
-                discardCachedAuthority()
-                authorityAllowsNewPurchase = authority.status == .expired || authority.status == .revoked
-                entitlementState = .inactive
-                return .denied
+                return resolveServerDenial(status: authority.status)
             }
             guard authority.grantsPlus,
                   let productID = authority.productId,
@@ -1253,9 +1270,7 @@ final class PlusPurchaseStore: ObservableObject {
                 return .indeterminate
             }
             guard entitlement.isUsable() else {
-                discardCachedAuthority()
-                entitlementState = .inactive
-                return .denied
+                return resolveServerDenial(status: authority.status)
             }
             entitlementState = .serverConfirmed(entitlement)
             if var cache = purchaseCache, cache.context == expectedContext {
@@ -1265,7 +1280,7 @@ final class PlusPurchaseStore: ObservableObject {
                 purchaseCache = cache
                 PlusAuthorityKeychainCache.save(cache)
             }
-            awaitingServerConfirmation = false
+            endPurchaseConfirmation()
             return .confirmed
         } catch {
             noteBillingFailure(error)
@@ -1288,6 +1303,22 @@ final class PlusPurchaseStore: ObservableObject {
             }
             return .indeterminate
         }
+    }
+
+    private func resolveServerDenial(status: BillingAuthoritativeEntitlementStatus) -> ServerAuthorityRefresh {
+        discardCachedAuthority()
+        let ended = status == .expired || status == .revoked
+        // An ended subscription or an already unusable grant can describe
+        // the old transaction while Apple and the server catch up.
+        if ended || status.grantsAccess, awaitingServerConfirmation,
+           let deadline = serverConfirmationDeadline, confirmationNow() < deadline {
+            authorityAllowsNewPurchase = false
+            return .indeterminate
+        }
+        authorityAllowsNewPurchase = ended
+        endPurchaseConfirmation()
+        entitlementState = .inactive
+        return .denied
     }
 
     private func markServerConfirmationIndeterminate() {

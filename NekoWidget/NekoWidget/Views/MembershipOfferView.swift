@@ -50,6 +50,7 @@ struct MembershipOfferView: View {
     /// took a third of the screen there).
     @State private var isShortScreen = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .body) private var featureIconWidth: CGFloat = 26
 
     /// 11/12: 「続ける」 read as if the free days stop without Plus.
     static let heading = "うちの子との毎日を、もっと残す"
@@ -218,7 +219,9 @@ struct MembershipOfferView: View {
                     Text(value.0).font(.subheadline)
                         .fixedSize(horizontal: false, vertical: true)
                 } icon: {
-                    Image(systemName: value.1).foregroundStyle(.tint)
+                    Image(systemName: value.1)
+                        .foregroundStyle(.tint)
+                        .frame(width: featureIconWidth)
                 }
             }
         }

@@ -152,10 +152,12 @@ FULL_SCREENS = (
     "10_cat_home", "10b_cat_home_second_cat", "10c_cat_home_no_cat", "10d_cat_home_no_photo",
     "11_cat_care_top", "11_cat_care_bottom", "11b_cat_care_text_page",
     "12_vet_top", "12_vet_bottom", "12b_vet_row_page", "13_vet_read",
-    "14_lost_top", "14_lost_bottom", "14b_lost_photo_page", "15_lost_preview",
+    "14_lost_top", "14_lost_bottom", "14b_lost_photo_page", "15_lost_preview", "lost_save_error",
     "16_care_top", "16_care_bottom", "17_care_done",
     "18_evac_top", "18_evac_bottom", "19_evac_now", "20_evac_packing", "21_evac_memo", "22_showcase",
+    "purchase_expired",
     "23_plus_offer_top", "23_plus_offer_bottom", "23b_plus_offer_from_work", "23c_plus_offer_onboarding",
+    "plus_features",
     "24_settings_top", "24_settings_bottom", "25_settings_photos", "26_autosave", "27_family_notebook",
     "28_onboarding_1", "28_onboarding_2", "28_onboarding_2b_photos_prompt", "28_onboarding_3_scan_found", "28_onboarding_4_scan_zero",
     "28_onboarding_5_widget_guide",
@@ -166,8 +168,10 @@ FULL_SCREENS = (
     + IN_BETWEEN_SCREENS
 SE_SCREENS = (
     "10_cat_home", "10b_cat_home_second_cat", "10c_cat_home_no_cat", "10d_cat_home_no_photo",
-    "11_cat_care_top", "12_vet_bottom", "14_lost_bottom", "16_care_bottom",
+    "11_cat_care_top", "12_vet_bottom", "14_lost_bottom", "lost_save_error", "16_care_bottom",
+    "purchase_expired",
     "23_plus_offer_top", "23_plus_offer_bottom", "24_settings_top", "28_onboarding_1",
+    "plus_features",
 ) + STRESS_SCREENS
 EXPECTED = {"light": FULL_SCREENS, "dark": FULL_SCREENS, "se": SE_SCREENS}
 MARKER = re.compile(r"review-(shot|missing|debug)__([A-Za-z0-9_]+?)__end")

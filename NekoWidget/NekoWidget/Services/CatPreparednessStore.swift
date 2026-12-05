@@ -312,7 +312,17 @@ final class LostCatDraftStore: ObservableObject {
         }
     }
 
+#if DEBUG
+    var failNextFixtureSave = false
+#endif
+
     func save(_ draft: LostCatDraft, for key: String) throws {
+#if DEBUG
+        if failNextFixtureSave {
+            failNextFixtureSave = false
+            throw CocoaError(.fileWriteOutOfSpace)
+        }
+#endif
         try persistDraft(draft, for: key)
     }
 

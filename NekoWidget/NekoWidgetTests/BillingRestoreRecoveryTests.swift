@@ -35,10 +35,10 @@ final class BillingRestoreRecoveryTests: XCTestCase {
     }
 
     private func coordinator(
-        _ api: FakeBillingAPI, keychain: FakeRecoveryKeychain
+        _ api: FakeBillingAPI, keychain: FakeRecoveryKeychain, installation: UUID? = nil
     ) throws -> BillingAccountRecoveryCoordinator {
         let evidence = try evidence()
-        let marker = marker
+        let marker = installation ?? marker
         return BillingAccountRecoveryCoordinator(
             apiClient: api,
             configuration: BillingRecoveryConfiguration(isEnabled: true),
@@ -78,6 +78,32 @@ final class BillingRestoreRecoveryTests: XCTestCase {
         XCTAssertNotEqual(recovered.signingPrivateKey, stored.signingPrivateKey)
         XCTAssertEqual(keychain.credential, recovered)
         XCTAssertNil(keychain.attempt)
+    }
+
+    func testSecondInstallationRestoringTheSameAccountLeavesFirstKeyRevoked() async throws {
+        let first = try storedCredential()
+        let api = FakeBillingAPI(probeError: nil, newKeyID: Self.newKeyID)
+        api.activeKeyID = first.billingKeyID
+        let firstPhone = FakeRecoveryKeychain(credential: first)
+        let secondPhone = FakeRecoveryKeychain(credential: nil)
+        let secondInstallation = UUID()
+
+        let stillActive = try await coordinator(api, keychain: firstPhone).recoverFromExplicitUserAction()
+        XCTAssertEqual(stillActive, first)
+        XCTAssertEqual(api.recoveries, 0)
+        let other = try await coordinator(api, keychain: secondPhone, installation: secondInstallation)
+            .recoverFromExplicitUserAction()
+        XCTAssertEqual(other.billingAccountID, first.billingAccountID)
+        XCTAssertNotEqual(other.installationMarker, first.installationMarker)
+        _ = try await api.fetchAuthoritativeEntitlement(credential: other)
+        do {
+            _ = try await api.fetchAuthoritativeEntitlement(credential: first)
+            XCTFail("The first installation still holds the replaced key")
+        } catch {
+            XCTAssertTrue(BillingCredentialRejection.keyNoLongerActive(error))
+        }
+        XCTAssertEqual(firstPhone.credential, first)
+        XCTAssertEqual(api.recoveries, 1)
     }
 
     /// Any other answer keeps the stored key and never recovers.
@@ -126,6 +152,8 @@ private struct FakeUnused: Error {}
 private final class FakeBillingAPI: BillingAPIClientProtocol, @unchecked Sendable {
     let probeError: Error?
     let newKeyID: String
+    // Non-nil models the single active key per account in the recovery ledger.
+    var activeKeyID: String?
     var probes = 0
     var recoveries = 0
 
@@ -139,6 +167,9 @@ private final class FakeBillingAPI: BillingAPIClientProtocol, @unchecked Sendabl
     ) async throws -> BillingAuthoritativeEntitlement {
         probes += 1
         if let probeError { throw probeError }
+        if let activeKeyID, credential.billingKeyID != activeKeyID {
+            throw BillingClientError.requestRejected(status: 401, code: "invalid_billing_authentication")
+        }
         return BillingAuthoritativeEntitlement(
             status: .active, productId: nil, accessUntilMs: nil, authorityStaleAtMs: nil,
             evaluatedAtMs: 1, provisional: false, grantsPlus: true)
@@ -149,6 +180,7 @@ private final class FakeBillingAPI: BillingAPIClientProtocol, @unchecked Sendabl
         evidence: BillingStoreKitRecoveryEvidence
     ) async throws -> BillingAccountRecoveryResult {
         recoveries += 1
+        if activeKeyID != nil { activeKeyID = newKeyID }
         return BillingAccountRecoveryResult(
             clientRequestID: attempt.clientRequestID,
             billingAccountID: attempt.billingAccountID,

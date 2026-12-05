@@ -191,8 +191,11 @@ class PurchaseWaitAndFamilyPause1115Tests(unittest.TestCase):
 
     def test_server_confirmation_is_asked_again_by_itself(self):
         purchase = section(STORE, "    func purchase(\n", "    /// 11/15 (TestFlight 378)")
-        self.assertEqual(purchase.count("recheckServerConfirmationAfterPurchase()"), 2)
-        recheck = section(STORE, "private func recheckServerConfirmationAfterPurchase() {", "    /// AppStore.sync")
+        self.assertEqual(purchase.count("recheckServerConfirmationAfterPurchase(recordedAt:"), 2)
+        recorded = purchase[purchase.index("func confirmRecordedPurchase("):]
+        self.assertLess(recorded.index("recheckServerConfirmationAfterPurchase("),
+                        recorded.index("await refreshServerAuthority()"))
+        recheck = section(STORE, "private func recheckServerConfirmationAfterPurchase(recordedAt:", "    /// AppStore.sync")
         # Bounded, and only the server's answer can grant: the same re-check
         # as 「購入を復元」, never a purchase, AppStore.sync or a local grant.
         self.assertIn("let delay = delays.isEmpty ? Self.serverConfirmationFollowUpInterval : delays.removeFirst()", recheck)
@@ -202,7 +205,8 @@ class PurchaseWaitAndFamilyPause1115Tests(unittest.TestCase):
         for forbidden in ("AppStore.sync", "product.purchase", "entitlementState =", "canStartNewPurchase = true",
                           "repeat {", "grantsPlus = true"):
             self.assertNotIn(forbidden, recheck)
-        self.assertIn("store.awaitingServerConfirmation = true", recheck)
+        self.assertNotIn("store.awaitingServerConfirmation = true", recheck)
+        self.assertIn("if finalCheck || !store.awaitingServerConfirmation", recheck)
         self.assertIn("serverConfirmationRecheckTask?.cancel()", section(STORE, "    func stop() {", "\n    }\n"))
         # 11/15 (second fix): then every 30 s until 10 minutes after the
         # purchase, only in front, wherever the person is; one loop at a time.
@@ -210,14 +214,16 @@ class PurchaseWaitAndFamilyPause1115Tests(unittest.TestCase):
         self.assertIn("static let serverConfirmationWindow = PlusConfirmationSchedule.window", STORE)
         self.assertIn("static let followUpInterval: Duration = .seconds(30)", POLICY)
         self.assertIn("static let window: TimeInterval = 10 * 60", POLICY)
-        self.assertIn("serverConfirmationDeadline = Date().addingTimeInterval(Self.serverConfirmationWindow)", recheck)
-        self.assertIn("guard let deadline = store.serverConfirmationDeadline, Date() < deadline,", recheck)
+        self.assertIn("serverConfirmationDeadline = recordedAt.addingTimeInterval(Self.serverConfirmationWindow)", recheck)
+        self.assertLess(recheck.index("let finalCheck = store.confirmationNow() >= deadline"),
+                        recheck.index("await store.refreshAfterForegroundEntry()"))
+        self.assertLess(recheck.index("await store.refreshAfterForegroundEntry()"), recheck.index("if finalCheck ||"))
         self.assertIn("guard store.isInFront else { store.serverConfirmationRecheckTask = nil; return }", recheck)
         self.assertIn("UIApplication.shared.applicationState == .active", recheck)
         loop = section(STORE, "private func runServerConfirmationRechecks(first: [Duration]) {", "private func finishServerConfirmationRechecks()")
         self.assertLess(loop.index("serverConfirmationRecheckTask?.cancel()"), loop.index("serverConfirmationRecheckTask = Task"))
         resume = section(STORE, "func resumeServerConfirmationRechecksIfDue() {", "\n    }\n")
-        self.assertIn("guard serverConfirmationRecheckTask == nil, let deadline = serverConfirmationDeadline,", resume)
+        self.assertIn("guard serverConfirmationRecheckTask == nil, serverConfirmationDeadline != nil,", resume)
         self.assertEqual(STORE.count("serverConfirmationRecheckTask = Task"), 1)
         app = read("NekoWidget/App/NekoWidgetApp.swift")
         active = section(app, "guard newPhase == .active else { return }", "membershipNow = .now")
@@ -552,7 +558,7 @@ class BillingGateAndReplyTime1115vTests(unittest.TestCase):
     def test_one_billing_gate_at_the_send(self):
         self.assertIn("static let automaticPerMinute = 4", POLICY)
         self.assertIn("static let devicePerMinute = 8", POLICY)
-        authority = section(STORE, "    private func refreshServerAuthority() async -> ServerAuthorityRefresh {", "            let response = try await fetchAuthoritativeEntitlement()")
+        authority = section(STORE, "    func refreshServerAuthority() async -> ServerAuthorityRefresh {", "            let response = try await fetchAuthoritativeEntitlement()")
         self.assertIn("guard billingBudget.admit(.entitlement, personAction: SharingAutoCallBudget.isPersonAction) else {", authority)
         record = section(STORE, "    private func recordVerifiedTransactionEvent(", "            acknowledgement = try await recordVerifiedTransactionEvent(event, billingAccountID)")
         self.assertIn("guard billingBudget.admit(.transaction, personAction: SharingAutoCallBudget.isPersonAction) else {\n            throw BillingCallDeferred()", record)

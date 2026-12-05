@@ -24,7 +24,7 @@ class DeviceClockBehindServerTests(unittest.TestCase):
 
     def setUp(self) -> None:
         self.entitlement = section(STORE, "struct PlusVerifiedEntitlement", "enum PlusEntitlementState")
-        self.authority = section(STORE, "private func refreshServerAuthority() async",
+        self.authority = section(STORE, "func refreshServerAuthority() async",
                                  "private func markServerConfirmationIndeterminate()")
 
     def test_bound_matches_protocol_and_server_window(self) -> None:
