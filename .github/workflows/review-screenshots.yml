@@ -43,7 +43,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        set: ${{ fromJSON(inputs.sets == 'all' && (inputs.only == 'test31WindowDelivery' || inputs.only == 'test32TodayWindow') && '["light","se"]' || inputs.sets == 'all' && '["light","dark","se"]' || format('["{0}"]', inputs.sets)) }}
+        set: ${{ fromJSON(inputs.sets == 'all' && (inputs.only == 'test31WindowDelivery' || inputs.only == 'test32TodayWindow' || inputs.only == 'test33RecordedExpiredPurchase,test34LostDraftSaveFailure,test35PlusFeatureRows') && '["light","se"]' || inputs.sets == 'all' && '["light","dark","se"]' || format('["{0}"]', inputs.sets)) }}
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
       REVIEW_SET: ${{ matrix.set }}

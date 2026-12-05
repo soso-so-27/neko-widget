@@ -736,6 +736,26 @@ final class MembershipOfferModel: ObservableObject {
 
 #endif
 #if DEBUG
+    static func expiredPurchasePreview() async -> MembershipOfferModel {
+        let product = "jp.sample.plus"
+        let store = PlusPurchaseStore(configuration: .init(isEnabled: true, monthlyProductID: product,
+                                                           annualProductID: nil),
+            fetchAuthoritativeEntitlement: {
+                let now = Int(Date().timeIntervalSince1970 * 1_000)
+                return BillingAuthoritativeEntitlement(status: .expired, productId: product,
+                    accessUntilMs: nil, authorityStaleAtMs: now + 60_000, evaluatedAtMs: now,
+                    provisional: false, grantsPlus: false)
+            })
+        // The fixture supplies the quote and the accepted event; the production
+        // confirmation and presentation decide which action is visible.
+        let model = preview(eligibleForIntroOffer: false)
+        await model.load()
+        _ = await store.confirmRecordedPurchase()
+        model.purchases = store
+        model.updateMembershipState()
+        return model
+    }
+
     /// The first restore fails and the next finds Plus. Apple's purchase is
     /// still pending, so the re-check cannot confirm Plus before the restore.
     static func restoreFailsOncePreview(presentsOffer: Bool) -> MembershipOfferModel {
@@ -1569,7 +1589,9 @@ struct MembershipOfferPreviewView: View {
                                     set: { if !$0 { offerContext = nil } })) {
             if let offerContext {
 #if DEBUG
-                if CommandLine.arguments.contains("--membership-restore-without-catalog") {
+                if CommandLine.arguments.contains("--membership-recorded-expired") {
+                    RecordedPurchasePreview(context: offerContext)
+                } else if CommandLine.arguments.contains("--membership-restore-without-catalog") {
                     MembershipRestoreSheet(model: .restoreFailsOncePreview(presentsOffer: false))
                 } else {
                     offerSheet(offerContext)
@@ -1616,6 +1638,22 @@ struct MembershipOfferPreviewView: View {
                         eligibleForIntroOffer: !CommandLine.arguments.contains("--membership-offer-no-trial"))
     }
 }
+
+
+#if DEBUG
+@MainActor
+private struct RecordedPurchasePreview: View {
+    let context: PlusOfferContext
+    @State private var model: MembershipOfferModel?
+    var body: some View {
+        if let model {
+            MembershipOfferSheet(model: model, context: context) { _ in }
+        } else {
+            ProgressView().task { model = await MembershipOfferModel.expiredPurchasePreview() }
+        }
+    }
+}
+#endif
 
 enum BillingSandboxOwnerEnrollmentAvailability {
     static var isAvailable: Bool {

@@ -1719,6 +1719,9 @@ struct LostCatDraftFixtureView: View {
                             role: .body, draft: draft, for: fixtureKey)
                     } catch { return }
                 }
+                if CommandLine.arguments.contains("--lost-cat-fail-next-save") {
+                    LostCatDraftStore.shared.failNextFixtureSave = true
+                }
                 prepared = true
             }
         }

@@ -12,8 +12,11 @@ import XCTest
 final class ReviewScreenshotUITests: XCTestCase {
     /// Layout-critical screens also captured on the small iPhone SE.
     static let seScreens: Set<String> = [
+        "purchase_expired",
         "10_cat_home", "10b_cat_home_second_cat", "10c_cat_home_no_cat", "10d_cat_home_no_photo",
+        "lost_save_error",
         "11_cat_care_top", "12_vet_bottom", "14_lost_bottom", "16_care_bottom",
+        "plus_features",
         "23_plus_offer_top", "23_plus_offer_bottom", "24_settings_top", "28_onboarding_1",
         // この子 under stress: every capture on iPhone SE too.
         "40_home_name_1", "40_home_name_2", "40_home_name_4", "40_home_name_6",
@@ -34,6 +37,53 @@ final class ReviewScreenshotUITests: XCTestCase {
         // A screen that is not reached is a recorded miss, never a stop.
         continueAfterFailure = true
         executionTimeAllowance = 900
+    }
+
+    @MainActor
+    func test33RecordedExpiredPurchase() {
+        let app = launch(["--membership-offer-ui-fixture", "--membership-recorded-expired", "--seasonal-movie-hidden"])
+        let open = app.buttons["membership-preview-open"]
+        XCTAssertTrue(open.waitForExistence(timeout: 15))
+        open.tap()
+        let action = app.buttons["membership-offer-purchase"]
+        XCTAssertTrue(action.waitForExistence(timeout: 15))
+        XCTAssertEqual(action.label, "購入の確認待ちです")
+        shot("purchase_expired", app) { nil }
+    }
+
+    @MainActor
+    func test34LostDraftSaveFailure() {
+        let app = launch(["--lost-cat-draft-ui-fixture", "--lost-cat-fail-next-save"])
+        let guide = app.buttons["lost-cat-row-guide"]
+        XCTAssertTrue(guide.waitForExistence(timeout: 15))
+        guide.tap()
+        let office = app.buttons["lost-cat-office-police"]
+        XCTAssertTrue(reveal(office, app))
+        office.tap()
+        app.buttons["閉じる"].tap()
+        let retry = app.buttons["もう一度保存する"]
+        XCTAssertTrue(reveal(retry, app))
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == %@", "もう一度保存する")).count, 1)
+        shot("lost_save_error", app) { nil }
+        retry.tap()
+        XCTAssertTrue(retry.waitForNonExistence(timeout: 5))
+        for _ in 0..<3 { app.swipeDown() }
+        guide.tap()
+        XCTAssertTrue(reveal(office, app))
+        XCTAssertTrue((office.value as? String)?.contains("連絡済み") == true)
+    }
+
+    @MainActor
+    func test35PlusFeatureRows() {
+        let app = launch(["--membership-offer-ui-fixture", "--seasonal-movie-hidden"])
+        let open = app.buttons["membership-preview-open"]
+        XCTAssertTrue(open.waitForExistence(timeout: 15))
+        open.tap()
+        let rows = app.descendants(matching: .any)["membership-offer-values"].firstMatch
+        XCTAssertTrue(rows.waitForExistence(timeout: 15))
+        // Bring the last row above the pinned purchase bar on the small screen.
+        if reviewSet == "se" { app.swipeUp() }
+        shot("plus_features", app) { nil }
     }
 
     // MARK: - 写真

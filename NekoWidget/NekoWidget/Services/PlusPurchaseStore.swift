@@ -674,14 +674,7 @@ final class PlusPurchaseStore: ObservableObject {
                         )
                         await transaction.finish()
                         pendingProductID = nil
-                        switch await refreshServerAuthority() {
-                        case .confirmed:
-                            return .purchased
-                        case .denied, .indeterminate:
-                            awaitingServerConfirmation = true
-                            recheckServerConfirmationAfterPurchase()
-                            return .awaitingServerConfirmation
-                        }
+                        return await confirmRecordedPurchase()
                     } catch {
                         awaitingServerConfirmation = true
                         markServerConfirmationIndeterminate()
@@ -705,6 +698,18 @@ final class PlusPurchaseStore: ObservableObject {
             }
         } catch {
             return .failed
+        }
+    }
+
+    /// StoreKit's verified event has already been recorded and finished.
+    func confirmRecordedPurchase() async -> PlusPurchaseOutcome {
+        switch await refreshServerAuthority() {
+        case .confirmed:
+            return .purchased
+        case .denied, .indeterminate:
+            awaitingServerConfirmation = true
+            recheckServerConfirmationAfterPurchase()
+            return .awaitingServerConfirmation
         }
     }
 
