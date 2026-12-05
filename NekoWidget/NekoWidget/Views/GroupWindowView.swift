@@ -4424,9 +4424,14 @@ actor GroupWindowScreenFixture: GroupWindowMediaClient {
 #if MADO_SHARE_CAPTURE && targetEnvironment(simulator)
     static var capturePhotos: [PhotoPresentation] {
         guard !CommandLine.arguments.contains("--no-recent-cat") else { return [] }
-        let assets = PHAsset.fetchAssets(with: .image, options: nil)
-        return (0..<min(assets.count, 6)).map { index in
+        // Fresh simulators also include Apple's six historical sample photos.
+        let options = PHFetchOptions()
+        options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+        let assets = PHAsset.fetchAssets(with: .image, options: options)
+        let names: Set<String> = ["cat-gray-portrait.png", "cat-orange-square.png", "cat-tuxedo-landscape.png"]
+        return (0..<assets.count).compactMap { index in
             let asset = assets.object(at: index)
+            guard PHAssetResource.assetResources(for: asset).contains(where: { names.contains($0.originalFilename) }) else { return nil }
             return PhotoPresentation(localIdentifier: asset.localIdentifier, creationDate: asset.creationDate)
         }
     }

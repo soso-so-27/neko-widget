@@ -72,6 +72,10 @@
 	<true/>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>INSendMessageIntent</string>
+	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>ワクチン証明などの書類や、病院で見せる猫の様子を撮るときに使います。書類の写真は、写真アプリには追加しません。病院で見せる写真と動画は、写真アプリに保存します。</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

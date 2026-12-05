@@ -56,7 +56,8 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
         if count == 1 { shot("delivery_one", app) }
         recent.tap(); taps.append("写真")
         let send = app.buttons["group-library-delivery-send"]
-        guard send.waitForExistence(timeout: 15), send.isEnabled else { XCTFail("Missing confirmation: " + app.debugDescription); return }
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND enabled == true"), object: send)
+        guard XCTWaiter.wait(for: [ready], timeout: 15) == .completed else { XCTFail("Missing confirmation: " + app.debugDescription); return }
         if count == 1 { shot("delivery_confirm", app) }
         send.tap(); taps.append("届ける")
         XCTAssertTrue(app.staticTexts["届けました"].waitForExistence(timeout: 12))
@@ -99,9 +100,18 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
         }
         photos.launch()
         // Photos first-run prompts and choosing the source photo precede the measured route.
-        for title in ["続ける", "開始", "Continue", "Get Started"] {
-            let button = photos.buttons[title].firstMatch
-            if button.exists && button.isHittable { button.tap() }
+        let welcome = photos.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ OR label CONTAINS[c] %@", "新機能", "What's New")).firstMatch
+        if welcome.waitForExistence(timeout: 4) {
+            let action = photos.buttons.matching(NSPredicate(format: "label IN %@", ["続ける", "開始", "使ってみる", "完了", "Continue", "Get Started"])).firstMatch
+            if action.exists && action.isHittable { action.tap() }
+            else {
+                let top = photos.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1))
+                top.press(forDuration: 0.1, thenDragTo: photos.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.94)))
+                if welcome.exists && welcome.isHittable {
+                    photos.swipeUp()
+                    if action.exists && action.isHittable { action.tap() }
+                }
+            }
         }
         let share = photos.buttons.matching(NSPredicate(format: "identifier == 'Share' OR label == '共有' OR label == 'Share'")).firstMatch
         if !share.exists {
@@ -109,16 +119,18 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
                 let tab = photos.buttons[title].firstMatch
                 if tab.exists && tab.isHittable { tab.tap(); break }
             }
-            let cell = photos.collectionViews.cells.firstMatch
-            guard cell.waitForExistence(timeout: 12) else { XCTFail("No Photos cell: " + photos.debugDescription); return }
-            cell.tap()
+            let images = photos.images.matching(identifier: "PXGGridLayout-Info")
+            guard images.firstMatch.waitForExistence(timeout: 12), let latest = images.allElementsBoundByIndex.last else {
+                XCTFail("No Photos grid images: " + photos.debugDescription); return
+            }
+            latest.tap()
         }
         guard share.waitForExistence(timeout: 10) else { XCTFail("No Photos Share action: " + photos.debugDescription); return }
         share.tap()
         let activities = photos.descendants(matching: .any)
         let roomName = count == 1 ? "実家のまど" : "猫友のまど"
         let suggestion = photos.buttons.matching(NSPredicate(format: "label CONTAINS %@", roomName)).firstMatch
-        let appName = NSPredicate(format: "label == %@ OR label == %@", "ねこのまど", "NekoWidget")
+        let appName = NSPredicate(format: "label == %@ OR label == %@ OR label == %@", "ねこのまど", "NekoWidget", "Neko Mado")
         let direct = activities.matching(appName).firstMatch
         _ = photos.buttons.matching(NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", "コピー", "Copy")).firstMatch.waitForExistence(timeout: 4)
         if count == 1 { shot("delivery_system", photos) }
@@ -134,14 +146,15 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
             print("SUGGESTION absent rooms=\(count)")
         }
         var taps = ["共有"]
-        if !(direct.exists && direct.isHittable) {
-            let more = photos.buttons.matching(NSPredicate(format: "label == 'その他' OR label == 'More'")).firstMatch
-            if !more.exists || !more.isHittable {
-                // The activities row scrolls independently from the actions below.
-                let row = photos.collectionViews.matching(NSPredicate(format: "identifier CONTAINS[c] 'activit'")).firstMatch
-                if row.exists { row.swipeLeft() }
-            }
-            if more.exists && more.isHittable { more.tap(); taps.append("その他") }
+        let more = activities.matching(NSPredicate(format: "label == 'その他' OR label == 'More' OR label == 'その他のアプリ'")).firstMatch
+        let knownApp = activities.matching(NSPredicate(format: "label IN %@", ["AirDrop", "メッセージ", "メール", "Messages", "Mail"])).firstMatch
+        for _ in 0..<4 {
+            if direct.exists && direct.isHittable { break }
+            if more.exists && more.isHittable { more.tap(); taps.append("その他"); break }
+            guard knownApp.exists, !knownApp.frame.isEmpty else { break }
+            let y = knownApp.frame.midY / photos.frame.height
+            let start = photos.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: y))
+            start.press(forDuration: 0.1, thenDragTo: photos.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: y)))
         }
         guard direct.waitForExistence(timeout: 8), direct.isHittable else {
             XCTFail("Share extension not reachable: " + photos.debugDescription); return

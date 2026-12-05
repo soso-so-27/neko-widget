@@ -19,13 +19,16 @@ final class GroupDeliverySuggestionTests: XCTestCase {
             defer { defaults.removeObject(forKey: key) }
             if let error {
                 print("SIRIKIT rejected donation: \(error)")
-                throw XCTSkip("Simulator rejected SiriKit donation: \(error)")
+                throw error
             }
             XCTAssertNotNil(defaults.string(forKey: key))
             if leaves { GroupDeliverySuggestions.left(id) }
             else {
                 window.deliveryStatus = .paused
-                GroupDeliverySuggestions.reconcile([window], unreadable: [])
+                // Reconcile this test window without touching any other simulator conversation.
+                let prefix = "group-delivery.suggestion."
+                let otherIDs = defaults.dictionaryRepresentation().keys.filter { $0.hasPrefix(prefix) && $0 != key }
+                GroupDeliverySuggestions.reconcile([window], unreadable: Set(otherIDs.map { String($0.dropFirst(prefix.count)) }))
             }
             for _ in 0..<50 where defaults.object(forKey: key) != nil {
                 try await Task.sleep(for: .milliseconds(100))
