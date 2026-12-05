@@ -1629,8 +1629,16 @@ struct MembershipOfferPreviewView: View {
 
 
 #if DEBUG
-private extension MembershipOfferModel {
-    static func expiredPurchasePreview() async -> MembershipOfferModel {
+extension MembershipOfferModel {
+    static func preview(purchases store: PlusPurchaseStore) async -> MembershipOfferModel {
+        let model = preview(eligibleForIntroOffer: false)
+        await model.load()
+        model.purchases = store
+        model.updateMembershipState()
+        return model
+    }
+
+    fileprivate static func expiredPurchasePreview() async -> MembershipOfferModel {
         let product = "jp.sample.plus"
         let store = PlusPurchaseStore(configuration: .init(isEnabled: true, monthlyProductID: product,
                                                            annualProductID: nil),
@@ -1640,15 +1648,11 @@ private extension MembershipOfferModel {
                     accessUntilMs: nil, authorityStaleAtMs: now + 60_000, evaluatedAtMs: now,
                     provisional: false, grantsPlus: false)
             })
-        // The fixture supplies the quote and the accepted event; the production
-        // confirmation and presentation decide which action is visible.
-        let model = preview(eligibleForIntroOffer: false)
-        await model.load()
-        _ = await store.confirmRecordedPurchase()
+        // This screenshot shows the denial after the confirmation window.
+        let recordedAt = Date().addingTimeInterval(-PlusPurchaseStore.serverConfirmationWindow)
+        _ = await store.confirmRecordedPurchase(recordedAt: recordedAt)
         store.stop()
-        model.purchases = store
-        model.updateMembershipState()
-        return model
+        return await preview(purchases: store)
     }
 }
 

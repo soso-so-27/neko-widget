@@ -130,7 +130,7 @@ class PlusPurchaseFoundationTests(unittest.TestCase):
         )
         self.assertLess(
             purchase.index("await transaction.finish()"),
-            purchase.index("return await confirmRecordedPurchase()"),
+            purchase.index("return await confirmRecordedPurchase(recordedAt: recordedAt)"),
         )
         failure = section(
             purchase,
@@ -165,7 +165,7 @@ class PlusPurchaseFoundationTests(unittest.TestCase):
         reconcile = section(
             self.store,
             "private func reconcileCurrentEntitlements() async",
-            "private func refreshServerAuthority() async",
+            "func refreshServerAuthority() async",
         )
         guard = "if pendingProductID == transaction.productID {"
         self.assertEqual(reconcile.count("pendingProductID = nil"), 1)
@@ -202,7 +202,7 @@ class PlusPurchaseFoundationTests(unittest.TestCase):
         self.assertNotIn("entitlementState = .serverConfirmed(preferred.1)", self.store)
         authority = section(
             self.store,
-            "private func refreshServerAuthority() async",
+            "func refreshServerAuthority() async",
             "private func markServerConfirmationIndeterminate()",
         )
         self.assertIn("authority.status.grantsAccess", authority)
@@ -222,7 +222,7 @@ class PlusPurchaseFoundationTests(unittest.TestCase):
         reconcile = section(
             self.store,
             "private func reconcileCurrentEntitlements() async",
-            "private func refreshServerAuthority() async",
+            "func refreshServerAuthority() async",
         )
         self.assertNotIn("preferred", reconcile)
         self.assertIn("_ = await refreshServerAuthority()", reconcile)
@@ -559,7 +559,7 @@ class PlusPurchaseFoundationTests(unittest.TestCase):
         catch = reconcile[reconcile.index("} catch {"):]
         self.assertNotIn("hasFreshLocalPurchaseEligibility", catch)
         self.assertNotIn("canStartNewPurchase = true", catch)
-        authority = section(self.store, "private func refreshServerAuthority() async", "private func markServerConfirmationIndeterminate()")
+        authority = section(self.store, "func refreshServerAuthority() async", "private func markServerConfirmationIndeterminate()")
         self.assertIn("canStartNewPurchase = false", authority)
         self.assertIn("authority.productId == nil", authority)
         self.assertIn("authority.accessUntilMs == nil", authority)
@@ -608,7 +608,7 @@ class PlusPurchaseFoundationTests(unittest.TestCase):
     def test_cancel_undo_and_end_show_without_a_tap(self) -> None:
         # 11/16 (TestFlight 384): a cancellation in its period, its undoing,
         # an ended Plus and the price, each shown without the person's tap.
-        authority = section(self.store, "private func refreshServerAuthority() async", "private func markServerConfirmationIndeterminate()")
+        authority = section(self.store, "func refreshServerAuthority() async", "private func markServerConfirmationIndeterminate()")
         catch = authority[authority.index("} catch {"):]
         # A 429 / 5xx / no connection keeps the last answer (never extends it)
         # and is asked again once by itself, through the gate.
