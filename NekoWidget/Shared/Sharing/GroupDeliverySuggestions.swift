@@ -60,22 +60,25 @@ enum GroupDeliverySuggestions {
         for id in obsoleteIDs(known: donatedIDs, windows: windows, unreadable: unreadable) { remove(id) }
     }
 
-    static func remove(_ id: String) {
+    static func remove(_ id: String, completion: (@Sendable (Error?) -> Void)? = nil) {
 #if os(iOS)
         // Keep the marker until SiriKit acknowledges deletion so the next verified list can retry.
-        guard defaults?.object(forKey: donatedPrefix + id) != nil else { return }
+        guard defaults?.object(forKey: donatedPrefix + id) != nil else { completion?(nil); return }
         let removing = "removed/" + UUID().uuidString
         defaults?.set(removing, forKey: donatedPrefix + id)
         INInteraction.delete(with: id) { error in
             if error == nil, defaults?.string(forKey: donatedPrefix + id) == removing {
                 defaults?.removeObject(forKey: donatedPrefix + id)
             }
+            completion?(error)
         }
+#else
+        completion?(nil)
 #endif
     }
 
-    static func left(_ id: String) {
-        remove(id)
+    static func left(_ id: String, completion: (@Sendable (Error?) -> Void)? = nil) {
+        remove(id, completion: completion)
         defaults?.removeObject(forKey: datePrefix + id)
         if lastWindowID == id { defaults?.removeObject(forKey: lastKey) }
     }
