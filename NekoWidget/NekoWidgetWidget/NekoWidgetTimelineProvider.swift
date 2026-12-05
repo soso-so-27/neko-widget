@@ -138,11 +138,13 @@ struct NekoWidgetTimelineProvider: AppIntentTimelineProvider {
         let source = configuration.photoSource ?? .personalLibrary
         if let cloudy = cloudyTimeline(sourceID: source.id, now: now, variant: variant) { return cloudy }
         if let groupWindowID = GroupWidgetCache.windowID(fromSourceID: source.id) {
-            // The app reloads timelines whenever it keeps a new photo.
-            return Timeline(
-                entries: [groupEntry(now: now, variant: variant, sourceID: source.id, windowID: groupWindowID)],
-                policy: .after(now.addingTimeInterval(6 * 60 * 60))
-            )
+            let refresh = now.addingTimeInterval(6 * 60 * 60)
+            let midnight = GroupDeliveryDay.calendar.startOfDay(for: now).addingTimeInterval(86_400)
+            var entries = [groupEntry(now: now, variant: variant, sourceID: source.id, windowID: groupWindowID)]
+            if midnight <= refresh {
+                entries.append(groupEntry(now: midnight, variant: variant, sourceID: source.id, windowID: groupWindowID))
+            }
+            return Timeline(entries: entries, policy: .after(refresh))
         }
         if let windowID = PublicWindowDefinition.windowID(from: source.id) {
             guard let definition = OfficialWindowConfiguration.definition(for: windowID) else {
@@ -632,12 +634,9 @@ struct NekoWidgetTimelineProvider: AppIntentTimelineProvider {
             familyActionsRequireApp: false,
             emptyStateReason: .none
         )
-        // 11/22: a photo older than 7 days carries its day after the sender
-        // (「お母さん・10月19日」), so a window nobody sends to does not look
-        // the same as a new photo. Newer photos stay as they were.
         entry.familyCaption = cached.senderDisplayName.map { name in
             let sender = GroupDisplayName.from(name)
-            guard let sent = cached.capturedAt, now.timeIntervalSince(sent) > 7 * 86_400 else { return sender }
+            guard let sent = cached.capturedAt, GroupDeliveryDay.showsWidgetDate(sent: sent, now: now) else { return sender }
             return sender + "・" + Self.groupPhotoDay(sent, now: now)
         }
         if let photoID = cached.photoID {
@@ -650,8 +649,7 @@ struct NekoWidgetTimelineProvider: AppIntentTimelineProvider {
 
     /// 「10月19日」, or 「2025年10月19日」 when it is not this year, in 西暦.
     static func groupPhotoDay(_ date: Date, now: Date) -> String {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = .current
+        let calendar = GroupDeliveryDay.calendar
         let day = calendar.dateComponents([.year, .month, .day], from: date)
         guard let year = day.year, let month = day.month, let dayOfMonth = day.day else { return "" }
         let monthDay = "\(month)月\(dayOfMonth)日"

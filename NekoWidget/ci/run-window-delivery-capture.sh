@@ -21,15 +21,18 @@ for key in SharingAPIBaseURL PlusBillingAPIBaseURL OfficialWindowFeedURL Managed
 done
 plan=$(find "$work/DerivedData/Build/Products" -maxdepth 1 -name '*.xctestrun' -print)
 status=0
+class=NekoWidgetUITests/WindowDeliveryCaptureUITests
+selection=("-only-testing:$class/$REVIEW_ONLY")
+if [[ "$REVIEW_ONLY" == test31WindowDelivery ]]; then
+  selection+=("-only-testing:$class/testHostedShareOneWindow" "-only-testing:$class/testHostedShareTwoWindows")
+fi
 xcodebuild test-without-building -xctestrun "$plan" -destination "platform=iOS Simulator,id=$REVIEW_DEVICE" \
-  -only-testing:NekoWidgetUITests/WindowDeliveryCaptureUITests/test31WindowDelivery \
-  -only-testing:NekoWidgetUITests/WindowDeliveryCaptureUITests/testHostedShareOneWindow \
-  -only-testing:NekoWidgetUITests/WindowDeliveryCaptureUITests/testHostedShareTwoWindows \
+  "${selection[@]}" \
   -parallel-testing-enabled NO \
   -resultBundlePath "$bundle" -testLanguage ja -testRegion JP >"$work/test.log" 2>&1 || status=$?
 grep -E 'TAPS |SUGGESTION |SIRIKIT |error:|Test Case' "$work/test.log" | cut -c1-1500 || true
 grep -E 'TAPS |SUGGESTION |SIRIKIT |rejected SiriKit donation' "$work/test.log" >"$work/shots/taps-$REVIEW_SET.txt" || true
-python3 ci/collect-review-screenshots.py collect --set "$REVIEW_SET" --only test31WindowDelivery \
+python3 ci/collect-review-screenshots.py collect --set "$REVIEW_SET" --only "$REVIEW_ONLY" \
   --output "$work/shots" "$bundle"
 if grep -q '^MISSING' "$work/shots/index-$REVIEW_SET.txt"; then status=1; fi
 if [[ "$status" != 0 ]]; then

@@ -124,7 +124,7 @@ class OneOfflineSentence(unittest.TestCase):
     def test_one_retry_on_the_mado_after_a_failed_send(self):
         # A waiting photo hides the line's 「もう一度」; its row keeps 「もう一度届ける」.
         self.assertIn("(failedDelivery == nil || window == nil)", WINDOW)
-        row = section(WINDOW, "private func failedDeliveryRow(", "private var sendBar: some View {")
+        row = section(WINDOW, "private func failedDeliveryRow(", "private var deliveryStatus: some View {")
         self.assertIn('"もう一度届ける"', row)
 
 

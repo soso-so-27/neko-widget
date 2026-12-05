@@ -45,6 +45,9 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
             shot("delivery_two", app)
             room.tap(); taps.append("猫友のまど")
         }
+        let plus = app.buttons["group-window-send-photo"]
+        XCTAssertTrue(plus.waitForExistence(timeout: 15))
+        plus.tap(); taps.append("あなたの＋")
         let recent = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "group-window-recent-")).firstMatch
         guard recent.waitForExistence(timeout: 15) else {
             let screen = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
@@ -55,7 +58,7 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
         }
         if count == 1 {
             shot("delivery_one", app)
-            XCTAssertTrue(app.navigationBars["実家のまど"].exists)
+            XCTAssertTrue(app.navigationBars["届ける写真を選ぶ"].exists)
             XCTAssertTrue(app.buttons["ほかの写真"].isHittable)
             let candidates = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "group-window-recent-"))
             XCTAssertEqual(candidates.allElementsBoundByIndex.map(\.identifier),
@@ -71,6 +74,68 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
         XCTAssertTrue(done.waitForExistence(timeout: 20), app.debugDescription)
         if count == 1 { shot("delivery_done", app) }
         print("TAPS app rooms=\(count) count=\(taps.count) \(taps.joined(separator: " → "))")
+    }
+
+    func test32TodayWindow() {
+        for scene in ["waiting", "family", "many", "paused"] {
+            let app = launch(base + ["--capture-prior-delivery", "--today-scene=" + scene])
+            XCTAssertTrue(tapTab(app, "main-tab-photos", "写真"))
+            XCTAssertTrue(tapTab(app, "main-tab-windows", "まど"))
+            XCTAssertTrue(app.navigationBars["実家のまど"].waitForExistence(timeout: 15))
+            let plus = app.buttons["group-window-send-photo"]
+            let mother = app.buttons["group-today-photo-fixture-mother"]
+            switch scene {
+            case "waiting":
+                XCTAssertTrue(plus.waitForExistence(timeout: 15))
+                XCTAssertTrue(app.staticTexts["まだ写真はありません"].waitForExistence(timeout: 15))
+                XCTAssertFalse(mother.exists)
+                shot("01_waiting", app)
+            case "family":
+                XCTAssertTrue(mother.waitForExistence(timeout: 15))
+                XCTAssertEqual(mother.label, "お母さん、きょう届けました")
+                shot("02_mother", app)
+                plus.tap()
+                let candidates = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "group-window-recent-"))
+                XCTAssertTrue(candidates.firstMatch.waitForExistence(timeout: 15))
+                XCTAssertEqual(candidates.allElementsBoundByIndex.map(\.identifier),
+                               [7, 8, 9].map { "group-window-recent-app-store-screenshot-fixture-\($0)" })
+                XCTAssertTrue(app.buttons["ほかの写真"].isHittable)
+                shot("06_picker", app)
+                candidates.firstMatch.tap()
+                let send = app.buttons["group-library-delivery-send"]
+                let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND enabled == true"), object: send)
+                XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 15), .completed)
+                send.tap()
+                let own = app.buttons["group-today-photo-fixture-owner"]
+                XCTAssertTrue(own.waitForExistence(timeout: 20))
+                XCTAssertEqual(own.label, "あなた、きょう届けました")
+                XCTAssertTrue(plus.waitForExistence(timeout: 5))
+                shot("03_self", app)
+                plus.tap()
+                XCTAssertTrue(app.navigationBars["届ける写真を選ぶ"].waitForExistence(timeout: 5))
+                app.buttons["キャンセル"].tap()
+                mother.tap()
+                let tile = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@",
+                                                            "group-photo-tile-photo", "お母さん")).firstMatch
+                XCTAssertTrue(tile.isHittable)
+            case "many":
+                XCTAssertTrue(mother.waitForExistence(timeout: 15))
+                let last = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "さくら、きょうはまだ")).firstMatch
+                XCTAssertFalse(last.isHittable)
+                shot("04_eight", app)
+                // Drag within the member row, leaving the photo feed at the top.
+                let y = mother.frame.midY / app.frame.height
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.90, dy: y)).press(forDuration: 0.15,
+                    thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: y)))
+                XCTAssertTrue(last.isHittable)
+            default:
+                XCTAssertTrue(app.staticTexts["このまどは止まっています"].waitForExistence(timeout: 15))
+                XCTAssertTrue(mother.waitForExistence(timeout: 15))
+                XCTAssertFalse(plus.exists)
+                shot("05_paused", app)
+            }
+            app.terminate()
+        }
     }
 
     func testAppWithoutRecentPhotos() {

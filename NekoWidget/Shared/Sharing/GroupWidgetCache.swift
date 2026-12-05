@@ -461,3 +461,16 @@ enum GroupDisplayName {
 
     private static let unnamed = "名前のない人"
 }
+
+/// Group photo delivery uses a Japanese day, including when the phone is abroad.
+enum GroupDeliveryDay {
+    static let calendar: Calendar = {
+        var result = Calendar(identifier: .gregorian)
+        result.timeZone = TimeZone(identifier: "Asia/Tokyo")!
+        return result
+    }()
+
+    static func showsWidgetDate(sent: Date, now: Date) -> Bool {
+        sent < calendar.startOfDay(for: now).addingTimeInterval(-86_400)
+    }
+}

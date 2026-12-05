@@ -5631,7 +5631,8 @@ class WindowStateTests(unittest.TestCase):
     def test_gone_window_rotation_wait_and_kept_failure_reason(self) -> None:
         window = source("NekoWidget/Views/GroupWindowView.swift")
         self.assertIn("} catch GroupClientError.notMember {\n            window = nil; failedDelivery = nil; message = nil; isGone = true", window)
-        self.assertIn("if !model.isFormer && !model.isGone { sendBar }", window)
+        self.assertIn("if let window = model.shownWindow, !model.isFormer {", window)
+        self.assertIn("var shownWindow: GroupWindow? { isGone ? nil :", window)
         self.assertIn("if message == nil, !isGone { message = reason }", window)
         self.assertIn("window.state == .rotationRequired, !window.canManage", window)
         # 11/20: only this photo's own failed copy is reused; an earlier
@@ -8959,11 +8960,12 @@ class MainTabsLook1112Tests(unittest.TestCase):
         screen = section(self.window, "struct GroupWindowScreen: View {", "private struct GroupWindowContinueSheets")
         self.assertIn(".toolbarBackground(Color(uiColor: .systemGroupedBackground), for: .navigationBar)", screen)
         self.assertIn(".toolbarBackground(.visible, for: .navigationBar)", screen)
-        bar = section(screen, "    private var sendBar: some View {", "\n    }\n}")
+        bar = section(screen, "    private var deliveryStatus: some View {", "\n    }\n}")
         self.assertNotIn(".background(.bar)", bar)
         self.assertIn(".background(Color(uiColor: .systemGroupedBackground))", bar)
         self.assertNotIn("minHeight: 50", bar)
-        self.assertEqual(bar.count('.accessibilityIdentifier("group-window-send-photo")'), 2)
+        self.assertNotIn('group-window-send-photo', bar)
+        self.assertIn("GroupTodayCircle(model: model", screen)
         picker = section(self.window, "private struct GroupCatPhotoPickerSheet: View {",
                          "private struct GroupLibraryDeliveryRequest")
         self.assertIn(".tint(Color.primary)", picker)
@@ -9458,11 +9460,11 @@ class CatIdentityMeasure1113Tests(unittest.TestCase):
         self.assertIn("children = (C1108C000000000000000002,C1D3A9110000000000000006,"
                       "C15C0A7E0000000000000002,C1A1BF100000000000000002,C1CA70500000000000000002,"
                       "C1E0A7E00000000000000002,C1A11A170000000000000002,C1FA3A110000000000000002,C1A51C140000000000000002,4C570000000000000000000A,"
-                      "C1A55E500000000000000002,E84F6797361B814F9E150AC0,C1B24C240000000000000002,C1B26C260000000000000002,); path = NekoWidgetTests;", self.project)
+                      "C1A55E500000000000000002,E84F6797361B814F9E150AC0,DE0512000000000000000002,C1B24C240000000000000002,C1B26C260000000000000002,); path = NekoWidgetTests;", self.project)
         self.assertIn("files = (C1108C000000000000000003,C1D3A9110000000000000005,"
                       "C15C0A7E0000000000000001,C1A1BF100000000000000001,C1CA70500000000000000001,"
                       "C1E0A7E00000000000000001,C1A11A170000000000000001,C1FA3A110000000000000001,C1A51C140000000000000001,4C5700000000000000000009,"
-                      "C1A55E500000000000000001,099ADAE3DB113B2DD4C92E7D,C1B24C240000000000000001,C1B26C260000000000000001,);", self.project)
+                      "C1A55E500000000000000001,099ADAE3DB113B2DD4C92E7D,DE0512000000000000000001,C1B24C240000000000000001,C1B26C260000000000000001,);", self.project)
         self.assertIn("path = SettingsRulesTests.swift;", self.project)
         self.assertIn("path = BillingRestoreRecoveryTests.swift;", self.project)
         self.assertEqual(len(set(re.findall(r"C1D3A911000000000000000\d", self.project))), 6)
