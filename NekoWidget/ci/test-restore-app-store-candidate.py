@@ -15,7 +15,7 @@ spec.loader.exec_module(restore)
 
 class RestoreCandidateTest(unittest.TestCase):
     def archive(self, target, *, info=None, export=None):
-        identity = {"CFBundleIdentifier": "jp.nekowidget.app", "CFBundleShortVersionString": "1.0",
+        identity = {"CFBundleIdentifier": "jp.nekowidget.app", "CFBundleShortVersionString": "1.0.1",
                     "CFBundleVersion": "412", "AppStorePagePublished": "YES", "ITSAppUsesNonExemptEncryption": False}
         options = {"method": "app-store-connect", "destination": "export", "signingStyle": "manual",
                    "manageAppVersionAndBuildNumber": False}
@@ -36,13 +36,14 @@ class RestoreCandidateTest(unittest.TestCase):
             bundle = root / "bundle.tar.gz"
             self.archive(bundle)
             output = root / "release"
-            restore.extract_candidate(bundle, output, "412")
+            restore.extract_candidate(bundle, output, "412", "1.0.1")
             self.assertEqual({"NekoWidget.ipa", "production-candidate.json", "ExportOptions.plist"},
                              {file.name for file in output.iterdir()})
 
     def test_refuses_other_build_internal_only_or_different_encryption(self):
         for build, info, export in [
             ("413", {}, {}),
+            ("412", {"CFBundleShortVersionString": "1.0"}, {}),
             ("412", {}, {"testFlightInternalTestingOnly": True}),
             ("412", {"AppStorePagePublished": "NO"}, {}),
             ("412", {"ITSAppUsesNonExemptEncryption": True}, {}),
@@ -52,7 +53,7 @@ class RestoreCandidateTest(unittest.TestCase):
                 bundle = root / "bundle.tar.gz"
                 self.archive(bundle, info=info, export=export)
                 with self.assertRaises(ValueError):
-                    restore.extract_candidate(bundle, root / "release", build)
+                    restore.extract_candidate(bundle, root / "release", build, "1.0.1")
 
 
 if __name__ == "__main__":

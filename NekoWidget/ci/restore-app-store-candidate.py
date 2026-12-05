@@ -10,7 +10,7 @@ from pathlib import Path
 from production_candidate import require, verify_export
 
 
-def extract_candidate(bundle, output, build):
+def extract_candidate(bundle, output, build, version):
     with tarfile.open(bundle, "r:gz") as archive:
         members = archive.getmembers()
         names = [member.name for member in members]
@@ -40,7 +40,7 @@ def extract_candidate(bundle, output, build):
                 "Unexpected candidate Info.plist")
         info = plistlib.loads(ipa.read(product))
     require(info.get("CFBundleIdentifier") == "jp.nekowidget.app"
-            and info.get("CFBundleShortVersionString") == "1.0"
+            and info.get("CFBundleShortVersionString") == version
             and info.get("CFBundleVersion") == build, "Unexpected App Store candidate identity")
     require(info.get("AppStorePagePublished") == "YES"
             and info.get("ITSAppUsesNonExemptEncryption") is False, "App Store or export compliance setting differs")
@@ -51,5 +51,6 @@ if __name__ == "__main__":
     parser.add_argument("bundle", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("build")
+    parser.add_argument("version")
     args = parser.parse_args()
-    extract_candidate(args.bundle, args.output, args.build)
+    extract_candidate(args.bundle, args.output, args.build, args.version)
