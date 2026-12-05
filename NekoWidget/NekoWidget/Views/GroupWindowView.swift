@@ -1085,31 +1085,53 @@ extension EnvironmentValues {
 private struct GroupCatPhotoPickerSheet: View {
     let photos: [PhotoPresentation]
     @Binding var pickedItem: PhotosPickerItem?
+    var recent: [PhotoPresentation] = []
     let choose: (String) -> Void
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 3), spacing: 2) {
-                    ForEach(photos) { photo in
-                        Button {
-                            choose(photo.localIdentifier)
-                        } label: {
-                            PhotoAssetImageView(
-                                localIdentifier: photo.localIdentifier,
-                                catBoundingBox: photo.catBoundingBox,
-                                targetPixelSize: CGSize(width: 360, height: 360),
-                                networkAccessAllowed: false
-                            )
-                            .aspectRatio(1, contentMode: .fill)
-                            .clipped()
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("group-window-cat-photo-\(photo.localIdentifier)")
-                    }
+            if recent.isEmpty {
+                allPhotos
+            } else {
+                VStack(spacing: 16) {
+                    photoGrid(recent, recentChoices: true)
+                    NavigationLink("ほかの写真") { allPhotos }
+                        .frame(minHeight: 44)
+                }
+                .padding(16)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .navigationTitle("届ける写真を選ぶ")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("キャンセル") { dismiss() } }
                 }
             }
+        }
+    }
+
+    private func photoGrid(_ choices: [PhotoPresentation], recentChoices: Bool) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: 4) {
+            ForEach(choices) { photo in
+                Button {
+                    choose(photo.localIdentifier)
+                } label: {
+                    Color.clear.aspectRatio(1, contentMode: .fit)
+                        .overlay {
+                            PhotoAssetImageView(localIdentifier: photo.localIdentifier, catBoundingBox: photo.catBoundingBox,
+                                                targetPixelSize: CGSize(width: 360, height: 360), networkAccessAllowed: false)
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: recentChoices ? 8 : 0))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(photo.creationDate ?? .now, style: .date))
+                .accessibilityIdentifier(recentChoices ? "group-window-recent-" + photo.id : "group-window-cat-photo-" + photo.localIdentifier)
+            }
+        }
+    }
+
+    private var allPhotos: some View {
+        ScrollView { photoGrid(photos, recentChoices: false) }
             .navigationTitle("届ける写真を選ぶ")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -1131,7 +1153,6 @@ private struct GroupCatPhotoPickerSheet: View {
             .onChange(of: pickedItem) { _, item in
                 if item != nil { dismiss() }
             }
-        }
     }
 }
 
@@ -1194,9 +1215,133 @@ struct GroupFirstPhotoChoiceRow: View {
     }
 }
 
+struct GroupTodayMember: Identifiable {
+    let member: GroupMember
+    let isMe: Bool
+    let photo: GroupWindowLocalPhotoStore.Entry?
+    var id: String { member.id }
+
+    static func row(window: GroupWindow, entries: [GroupWindowLocalPhotoStore.Entry], now: Date) -> [Self] {
+        let today = GroupDeliveryDay.calendar.startOfDay(for: now)
+        let tomorrow = today.addingTimeInterval(86_400)
+        var latest: [String: GroupWindowLocalPhotoStore.Entry] = [:]
+        for entry in entries where entry.createdAt >= today && entry.createdAt < tomorrow {
+            if let previous = latest[entry.senderParticipantID], previous.createdAt >= entry.createdAt { continue }
+            latest[entry.senderParticipantID] = entry
+        }
+        // Swift's stable sort keeps the roster order for people still waiting or tied.
+        return window.activeMembers.map {
+            Self(member: $0, isMe: $0.id == window.myParticipantID, photo: latest[$0.id])
+        }.sorted { lhs, rhs in
+            if lhs.isMe != rhs.isMe { return lhs.isMe }
+            return (lhs.photo?.createdAt ?? .distantPast) > (rhs.photo?.createdAt ?? .distantPast)
+        }
+    }
+}
+
+private struct GroupTodayCircle: View {
+    @ObservedObject var model: GroupWindowScreenModel
+    let member: GroupTodayMember
+    let choose: () -> Void
+    let showPhoto: (String) -> Void
+
+    private var name: String { member.isMe ? "あなた" : GroupDisplayName.plain(member.member.displayName) }
+    private var canAdd: Bool { member.isMe && model.canSend }
+    private var spoken: String { name + (member.photo == nil ? "、きょうはまだ" : "、きょう届けました") }
+
+    var body: some View {
+        VStack(spacing: 4) {
+            ZStack(alignment: .bottomTrailing) {
+                if let photo = member.photo {
+                    Button { showPhoto(photo.id) } label: {
+                        GroupTodayPhoto(model: model, photo: photo)
+                            .id("today-thumbnail-" + photo.id)
+                    }
+                    .accessibilityLabel(spoken)
+                    .accessibilityHint("一覧の写真に移動します")
+                    .accessibilityIdentifier("group-today-photo-" + member.id)
+                } else if canAdd {
+                    Button(action: choose) {
+                        Circle().strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+                            .overlay { Image(systemName: "plus").font(.title3.weight(.medium)) }
+                            .frame(width: 48, height: 48)
+                            .contentShape(Circle())
+                    }
+                    .accessibilityLabel("写真を届ける")
+                    .accessibilityIdentifier("group-window-send-photo")
+                } else {
+                    Circle().strokeBorder(Color.secondary.opacity(0.38), lineWidth: 1)
+                        .overlay {
+                            Text(String(name.prefix(1))).font(.headline).foregroundStyle(.secondary)
+                        }
+                        .frame(width: 48, height: 48)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(spoken)
+                }
+            }
+            .frame(width: 68, height: 50)
+            .overlay(alignment: .bottomTrailing) {
+                if member.photo != nil && canAdd {
+                    Button(action: choose) {
+                        Image(systemName: "plus.circle.fill")
+                            .font(.system(size: 21, weight: .bold))
+                            .symbolRenderingMode(.palette)
+                            .foregroundStyle(.white, Color.accentColor)
+                            .background(.background, in: Circle())
+                            .padding(.trailing, 1)
+                            .frame(width: 44, height: 44, alignment: .bottomTrailing)
+                            .contentShape(Circle().offset(x: 9, y: 9))
+                    }
+                    .accessibilityLabel("写真を届ける")
+                    .accessibilityIdentifier("group-window-send-photo")
+                }
+            }
+            Text(name)
+                .font(.caption)
+                .foregroundStyle(member.photo == nil && !member.isMe ? Color.secondary : Color.primary)
+                .lineLimit(1)
+                .accessibilityHidden(true)
+        }
+        .frame(width: 68)
+        .buttonStyle(.plain)
+    }
+}
+
+private struct GroupTodayPhoto: View {
+    let model: GroupWindowScreenModel
+    let photo: GroupWindowLocalPhotoStore.Entry
+    @ObservedObject private var safety = GroupSafety.shared
+    @State private var image: UIImage?
+
+    private var covered: Bool {
+        photo.isHidden || safety.hasReported(photo.id, in: model.windowID)
+    }
+
+    var body: some View {
+        Circle().fill(Color(uiColor: .tertiarySystemFill))
+            .frame(width: 48, height: 48)
+            .overlay {
+                if covered {
+                    Image(systemName: "eye.slash").foregroundStyle(.secondary)
+                } else if let image {
+                    Image(uiImage: image).resizable().scaledToFill()
+                }
+            }
+            .clipShape(Circle())
+            .task(id: covered) {
+                image = nil
+                guard !covered, let url = await model.imageURL(for: photo) else { return }
+                let thumbnail = await Task.detached { GroupPhotoDecoder.image(at: url, maxPixel: 160) }.value
+                if !Task.isCancelled { image = thumbnail }
+            }
+    }
+}
+
 struct GroupWindowScreen: View {
     @StateObject private var model: GroupWindowScreenModel
     @Environment(\.groupWindowCatPhotos) private var catPhotos
+    @State private var showsSystemPicker = false
+    @State private var chosenCatID: String?
     @State private var showsCatPicker = false
     @State private var libraryDelivery: GroupLibraryDeliveryRequest?
     @State private var pickedItem: PhotosPickerItem?
@@ -1283,9 +1428,24 @@ struct GroupWindowScreen: View {
         .padding(.horizontal, 16)
     }
 
-    var body: some View {
+    private func feed(_ scroll: ScrollViewProxy) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                if let window = model.shownWindow, !model.isFormer {
+                    TimelineView(.periodic(from: GroupDeliveryDay.calendar.startOfDay(for: .now), by: 86_400)) { context in
+                        ScrollView(.horizontal) {
+                            HStack(alignment: .top, spacing: 4) {
+                                ForEach(GroupTodayMember.row(window: window, entries: model.entries, now: context.date)) { member in
+                                    GroupTodayCircle(model: model, member: member, choose: choosePhoto) { photoID in
+                                        scroll.scrollTo(photoID, anchor: .top)
+                                    }
+                                }
+                            }
+                            .padding(.horizontal, 8)
+                        }
+                        .scrollIndicators(.hidden)
+                    }
+                }
                 // One name for a window this iPhone is no longer in: 「前のまど」,
                 // as in the list (11/7).
                 if model.isFormer {
@@ -1361,6 +1521,7 @@ struct GroupWindowScreen: View {
                     LazyVStack(spacing: 14) {
                         ForEach(model.entries) { entry in
                             GroupPhotoTile(model: model, entry: entry) { openedEntry = entry }
+                                .id(entry.id)
                         }
                     }
                     .padding(.horizontal, 12)
@@ -1377,11 +1538,19 @@ struct GroupWindowScreen: View {
             }
             .padding(.vertical, 12)
         }
+    }
+
+    private func choosePhoto() {
+        guard model.canSend else { return }
+        if catPhotos.isEmpty { showsSystemPicker = true }
+        else { showsCatPicker = true }
+    }
+
+    var body: some View {
+        ScrollViewReader { scroll in feed(scroll) }
         .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle(model.shownName ?? "まど")
         .navigationBarTitleDisplayMode(.inline)
-        // 11/24 (F5): inside a まど, 「写真を届ける」 is the one bar at the
-        // bottom; the tabs come back with the list (as お気に入り・月のまど).
         .toolbar(.hidden, for: .tabBar)
         // 11/12 (review 13): the name stays readable over a light photo, as
         // on the official window's page.
@@ -1443,13 +1612,23 @@ struct GroupWindowScreen: View {
         } message: {
             Text("写真アプリの写真は消えません。消したあとは元に戻せません。")
         }
-        .safeAreaInset(edge: .bottom) {
-            if !model.isFormer && !model.isGone { sendBar }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !model.isFormer && !model.isGone &&
+                (model.isPreparing || model.isSending || model.sendCompleted || model.failedDelivery != nil) {
+                deliveryStatus
+            }
         }
-        .sheet(isPresented: $showsCatPicker) {
-            GroupCatPhotoPickerSheet(photos: catPhotos, pickedItem: $pickedItem) { identifier in
+        .sensoryFeedback(.success, trigger: model.sendCompleted) { old, new in !old && new }
+        .photosPicker(isPresented: $showsSystemPicker, selection: $pickedItem, matching: .images)
+        .sheet(isPresented: $showsCatPicker, onDismiss: {
+            if let chosenCatID {
+                libraryDelivery = GroupLibraryDeliveryRequest(localIdentifier: chosenCatID)
+                self.chosenCatID = nil
+            }
+        }) {
+            GroupCatPhotoPickerSheet(photos: catPhotos, pickedItem: $pickedItem, recent: recentCatPhotos) { identifier in
+                chosenCatID = identifier
                 showsCatPicker = false
-                libraryDelivery = GroupLibraryDeliveryRequest(localIdentifier: identifier)
             }
         }
         .modifier(GroupWindowSendingSheetFixture(model: model))
@@ -1639,31 +1818,7 @@ struct GroupWindowScreen: View {
         return candidates.sorted { $0.1 > $1.1 }.prefix(6).map { $0.0 }
     }
 
-    private func quickPhotoRow(_ photos: [PhotoPresentation]) -> some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 8) {
-                ForEach(photos) { photo in
-                    Button {
-                        libraryDelivery = GroupLibraryDeliveryRequest(localIdentifier: photo.localIdentifier)
-                    } label: {
-                        PhotoAssetImageView(localIdentifier: photo.localIdentifier, catBoundingBox: photo.catBoundingBox,
-                                            targetPixelSize: CGSize(width: 168, height: 168), networkAccessAllowed: false)
-                            .frame(width: 56, height: 56)
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
-                    }
-                    .accessibilityLabel(Text(photo.creationDate ?? .now, style: .date))
-                    .accessibilityIdentifier("group-window-recent-" + photo.id)
-                }
-                Button("ほかの写真") { showsCatPicker = true }
-                    .frame(minHeight: 44)
-            }
-        }
-        .scrollIndicators(.hidden)
-        .buttonStyle(.plain)
-        .disabled(!model.canSend)
-    }
-
-    private var sendBar: some View {
+    private var deliveryStatus: some View {
         VStack(spacing: 6) {
             if model.isPreparing || model.isSending {
                 HStack(spacing: 8) {
@@ -1680,43 +1835,9 @@ struct GroupWindowScreen: View {
             } else if let failed = model.failedDelivery {
                 failedDeliveryRow(failed)
             }
-            let recent = recentCatPhotos
-            if !recent.isEmpty && model.canSend {
-                quickPhotoRow(recent)
-            } else if catPhotos.isEmpty {
-                // No cat photos found yet: the Photos app is the only source.
-                PhotosPicker(selection: $pickedItem, matching: .images, photoLibrary: .shared()) {
-                    // 11/26: 「届けています…」 is said once, by the line above.
-                    Label("写真を届ける", systemImage: "paperplane")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity, minHeight: 32)
-                }
-                // While a photo waits to be sent again, the retry is the main button:
-                // this one turns plain, not faded (11/7: it looked off but worked).
-                .modifier(SendButtonEmphasis(prominent: model.failedDelivery == nil))
-                .disabled(!model.canSend)
-                .accessibilityIdentifier("group-window-send-photo")
-            } else {
-                // The app's cat photos first; the Photos app from inside the picker.
-                Button {
-                    showsCatPicker = true
-                } label: {
-                    // 11/26: 「届けています…」 is said once, by the line above.
-                    Label("写真を届ける", systemImage: "paperplane")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity, minHeight: 32)
-                }
-                .modifier(SendButtonEmphasis(prominent: model.failedDelivery == nil))
-                .disabled(!model.canSend)
-                .accessibilityIdentifier("group-window-send-photo")
-            }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
-        // Once, when the row turns 「届けました」 (not on a failure).
-        .sensoryFeedback(.success, trigger: model.sendCompleted) { old, new in !old && new }
-        // 11/12 (review 11): the page's own colour, so no line or brown band
-        // shows between the photos and the bar.
         .background(Color(uiColor: .systemGroupedBackground))
     }
 }
@@ -1740,19 +1861,6 @@ private struct GroupWindowContinueSheets: ViewModifier {
     private func refresh() {
         NotificationCenter.default.post(name: .membershipAccessRefreshRequested, object: nil)
         reload()
-    }
-}
-
-/// 「写真を届ける」: the main button, or a plain one while 「もう一度届ける」 is (11/7).
-private struct SendButtonEmphasis: ViewModifier {
-    let prominent: Bool
-
-    @ViewBuilder func body(content: Content) -> some View {
-        if prominent {
-            content.buttonStyle(.borderedProminent)
-        } else {
-            content.buttonStyle(.bordered)
-        }
     }
 }
 
@@ -4430,6 +4538,9 @@ struct GroupIdentityDeletionView: View {
 actor GroupWindowScreenFixture: GroupWindowMediaClient {
     static let shared = GroupWindowScreenFixture()
 #if MADO_SHARE_CAPTURE && targetEnvironment(simulator)
+    static let todayScene = CommandLine.arguments.first { $0.hasPrefix("--today-scene=") }
+        .map { String($0.dropFirst("--today-scene=".count)) }
+    private static let captureNow = Date()
     static let capturePhotos: [PhotoPresentation] = {
         guard !CommandLine.arguments.contains("--no-recent-cat") else { return [] }
         // None was taken today. Only the three taken after the delivery two days ago should appear.
@@ -4441,7 +4552,13 @@ actor GroupWindowScreenFixture: GroupWindowMediaClient {
     }()
 #endif
 
-    private let members = GroupWindowFixture(scenario: GroupWindowUIFixture.scenario, now: GroupWindowUIFixture.fixtureNow)
+    private let members: GroupWindowFixture = {
+        var id = "fixture-window"
+#if MADO_SHARE_CAPTURE && targetEnvironment(simulator)
+        if let scene = GroupWindowScreenFixture.todayScene { id = "fixture-today-" + scene }
+#endif
+        return GroupWindowFixture(scenario: GroupWindowUIFixture.scenario, now: GroupWindowUIFixture.fixtureNow, windowID: id)
+    }()
     private var hearts: [String: [GroupHeart]] = [:]
     private var sent: [GroupPhoto] = []
     static let captionExamples: [String?] = [nil, "きょうものんびり", String(repeating: "猫", count: 100), "朝のまど\nお昼寝\nまたあした"]
@@ -4450,6 +4567,17 @@ actor GroupWindowScreenFixture: GroupWindowMediaClient {
     private func photoList(_ window: GroupWindow) -> [GroupPhoto] {
         let others = window.members.filter { $0.id != window.myParticipantID }
         let now = GroupWindowUIFixture.fixtureNow
+#if MADO_SHARE_CAPTURE && targetEnvironment(simulator)
+        if let scene = Self.todayScene {
+            if scene == "waiting" { return [] }
+            if let mother = others.first {
+                let photo = GroupPhoto(id: "fixture-today-mother", windowID: window.id, senderParticipantID: mother.id,
+                                       senderDisplayName: mother.displayName, createdAt: Self.captureNow,
+                                       fixtureAssetName: "app-store-screenshot-fixture-1", hearts: [])
+                return sent.filter { $0.windowID == window.id } + [photo]
+            }
+        }
+#endif
         if OwnerStoreCaptureFixture.isRequested {
             return [GroupPhoto(id: "fixture-owner-store-photo", windowID: window.id,
                 senderParticipantID: "fixture-owner",
@@ -4519,7 +4647,17 @@ actor GroupWindowScreenFixture: GroupWindowMediaClient {
             if CommandLine.arguments.contains("--two-windows") {
                 rooms += try await GroupWindowFixture(windowID: "fixture-friends").windows()
             }
-            for index in rooms.indices { rooms[index].deliveryStatus = .active }
+            for index in rooms.indices {
+                rooms[index].deliveryStatus = .active
+                if let scene = Self.todayScene {
+                    let names = scene == "many" ? ["お父さん", "姉", "兄", "みどり", "ゆき", "さくら"] : ["お父さん"]
+                    rooms[index].members += names.enumerated().map { offset, name in
+                        GroupMember(id: "fixture-extra-\(offset)", personID: "extra-person-\(offset)",
+                                    displayName: name, role: .member, state: .active, devices: [])
+                    }
+                    if scene == "paused" { rooms[index].deliveryStatus = .paused }
+                }
+            }
             try GroupDeliverySuggestions.seedCapture(rooms)
         }
 #endif

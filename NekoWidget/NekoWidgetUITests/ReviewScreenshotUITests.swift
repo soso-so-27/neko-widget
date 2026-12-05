@@ -104,12 +104,16 @@ final class ReviewScreenshotUITests: XCTestCase {
         // after it reads a real Photos asset, which synthetic photos are not.)
         shot("06_window_send", app) {
             let send = app.buttons["group-window-send-photo"].firstMatch
+            for _ in 0..<10 {
+                if send.isHittable { break }
+                app.swipeDown()
+            }
             guard send.waitForExistence(timeout: 10), send.isHittable else { return "「写真を届ける」 not on the feed" }
             send.tap()
             declinePhotosPrompt(timeout: 5)
             let chooser = app.descendants(matching: .any).matching(NSPredicate(
-                format: "identifier BEGINSWITH %@ OR identifier == %@",
-                "group-window-cat-photo-", "group-window-send-photo-library")).firstMatch
+                format: "identifier BEGINSWITH %@ OR identifier BEGINSWITH %@ OR identifier == %@",
+                "group-window-cat-photo-", "group-window-recent-", "group-window-send-photo-library")).firstMatch
             guard chooser.waitForExistence(timeout: 15) else { return "photo chooser did not open" }
             _ = waitForAnyFixturePhoto(app, Array(1...8))
             settle(1.5)
