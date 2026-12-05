@@ -25,13 +25,13 @@ xcrun simctl privacy "$REVIEW_DEVICE" grant photos "$(/usr/libexec/PlistBuddy -c
 plan=$(find "$work/DerivedData/Build/Products" -maxdepth 1 -name '*.xctestrun' -print)
 status=0
 xcodebuild test-without-building -xctestrun "$plan" -destination "platform=iOS Simulator,id=$REVIEW_DEVICE" \
-  -only-testing:NekoWidgetTests/GroupDeliverySuggestionTests -only-testing:NekoWidgetUITests/WindowDeliveryCaptureUITests -parallel-testing-enabled NO \
+  -only-testing:NekoWidgetUITests/WindowDeliveryCaptureUITests -parallel-testing-enabled NO \
   -resultBundlePath "$bundle" -testLanguage ja -testRegion JP >"$work/test.log" 2>&1 || status=$?
 grep -E 'TAPS |SUGGESTION |SIRIKIT |error:|Test Case' "$work/test.log" | cut -c1-1500 || true
 grep -E 'TAPS |SUGGESTION |SIRIKIT |rejected SiriKit donation' "$work/test.log" >"$work/shots/taps-$REVIEW_SET.txt" || true
 python3 ci/collect-review-screenshots.py collect --set "$REVIEW_SET" --only test31WindowDelivery \
   --output "$work/shots" "$bundle"
 if [[ "$status" != 0 ]]; then
-  grep -A100 -m4 'error: -\[' "$work/test.log" | cut -c1-1000 > "$work/shots/diagnostic-$REVIEW_SET.txt" || true
+  grep -E -A110 -m8 'error:|failed -|Failure:' "$work/test.log" | cut -c1-1000 > "$work/shots/diagnostic-$REVIEW_SET.txt" || true
 fi
 exit "$status"

@@ -1,4 +1,4 @@
-#if MADO_SHARE_CAPTURE && targetEnvironment(simulator)
+#if targetEnvironment(simulator)
 import XCTest
 @testable import NekoWidget
 

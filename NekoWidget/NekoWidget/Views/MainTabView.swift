@@ -596,6 +596,15 @@ struct MainTabView: View {
             albumTab
             toolsTab
         }
+#if DEBUG && MADO_SHARE_CAPTURE && targetEnvironment(simulator)
+        .task {
+            if CommandLine.arguments.contains("--capture-prior-delivery"),
+               let rooms = try? await GroupWindowScreenFixture.shared.windows(), let room = rooms.last {
+                GroupDeliverySuggestions.rememberDelivery(to: room.id, at: Date().addingTimeInterval(-86_400))
+                GroupDeliverySuggestions.donate(room)
+            }
+        }
+#endif
     }
 
     private var albumTab: some View {

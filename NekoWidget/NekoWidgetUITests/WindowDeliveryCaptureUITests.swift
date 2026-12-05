@@ -13,8 +13,8 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
     }
 
     private func tapTab(_ app: XCUIApplication, _ identifier: String, _ label: String) -> Bool {
-        let named = app.buttons[identifier].firstMatch
-        let button = named.exists ? named : app.tabBars.buttons[label].firstMatch
+        let native = app.tabBars.buttons[label].firstMatch
+        let button = native.waitForExistence(timeout: 5) ? native : app.buttons[identifier].firstMatch
         guard button.waitForExistence(timeout: 12) else { return false }
         button.tap()
         return true
@@ -27,69 +27,65 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
         add(attachment)
     }
 
-    /// Real tab, PhotoKit asset, system share sheet and extension. Only the relay is synthetic.
-    @MainActor
-    func test31WindowDelivery() throws {
-        let base = ["--app-store-screenshot-fixture", "--review-public-presentation", "--group-window-screens-fixture", "--mado-delivery-capture"]
-        for count in [1, 2] {
-            let app = launch(base + (count == 2 ? ["--two-windows"] : []))
-            // The last tab is remembered. Establish the same starting point before counting.
-            _ = tapTab(app, "main-tab-photos", "写真")
-            XCTAssertTrue(tapTab(app, "main-tab-windows", "まど"))
-            var taps = ["まどタブ"]
-            if count == 2 {
-                let room = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "猫友のまど")).firstMatch
-                XCTAssertTrue(room.waitForExistence(timeout: 15))
-                shot("delivery_two", app)
-                room.tap(); taps.append("猫友のまど")
-            }
-            let recent = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "group-window-recent-")).firstMatch
-            guard recent.waitForExistence(timeout: 15) else { XCTFail("Missing recent photo: " + app.debugDescription); return }
-            if count == 1 { shot("delivery_one", app) }
-            recent.tap(); taps.append("写真")
-            let send = app.buttons["group-library-delivery-send"]
-            guard send.waitForExistence(timeout: 15), send.isEnabled else { XCTFail("Missing confirmation: " + app.debugDescription); return }
-            if count == 1 { shot("delivery_confirm", app) }
-            send.tap(); taps.append("届ける")
-            XCTAssertTrue(app.staticTexts["届けました"].waitForExistence(timeout: 12))
-            print("TAPS app rooms=\(count) count=\(taps.count) \(taps.joined(separator: " → "))")
-            let back = app.navigationBars.buttons.element(boundBy: 0)
-            back.tap()
-            XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "実家のまど")).firstMatch.waitForExistence(timeout: 10))
-            app.terminate()
-            if count == 1 {
-                let empty = launch(base + ["--no-recent-cat"])
-                _ = tapTab(empty, "main-tab-photos", "写真")
-                XCTAssertTrue(tapTab(empty, "main-tab-windows", "まど"))
-                XCTAssertTrue(empty.buttons["group-window-send-photo"].waitForExistence(timeout: 15))
-                XCTAssertTrue(empty.buttons["group-window-open-members"].waitForExistence(timeout: 15))
-                shot("delivery_no_recents", empty)
-                empty.terminate()
-            }
+    private let base = ["--app-store-screenshot-fixture", "--review-public-presentation",
+                        "--group-window-screens-fixture", "--mado-delivery-capture"]
+
+    func test31WindowDelivery() throws { try measureApp(count: 1) }
+    func testAppTwoWindows() throws { try measureApp(count: 2) }
+
+    private func measureApp(count: Int) throws {
+        let app = launch(base + (count == 2 ? ["--two-windows"] : []))
+        // The last tab is remembered. Establish the same starting point before counting.
+        _ = tapTab(app, "main-tab-photos", "写真")
+        XCTAssertTrue(tapTab(app, "main-tab-windows", "まど"))
+        var taps = ["まどタブ"]
+        if count == 2 {
+            let room = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "猫友のまど")).firstMatch
+            XCTAssertTrue(room.waitForExistence(timeout: 15), app.debugDescription)
+            shot("delivery_two", app)
+            room.tap(); taps.append("猫友のまど")
         }
+        let recent = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "group-window-recent-")).firstMatch
+        guard recent.waitForExistence(timeout: 15) else {
+            let screen = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            screen.name = "review-debug__delivery_one__end"
+            screen.lifetime = .keepAlways
+            add(screen)
+            XCTFail("Missing recent photo: " + app.debugDescription); return
+        }
+        if count == 1 { shot("delivery_one", app) }
+        recent.tap(); taps.append("写真")
+        let send = app.buttons["group-library-delivery-send"]
+        guard send.waitForExistence(timeout: 15), send.isEnabled else { XCTFail("Missing confirmation: " + app.debugDescription); return }
+        if count == 1 { shot("delivery_confirm", app) }
+        send.tap(); taps.append("届ける")
+        XCTAssertTrue(app.staticTexts["届けました"].waitForExistence(timeout: 12))
+        print("TAPS app rooms=\(count) count=\(taps.count) \(taps.joined(separator: " → "))")
+        let back = app.navigationBars.buttons.element(boundBy: 0)
+        back.tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "実家のまど")).firstMatch.waitForExistence(timeout: 10))
+        app.terminate()
+    }
+
+    func testAppWithoutRecentPhotos() {
+        let app = launch(base + ["--no-recent-cat"])
+        _ = tapTab(app, "main-tab-photos", "写真")
+        XCTAssertTrue(tapTab(app, "main-tab-windows", "まど"))
+        guard app.buttons["group-window-send-photo"].waitForExistence(timeout: 15) else {
+            XCTFail("Missing fallback: " + app.debugDescription); return
+        }
+        XCTAssertTrue(app.buttons["group-window-open-members"].exists)
+        shot("delivery_no_recents", app)
     }
 
     func testPhotosShareOneWindow() throws { try measurePhotosShare(count: 1) }
     func testPhotosShareTwoWindows() throws { try measurePhotosShare(count: 2) }
 
     private func measurePhotosShare(count: Int) throws {
-        let base = ["--app-store-screenshot-fixture", "--review-public-presentation", "--group-window-screens-fixture", "--mado-delivery-capture"]
-        let app = launch(base + (count == 2 ? ["--two-windows"] : []))
-        _ = tapTab(app, "main-tab-photos", "写真")
-        XCTAssertTrue(tapTab(app, "main-tab-windows", "まど"))
-        if count == 2 {
-            let room = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "猫友のまど")).firstMatch
-            XCTAssertTrue(room.waitForExistence(timeout: 12))
-            room.tap()
-        }
-        // Establish a genuine previous delivery before opening Photos.
-        let recent = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "group-window-recent-")).firstMatch
-        XCTAssertTrue(recent.waitForExistence(timeout: 15))
-        recent.tap()
-        let send = app.buttons["group-library-delivery-send"]
-        XCTAssertTrue(send.waitForExistence(timeout: 15))
-        send.tap()
-        XCTAssertTrue(app.staticTexts["届けました"].waitForExistence(timeout: 12))
+        // The host seeds the synthetic prior delivery and calls the real SiriKit API.
+        // Measuring Photos does not depend on first completing another UI test.
+        let app = launch(base + ["--capture-prior-delivery"] + (count == 2 ? ["--two-windows"] : []))
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 15), app.debugDescription)
         try exercisePhotosShare(count: count)
     }
 
