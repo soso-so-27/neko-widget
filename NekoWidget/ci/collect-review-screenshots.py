@@ -223,6 +223,8 @@ def screens_by_method(source: str) -> dict[str, list[str]]:
 
 def expected_screens(review_set: str, only: str = "", source: str | None = None) -> tuple[str, ...]:
     """The set's screens; with `only` (comma-separated methods), just theirs."""
+    if only.strip() == "test31WindowDelivery":
+        return ("delivery_one", "delivery_no_recents", "delivery_two", "delivery_confirm", "delivery_share", "delivery_system")
     expected = EXPECTED[review_set]
     methods = [method.strip() for method in only.split(",") if method.strip()]
     if not methods:

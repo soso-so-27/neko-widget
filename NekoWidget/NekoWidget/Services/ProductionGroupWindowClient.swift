@@ -809,6 +809,9 @@ actor ProductionGroupWindowClient: GroupWindowClient {
             state: reply.window.rotationRequired ? .rotationRequired : .active, members: members,
             deliveryStatus: policy.0, deliveryReason: policy.1,
             ownerParticipantID: policy.2, nameRevision: reply.window.nameRevision)
+#if os(iOS)
+        if !GroupDeliverySuggestions.canDeliver(result) { GroupDeliverySuggestions.remove(windowID) }
+#endif
         verifiedWindows[windowID] = result
         verifiedWindowAt[windowID] = Date()
         verifiedListEntries[windowID] = .init(window: result, encryptedName: reply.window.encryptedName,
@@ -1601,6 +1604,9 @@ extension ProductionGroupWindowClient {
                       reply.keyEpoch == input.keyEpoch, reply.state == "closed" else { throw GroupClientError.invalidResponse }
             })
         closedWindows.insert(windowID)
+#if os(iOS)
+        GroupDeliverySuggestions.remove(windowID)
+#endif
         verifiedWindows.removeValue(forKey: windowID); verifiedListEntries.removeValue(forKey: windowID)
         do {
             guard var record = try load(GroupLocalWindow.self, "window:" + windowID), record.anchor.windowID == windowID else {
@@ -1632,6 +1638,9 @@ extension ProductionGroupWindowClient {
         let intent = "leave:\(windowID):\(operation.expectedRevision)"
         if try pending(operation.id, intent: intent)?.response != nil {
             guard var saved = try load(GroupLocalWindow.self, "window:" + windowID) else { throw GroupClientError.notMember }
+#if os(iOS)
+            GroupDeliverySuggestions.remove(windowID)
+#endif
             saved.left = true; saved.minimumAdmissionRevision = max(saved.minimumAdmissionRevision, operation.expectedRevision + 1)
             try save(saved, "window:" + windowID); return
         }
@@ -1641,6 +1650,9 @@ extension ProductionGroupWindowClient {
         let payload = try GroupAPIModel.LeaveInput(operationID: operation.id.uuidString.lowercased(), expectedRevision: operation.expectedRevision,
             selfSignature: identity.signingKey.signature(for: transcript))
         _ = try await mutation(operationID: operation.id, intent: intent, path: "/v3/group-windows/\(windowID)/leave", body: GroupWire.encode(payload))
+#if os(iOS)
+        GroupDeliverySuggestions.remove(windowID)
+#endif
         var latest = try local(windowID); latest.left = true
         latest.minimumAdmissionRevision = max(latest.minimumAdmissionRevision, operation.expectedRevision + 1)
         try save(latest, "window:" + windowID)
@@ -2433,6 +2445,9 @@ extension ProductionGroupWindowClient {
 #if os(iOS) && !NEKO_SHARE_EXTENSION
         // 11/21m: the share extension's copy goes at once too, not only the
         // records mirrored from this store.
+#if os(iOS)
+        GroupDeliverySuggestions.clear()
+#endif
         (secrets as? GroupSharePublishingStore)?.clearSnapshot()
 #endif
         return removed

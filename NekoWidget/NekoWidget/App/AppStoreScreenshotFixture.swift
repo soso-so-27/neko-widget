@@ -1,4 +1,5 @@
 #if DEBUG
+import Photos
 import CoreGraphics
 import CryptoKit
 import Foundation
@@ -90,6 +91,16 @@ enum AppStoreScreenshotFixture {
     }
 
     static var photos: [PhotoPresentation] {
+#if MADO_SHARE_CAPTURE && targetEnvironment(simulator)
+        if CommandLine.arguments.contains("--mado-delivery-capture") {
+            if CommandLine.arguments.contains("--no-recent-cat") { return [] }
+            let assets = PHAsset.fetchAssets(with: .image, options: nil)
+            return (0..<min(assets.count, 6)).map { index in
+                let asset = assets.object(at: index)
+                return PhotoPresentation(localIdentifier: asset.localIdentifier, creationDate: asset.creationDate)
+            }
+        }
+#endif
         if OwnerStoreCaptureFixture.isRequested {
             if ["album", "album-refresh"].contains(OwnerStoreCaptureFixture.screen) { return albumPhotos }
             let firstPhotos = [1, 2, 3, 4, 5, 6, 7, 8, 27, 28, 29, 30]

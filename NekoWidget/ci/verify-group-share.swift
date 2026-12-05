@@ -101,9 +101,25 @@ actor ScriptedShareStub: GroupShareServing {
         precondition(!GroupShareComposerModel.canDeliver(unknown))
         print("PASS paused/unknown: visible but never selectable")
 
+        let second = GroupWindow(id: "bbbbbbbbbbbbbbbbbbbbbb", name: "猫友", revision: 1, keyEpoch: 1,
+            myParticipantID: me.id, myRole: .member, state: .active, members: [me], deliveryStatus: .active)
+        let two = [active, second]
+        precondition(GroupDeliverySuggestions.initialWindow(in: two, requested: nil, previous: second.id) == second)
+        precondition(GroupDeliverySuggestions.initialWindow(in: two, requested: active.id, previous: second.id) == active)
+        precondition(GroupDeliverySuggestions.initialWindow(in: [second], requested: active.id, previous: second.id) == nil)
+        let known = Set(two.map(\.id))
+        precondition(GroupDeliverySuggestions.obsoleteIDs(known: known, windows: [second], unreadable: []) == [active.id])
+        precondition(GroupDeliverySuggestions.obsoleteIDs(known: known, windows: [paused, second], unreadable: []) == [active.id])
+        var closed = active
+        closed.state = .closed
+        precondition(GroupDeliverySuggestions.obsoleteIDs(known: known, windows: [closed, second], unreadable: []) == [active.id])
+        precondition(GroupDeliverySuggestions.obsoleteIDs(known: known, windows: [second], unreadable: [active.id]).isEmpty)
         let service = ShareStub([active], failOnce: true)
         let ready = GroupShareComposerModel(jpeg: Data([1]), service: service)
         await ready.load()
+        precondition(ready.selected == active)
+        ready.back()
+        precondition(ready.selected == nil)
         ready.select(active)
         precondition(ready.selected?.id == active.id && !ready.delivered)
         ready.caption = String(repeating: "猫", count: 101)

@@ -111,7 +111,14 @@ jobs:
         run: |
           set -Eeuo pipefail
           WORK="$RUNNER_TEMP/review"
-          xcodebuild \
+          extension_plist=NekoWidgetShareExtension/Info.Disabled.plist
+          capture_flags=()
+          if [[ "$REVIEW_ONLY" == test31WindowDelivery ]]; then
+            extension_plist=NekoWidgetShareExtension/Info.plist
+            capture_flags+=('OTHER_SWIFT_FLAGS=$(inherited) -DMADO_SHARE_CAPTURE')
+            xcrun simctl addmedia "$REVIEW_DEVICE" ci/fixtures/cats/cat-gray-portrait.png
+          fi
+          xcodebuild "${capture_flags[@]}" \
             -project NekoWidget.xcodeproj \
             -scheme NekoWidget \
             -configuration Debug \
@@ -145,9 +152,14 @@ jobs:
             SHARING_COMMUNITY_STANDARDS_URL= \
             APP_PRIVACY_URL= \
             APP_SUPPORT_URL= \
-            SHARE_EXTENSION_INFOPLIST_FILE=NekoWidgetShareExtension/Info.Disabled.plist \
+            SHARE_EXTENSION_INFOPLIST_FILE="$extension_plist" \
             build-for-testing > "$WORK/build.log" 2>&1 || { tail -n 80 "$WORK/build.log"; exit 1; }
           tail -n 5 "$WORK/build.log"
+          if [[ "$REVIEW_ONLY" == test31WindowDelivery ]]; then
+            app="$WORK/DerivedData/Build/Products/Debug-iphonesimulator/NekoWidget.app"
+            xcrun simctl install "$REVIEW_DEVICE" "$app"
+            xcrun simctl privacy "$REVIEW_DEVICE" grant photos "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")"
+          fi
           python3 - "$WORK/DerivedData/Build/Products/Debug-iphonesimulator/NekoWidget.app/Info.plist" <<'PY'
           import plistlib, sys
           with open(sys.argv[1], "rb") as file:
@@ -250,6 +262,11 @@ jobs:
             xcrun simctl bootstatus "$REVIEW_DEVICE" -b
             xcrun simctl ui "$REVIEW_DEVICE" appearance "$REVIEW_APPEARANCE"
             run_tests 2 "${retry[@]}"
+          fi
+
+          if [[ "$REVIEW_ONLY" == test31WindowDelivery ]]; then
+            grep -E 'TAPS |SUGGESTION |failed -|XCTAssert' "$WORK"/test-*.log | cut -c1-1800 || true
+            grep -q "ReviewScreenshotUITests test31WindowDelivery]' passed" "$WORK"/test-*.log
           fi
 
       - name: Keep only the named PNGs and the index

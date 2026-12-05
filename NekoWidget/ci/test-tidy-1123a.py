@@ -121,7 +121,7 @@ class DeliveryTests(unittest.TestCase):
         self.assertIn("ToolbarItem(placement: .principal) {", step)
 
     def test_the_last_window_is_chosen_with_two_or_more(self):
-        sheet = section(WINDOW, "struct GroupLibraryDeliverySheet: View {", "enum GroupLibraryDeliveryMemory {")
+        sheet = section(WINDOW, "struct GroupLibraryDeliverySheet: View {", "private struct GroupWindowCatPhotoDelivery: View {")
         choose = section(sheet, "private func chooseLastWindow() {", "var body: some View {")
         self.assertIn("openWindows.count > 1, path.isEmpty", choose)
         self.assertIn("path = [last]", choose)

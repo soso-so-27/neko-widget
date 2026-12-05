@@ -12,6 +12,7 @@ import XCTest
 final class ReviewScreenshotUITests: XCTestCase {
     /// Layout-critical screens also captured on the small iPhone SE.
     static let seScreens: Set<String> = [
+        "delivery_one", "delivery_no_recents", "delivery_two", "delivery_confirm", "delivery_share", "delivery_system",
         "10_cat_home", "10b_cat_home_second_cat", "10c_cat_home_no_cat", "10d_cat_home_no_photo",
         "11_cat_care_top", "12_vet_bottom", "14_lost_bottom", "16_care_bottom",
         "23_plus_offer_top", "23_plus_offer_bottom", "24_settings_top", "28_onboarding_1",
@@ -116,6 +117,109 @@ final class ReviewScreenshotUITests: XCTestCase {
             return nil
         }
         app.terminate()
+    }
+
+    /// Real tab, PhotoKit asset, system share sheet and extension. Only the relay is synthetic.
+    @MainActor
+    func test31WindowDelivery() throws {
+#if !MADO_SHARE_CAPTURE
+        throw XCTSkip("Requires the seeded local share capture build")
+#endif
+        let base = fixture + ["--group-window-screens-fixture", "--mado-delivery-capture"]
+        for count in [1, 2] {
+            let app = launch(base + (count == 2 ? ["--two-windows"] : []), declinesPhotos: false)
+            // The last tab is remembered. Establish the same starting point before counting.
+            _ = tapTab(app, "main-tab-photos", "写真")
+            XCTAssertTrue(tapTab(app, "main-tab-windows", "まど"))
+            if count == 2 {
+                let room = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "実家のまど")).firstMatch
+                XCTAssertTrue(room.waitForExistence(timeout: 15))
+                shot("delivery_two", app) { nil }
+                room.tap()
+            }
+            let recent = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "group-window-recent-")).firstMatch
+            guard recent.waitForExistence(timeout: 15) else { XCTFail("Missing recent photo: " + app.debugDescription); return }
+            if count == 1 { shot("delivery_one", app) { nil } }
+            recent.tap()
+            let send = app.buttons["group-library-delivery-send"]
+            guard send.waitForExistence(timeout: 15), send.isEnabled else { XCTFail("Missing confirmation: " + app.debugDescription); return }
+            if count == 1 { shot("delivery_confirm", app) { nil } }
+            send.tap()
+            XCTAssertTrue(app.staticTexts["届けました"].waitForExistence(timeout: 12))
+            print("TAPS app rooms=\(count) count=\(count == 1 ? 3 : 4)")
+            let back = app.navigationBars.buttons.element(boundBy: 0)
+            back.tap()
+            XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "実家のまど")).firstMatch.waitForExistence(timeout: 10))
+            app.terminate()
+            if count == 1 {
+                let empty = launch(base + ["--no-recent-cat"], declinesPhotos: false)
+                _ = tapTab(empty, "main-tab-photos", "写真")
+                XCTAssertTrue(tapTab(empty, "main-tab-windows", "まど"))
+                XCTAssertTrue(empty.buttons["group-window-send-photo"].waitForExistence(timeout: 15))
+                shot("delivery_no_recents", empty) { nil }
+                empty.terminate()
+            }
+            try exercisePhotosShare(count: count)
+        }
+    }
+
+    @MainActor private func exercisePhotosShare(count: Int) throws {
+        let photos = XCUIApplication(bundleIdentifier: "com.apple.mobileslideshow")
+        photos.launch()
+        // Photos first-run prompts and choosing the source photo precede the measured route.
+        for title in ["続ける", "開始", "Continue", "Get Started"] {
+            let button = photos.buttons[title].firstMatch
+            if button.exists && button.isHittable { button.tap() }
+        }
+        let share = photos.buttons.matching(NSPredicate(format: "identifier == 'Share' OR label == '共有' OR label == 'Share'")).firstMatch
+        if !share.exists {
+            for title in ["ライブラリ", "Library"] {
+                let tab = photos.buttons[title].firstMatch
+                if tab.exists && tab.isHittable { tab.tap(); break }
+            }
+            let cell = photos.collectionViews.cells.firstMatch
+            guard cell.waitForExistence(timeout: 12) else { XCTFail("No Photos cell: " + photos.debugDescription); return }
+            cell.tap()
+        }
+        guard share.waitForExistence(timeout: 10) else { XCTFail("No Photos Share action: " + photos.debugDescription); return }
+        share.tap()
+        let activities = photos.descendants(matching: .any)
+        let suggestion = photos.buttons.matching(NSPredicate(format: "label CONTAINS %@", "実家のまど")).firstMatch
+        let appName = NSPredicate(format: "label == %@ OR label == %@", "ねこのまど", "NekoWidget")
+        let direct = activities.matching(appName).firstMatch
+        _ = photos.buttons.matching(NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", "コピー", "Copy")).firstMatch.waitForExistence(timeout: 4)
+        if count == 1 { shot("delivery_system", photos) { nil } }
+        if suggestion.exists && suggestion.isHittable {
+            suggestion.tap()
+            guard photos.buttons["group-share-send"].waitForExistence(timeout: 10) else { XCTFail("Suggestion did not resolve"); return }
+            photos.buttons["group-share-send"].tap()
+            print("TAPS suggestion rooms=\(count) count=3")
+            XCTAssertTrue(share.waitForExistence(timeout: 10))
+            share.tap()
+        } else {
+            print("SUGGESTION absent rooms=\(count)")
+        }
+        var taps = 1
+        if !(direct.exists && direct.isHittable) {
+            let more = photos.buttons.matching(NSPredicate(format: "label == 'その他' OR label == 'More'")).firstMatch
+            if !more.exists || !more.isHittable {
+                // The activities row scrolls independently from the actions below.
+                let row = photos.collectionViews.matching(NSPredicate(format: "identifier CONTAINS[c] 'activit'")).firstMatch
+                if row.exists { row.swipeLeft() }
+            }
+            if more.exists && more.isHittable { more.tap(); taps += 1 }
+        }
+        guard direct.waitForExistence(timeout: 8), direct.isHittable else {
+            XCTFail("Share extension not reachable: " + photos.debugDescription); return
+        }
+        direct.tap(); taps += 1
+        let send = photos.buttons["group-share-send"]
+        guard send.waitForExistence(timeout: 10) else { XCTFail("Share composer did not open: " + photos.debugDescription); return }
+        if count == 1 { shot("delivery_share", photos) { nil } }
+        send.tap(); taps += 1
+        print("TAPS share-app rooms=\(count) count=\(taps)")
+        XCTAssertTrue(share.waitForExistence(timeout: 10))
+        photos.terminate()
     }
 
     // MARK: - アルバム

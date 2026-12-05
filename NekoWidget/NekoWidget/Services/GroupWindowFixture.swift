@@ -15,7 +15,7 @@ actor GroupWindowFixture: GroupWindowClient {
     private var completed: [UUID: (String, GroupWindow)] = [:]
 
     init(scenario: Scenario = .normal,
-         now: Date = Date(timeIntervalSince1970: 1_792_454_400)) {
+         now: Date = Date(timeIntervalSince1970: 1_792_454_400), windowID: String = "fixture-window") {
         self.scenario = scenario
         self.now = now
         let owner = GroupMember(id: "fixture-owner", personID: "fixture-person-a", displayName: CommandLine.arguments.contains("--owner-store-capture") ? "ママ" : "自分",
@@ -41,7 +41,7 @@ actor GroupWindowFixture: GroupWindowClient {
                     devices: [.init(id: "fixture-device-\(i)", displayName: "iPhone", isThisDevice: false)])
             }
         }
-        room = GroupWindow(id: "fixture-window", name: CommandLine.arguments.contains("--owner-store-capture") ? "わが家" : "実家のまど", revision: 8, keyEpoch: 3,
+        room = GroupWindow(id: windowID, name: windowID == "fixture-friends" ? "猫友のまど" : (CommandLine.arguments.contains("--owner-store-capture") ? "わが家" : "実家のまど"), revision: 8, keyEpoch: 3,
             myParticipantID: CommandLine.arguments.contains("--owner-store-capture") ? mother.id : owner.id,
             myRole: CommandLine.arguments.contains("--owner-store-capture") ? .member : .owner,
             state: scenario == .rotationPending ? .rotationRequired : .active, members: members)

@@ -572,6 +572,8 @@ struct MainTabView: View {
     @State private var arrivalStory: MonthlyWindowPresentation?
     @State private var arrivalUnavailable = false
 
+    @State private var windowTabVisit: UUID?
+
     private var tabContent: some View {
         TabView(selection: Binding(get: { selectedTab }, set: { tab in
             // This setter is for a person's tab tap. Deep links continue to
@@ -585,6 +587,7 @@ struct MainTabView: View {
             // Written only when it changes: writing the same value still
             // tells UserDefaults (and every @AppStorage on this view) to redraw.
             if lastViewedTab != tab.rawValue { lastViewedTab = tab.rawValue }
+            if tab != selectedTab { windowTabVisit = tab == .windows ? UUID() : nil }
             selectedTab = tab
         })) {
             // 1.0: 写真・まど・アルバム・この子 (the tools tab, renamed 11/12).
@@ -641,12 +644,12 @@ struct MainTabView: View {
             NavigationStack {
 #if DEBUG
                 if let nowa = AppStoreScreenshotFixture.nowaWindow {
-                    WindowListView(publicWindows: [nowa])
+                    WindowListView(publicWindows: [nowa], tabVisit: windowTabVisit)
                 } else {
-                    WindowListView()
+                    WindowListView(tabVisit: windowTabVisit)
                 }
 #else
-                WindowListView()
+                WindowListView(tabVisit: windowTabVisit)
 #endif
             }
             // The window screens start 「写真を届ける」 from these cat photos.
@@ -3564,11 +3567,13 @@ private struct WindowListView: View {
     /// The official windows were read once since this list was made.
     @State private var refreshedPublicWindows = false
     let publicWindows: [PublicWindowPresentationSource]
+    let tabVisit: UUID?
 
     init(officialStore: OfficialWindowStore = .shared,
          refreshOfficialFeed: (() async throws -> Void)? = nil,
          previewOfficialFeed: (() async throws -> OfficialWindowPreview)? = nil,
-         publicWindows: [PublicWindowPresentationSource]? = nil) {
+         publicWindows: [PublicWindowPresentationSource]? = nil, tabVisit: UUID? = nil) {
+        self.tabVisit = tabVisit
         let sources = publicWindows ?? OfficialWindowConfiguration.definitions.map { definition in
             definition.id == officialStore.windowID
                 ? PublicWindowPresentationSource(store: officialStore, refresh: refreshOfficialFeed, preview: previewOfficialFeed)
@@ -3580,7 +3585,7 @@ private struct WindowListView: View {
 
     @ViewBuilder private var groupSection: some View {
         if let client = GroupWindowClientProvider.ui {
-            GroupWindowListSection(client: client, compactHeader: Version1.isOn)
+            GroupWindowListSection(client: client, compactHeader: Version1.isOn, tabVisit: tabVisit)
         } else if Bundle.main.object(forInfoDictionaryKey: "GroupWindowsEnabled") as? String == "YES" {
             ContentUnavailableView("みんなのまどを読み込めません", systemImage: "window.vertical.closed",
                 description: Text("ねこのまどを開き直してください。"))

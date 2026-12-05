@@ -135,10 +135,13 @@ actor GroupShareService: GroupShareServing {
         // identity or turn a leftover legacy pairing credential into authority.
         guard try snapshot.read("identity") != nil else {
             guard try snapshot.read("host-confirmed-empty") == Data([1]) else { throw GroupClientError.authenticationRequired }
+            GroupDeliverySuggestions.clear()
             await clearOwnCopies()
             return []
         }
-        return try await client.windows()
+        let windows = try await client.windows()
+        GroupDeliverySuggestions.reconcile(windows, unreadable: await client.unreadableWindowIDs())
+        return windows
     }
 
     func send(jpeg: Data, caption: String?, windowID: String, operationID: UUID) async throws {
