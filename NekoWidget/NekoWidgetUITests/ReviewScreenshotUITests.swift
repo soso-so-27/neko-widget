@@ -16,6 +16,7 @@ final class ReviewScreenshotUITests: XCTestCase {
         "10_cat_home", "10b_cat_home_second_cat", "10c_cat_home_no_cat", "10d_cat_home_no_photo",
         "lost_save_error",
         "11_cat_care_top", "12_vet_bottom", "14_lost_bottom", "16_care_bottom",
+        "plus_features",
         "23_plus_offer_top", "23_plus_offer_bottom", "24_settings_top", "28_onboarding_1",
         // この子 under stress: every capture on iPhone SE too.
         "40_home_name_1", "40_home_name_2", "40_home_name_4", "40_home_name_6",
@@ -75,6 +76,69 @@ final class ReviewScreenshotUITests: XCTestCase {
         guide.tap()
         XCTAssertTrue(reveal(office, app))
         XCTAssertTrue((office.value as? String)?.contains("連絡済み") == true)
+    }
+
+    @MainActor
+    func test35PlusFeatureRows() {
+        let app = launch(["--membership-offer-ui-fixture", "--seasonal-movie-hidden"])
+        let open = app.buttons["membership-preview-open"]
+        XCTAssertTrue(open.waitForExistence(timeout: 15))
+        open.tap()
+        let rows = app.descendants(matching: .any)["membership-offer-values"].firstMatch
+        XCTAssertTrue(rows.waitForExistence(timeout: 15))
+        // Move just enough to frame all four rows between the navigation and purchase bars.
+        if reviewSet == "se" {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.46))
+            start.press(forDuration: 0.15, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -90)),
+                        withVelocity: .slow, thenHoldForDuration: 0.4)
+        }
+        shot("plus_features", app) { nil }
+        assertFeatureTextAligned(rows)
+    }
+
+    /// Sample the rendered list at one pixel per point. Find each tinted icon
+    /// and the first dark glyph beside it, including rows with wrapped text.
+    @MainActor
+    private func assertFeatureTextAligned(_ rows: XCUIElement) {
+        let shot = rows.screenshot().image
+        guard let image = shot.cgImage else { return XCTFail("Missing feature list image") }
+        let width = Int(rows.frame.width.rounded()), height = Int(rows.frame.height.rounded())
+        guard width > 80, height > 0 else { return XCTFail("Empty feature list") }
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let drawn = pixels.withUnsafeMutableBytes { bytes -> Bool in
+            guard let context = CGContext(data: bytes.baseAddress, width: width, height: height,
+                bitsPerComponent: 8, bytesPerRow: 4 * width, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue)
+            else { return false }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: CGFloat(width), height: CGFloat(height)))
+            return true
+        }
+        XCTAssertTrue(drawn)
+        var bands: [ClosedRange<Int>] = []
+        for y in 0..<height {
+            let icon = (0..<27).contains { x in
+                let i = (y * width + x) * 4
+                return Int(pixels[i+2]) - Int(pixels[i]) > 85
+            }
+            guard icon else { continue }
+            if let last = bands.last, y - last.upperBound <= 5 {
+                bands[bands.count - 1] = last.lowerBound...y
+            } else { bands.append(y...y) }
+        }
+        let starts = bands.compactMap { band in
+            (27..<80).first { x in
+                band.contains { y in
+                    let i = (y * width + x) * 4
+                    let red = pixels[i], green = pixels[i + 1], blue = pixels[i + 2]
+                    if reviewSet == "dark" { return min(red, min(green, blue)) > 150 }
+                    return max(red, max(green, blue)) < 130
+                }
+            }
+        }
+        XCTAssertEqual(starts.count, 4, "Feature text starts in points: \(starts)")
+        if let left = starts.min(), let right = starts.max() {
+            XCTAssertLessThanOrEqual(right - left, 3, "Feature text starts in points: \(starts)")
+        }
     }
 
     // MARK: - 写真
