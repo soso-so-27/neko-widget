@@ -2250,7 +2250,7 @@ try MomentSharingStateStore.verifyPrivateAlias()
         # the group Share Extension a destination or a fallback recipient.
         self.assertNotIn("MomentShareHandoffStore", share_view)
         self.assertNotIn("selectedAdmission", share_view)
-        self.assertIn("service: try GroupShareService.live()", share_view)
+        self.assertIn("let service: any GroupShareServing = try GroupShareService.live()", share_view)
         composer = source("NekoWidgetShareExtension/GroupShareComposer.swift")
         self.assertIn("windows.contains(where: { $0.id == window.id })", composer)
         self.assertIn("attemptedWindowID == selected.id", composer)
@@ -3533,7 +3533,7 @@ class GroupWindowScreenTests(unittest.TestCase):
 
         tab = source("NekoWidget/Views/MainTabView.swift")
         self.assertIn("if let client = GroupWindowClientProvider.ui {", tab)
-        self.assertIn("GroupWindowListSection(client: client, compactHeader: Version1.isOn)", tab)
+        self.assertIn("GroupWindowListSection(client: client, compactHeader: Version1.isOn, tabVisit: tabVisit)", tab)
         project = source("NekoWidget.xcodeproj/project.pbxproj")
         self.assertIn("GroupWindowView.swift in Sources", project)
         self.assertIn("GroupWindowLocalPhotoStore.swift in Sources", project)
@@ -6230,7 +6230,7 @@ class WindowListOrderTests(unittest.TestCase):
 
     def test_shared_windows_first_and_public_windows_named(self) -> None:
         tab = source("NekoWidget/Views/MainTabView.swift")
-        self.assertLess(tab.index("GroupWindowListSection(client: client, compactHeader: Version1.isOn)"), tab.index('.accessibilityIdentifier("window-list-receiving")'))
+        self.assertLess(tab.index("GroupWindowListSection(client: client, compactHeader: Version1.isOn,"), tab.index('.accessibilityIdentifier("window-list-receiving")'))
         arrival = section(tab, "@ViewBuilder private var arrivalLayout:", "private func reload() async")
         self.assertLess(arrival.index("groupSection"), arrival.index("ForEach(receivingPublicWindows)"))
         self.assertLess(arrival.index("ForEach(receivingPublicWindows)"), arrival.index("let discoverable"))
@@ -7201,7 +7201,7 @@ class OnePlaceSettingsTests(unittest.TestCase):
         self.assertIn("let hidesHeaderCreate = model.windows.isEmpty && known.isEmpty && model.message == nil", listing)
         # 11/23: the title 「まど」 is not followed by a 「みんなのまど」 heading;
         # the 「＋」 sits on the title row.
-        compact = section(listing, ".toolbar {", ".task {")
+        compact = section(listing, ".toolbar {", ".task(id: tabVisit)")
         self.assertLess(compact.index("if compactHeader && !hidesHeaderCreate {"), compact.index('.accessibilityIdentifier("group-window-create")'))
         self.assertIn("ToolbarItem(placement: .topBarTrailing)", compact)
         self.assertEqual(section(listing, "VStack(alignment: .leading, spacing: 10) {", ".toolbar {").count('Text("みんなのまど")'), 1)
@@ -8033,7 +8033,7 @@ class MemoCaptionOneWayTests(unittest.TestCase):
         self.assertNotIn("まどに届ける", editor)
         self.assertNotIn("GroupLibraryDeliverySheet", editor)
         # The sheet starts from the given words; the photo screen gives none.
-        sheet = section(self.screen, "struct GroupLibraryDeliverySheet: View {", "enum GroupLibraryDeliveryMemory {")
+        sheet = section(self.screen, "struct GroupLibraryDeliverySheet: View {", "private struct GroupWindowCatPhotoDelivery: View {")
         self.assertIn('init(client: any GroupWindowMediaClient, localIdentifier: String, initialCaption: String = "") {', sheet)
         self.assertIn("_memo = State(initialValue: initialCaption)", sheet)
         self.assertIn("GroupLibraryDeliverySheet(client: client, localIdentifier: request.localIdentifier)\n", self.browser)
@@ -8129,7 +8129,7 @@ class MemoCaptionOneWayTests(unittest.TestCase):
             self.assertNotIn(editable, view)
 
     def test_destination_row_goes_back_to_the_pick_list_keeping_the_words(self) -> None:
-        sheet = section(self.screen, "struct GroupLibraryDeliverySheet: View {", "enum GroupLibraryDeliveryMemory {")
+        sheet = section(self.screen, "struct GroupLibraryDeliverySheet: View {", "private struct GroupWindowCatPhotoDelivery: View {")
         # The pick step stays; it is skipped only with exactly one open まど.
         # 11/10: also from the last list while it reads again (one helper for both).
         choose = section(sheet, "private func chooseOnlyWindow() {", "var body: some View {")
@@ -8161,13 +8161,13 @@ class MemoCaptionOneWayTests(unittest.TestCase):
         chosen = section(self.screen, "private struct GroupLibraryDeliveryChosenWindow: View {", "/// Shown after a photo is picked")
         self.assertIn("pushed: true, changeWindow: changeWindow, close: close)", chosen)
         self.assertIn("@Binding var memo: String", chosen)
-        # The last まど chosen is only a highlight, kept in memory (no UserDefaults).
-        memory = section(self.screen, "enum GroupLibraryDeliveryMemory {", "\n}\n")
-        self.assertIn("static var lastWindowID: String?", memory)
-        self.assertIn("_highlightedWindowID = State(initialValue: GroupLibraryDeliveryMemory.lastWindowID)", sheet)
-        self.assertIn("GroupLibraryDeliveryMemory.lastWindowID = windowID", sheet)
+        # The last confirmed destination is shared across launches and entry points.
+        memory = source("Shared/Sharing/GroupDeliverySuggestions.swift")
+        self.assertIn("UserDefaults(suiteName: SharedContainer.appGroupIdentifier)", memory)
+        self.assertIn("_highlightedWindowID = State(initialValue: GroupDeliverySuggestions.lastWindowID)", sheet)
+        self.assertIn("defaults?.set(id, forKey: lastKey)", memory)
         self.assertIn(".listRowBackground(last ? Color.accentColor.opacity(0.12) : nil)", sheet)
-        self.assertNotIn("UserDefaults", sheet + memory)
+        self.assertNotIn("UserDefaults", sheet)
         # One entry: the detail's 「まどに届ける」 opens the same delivery sheet.
         self.assertEqual(self.browser.count("GroupLibraryDeliverySheet("), 1)
 
@@ -9458,11 +9458,11 @@ class CatIdentityMeasure1113Tests(unittest.TestCase):
         self.assertIn("children = (C1108C000000000000000002,C1D3A9110000000000000006,"
                       "C15C0A7E0000000000000002,C1A1BF100000000000000002,C1CA70500000000000000002,"
                       "C1E0A7E00000000000000002,C1A11A170000000000000002,C1FA3A110000000000000002,C1A51C140000000000000002,4C570000000000000000000A,"
-                      "C1A55E500000000000000002,C1B24C240000000000000002,C1B26C260000000000000002,); path = NekoWidgetTests;", self.project)
+                      "C1A55E500000000000000002,E84F6797361B814F9E150AC0,C1B24C240000000000000002,C1B26C260000000000000002,); path = NekoWidgetTests;", self.project)
         self.assertIn("files = (C1108C000000000000000003,C1D3A9110000000000000005,"
                       "C15C0A7E0000000000000001,C1A1BF100000000000000001,C1CA70500000000000000001,"
                       "C1E0A7E00000000000000001,C1A11A170000000000000001,C1FA3A110000000000000001,C1A51C140000000000000001,4C5700000000000000000009,"
-                      "C1A55E500000000000000001,C1B24C240000000000000001,C1B26C260000000000000001,);", self.project)
+                      "C1A55E500000000000000001,099ADAE3DB113B2DD4C92E7D,C1B24C240000000000000001,C1B26C260000000000000001,);", self.project)
         self.assertIn("path = SettingsRulesTests.swift;", self.project)
         self.assertIn("path = BillingRestoreRecoveryTests.swift;", self.project)
         self.assertEqual(len(set(re.findall(r"C1D3A911000000000000000\d", self.project))), 6)

@@ -1,3 +1,4 @@
+#if !NEKO_HOST_APP || (DEBUG && MADO_SHARE_CAPTURE && targetEnvironment(simulator))
 import SwiftUI
 #if os(iOS)
 import UIKit
@@ -22,6 +23,8 @@ final class GroupShareComposerModel: ObservableObject {
     @Published var caption = ""
     let jpeg: Data
     private let service: any GroupShareServing
+    private let requestedWindowID: String?
+    private var choseInitialWindow = false
     private let onEmpty: () -> Void
     // Retained across a retry so an uncertain response cannot duplicate a photo.
     private var operationID = UUID()
@@ -30,15 +33,15 @@ final class GroupShareComposerModel: ObservableObject {
     /// An earlier try of this operation may have reached the relay.
     private var resultUnknown = false
 
-    init(jpeg: Data, service: any GroupShareServing, onEmpty: @escaping () -> Void = {}) {
+    init(jpeg: Data, service: any GroupShareServing, requestedWindowID: String? = nil, onEmpty: @escaping () -> Void = {}) {
+        self.requestedWindowID = requestedWindowID
         self.jpeg = jpeg
         self.service = service
         self.onEmpty = onEmpty
     }
 
     static func canDeliver(_ window: GroupWindow) -> Bool {
-        window.state == .active && window.deliveryStatus == .active
-            && window.members.contains { $0.id == window.myParticipantID && $0.state == .active }
+        GroupDeliverySuggestions.canDeliver(window)
     }
 
     func load() async {
@@ -48,6 +51,11 @@ final class GroupShareComposerModel: ObservableObject {
             let values = try await service.destinations()
             try Task.checkCancellation()
             windows = values.filter { $0.state != .closed }
+            if !choseInitialWindow {
+                selected = GroupDeliverySuggestions.initialWindow(in: windows, requested: requestedWindowID,
+                                                                 previous: GroupDeliverySuggestions.lastWindowID)
+                choseInitialWindow = true
+            }
             if windows.isEmpty { onEmpty() }
         } catch is CancellationError {
             return
@@ -90,8 +98,13 @@ final class GroupShareComposerModel: ObservableObject {
                 throw GroupClientError.idempotencyConflict
             }
             try await service.send(jpeg: jpeg, caption: normalized, windowID: selected.id, operationID: operationID)
+            GroupDeliverySuggestions.rememberDelivery(to: selected.id, at: Date())
+            GroupDeliverySuggestions.donate(selected)
             delivered = true
         } catch {
+            if error as? GroupClientError == .notMember || error is GroupSubscriptionError {
+                GroupDeliverySuggestions.remove(selected.id)
+            }
             message = Self.message(for: error)
             // 11/21m: a clear refusal (the window, the photo or today's limit)
             // means nothing was delivered: another window can be chosen, or
@@ -182,7 +195,16 @@ struct GroupShareComposer: View {
                     ProgressView("読み込んでいます")
                 } else if let selected = model.selected {
                     Form {
-                        Text(selected.name).font(.headline)
+                        Button { model.back() } label: {
+                            HStack {
+                                Text(selected.name).font(.headline)
+                                Spacer()
+                                Image(systemName: "chevron.up.chevron.down").accessibilityHidden(true)
+                            }
+                        }
+                        .foregroundStyle(.primary)
+                        .disabled(!model.canEdit)
+                        .accessibilityIdentifier("group-share-destination")
                         if let image = UIImage(data: model.jpeg) {
                             Image(uiImage: image).resizable().scaledToFit()
                                 .accessibilityLabel("選んだ写真")
@@ -259,4 +281,37 @@ struct GroupShareComposer: View {
         }
     }
 }
+#endif
+
+#if NEKO_HOST_APP && DEBUG && MADO_SHARE_CAPTURE && targetEnvironment(simulator)
+/// The real share view and its initial-selection logic, hosted on a disposable simulator.
+struct GroupShareComposerCapture: View {
+    private struct FixtureService: GroupShareServing {
+        func destinations() async throws -> [GroupWindow] {
+            try await GroupWindowScreenFixture.shared.windows()
+        }
+
+        func send(jpeg: Data, caption: String?, windowID: String, operationID: UUID) async throws {
+            throw GroupClientError.offline
+        }
+    }
+
+    @StateObject private var model: GroupShareComposerModel
+
+    init() {
+        if CommandLine.arguments.contains("--two-windows") {
+            GroupDeliverySuggestions.rememberDelivery(to: "fixture-friends", at: .now)
+        } else {
+            GroupDeliverySuggestions.left("fixture-window")
+            GroupDeliverySuggestions.left("fixture-friends")
+        }
+        let jpeg = AppStoreScreenshotFixture.image(for: "app-store-screenshot-fixture-7")?.jpegData(compressionQuality: 0.9)
+        _model = StateObject(wrappedValue: GroupShareComposerModel(jpeg: jpeg ?? Data(), service: FixtureService()))
+    }
+
+    var body: some View {
+        GroupShareComposer(model: model, cancel: {}, finish: {})
+    }
+}
+#endif
 #endif

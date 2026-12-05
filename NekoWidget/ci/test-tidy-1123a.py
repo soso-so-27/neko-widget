@@ -105,7 +105,8 @@ class DeliveryTests(unittest.TestCase):
         # with a green check, no second 「閉じる」 in its body.
         self.assertNotIn('Button("閉じる", action: close).buttonStyle(.borderedProminent)', step)
         self.assertIn('Button(model.sendCompleted ? "閉じる" : "キャンセル", action: close)', step)
-        done = section(step, "if model.sendCompleted {", '"group-library-delivery-done"')
+        self.assertIn("guard !closesOnSend else { return }", task)
+        done = section(step, "if model.sendCompleted && !closesOnSend {", '"group-library-delivery-done"')
         self.assertIn('Text("届けました")', done)
         self.assertIn('Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)', done)
         self.assertNotIn("のメンバーに届きました", done)
@@ -121,7 +122,7 @@ class DeliveryTests(unittest.TestCase):
         self.assertIn("ToolbarItem(placement: .principal) {", step)
 
     def test_the_last_window_is_chosen_with_two_or_more(self):
-        sheet = section(WINDOW, "struct GroupLibraryDeliverySheet: View {", "enum GroupLibraryDeliveryMemory {")
+        sheet = section(WINDOW, "struct GroupLibraryDeliverySheet: View {", "private struct GroupWindowCatPhotoDelivery: View {")
         choose = section(sheet, "private func chooseLastWindow() {", "var body: some View {")
         self.assertIn("openWindows.count > 1, path.isEmpty", choose)
         self.assertIn("path = [last]", choose)

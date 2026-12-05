@@ -128,7 +128,15 @@ struct NekoWidgetApp: App {
             } else if LaunchWorkFixture.isOn {
                 LaunchWorkFixtureRoot()
             } else if CommandLine.arguments.contains(AppStoreScreenshotFixture.launchArgument) {
+#if MADO_SHARE_CAPTURE && targetEnvironment(simulator)
+                if CommandLine.arguments.contains("--capture-share-composer") {
+                    GroupShareComposerCapture()
+                } else {
+                    AppStoreScreenshotFixtureRootView()
+                }
+#else
                 AppStoreScreenshotFixtureRootView()
+#endif
             } else if CommandLine.arguments.contains("--cat-profile-photo-flow-fixture") {
                 CatProfilePhotoFlowFixture()
             } else if CommandLine.arguments.contains("--photo-window-ui-fixture") {
