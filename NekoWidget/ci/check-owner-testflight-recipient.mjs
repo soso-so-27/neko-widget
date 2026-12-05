@@ -171,15 +171,20 @@ export async function checkCandidateBuild(get, groupID, number, confirm) {
   const groups = membership?.data;
   requireValue(Array.isArray(groups) && !membership.links?.next
     && (membership.meta?.paging?.total ?? groups.length) === groups.length, 'Build group membership is incomplete.');
-  const [individuals, detail] = await Promise.all([
+  const [individuals, detail, release] = await Promise.all([
     get(`/v1/builds/${id}/individualTesters?limit=200`),
     get(`/v1/builds/${id}/buildBetaDetail?fields%5BbuildBetaDetails%5D=internalBuildState`, { single: true }),
+    get(`/v1/builds/${id}/preReleaseVersion?fields%5BpreReleaseVersions%5D=version,platform`, { single: true }),
   ]);
   requireValue(groups.every(group => group.type === 'betaGroups' && group.id === groupID)
     && groups.length <= 1 && individuals.length === 0, 'The uploaded build has an unexpected TestFlight recipient.');
   requireValue(detail.type === 'buildBetaDetails', 'Unexpected build beta detail.');
   if (!groups.length || detail.attributes?.internalBuildState !== 'IN_BETA_TESTING') return false;
   requireValue(a.usesNonExemptEncryption === false, 'Apple export compliance needs verification in App Store Connect.');
+  const version = release.attributes?.version;
+  requireValue(release.type === 'preReleaseVersions' && release.attributes?.platform === 'IOS'
+    && typeof version === 'string' && /^\d+(\.\d+){0,2}$/.test(version), 'Unexpected iOS prerelease version.');
+  console.log(`Apple confirmed iOS ${version} (${number}).`);
   return true;
 }
 

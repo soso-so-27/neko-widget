@@ -127,6 +127,7 @@ test('App Store confirmation requires the eligible build, the only owner group a
   const build = { id: 'new-build-id', type: 'builds', attributes: { version: '412',
     processingState: 'VALID', buildAudienceType: 'APP_STORE_ELIGIBLE', usesNonExemptEncryption: false, expired: false } };
   const get = ({ builds = [build], groups = [group], individuals = [] } = {}) => async url => {
+    if (url.includes('/preReleaseVersion?')) return { type: 'preReleaseVersions', attributes: { version: '1.0.1', platform: 'IOS' } };
     if (url.endsWith('internalBuildState')) return { type: 'buildBetaDetails', attributes: { internalBuildState: 'IN_BETA_TESTING' } };
     if (url.includes('/individualTesters')) return individuals;
     if (url.startsWith('/v1/builds?')) return builds.map(record => ({

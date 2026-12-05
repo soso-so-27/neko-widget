@@ -13,7 +13,7 @@ on:
         required: true
         type: string
       build_number:
-        description: Signed 1.0 build number
+        description: Signed build number
         required: true
         type: string
 
@@ -77,7 +77,6 @@ jobs:
           unzip -p "$work/artifact.zip" production-candidate.tar.gz.enc > "$work/payload.enc"
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 \
             -pass env:SIGNED_ARTIFACT_ENCRYPTION_PASSWORD -in "$work/payload.enc" -out "$work/payload.tar.gz"
-          python3 NekoWidget/ci/restore-app-store-candidate.py "$work/payload.tar.gz" "$work/release" "$BUILD_NUMBER"
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           ref: ${{ inputs.source_sha }}
@@ -92,6 +91,9 @@ jobs:
           [[ "$APPLE_TEAM_ID" =~ ^[A-Z0-9]{10}$ ]]
           [[ "$(git -C candidate-source rev-parse HEAD)" == "$SOURCE_SHA" ]]
           release="$RUNNER_TEMP/app-store-candidate-upload/release"
+          version="$(awk '$1 == "MARKETING_VERSION" && $2 == "=" {print $3}' candidate-source/NekoWidget/Config.xcconfig)"
+          [[ "$version" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]]
+          python3 NekoWidget/ci/restore-app-store-candidate.py "$RUNNER_TEMP/app-store-candidate-upload/payload.tar.gz" "$release" "$BUILD_NUMBER" "$version"
           python3 candidate-source/NekoWidget/ci/production_candidate.py ipa \
             --contract "$release/production-candidate.json" --path "$release/NekoWidget.ipa"
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
