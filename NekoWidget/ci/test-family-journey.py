@@ -202,7 +202,8 @@ class PurchaseWaitAndFamilyPause1115Tests(unittest.TestCase):
         for forbidden in ("AppStore.sync", "product.purchase", "entitlementState =", "canStartNewPurchase = true",
                           "repeat {", "grantsPlus = true"):
             self.assertNotIn(forbidden, recheck)
-        self.assertIn("store.awaitingServerConfirmation = true", recheck)
+        self.assertNotIn("store.awaitingServerConfirmation = true", recheck)
+        self.assertIn("if !store.awaitingServerConfirmation", recheck)
         self.assertIn("serverConfirmationRecheckTask?.cancel()", section(STORE, "    func stop() {", "\n    }\n"))
         # 11/15 (second fix): then every 30 s until 10 minutes after the
         # purchase, only in front, wherever the person is; one loop at a time.

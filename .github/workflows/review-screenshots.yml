@@ -197,11 +197,11 @@ jobs:
           PY
           class=NekoWidgetUITests/ReviewScreenshotUITests
           if [[ "$REVIEW_SET" == se ]]; then
-            methods=(test04ToolsCatCareAndVet test05ToolsLostAndCare test08PlusOffer test09Settings test12Onboarding
+            methods=(test04ToolsCatCareAndVet test05ToolsLostAndCare test08PlusOffer test33RecordedExpiredPurchase test09Settings test12Onboarding
                      test14CatHomeStress)
           else
             methods=(test01Photos test02Windows test03Albums test04ToolsCatCareAndVet test05ToolsLostAndCare
-                     test06ToolsEvacuationAndShowcase test07LostFlyer test08PlusOffer test09Settings
+                     test06ToolsEvacuationAndShowcase test07LostFlyer test08PlusOffer test33RecordedExpiredPurchase test09Settings
                      test12Onboarding test13ValidationError test14CatHomeStress test15FamilyNotebookLink
                      test16FamilyOrderAndFarewell
                      test17RecoveryScreens test18CatOrderEntry test19FamilyRepresentativePhoto

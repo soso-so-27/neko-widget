@@ -201,6 +201,7 @@ enum PlusProductAvailability: Equatable, Sendable {
 
 enum PlusPurchaseOutcome: Equatable, Sendable {
     case purchased
+    case denied
     case awaitingServerConfirmation
     case pending
     case cancelled
@@ -674,14 +675,7 @@ final class PlusPurchaseStore: ObservableObject {
                         )
                         await transaction.finish()
                         pendingProductID = nil
-                        switch await refreshServerAuthority() {
-                        case .confirmed:
-                            return .purchased
-                        case .denied, .indeterminate:
-                            awaitingServerConfirmation = true
-                            recheckServerConfirmationAfterPurchase()
-                            return .awaitingServerConfirmation
-                        }
+                        return await confirmRecordedPurchase()
                     } catch {
                         awaitingServerConfirmation = true
                         markServerConfirmationIndeterminate()
@@ -705,6 +699,22 @@ final class PlusPurchaseStore: ObservableObject {
             }
         } catch {
             return .failed
+        }
+    }
+
+    /// StoreKit's verified event has already been recorded and finished.
+    func confirmRecordedPurchase() async -> PlusPurchaseOutcome {
+        awaitingServerConfirmation = true
+        switch await refreshServerAuthority() {
+        case .confirmed:
+            return .purchased
+        case .denied:
+            return .denied
+        case .indeterminate:
+            // Another read may have resolved the purchase while this one was in flight.
+            if !awaitingServerConfirmation { return entitlementState.grantsPlus ? .purchased : .denied }
+            recheckServerConfirmationAfterPurchase()
+            return .awaitingServerConfirmation
         }
     }
 
@@ -878,13 +888,16 @@ final class PlusPurchaseStore: ObservableObject {
                           store.allowsAutomaticBillingCheck() else { continue }
                     await store.refreshAfterForegroundEntry()
                     guard !Task.isCancelled else { return }
-                    if store.entitlementState.grantsPlus { store.finishServerConfirmationRechecks(); return }
-                    // A verified purchase the server has not confirmed yet is
-                    // still waiting; never an offer to buy it again.
-                    store.awaitingServerConfirmation = true
+                    if !store.awaitingServerConfirmation { store.finishServerConfirmationRechecks(); return }
                 }
             }
         }
+    }
+
+    private func endPurchaseConfirmation() {
+        awaitingServerConfirmation = false
+        serverConfirmationRecheckTask?.cancel()
+        finishServerConfirmationRechecks()
     }
 
     private func finishServerConfirmationRechecks() {
@@ -1213,13 +1226,12 @@ final class PlusPurchaseStore: ObservableObject {
                 throw BillingClientError.credentialChanged
             }
             if authority.status == .unconfirmed {
-                authorityAllowsNewPurchase = authority.productId == nil
+                authorityAllowsNewPurchase = !awaitingServerConfirmation && authority.productId == nil
                     && authority.accessUntilMs == nil && authority.authorityStaleAtMs == nil
                 discardCachedAuthority()
                 if authorityAllowsNewPurchase {
                     hasBillingIssue = false
                     entitlementState = .inactive
-                    awaitingServerConfirmation = false
                     return .denied
                 }
                 markServerConfirmationIndeterminate()
@@ -1229,6 +1241,7 @@ final class PlusPurchaseStore: ObservableObject {
             guard authority.status.grantsAccess else {
                 discardCachedAuthority()
                 authorityAllowsNewPurchase = authority.status == .expired || authority.status == .revoked
+                endPurchaseConfirmation()
                 entitlementState = .inactive
                 return .denied
             }
@@ -1253,6 +1266,7 @@ final class PlusPurchaseStore: ObservableObject {
                 return .indeterminate
             }
             guard entitlement.isUsable() else {
+                endPurchaseConfirmation()
                 discardCachedAuthority()
                 entitlementState = .inactive
                 return .denied
@@ -1265,7 +1279,7 @@ final class PlusPurchaseStore: ObservableObject {
                 purchaseCache = cache
                 PlusAuthorityKeychainCache.save(cache)
             }
-            awaitingServerConfirmation = false
+            endPurchaseConfirmation()
             return .confirmed
         } catch {
             noteBillingFailure(error)

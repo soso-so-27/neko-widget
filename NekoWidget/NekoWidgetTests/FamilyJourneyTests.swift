@@ -93,6 +93,47 @@ final class FamilyJourneyTests: XCTestCase {
         XCTAssertFalse(fresh.restoresInsteadOfPurchase)
     }
 
+    func testRecordedPurchaseWaitsForTemporaryFailureAndStopsOnExpiry() async {
+        let product = "jp.sample.plus"
+        for failure in [BillingClientError.transportUnavailable,
+                        BillingClientError.requestRejected(status: 503, code: nil)] {
+            final class Replies: @unchecked Sendable { var reads = 0 }
+            let replies = Replies()
+            let store = PlusPurchaseStore(configuration: .init(isEnabled: true, monthlyProductID: product,
+                                                               annualProductID: nil),
+                fetchAuthoritativeEntitlement: {
+                    replies.reads += 1
+                    if replies.reads == 1 { throw failure }
+                    let now = Int(Date().timeIntervalSince1970 * 1_000)
+                    return .init(status: .expired, productId: product, accessUntilMs: nil,
+                                 authorityStaleAtMs: now + 60_000, evaluatedAtMs: now,
+                                 provisional: false, grantsPlus: false)
+                })
+            store.billingBudget = BillingCallBudget()
+            let first = await store.confirmRecordedPurchase()
+            XCTAssertEqual(first, .awaitingServerConfirmation)
+            XCTAssertTrue(store.awaitingServerConfirmation)
+            let expired = await store.confirmRecordedPurchase()
+            XCTAssertEqual(expired, .denied)
+            XCTAssertFalse(store.awaitingServerConfirmation)
+            XCTAssertFalse(store.canStartNewPurchase)
+            XCTAssertEqual(store.entitlementState, .inactive)
+            store.stop()
+        }
+    }
+
+    func testRecordedPurchaseWithNoServerDecisionYetKeepsWaiting() async {
+        let store = PlusPurchaseStore(fetchAuthoritativeEntitlement: {
+            .init(status: .unconfirmed, productId: nil, accessUntilMs: nil, authorityStaleAtMs: nil,
+                  evaluatedAtMs: 1, provisional: false, grantsPlus: false)
+        })
+        store.billingBudget = BillingCallBudget()
+        let result = await store.confirmRecordedPurchase()
+        XCTAssertEqual(result, .awaitingServerConfirmation)
+        XCTAssertFalse(store.canStartNewPurchase)
+        store.stop()
+    }
+
     func testServerConfirmationIsAskedAgainAFewTimesWithinTwoMinutes() {
         // 1115q: three tries in the first minute (5, 20 and 45 s after the
         // purchase); the billing relay allows 10 calls a minute.

@@ -130,7 +130,7 @@ class PlusPurchaseFoundationTests(unittest.TestCase):
         )
         self.assertLess(
             purchase.index("await transaction.finish()"),
-            purchase.index("await refreshServerAuthority()"),
+            purchase.index("return await confirmRecordedPurchase()"),
         )
         failure = section(
             purchase,
@@ -142,7 +142,7 @@ class PlusPurchaseFoundationTests(unittest.TestCase):
         confirmed = section(
             purchase,
             "switch await refreshServerAuthority()",
-            "} catch {",
+            "    /// 11/15",
         )
         self.assertIn("case .confirmed:", confirmed)
         self.assertIn("return .purchased", confirmed)

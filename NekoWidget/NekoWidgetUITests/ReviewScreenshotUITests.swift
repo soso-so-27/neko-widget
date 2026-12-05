@@ -12,6 +12,7 @@ import XCTest
 final class ReviewScreenshotUITests: XCTestCase {
     /// Layout-critical screens also captured on the small iPhone SE.
     static let seScreens: Set<String> = [
+        "purchase_expired",
         "10_cat_home", "10b_cat_home_second_cat", "10c_cat_home_no_cat", "10d_cat_home_no_photo",
         "11_cat_care_top", "12_vet_bottom", "14_lost_bottom", "16_care_bottom",
         "23_plus_offer_top", "23_plus_offer_bottom", "24_settings_top", "28_onboarding_1",
@@ -34,6 +35,20 @@ final class ReviewScreenshotUITests: XCTestCase {
         // A screen that is not reached is a recorded miss, never a stop.
         continueAfterFailure = true
         executionTimeAllowance = 900
+    }
+
+    @MainActor
+    func test33RecordedExpiredPurchase() {
+        let app = launch(["--membership-offer-ui-fixture", "--membership-recorded-expired", "--seasonal-movie-hidden"])
+        let open = app.buttons["membership-preview-open"]
+        XCTAssertTrue(open.waitForExistence(timeout: 15))
+        open.tap()
+        let action = app.buttons["membership-offer-purchase"]
+        XCTAssertTrue(action.waitForExistence(timeout: 15))
+        XCTAssertEqual(action.label, "購入を復元")
+        XCTAssertTrue(action.isEnabled)
+        XCTAssertEqual(app.staticTexts["membership-offer-message"].label, "有効な購入が見つかりません。")
+        shot("purchase_expired", app) { nil }
     }
 
     // MARK: - 写真

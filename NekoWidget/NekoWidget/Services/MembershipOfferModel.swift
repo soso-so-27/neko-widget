@@ -225,7 +225,7 @@ enum MembershipRestoreFailure: Equatable {
 }
 
 enum MembershipOfferActionResult: Equatable {
-    case completed, cancelled, waiting, nothingToRestore, unavailable, failed, offerChanged
+    case completed, cancelled, waiting, denied, nothingToRestore, unavailable, failed, offerChanged
     case restoreFailed(MembershipRestoreFailure)
 }
 
@@ -312,6 +312,7 @@ final class MembershipOfferModel: ObservableObject {
         return false
 #endif
     }
+    static let inactivePurchaseLine = "有効な購入が見つかりません。"
     static let restoreTitle = "購入を復元"
     /// 11/24: the one line while the main button restores.
     static let restoreLine = "購入を確かめられません。買い直す必要はありません。"
@@ -449,6 +450,9 @@ final class MembershipOfferModel: ObservableObject {
             actionResult = nil
             message = nil
             if result == .completed { isWaiting = false }
+        case .denied:
+            actionResult = nil
+            isWaiting = false
         case .waiting:
             isWaiting = true
             // 11/26: one sentence; 「購入を復元」 stays among the links (one place).
@@ -684,7 +688,7 @@ final class MembershipOfferModel: ObservableObject {
             // 11/24: the one button is 「購入を復元」 (never a greyed trial or a
             // state name); the line says what to do, once.
             purchaseTitle = Self.restoreTitle
-            message = Self.restoreLine
+            message = purchases?.entitlementState == .inactive ? Self.inactivePurchaseLine : Self.restoreLine
         } else {
             purchaseTitle = nil
             message = nil
@@ -893,6 +897,7 @@ private final class MembershipStoreKitClient {
             switch await purchases.purchase(.monthly, billingAccountID: account,
                                             expectedCatalogRevision: catalogRevision) {
             case .purchased: return .completed
+            case .denied: return .denied
             case .cancelled: return .cancelled
             case .pending, .awaitingServerConfirmation: return .waiting
             case .unavailable: return .unavailable
@@ -1151,6 +1156,9 @@ struct MembershipOfferSheet: View {
         }
 #endif
         .task { await model.load() }
+        .onChange(of: model.isWaiting) { _, waiting in
+            if !waiting && !model.isMember { awaitsConfirmation = false }
+        }
         .onChange(of: model.isMember) { _, member in
             guard member, awaitsConfirmation, !showsStarted else { return }
             completePurchase()
@@ -1569,7 +1577,9 @@ struct MembershipOfferPreviewView: View {
                                     set: { if !$0 { offerContext = nil } })) {
             if let offerContext {
 #if DEBUG
-                if CommandLine.arguments.contains("--membership-restore-without-catalog") {
+                if CommandLine.arguments.contains("--membership-recorded-expired") {
+                    RecordedPurchasePreview(context: offerContext)
+                } else if CommandLine.arguments.contains("--membership-restore-without-catalog") {
                     MembershipRestoreSheet(model: .restoreFailsOncePreview(presentsOffer: false))
                 } else {
                     offerSheet(offerContext)
@@ -1616,6 +1626,45 @@ struct MembershipOfferPreviewView: View {
                         eligibleForIntroOffer: !CommandLine.arguments.contains("--membership-offer-no-trial"))
     }
 }
+
+
+#if DEBUG
+private extension MembershipOfferModel {
+    static func expiredPurchasePreview() async -> MembershipOfferModel {
+        let product = "jp.sample.plus"
+        let store = PlusPurchaseStore(configuration: .init(isEnabled: true, monthlyProductID: product,
+                                                           annualProductID: nil),
+            fetchAuthoritativeEntitlement: {
+                let now = Int(Date().timeIntervalSince1970 * 1_000)
+                return BillingAuthoritativeEntitlement(status: .expired, productId: product,
+                    accessUntilMs: nil, authorityStaleAtMs: now + 60_000, evaluatedAtMs: now,
+                    provisional: false, grantsPlus: false)
+            })
+        // The fixture supplies the quote and the accepted event; the production
+        // confirmation and presentation decide which action is visible.
+        let model = preview(eligibleForIntroOffer: false)
+        await model.load()
+        _ = await store.confirmRecordedPurchase()
+        store.stop()
+        model.purchases = store
+        model.updateMembershipState()
+        return model
+    }
+}
+
+@MainActor
+private struct RecordedPurchasePreview: View {
+    let context: PlusOfferContext
+    @State private var model: MembershipOfferModel?
+    var body: some View {
+        if let model {
+            MembershipOfferSheet(model: model, context: context) { _ in }
+        } else {
+            ProgressView().task { model = await MembershipOfferModel.expiredPurchasePreview() }
+        }
+    }
+}
+#endif
 
 enum BillingSandboxOwnerEnrollmentAvailability {
     static var isAvailable: Bool {

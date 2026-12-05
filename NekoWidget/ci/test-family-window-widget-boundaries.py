@@ -8275,7 +8275,8 @@ class PresubmitFixes1110Tests(unittest.TestCase):
         # The server-side check is waited out with 「購入を復元」, not automatically.
         self.assertIn('もう一度購入せずに、「購入を復元」を押してください。"', state)
         # 11/24: unknown keeps the button's name and says what to do once.
-        self.assertIn("purchaseTitle = Self.restoreTitle\n            message = Self.restoreLine", checking)
+        self.assertIn("purchaseTitle = Self.restoreTitle", checking)
+        self.assertIn("purchases?.entitlementState == .inactive ? Self.inactivePurchaseLine : Self.restoreLine", checking)
         self.assertIn('static let restoreLine = "購入を確かめられません。買い直す必要はありません。"', model)
         self.assertEqual(model.count(auto), 1)
 
