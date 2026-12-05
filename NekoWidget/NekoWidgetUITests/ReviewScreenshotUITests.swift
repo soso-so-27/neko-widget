@@ -81,8 +81,12 @@ final class ReviewScreenshotUITests: XCTestCase {
         open.tap()
         let rows = app.descendants(matching: .any)["membership-offer-values"].firstMatch
         XCTAssertTrue(rows.waitForExistence(timeout: 15))
-        // Bring the last row above the pinned purchase bar on the small screen.
-        if reviewSet == "se" { app.swipeUp() }
+        // Move just enough to frame all four rows between the navigation and purchase bars.
+        if reviewSet == "se" {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.46))
+            start.press(forDuration: 0.15, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -90)),
+                        withVelocity: .slow, thenHoldForDuration: 0.4)
+        }
         shot("plus_features", app) { nil }
     }
 
