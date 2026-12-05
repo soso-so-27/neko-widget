@@ -43,7 +43,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        set: ${{ fromJSON(inputs.sets == 'all' && '["light","dark","se"]' || format('["{0}"]', inputs.sets)) }}
+        set: ${{ fromJSON(inputs.sets == 'all' && inputs.only == 'test31WindowDelivery' && '["light","se"]' || inputs.sets == 'all' && '["light","dark","se"]' || format('["{0}"]', inputs.sets)) }}
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
       REVIEW_SET: ${{ matrix.set }}
@@ -104,21 +104,20 @@ jobs:
           xcrun simctl status_bar "$device" override --time 09:41 --batteryLevel 100 \
             --batteryState charged || true
 
+      - name: Exercise photo delivery in a disposable Photos library
+        if: inputs.only == 'test31WindowDelivery'
+        working-directory: NekoWidget
+        run: bash ci/run-window-delivery-capture.sh
+
       - name: Build the local-only capture app for testing
+        if: inputs.only != 'test31WindowDelivery'
         timeout-minutes: 35
         working-directory: NekoWidget
         shell: bash
         run: |
           set -Eeuo pipefail
           WORK="$RUNNER_TEMP/review"
-          extension_plist=NekoWidgetShareExtension/Info.Disabled.plist
-          capture_flags=()
-          if [[ "$REVIEW_ONLY" == test31WindowDelivery ]]; then
-            extension_plist=NekoWidgetShareExtension/Info.plist
-            capture_flags+=('OTHER_SWIFT_FLAGS=$(inherited) -DMADO_SHARE_CAPTURE')
-            xcrun simctl addmedia "$REVIEW_DEVICE" ci/fixtures/cats/cat-gray-portrait.png
-          fi
-          xcodebuild "${capture_flags[@]}" \
+          xcodebuild \
             -project NekoWidget.xcodeproj \
             -scheme NekoWidget \
             -configuration Debug \
@@ -152,14 +151,9 @@ jobs:
             SHARING_COMMUNITY_STANDARDS_URL= \
             APP_PRIVACY_URL= \
             APP_SUPPORT_URL= \
-            SHARE_EXTENSION_INFOPLIST_FILE="$extension_plist" \
+            SHARE_EXTENSION_INFOPLIST_FILE=NekoWidgetShareExtension/Info.Disabled.plist \
             build-for-testing > "$WORK/build.log" 2>&1 || { tail -n 80 "$WORK/build.log"; exit 1; }
           tail -n 5 "$WORK/build.log"
-          if [[ "$REVIEW_ONLY" == test31WindowDelivery ]]; then
-            app="$WORK/DerivedData/Build/Products/Debug-iphonesimulator/NekoWidget.app"
-            xcrun simctl install "$REVIEW_DEVICE" "$app"
-            xcrun simctl privacy "$REVIEW_DEVICE" grant photos "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")"
-          fi
           python3 - "$WORK/DerivedData/Build/Products/Debug-iphonesimulator/NekoWidget.app/Info.plist" <<'PY'
           import plistlib, sys
           with open(sys.argv[1], "rb") as file:
@@ -172,6 +166,7 @@ jobs:
           PY
 
       - name: Walk every screen (failed tests retried once)
+        if: inputs.only != 'test31WindowDelivery'
         timeout-minutes: 75
         working-directory: NekoWidget
         shell: bash
@@ -264,13 +259,8 @@ jobs:
             run_tests 2 "${retry[@]}"
           fi
 
-          if [[ "$REVIEW_ONLY" == test31WindowDelivery ]]; then
-            grep -E 'TAPS |SUGGESTION |failed -|XCTAssert' "$WORK"/test-*.log | cut -c1-1800 || true
-            grep -q "ReviewScreenshotUITests test31WindowDelivery]' passed" "$WORK"/test-*.log
-          fi
-
       - name: Keep only the named PNGs and the index
-        if: always()
+        if: always() && inputs.only != 'test31WindowDelivery'
         working-directory: NekoWidget
         shell: bash
         run: |

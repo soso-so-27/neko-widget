@@ -119,6 +119,7 @@ actor ScriptedShareStub: GroupShareServing {
         await ready.load()
         precondition(ready.selected == active)
         ready.back()
+        await ready.load()
         precondition(ready.selected == nil)
         ready.select(active)
         precondition(ready.selected?.id == active.id && !ready.delivered)

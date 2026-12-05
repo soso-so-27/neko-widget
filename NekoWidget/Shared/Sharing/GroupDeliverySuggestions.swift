@@ -39,12 +39,11 @@ enum GroupDeliverySuggestions {
         return windows.first { $0.id == id && canDeliver($0) }
     }
 
-    @MainActor static func delivered(to window: GroupWindow, at date: Date) {
-        defaults?.set(window.id, forKey: lastKey)
-        if date > (lastDelivery(in: window.id) ?? .distantPast) {
-            defaults?.set(date, forKey: datePrefix + window.id)
+    static func rememberDelivery(to id: String, at date: Date) {
+        defaults?.set(id, forKey: lastKey)
+        if date > (lastDelivery(in: id) ?? .distantPast) {
+            defaults?.set(date, forKey: datePrefix + id)
         }
-        donate(window)
     }
 
     static func obsoleteIDs(known: Set<String>, windows: [GroupWindow], unreadable: Set<String>) -> Set<String> {
@@ -64,13 +63,21 @@ enum GroupDeliverySuggestions {
     static func remove(_ id: String) {
 #if os(iOS)
         // Keep the marker until SiriKit acknowledges deletion so the next verified list can retry.
-        guard let marker = defaults?.string(forKey: donatedPrefix + id) else { return }
-        INInteraction.delete(with: ["mado-" + id]) { error in
-            if error == nil, defaults?.string(forKey: donatedPrefix + id) == marker {
+        guard defaults?.object(forKey: donatedPrefix + id) != nil else { return }
+        let removing = "removed/" + UUID().uuidString
+        defaults?.set(removing, forKey: donatedPrefix + id)
+        INInteraction.delete(with: id) { error in
+            if error == nil, defaults?.string(forKey: donatedPrefix + id) == removing {
                 defaults?.removeObject(forKey: donatedPrefix + id)
             }
         }
 #endif
+    }
+
+    static func left(_ id: String) {
+        remove(id)
+        defaults?.removeObject(forKey: datePrefix + id)
+        if lastWindowID == id { defaults?.removeObject(forKey: lastKey) }
     }
 
     static func clear() {
@@ -81,7 +88,7 @@ enum GroupDeliverySuggestions {
         }
     }
 
-    @MainActor static func donate(_ window: GroupWindow) {
+    @MainActor static func donate(_ window: GroupWindow, completion: (@Sendable (Error?) -> Void)? = nil) {
 #if os(iOS)
         guard canDeliver(window) else { return }
         let intent = INSendMessageIntent(recipients: nil, outgoingMessageType: .outgoingMessageText,
@@ -109,17 +116,30 @@ enum GroupDeliverySuggestions {
             intent.setImage(INImage(imageData: data), forParameterNamed: \.speakableGroupName)
         }
         let interaction = INInteraction(intent: intent, response: nil)
-        interaction.identifier = "mado-" + window.id
         interaction.groupIdentifier = window.id
         interaction.direction = .outgoing
-        defaults?.set(UUID().uuidString + "/" + (cover?.photoID ?? ""), forKey: donatedPrefix + window.id)
-        interaction.donate(completion: nil)
+        // Keep only this window's current suggestion image. A later moderation decision can then
+        // withdraw the exact cover SiriKit has, including when the host and extension alternate.
+        let previous = defaults?.string(forKey: donatedPrefix + window.id)?.components(separatedBy: "/").first
+        let identifier = interaction.identifier
+        defaults?.set(identifier + "/" + (cover?.photoID ?? ""), forKey: donatedPrefix + window.id)
+        if let previous, UUID(uuidString: previous) != nil {
+            INInteraction.delete(with: [previous], completion: nil)
+        }
+        interaction.donate { error in
+            let current = defaults?.string(forKey: donatedPrefix + window.id)
+            if error == nil, current == nil || current?.hasPrefix("removed/") == true {
+                INInteraction.delete(with: [identifier], completion: nil)
+            }
+            completion?(error)
+        }
 #endif
     }
 
-    static func invalidateChangedCover(_ id: String, photoID: String?) {
-        if let previous = defaults?.string(forKey: donatedPrefix + id), !previous.hasSuffix("/" + (photoID ?? "")) {
-            remove(id)
-        }
+    static func donatedCover(in id: String) -> String? {
+        guard let marker = defaults?.string(forKey: donatedPrefix + id),
+              let slash = marker.firstIndex(of: "/"), !marker.hasPrefix("removed/") else { return nil }
+        let photoID = String(marker[marker.index(after: slash)...])
+        return photoID.isEmpty ? nil : photoID
     }
 }

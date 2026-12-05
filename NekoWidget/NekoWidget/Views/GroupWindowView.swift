@@ -1,5 +1,8 @@
 import ImageIO
 import PhotosUI
+#if DEBUG && MADO_SHARE_CAPTURE && targetEnvironment(simulator)
+import Photos
+#endif
 import SwiftUI
 import UIKit
 import WidgetKit
@@ -461,14 +464,15 @@ final class GroupWindowScreenModel: ObservableObject {
                 await client.discardPendingDelivery(operationID: pending.photo.operationID)
                 failedDelivery = nil
                 if let sent = photos.first(where: { $0.id == photoID }) {
-                    GroupDeliverySuggestions.delivered(to: latest, at: sent.createdAt)
+                    GroupDeliverySuggestions.rememberDelivery(to: windowID, at: sent.createdAt)
+                    GroupDeliverySuggestions.donate(latest)
                 }
                 sendCompleted = true
                 UsageCounter.shared.count(.madoPhotoSent)  // Usage (11/7): confirmed after "確かめています"
             }
         } catch GroupClientError.notMember {
             window = nil; failedDelivery = nil; message = nil; isGone = true; morePhotosComing = false
-            GroupDeliverySuggestions.remove(windowID)
+            GroupDeliverySuggestions.left(windowID)
         } catch is CancellationError {
             // 11/26: a read the app itself stopped (the screen went away or
             // opened again; the transport turns URLError.cancelled into this)
@@ -500,6 +504,11 @@ final class GroupWindowScreenModel: ObservableObject {
         let safety = GroupSafety.shared
         // 11/21s: nor a photo the relay took down (GroupWidgetCache.noteListedPhotos).
         let withdrawn = GroupWidgetCache.withdrawnPhotoIDs(windowID: windowID)
+        if let cover = GroupDeliverySuggestions.donatedCover(in: windowID),
+           !entries.contains(where: { $0.id == cover && !$0.isHidden })
+            || safety.hasReported(cover, in: windowID) || withdrawn.contains(cover) {
+            GroupDeliverySuggestions.remove(windowID)
+        }
         let newest = entries.first { !$0.isHidden && !safety.hasReported($0.id, in: windowID) && !withdrawn.contains($0.id) }
         var imageURL: URL?
         if let newest { imageURL = await store.imageURL(photoID: newest.id, windowID: windowID) }
@@ -527,7 +536,6 @@ final class GroupWindowScreenModel: ObservableObject {
             return
         }
         if previous != GroupWidgetCache.entry(windowID: windowID) {
-            GroupDeliverySuggestions.invalidateChangedCover(windowID, photoID: newest?.id)
             WidgetCenter.shared.reloadTimelines(ofKind: "NekoWidget")
         }
     }
@@ -672,13 +680,14 @@ final class GroupWindowScreenModel: ObservableObject {
                 let operationID = prepared.operationID
                 let sent = try await client.sendPhoto(normalizedJPEG: prepared.jpeg, caption: memo,
                                                       windowID: windowID, operationID: operationID)
+                GroupDeliverySuggestions.rememberDelivery(to: windowID, at: sent.createdAt)
                 await receive(sent, me: me, outgoingOperationID: operationID)
                 sendCompleted = true
                 isSending = false
                 UsageCounter.shared.count(.madoPhotoSent)  // Usage (11/7)
                 message = nil
                 await sync()
-                if let window, !isGone { GroupDeliverySuggestions.delivered(to: window, at: sent.createdAt) }
+                if let window, !isGone { GroupDeliverySuggestions.donate(window) }
             } catch let pending as GroupDeliveryConfirmationPending {
                 // 11/25: never 「届けています…」 and a sentence at once.
                 isSending = false
@@ -1224,7 +1233,7 @@ struct GroupWindowScreen: View {
     /// After leaving from the members screen: back to the list. The members
     /// page is on top, so this page's own dismiss is not relied on.
     private func closeAfterLeaving() {
-        GroupDeliverySuggestions.remove(model.windowID)
+        GroupDeliverySuggestions.left(model.windowID)
         try? GroupWidgetCache.remove(windowID: model.windowID)
         WidgetCenter.shared.reloadTimelines(ofKind: "NekoWidget")
         NotificationCenter.default.post(name: .groupWindowListNeedsReload, object: nil)
@@ -2361,7 +2370,7 @@ private struct GroupLibraryDeliveryStep: View {
 
     var body: some View {
         Group {
-            if model.sendCompleted {
+            if model.sendCompleted && !closesOnSend {
                 // 11/26: one 「届けました」 with the green check of the まど's
                 // send bar; 「閉じる」 is the toolbar's alone.
                 ContentUnavailableView {
@@ -2496,6 +2505,9 @@ private struct GroupLibraryDeliveryStep: View {
         // itself (its 「閉じる」 stays for a quicker tap). With VoiceOver it
         // waits for 「閉じる」, so the words are heard first.
         .task(id: model.sendCompleted) {
+            // A confirmation opened inside the window belongs to the new photo.
+            // Its previous send may still say "delivered" while this photo is being checked.
+            guard !closesOnSend else { return }
             guard model.sendCompleted, !UIAccessibility.isVoiceOverRunning else { return }
             try? await Task.sleep(for: .milliseconds(1200))
             guard !Task.isCancelled else { return }
@@ -4409,6 +4421,16 @@ struct GroupIdentityDeletionView: View {
 /// data with code-drawn cat pictures. No relay, key, or account is touched.
 actor GroupWindowScreenFixture: GroupWindowMediaClient {
     static let shared = GroupWindowScreenFixture()
+#if MADO_SHARE_CAPTURE && targetEnvironment(simulator)
+    static var capturePhotos: [PhotoPresentation] {
+        guard !CommandLine.arguments.contains("--no-recent-cat") else { return [] }
+        let assets = PHAsset.fetchAssets(with: .image, options: nil)
+        return (0..<min(assets.count, 6)).map { index in
+            let asset = assets.object(at: index)
+            return PhotoPresentation(localIdentifier: asset.localIdentifier, creationDate: asset.creationDate)
+        }
+    }
+#endif
 
     private let members = GroupWindowFixture(scenario: GroupWindowUIFixture.scenario, now: GroupWindowUIFixture.fixtureNow)
     private var hearts: [String: [GroupHeart]] = [:]
@@ -4443,7 +4465,7 @@ actor GroupWindowScreenFixture: GroupWindowMediaClient {
                               caption: CommandLine.arguments.contains("--group-window-caption-fixture")
                                 ? Self.captionExamples[(index - 1) % Self.captionExamples.count] : nil)
         }
-        return sent + fixed
+        return sent.filter { $0.windowID == window.id } + fixed
     }
 
     /// `--group-window-hearts-fixture` (11/24): each kind of ♡ once. Photo
@@ -4546,10 +4568,10 @@ actor GroupWindowScreenFixture: GroupWindowMediaClient {
         try await members.rotate(windowID: windowID, operation: operation)
     }
     func photos(windowID: String) async throws -> [GroupPhoto] {
-        photoList(try await members.window(id: windowID))
+        photoList(try await self.window(id: windowID))
     }
     func setHeart(photoID: String, windowID: String, active: Bool, operationID: UUID) async throws -> GroupPhoto {
-        let window = try await members.window(id: windowID)
+        let window = try await self.window(id: windowID)
         guard var photo = photoList(window).first(where: { $0.id == photoID }) else { throw GroupClientError.invalidResponse }
         photo.hearts.removeAll { $0.participantID == window.myParticipantID }
         photo.hearts.append(GroupHeart(participantID: window.myParticipantID, displayName: "自分",
@@ -4559,7 +4581,7 @@ actor GroupWindowScreenFixture: GroupWindowMediaClient {
     }
 
     func fetchPhoto(photoID: String, windowID: String) async throws -> GroupFetchedPhoto {
-        let window = try await members.window(id: windowID)
+        let window = try await self.window(id: windowID)
         guard let photo = photoList(window).first(where: { $0.id == photoID }) else { throw GroupClientError.invalidResponse }
         let asset = photo.fixtureAssetName ?? "app-store-screenshot-fixture-1"
         let jpeg = await MainActor.run {
@@ -4579,7 +4601,7 @@ actor GroupWindowScreenFixture: GroupWindowMediaClient {
     }
     func sendPhoto(normalizedJPEG: Data, caption: String?, windowID: String, operationID: UUID) async throws -> GroupPhoto {
         let caption = try GroupPhotoCaption.normalized(caption)
-        let window = try await members.window(id: windowID)
+        let window = try await self.window(id: windowID)
         let photo = GroupPhoto(id: "fixture-sent-" + operationID.uuidString.lowercased(), windowID: windowID,
                                senderParticipantID: window.myParticipantID, senderDisplayName: "自分",
                                createdAt: Date(), fixtureAssetName: "app-store-screenshot-fixture-7", hearts: [], caption: caption)

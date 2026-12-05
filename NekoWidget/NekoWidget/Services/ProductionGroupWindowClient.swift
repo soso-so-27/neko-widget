@@ -1605,7 +1605,7 @@ extension ProductionGroupWindowClient {
             })
         closedWindows.insert(windowID)
 #if os(iOS)
-        GroupDeliverySuggestions.remove(windowID)
+        GroupDeliverySuggestions.left(windowID)
 #endif
         verifiedWindows.removeValue(forKey: windowID); verifiedListEntries.removeValue(forKey: windowID)
         do {
@@ -1639,7 +1639,7 @@ extension ProductionGroupWindowClient {
         if try pending(operation.id, intent: intent)?.response != nil {
             guard var saved = try load(GroupLocalWindow.self, "window:" + windowID) else { throw GroupClientError.notMember }
 #if os(iOS)
-            GroupDeliverySuggestions.remove(windowID)
+            GroupDeliverySuggestions.left(windowID)
 #endif
             saved.left = true; saved.minimumAdmissionRevision = max(saved.minimumAdmissionRevision, operation.expectedRevision + 1)
             try save(saved, "window:" + windowID); return
@@ -1651,7 +1651,7 @@ extension ProductionGroupWindowClient {
             selfSignature: identity.signingKey.signature(for: transcript))
         _ = try await mutation(operationID: operation.id, intent: intent, path: "/v3/group-windows/\(windowID)/leave", body: GroupWire.encode(payload))
 #if os(iOS)
-        GroupDeliverySuggestions.remove(windowID)
+        GroupDeliverySuggestions.left(windowID)
 #endif
         var latest = try local(windowID); latest.left = true
         latest.minimumAdmissionRevision = max(latest.minimumAdmissionRevision, operation.expectedRevision + 1)

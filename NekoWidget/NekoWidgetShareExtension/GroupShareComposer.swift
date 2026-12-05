@@ -97,7 +97,8 @@ final class GroupShareComposerModel: ObservableObject {
                 throw GroupClientError.idempotencyConflict
             }
             try await service.send(jpeg: jpeg, caption: normalized, windowID: selected.id, operationID: operationID)
-            GroupDeliverySuggestions.delivered(to: selected, at: Date())
+            GroupDeliverySuggestions.rememberDelivery(to: selected.id, at: Date())
+            GroupDeliverySuggestions.donate(selected)
             delivered = true
         } catch {
             if error as? GroupClientError == .notMember || error is GroupSubscriptionError {

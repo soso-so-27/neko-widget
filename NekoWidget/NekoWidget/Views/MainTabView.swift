@@ -637,6 +637,13 @@ struct MainTabView: View {
         .tag(AppTab.photos)
     }
 
+    private var windowCatPhotos: [PhotoPresentation] {
+#if DEBUG && MADO_SHARE_CAPTURE && targetEnvironment(simulator)
+        if CommandLine.arguments.contains("--mado-delivery-capture") { return GroupWindowScreenFixture.capturePhotos }
+#endif
+        return catPhotos
+    }
+
     @ViewBuilder private var windowsTab: some View {
         if SharingAPIConfiguration.current.isReviewVisible || GroupWindowClientProvider.ui != nil
             || Bundle.main.object(forInfoDictionaryKey: "GroupWindowsEnabled") as? String == "YES"
@@ -654,7 +661,7 @@ struct MainTabView: View {
             }
             // The window screens start 「写真を届ける」 from these cat photos.
             // Set on the stack: pushed screens take the stack's environment.
-            .environment(\.groupWindowCatPhotos, catPhotos)
+            .environment(\.groupWindowCatPhotos, windowCatPhotos)
             // Opening a window from a widget or notification starts again at the list.
             .id([groupShareNavigationGeneration, groupWindowOpenInbox.listGeneration])
             .tabItem {

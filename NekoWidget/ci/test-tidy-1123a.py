@@ -105,7 +105,8 @@ class DeliveryTests(unittest.TestCase):
         # with a green check, no second 「閉じる」 in its body.
         self.assertNotIn('Button("閉じる", action: close).buttonStyle(.borderedProminent)', step)
         self.assertIn('Button(model.sendCompleted ? "閉じる" : "キャンセル", action: close)', step)
-        done = section(step, "if model.sendCompleted {", '"group-library-delivery-done"')
+        self.assertIn("guard !closesOnSend else { return }", task)
+        done = section(step, "if model.sendCompleted && !closesOnSend {", '"group-library-delivery-done"')
         self.assertIn('Text("届けました")', done)
         self.assertIn('Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)', done)
         self.assertNotIn("のメンバーに届きました", done)
