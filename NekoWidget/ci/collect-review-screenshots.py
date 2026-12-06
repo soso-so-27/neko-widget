@@ -229,7 +229,7 @@ def screens_by_method(source: str) -> dict[str, list[str]]:
         if method == "test36WindowEntry":
             names = list(ENTRY_CARDS + SE_DARK_ENTRY_CARDS)
         if method == "test37WindowCreation":
-            names = ["entry_create_member", "entry_create_free", "entry_plus", "entry_plus_ax5"]
+            names = ["entry_create_member", "entry_create_free", "entry_plus"]
         result[method] = names
     return result
 

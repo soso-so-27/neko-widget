@@ -177,11 +177,10 @@ final class ReviewScreenshotUITests: XCTestCase {
     @MainActor
     func test37WindowCreation() {
         continueAfterFailure = false
-        enum Path { case later, largestOffer, copy, backButton, backGesture }
-        for path in [Path.later, .largestOffer, .copy, .backButton, .backGesture] {
-            let member = path != .later && path != .largestOffer
-            let large = path == .largestOffer
-            let app = launch(windowEntryArguments + (member ? ["--window-entry-member"] : []) + (large ? ["--ux-large-text"] : []))
+        enum Path { case later, copy, backButton, backGesture }
+        for path in [Path.later, .copy, .backButton, .backGesture] {
+            let member = path != .later
+            let app = launch(windowEntryArguments + (member ? ["--window-entry-member"] : []))
             XCTAssertTrue(tapTab(app, "main-tab-windows", "まど"))
             let entry = app.buttons["group-window-empty-create"].firstMatch
             XCTAssertTrue(entry.waitForExistence(timeout: 20), app.debugDescription)
@@ -215,14 +214,7 @@ final class ReviewScreenshotUITests: XCTestCase {
                 XCTAssertEqual(heading.label, "まどを作ると、家族のホーム画面に写真を届けられます。")
                 let subtitle = app.staticTexts["membership-offer-reason"]
                 XCTAssertEqual(subtitle.label, "Plusがいるのは作る人だけです。")
-                if large {
-                    // Move the photo out of the way so the two lines of copy can be reviewed together.
-                    let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72))
-                    start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -150)),
-                                withVelocity: .slow, thenHoldForDuration: 0.3)
-                }
-                variantShot("entry_plus", large, app) { nil }
-                if large { app.terminate(); continue }
+                shot("entry_plus", app) { nil }
                 let purchase = app.buttons["membership-offer-purchase"]
                 let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND enabled == true"), object: purchase)
                 XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed)
@@ -257,8 +249,6 @@ final class ReviewScreenshotUITests: XCTestCase {
             case .backGesture:
                 let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.004, dy: 0.5))
                 edge.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
-            case .largestOffer:
-                XCTFail("Unexpected invitation after capturing the offer")
             }
             XCTAssertTrue(permission.waitForExistence(timeout: 10), "\(path)\n\(app.debugDescription)")
             XCTAssertEqual(permission.label, "1", "\(path)")
@@ -271,6 +261,32 @@ final class ReviewScreenshotUITests: XCTestCase {
             XCTAssertEqual(permission.label, "1", "\(path) returned to the list")
             app.terminate()
         }
+    }
+
+    @MainActor
+    func test38WindowPlusLargestText() {
+        continueAfterFailure = false
+        let app = launch(["--membership-offer-ui-fixture", "--seasonal-movie-hidden"] + textSize(true))
+        let open = app.buttons["membership-preview-open-create-window"]
+        XCTAssertTrue(reveal(open, app))
+        open.tap()
+        let heading = app.staticTexts["membership-offer-heading"]
+        XCTAssertTrue(heading.waitForExistence(timeout: 10))
+        XCTAssertEqual(heading.label, "まどを作ると、家族のホーム画面に写真を届けられます。")
+        let subtitle = app.staticTexts["membership-offer-reason"]
+        XCTAssertEqual(subtitle.label, "Plusがいるのは作る人だけです。")
+        // At accessibility sizes the purchase bar scrolls with the content.
+        XCTAssertFalse(app.descendants(matching: .any)["membership-offer-purchase-bar"].firstMatch.exists)
+        XCTAssertGreaterThan(heading.frame.height, 120)
+        // Frame both sentences by scrolling past the photo, without changing the layout.
+        let navBottom = app.navigationBars.firstMatch.frame.maxY
+        let distance = max(0, heading.frame.minY - navBottom - 14)
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.78))
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)),
+                    withVelocity: .slow, thenHoldForDuration: 0.4)
+        shot("entry_plus_ax5", app) { nil }
+        XCTAssertGreaterThanOrEqual(heading.frame.minY, navBottom - 2)
+        XCTAssertLessThanOrEqual(subtitle.frame.maxY, app.frame.maxY)
     }
 
     // MARK: - 写真

@@ -598,9 +598,9 @@ class ReviewScreenshotWorkflowTests(unittest.TestCase):
         cards = {base + size for base in ("entry_photo", "entry_plain") for size in ("", "_ax5")}
         entry = cards | {"entry_create_member", "entry_create_free", "entry_plus", "entry_plus_ax5"}
         small_dark = {name + "_dark" for name in cards}
-        both = "test36WindowEntry,test37WindowCreation"
-        self.assertEqual(set(self.collector.expected_screens("light", both, self.ui_test)), entry)
-        self.assertEqual(set(self.collector.expected_screens("se", both, self.ui_test)), entry | small_dark)
+        methods = "test36WindowEntry,test37WindowCreation,test38WindowPlusLargestText"
+        self.assertEqual(set(self.collector.expected_screens("light", methods, self.ui_test)), entry)
+        self.assertEqual(set(self.collector.expected_screens("se", methods, self.ui_test)), entry | small_dark)
         captured |= entry
         self.assertEqual(captured, set(self.collector.FULL_SCREENS))
         self.assertEqual(len(self.collector.FULL_SCREENS), len(set(self.collector.FULL_SCREENS)))
