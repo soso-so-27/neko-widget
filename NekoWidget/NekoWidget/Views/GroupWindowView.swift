@@ -2821,11 +2821,12 @@ private struct GroupLibraryDeliveryStep: View {
             // Inside the window its opening read is already on the way. Other
             // destinations own a separate model and must start their own read.
             if closesOnSend && !model.canChoosePhoto { close(); return }
-            if !closesOnSend || model.window != nil {
-                guard await model.loadWindow() else {
-                    if closesOnSend { close() } else { checked = true }
-                    return
-                }
+            if !closesOnSend {
+                guard await model.loadWindow() else { checked = true; return }
+            } else if model.window != nil {
+                // 12/6: inside an open window a failed re-read (no connection)
+                // keeps the chosen photo; the window it already holds decides.
+                _ = await model.loadWindow()
             }
             prepared = await model.prepare(localIdentifier: localIdentifier)
             guard !Task.isCancelled else { return }
