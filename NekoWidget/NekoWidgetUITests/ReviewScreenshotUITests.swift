@@ -144,7 +144,7 @@ final class ReviewScreenshotUITests: XCTestCase {
     @MainActor
     func test36WindowEntry() {
         continueAfterFailure = false
-        let base = fixture + ["--group-window-screens-fixture", "--empty-window-fixture", "--app-store-screenshot-nowa"]
+        let base = fixture + ["--group-window-screens-fixture", "--empty-window-fixture", "--app-store-screenshot-nowa", "--seasonal-movie-hidden"]
         let photoID = "window-entry-photo"
         let entryID = "group-window-empty-create"
         for smallDark in (reviewSet == "se" ? [false, true] : [false]) {
@@ -203,8 +203,20 @@ final class ReviewScreenshotUITests: XCTestCase {
             XCTAssertTrue(later.waitForExistence(timeout: 15), app.debugDescription)
             let permission = app.staticTexts["fixture-window-permission-request"]
             XCTAssertFalse(permission.exists)
-            XCTAssertTrue(reveal(later, app))
-            later.tap()
+            if member {
+                let invite = app.buttons["group-window-first-invite-send"]
+                XCTAssertTrue(reveal(invite, app))
+                invite.tap()
+                let copy = app.descendants(matching: .any).matching(NSPredicate(
+                    format: "identifier == %@ OR label == %@ OR label == %@",
+                    "com.apple.UIKit.activity.CopyToPasteboard", "コピー", "Copy")).firstMatch
+                XCTAssertTrue(copy.waitForExistence(timeout: 10), app.debugDescription)
+                XCTAssertFalse(permission.exists)
+                copy.tap()
+            } else {
+                XCTAssertTrue(reveal(later, app))
+                later.tap()
+            }
             XCTAssertTrue(permission.waitForExistence(timeout: 10))
             app.terminate()
         }

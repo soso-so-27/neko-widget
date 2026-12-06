@@ -4074,7 +4074,14 @@ struct GroupWindowListSection: View {
                     // Nothing to show and the relay could not be reached: say so, with a retry.
                     VStack(spacing: 12) {
                         Text(message).font(.footnote).foregroundStyle(.secondary)
-                        Button { reloading = true; Task { defer { reloading = false }; await SharingPersonAction.run { await model.load() } } } label: {
+                        Button {
+                            reloading = true
+                            Task {
+                                defer { reloading = false }
+                                await SharingPersonAction.run { await model.load() }
+                                await loadFormerWindows()
+                            }
+                        } label: {
                             WorkingLabel(title: "もう一度", workingTitle: "読み込んでいます…", working: reloading)
                         }
                             .disabled(model.isWorking || reloading)
@@ -4917,7 +4924,8 @@ actor GroupWindowScreenFixture: GroupWindowMediaClient {
     private func photoList(_ window: GroupWindow) -> [GroupPhoto] {
         let others = window.members.filter { $0.id != window.myParticipantID }
         let now = GroupWindowUIFixture.fixtureNow
-        if CommandLine.arguments.contains("--share-preview-fixture") { return [] }
+        if CommandLine.arguments.contains("--share-preview-fixture")
+            || CommandLine.arguments.contains("--empty-window-fixture") { return [] }
 #if MADO_SHARE_CAPTURE && targetEnvironment(simulator)
         if let scene = Self.todayScene {
             if scene == "waiting" { return [] }

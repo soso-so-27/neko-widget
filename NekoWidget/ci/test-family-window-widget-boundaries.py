@@ -5476,7 +5476,9 @@ class WorkingFeedbackTests(unittest.TestCase):
         self.assertNotIn("isLoading", window)
         # 1115s: 「もう一度」 is the person's own read.
         # 11/22: only the nothing-to-show state keeps its retry (the line under kept cards is gone).
-        self.assertEqual(window.count("reloading = true; Task { defer { reloading = false }; await SharingPersonAction.run { await model.load() } }"), 1)
+        retry = section(window, "                            reloading = true", "WorkingLabel(title:")
+        self.assertIn("defer { reloading = false }", retry)
+        self.assertLess(retry.index("await SharingPersonAction.run { await model.load() }"), retry.index("await loadFormerWindows()"))
         favorite = section(window, "func addToFavorites(", "func remove(")
         self.assertIn("addingFavoriteID = entry.id\n            defer { addingFavoriteID = nil }", favorite)
         setup = source("NekoWidget/Views/GroupWindowSetupView.swift")
