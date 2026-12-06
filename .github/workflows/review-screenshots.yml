@@ -198,7 +198,7 @@ jobs:
           class=NekoWidgetUITests/ReviewScreenshotUITests
           if [[ "$REVIEW_SET" == se ]]; then
             methods=(test04ToolsCatCareAndVet test05ToolsLostAndCare test34LostDraftSaveFailure test08PlusOffer test33RecordedExpiredPurchase test09Settings test12Onboarding
-                     test14CatHomeStress test35PlusFeatureRows)
+                     test14CatHomeStress test35PlusFeatureRows test36WindowEntry)
           else
             methods=(test01Photos test02Windows test03Albums test04ToolsCatCareAndVet test05ToolsLostAndCare test34LostDraftSaveFailure
                      test06ToolsEvacuationAndShowcase test07LostFlyer test08PlusOffer test33RecordedExpiredPurchase test09Settings
@@ -207,7 +207,7 @@ jobs:
                      test17RecoveryScreens test18CatOrderEntry test19FamilyRepresentativePhoto
                      test20FamilyReportReplies test21SettingsTree test22MadoScreens test23AutoSaveFlow
                      test24SettingsPlusSection test25PlusPurchaseReview test26WindowSendWhileSending
-                     test27InBetweenWriting test28InBetweenMado test29InBetweenFamily test30InBetweenWaiting test35PlusFeatureRows)
+                     test27InBetweenWriting test28InBetweenMado test29InBetweenFamily test30InBetweenWaiting test35PlusFeatureRows test36WindowEntry)
           fi
           # `only`: just the named methods (each must be one of this class's).
           if [[ -n "${REVIEW_ONLY// /}" ]]; then

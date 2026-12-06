@@ -17,6 +17,8 @@ final class ReviewScreenshotUITests: XCTestCase {
         "lost_save_error",
         "11_cat_care_top", "12_vet_bottom", "14_lost_bottom", "16_care_bottom",
         "plus_features",
+        "entry_photo", "entry_plain", "entry_photo_ax5", "entry_plain_ax5", "entry_create_member", "entry_create_free", "entry_plus",
+        "entry_photo_dark", "entry_plain_dark", "entry_photo_ax5_dark", "entry_plain_ax5_dark",
         "23_plus_offer_top", "23_plus_offer_bottom", "24_settings_top", "28_onboarding_1",
         // この子 under stress: every capture on iPhone SE too.
         "40_home_name_1", "40_home_name_2", "40_home_name_4", "40_home_name_6",
@@ -2290,7 +2292,7 @@ final class ReviewScreenshotUITests: XCTestCase {
     }
 
     private func wants(_ name: String) -> Bool {
-        reviewSet != "se" || Self.seScreens.contains(name) || name.hasPrefix("entry_")
+        reviewSet != "se" || Self.seScreens.contains(name)
     }
 
     private func note(_ text: String) {
