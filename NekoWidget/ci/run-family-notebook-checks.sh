@@ -7,7 +7,7 @@ notebook_common=(
   Shared/Models/CatCandidateCuration.swift Shared/Models/CatHouseholdIdentity.swift
   Shared/Models/CatProfileTransfer.swift Shared/Models/NekoWidgetError.swift
   Shared/Models/WidgetRenderPlan.swift Shared/Models/WidgetManifest.swift
-  Shared/Storage/AtomicJSON.swift Shared/AppGroup/SharedContainer.swift
+  Shared/Storage/SuspensionSafeFileLock.swift Shared/Storage/AtomicJSON.swift Shared/AppGroup/SharedContainer.swift
   NekoWidget/Services/FamilyNotebookCore.swift NekoWidget/Services/FamilyNotebookStore.swift
 )
 xcrun --sdk macosx swiftc -parse-as-library "${notebook_common[@]}" \

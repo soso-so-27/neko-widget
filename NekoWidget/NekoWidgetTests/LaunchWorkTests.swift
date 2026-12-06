@@ -6,6 +6,46 @@ import XCTest
 final class LaunchWorkTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
 
+    @MainActor
+    func testBackgroundFarewellWaitsForForegroundAndReads2400Memberships() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let store = try CatHouseholdIdentityStore(stateURL: folder.appendingPathComponent("identity.json"))
+        let suite = "farewell-test-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: folder)
+        }
+        var state = try await store.loadOrMigrate(legacyLifeReference: nil, legacyCuration: .empty)
+        let profile = CatProfile(displayName: "Sample")
+        state.upsertProfile(profile)
+        state.memberships = (0..<2400).map {
+            CatAssetProfileMembership(assetLocalIdentifier: "sample-\($0)", profileID: profile.id, decision: .included)
+        }
+        let days = ["sample": CatFarewellDay(year: 2026, month: 10, day: 1)]
+        state.farewellDays = days
+        _ = try await store.save(state, expectedMutationRevision: state.mutationRevision)
+
+        var active = false
+        let done = expectation(description: "foreground reconciliation")
+        let retry = AppRecordLinkRetry(isActive: { active }) {
+            let wrote = try await AppRecordLinkRetry.reconcileFarewell(store: store, defaultsSuite: suite)
+            XCTAssertTrue(wrote)
+            done.fulfill()
+            return wrote
+        }
+        retry.syncFarewell()
+        retry.syncFarewell()
+        // A pending request must not even create a task while inactive.
+        XCTAssertTrue(retry.farewellIsDeferred)
+        active = true
+        retry.resumePendingFarewell()
+        await fulfillment(of: [done], timeout: 8)
+        XCTAssertEqual(CatFarewellDay.decodeAll(defaults.string(forKey: CatFarewell.key) ?? ""), days)
+        let saved = try await store.load()
+        XCTAssertEqual(saved?.memberships.count, 2400)
+    }
+
     // MARK: - Library verification (Photos' change token)
 
     private func record(_ id: String, favorite: Bool = false, modified: Date? = nil) -> AssetRecord {

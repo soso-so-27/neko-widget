@@ -481,18 +481,12 @@ enum SharedLikeStore {
         }
         defer { Darwin.close(descriptor) }
 
-        // `Darwin` exports both `struct flock` and the `flock()` function.
-        // Calling the function without the module qualifier avoids Swift
-        // resolving this expression as the struct initializer.
-        guard flock(descriptor, LOCK_EX) == 0 else {
-            throw SharedLikeStoreError.lockFailed(errno)
+        return try SuspensionSafeFileLock.withExclusive(descriptor, failure: SharedLikeStoreError.lockFailed) {
+            try? FileManager.default.setAttributes(
+                [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
+                ofItemAtPath: lockURL.path
+            )
+            return try operation()
         }
-        defer { flock(descriptor, LOCK_UN) }
-
-        try? FileManager.default.setAttributes(
-            [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
-            ofItemAtPath: lockURL.path
-        )
-        return try operation()
     }
 }

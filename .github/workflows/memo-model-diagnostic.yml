@@ -116,9 +116,10 @@ jobs:
         run: |
           xcrun --sdk macosx swiftc -parse-as-library -D PERSONAL_REDISCOVERY_CHECKS \
             Shared/Models/WidgetManifest.swift Shared/Models/WidgetRenderPlan.swift \
-            Shared/Storage/PersonalRediscoveryStore.swift ci/verify-personal-rediscovery.swift \
+            Shared/Storage/SuspensionSafeFileLock.swift Shared/Storage/PersonalRediscoveryStore.swift ci/verify-personal-rediscovery.swift \
             -o "$RUNNER_TEMP/verify-personal-rediscovery"
           "$RUNNER_TEMP/verify-personal-rediscovery"
+          bash ci/run-identity-store-check.sh
 
   family-notebook:
     if: github.event_name == 'workflow_dispatch' && inputs.notebook_models

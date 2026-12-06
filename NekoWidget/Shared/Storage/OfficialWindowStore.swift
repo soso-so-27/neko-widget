@@ -291,9 +291,9 @@ struct OfficialWindowStore: Sendable {
         let descriptor = Darwin.open(root.appendingPathComponent("store.lock").path, O_CREAT | O_RDWR, S_IRUSR | S_IWUSR)
         guard descriptor >= 0 else { throw OfficialWindowError.unavailableStorage }
         defer { Darwin.close(descriptor) }
-        guard flock(descriptor, LOCK_EX) == 0 else { throw OfficialWindowError.unavailableStorage }
-        defer { flock(descriptor, LOCK_UN) }
-        return try operation(root)
+        return try SuspensionSafeFileLock.withExclusive(descriptor, failure: { _ in OfficialWindowError.unavailableStorage }) {
+            return try operation(root)
+        }
     }
 }
 

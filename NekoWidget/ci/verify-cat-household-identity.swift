@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 // Standalone macOS invocation (kept out of workflow until the new source files
@@ -35,6 +36,8 @@ enum CatHouseholdIdentityVerifier {
         try verifiesPortablePhotoTransferNeedsExplicitConfirmation()
         try verifiesImportPlanSaysWhatApplyingDoes()
         try await verifiesProfileTransferCommitConflict()
+        try verifiesExpiringLockActivity()
+        try await verifiesFarewellSnapshotUnderContention()
         try await verifiesProtectedAtomicStore()
         try await verifiesFailedIdentityLoadsPreserveBytesAndAllowExplicitReread()
         print("Cat household identity verifier passed")
@@ -960,6 +963,79 @@ enum CatHouseholdIdentityVerifier {
         } catch CatHouseholdIdentityStoreError.unsupportedSchema(_) { }
         let bytesAfterFutureSchemaFailure = try Data(contentsOf: url)
         try require(bytesAfterFutureSchemaFailure == futureBytes, "future-schema failure changed stored bytes")
+    }
+
+    private static func verifiesExpiringLockActivity() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let holder = open(url.path, O_RDWR | O_CREAT, S_IRUSR | S_IWUSR)
+        let contender = open(url.path, O_RDWR)
+        try require(holder >= 0 && contender >= 0, "lock fixture open failed")
+        defer { close(holder); close(contender) }
+        let denied = SuspensionSafeFileLock.Activity()
+        denied.handleGrant(expired: true)
+        try require(!denied.waitForGrant(), "initial denial granted an activity")
+        do {
+            try denied.withLock(contender, failure: { _ in CancellationError() }) {
+                throw VerificationError.failed("denied activity acquired flock")
+            }
+            throw VerificationError.failed("denial did not cancel")
+        } catch is CancellationError {}
+
+        try require(flock(holder, LOCK_EX | LOCK_NB) == 0, "could not hold test file")
+        defer { _ = flock(holder, LOCK_UN) }
+        let activity = SuspensionSafeFileLock.Activity()
+        DispatchQueue.global().async { activity.handleGrant(expired: false) }
+        defer { activity.finish() }
+        try require(activity.waitForGrant(), "activity did not start")
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.03) { activity.handleGrant(expired: true) }
+        do {
+            try activity.withLock(contender, failure: { _ in CancellationError() }) {
+                throw VerificationError.failed("expired waiter entered the critical section")
+            }
+            throw VerificationError.failed("contended lock did not cancel")
+        } catch is CancellationError {}
+        print("PASS denied grant and expiry during flock contention")
+    }
+
+    private static func verifiesFarewellSnapshotUnderContention() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("identity.json")
+        let store = try CatHouseholdIdentityStore(stateURL: url)
+        var state = try await store.loadOrMigrate(legacyLifeReference: nil, legacyCuration: .empty)
+        let profile = CatProfile(displayName: "Sample")
+        state.upsertProfile(profile)
+        state.memberships = (0..<2400).map {
+            CatAssetProfileMembership(assetLocalIdentifier: "synthetic-\($0)", profileID: profile.id, decision: .included)
+        }
+        let days = [profile.id.uuidString: CatFarewellDay(year: 2026, month: 10, day: 1)]
+        state.farewellDays = days
+        _ = try await store.save(state, expectedMutationRevision: state.mutationRevision)
+
+        let lockURL = url.deletingPathExtension().appendingPathExtension("lock")
+        let holder = open(lockURL.path, O_RDWR)
+        try require(holder >= 0, "missing real identity lock")
+        defer { close(holder) }
+        let probe = open(lockURL.path, O_RDWR)
+        try require(probe >= 0, "could not open contender")
+        defer { close(probe) }
+        try require(flock(holder, LOCK_EX | LOCK_NB) == 0, "fixture could not exclude writers")
+        defer { _ = flock(holder, LOCK_UN) }
+        try require(flock(probe, LOCK_EX | LOCK_NB) != 0 && errno == EWOULDBLOCK, "fixture did not exclude a second open")
+        let bytes = try Data(contentsOf: url)
+        var times: [Double] = []
+        for _ in 0..<5 {
+            let start = DispatchTime.now().uptimeNanoseconds
+            guard let loaded = try await store.load() else { throw VerificationError.failed("lost identity") }
+            times.append(Double(DispatchTime.now().uptimeNanoseconds - start) / 1_000_000)
+            let outcome = CatFarewellMirror.reconcile(user: [:], mirrored: nil, record: loaded.farewellDays ?? [:])
+            try require(loaded.memberships.count == 2400 && outcome.agreed == days && !outcome.writesRecord,
+                        "farewell snapshot lost memberships or wrote the record")
+        }
+        let after = try Data(contentsOf: url)
+        try require(bytes == after, "reading farewell changed the JSON")
+        print("FAREWELL 2400 memberships, bytes=\(bytes.count), reads=5, identity flock held by reader=0 ms; snapshot ms=\(times.sorted())")
     }
 
     private static func verifiesProtectedAtomicStore() async throws {

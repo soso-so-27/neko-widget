@@ -2025,15 +2025,13 @@ enum DailySharingStateStore {
         )
         guard descriptor >= 0 else { throw DailySharingError.stateUnavailable }
         defer { Darwin.close(descriptor) }
-        guard flock(descriptor, LOCK_EX) == 0 else {
-            throw DailySharingError.stateUnavailable
+        return try SuspensionSafeFileLock.withExclusive(descriptor, failure: { _ in DailySharingError.stateUnavailable }) {
+            try FileManager.default.setAttributes(
+                [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
+                ofItemAtPath: lockURL.path
+            )
+            return try operation()
         }
-        defer { flock(descriptor, LOCK_UN) }
-        try FileManager.default.setAttributes(
-            [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
-            ofItemAtPath: lockURL.path
-        )
-        return try operation()
     }
 
     private static func createSyncLease(
@@ -2153,15 +2151,13 @@ enum DailySharingStateStore {
         )
         guard descriptor >= 0 else { throw DailySharingError.stateUnavailable }
         defer { Darwin.close(descriptor) }
-        guard flock(descriptor, LOCK_EX) == 0 else {
-            throw DailySharingError.stateUnavailable
+        return try SuspensionSafeFileLock.withExclusive(descriptor, failure: { _ in DailySharingError.stateUnavailable }) {
+            try FileManager.default.setAttributes(
+                [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
+                ofItemAtPath: lockURL.path
+            )
+            return try operation()
         }
-        defer { flock(descriptor, LOCK_UN) }
-        try FileManager.default.setAttributes(
-            [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
-            ofItemAtPath: lockURL.path
-        )
-        return try operation()
     }
 }
 

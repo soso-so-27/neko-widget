@@ -280,7 +280,7 @@ jobs:
           set -euo pipefail
           xcrun swiftc -parse-as-library -D OFFICIAL_WINDOW_CHECKS \
             Shared/Models/OfficialWindowCatalog.swift \
-            Shared/Storage/AtomicJSON.swift \
+            Shared/Storage/SuspensionSafeFileLock.swift Shared/Storage/AtomicJSON.swift \
             Shared/Storage/OfficialWindowStore.swift \
             ci/verify-official-window.swift \
             -o "$RUNNER_TEMP/verify-official-window"
@@ -492,7 +492,7 @@ jobs:
             -parse-as-library -D PERSONAL_REDISCOVERY_CHECKS \
             Shared/Models/WidgetManifest.swift \
             Shared/Models/WidgetRenderPlan.swift \
-            Shared/Storage/PersonalRediscoveryStore.swift \
+            Shared/Storage/SuspensionSafeFileLock.swift Shared/Storage/PersonalRediscoveryStore.swift \
             ci/verify-personal-rediscovery.swift \
             -o "$RUNNER_TEMP/verify-personal-rediscovery"
           "$RUNNER_TEMP/verify-personal-rediscovery"
@@ -942,7 +942,7 @@ jobs:
             Shared/Models/NekoWidgetError.swift \
             Shared/Models/WidgetRenderPlan.swift \
             Shared/Models/WidgetManifest.swift \
-            Shared/Storage/AtomicJSON.swift \
+            Shared/Storage/SuspensionSafeFileLock.swift Shared/Storage/AtomicJSON.swift \
             Shared/AppGroup/SharedContainer.swift \
             NekoWidget/Services/CatHouseholdIdentityStore.swift \
             ci/verify-cat-household-identity.swift \
