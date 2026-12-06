@@ -483,6 +483,7 @@ struct PersonalRediscoveryStore: Sendable {
                 guard try readData() == original else { return false }
                 // No side effect happens before the comparison. Once admitted,
                 // a callback/save failure propagates and is never retried.
+                try SuspensionSafeFileLock.checkExpiration()
                 try prepareFiles(before.union(nextFiles))
                 // Every name was validated by decode/the incoming-item check
                 // before locking. Keep only the required file IO at commit.
@@ -1274,7 +1275,9 @@ struct PersonalRediscoveryStore: Sendable {
     }
 
     private func write(_ state: PersonalRediscoveryFile) throws {
-        try writeData(encode(state))
+        let data = try encode(state)
+        try SuspensionSafeFileLock.checkExpiration()
+        try writeData(data)
     }
 
     private func encode(_ state: PersonalRediscoveryFile) throws -> Data {
@@ -1303,11 +1306,6 @@ struct PersonalRediscoveryStore: Sendable {
     private func locked<Value>(_ operation: () throws -> Value) throws -> Value {
         Self.processLock.lock()
         defer { Self.processLock.unlock() }
-        // Begun before flock and ended after it is released (defers run in
-        // reverse): iOS ends a process suspended while holding a file lock
-        // in the App Group container (0xdead10cc, 317/318 crash reports).
-        let endActivity = Self.beginLockHoldActivity()
-        defer { endActivity() }
         let directory = try stateURL().deletingLastPathComponent()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         var excluded = URLResourceValues()
@@ -1320,31 +1318,7 @@ struct PersonalRediscoveryStore: Sendable {
         let descriptor = open(directory.appendingPathComponent("state.lock").path, O_CREAT | O_RDWR, S_IRUSR | S_IWUSR)
         guard descriptor >= 0 else { throw Error.lockFailed(errno) }
         defer { _ = close(descriptor) }
-        guard flock(descriptor, LOCK_EX) == 0 else { throw Error.lockFailed(errno) }
-        defer { _ = flock(descriptor, LOCK_UN) }
-        return try operation()
-    }
-
-    /// Asks the system not to suspend this process (app or widget) until the
-    /// returned closure runs. The activity's block waits on its own thread;
-    /// if time is already up, the lock is taken anyway, as before.
-    private static func beginLockHoldActivity() -> () -> Void {
-#if os(iOS)
-        let started = DispatchSemaphore(value: 0)
-        let finished = DispatchSemaphore(value: 0)
-        ProcessInfo.processInfo.performExpiringActivity(
-            withReason: "Commit the personal widget cache"
-        ) { expired in
-            started.signal()
-            guard !expired else { return }
-            finished.wait()
-        }
-        _ = started.wait(timeout: .now() + 1)
-        return { finished.signal() }
-#else
-        // macOS check harnesses: no suspension to hold off.
-        return {}
-#endif
+        return try SuspensionSafeFileLock.withExclusive(descriptor, failure: Error.lockFailed, operation)
     }
 
     private static func slot(at date: Date, in plan: PersonalRediscoveryPlan) -> Int64 {

@@ -82,35 +82,49 @@ final class AppRecordLinkRetry: NSObject, PHPhotoLibraryChangeObserver {
     private var lastAuthorization: PHAuthorizationStatus?
     private var observesLibrary = false
     private var farewellText: String?
-    private var farewellTask: Task<Void, Never>?
+    private(set) var farewellTask: Task<Void, Never>?
     private var farewellAgain = false
 
-    func start() {
+    private let isActive: @MainActor () -> Bool
+    private let reconcile: @Sendable () async throws -> Bool
+
+    init(isActive: @escaping @MainActor () -> Bool = { UIApplication.shared.applicationState == .active },
+         reconcile: @escaping @Sendable () async throws -> Bool = { try await AppRecordLinkRetry.reconcileFarewell() }) {
+        self.isActive = isActive
+        self.reconcile = reconcile
+        super.init()
+    }
+
+    func start(notifications center: NotificationCenter = .default,
+               requestPhotoLinks: (@MainActor (Bool) -> Void)? = nil) {
         guard observers.isEmpty else { return }
-        let center = NotificationCenter.default
+        let request = requestPhotoLinks ?? { [weak self] force in self?.request(force: force) }
         // queue nil: a poster off the main thread never waits for the main thread.
         observers = [
-            center.addObserver(forName: .appRecordDatasetChanged, object: nil, queue: nil) { _ in
+            center.addObserver(forName: .appRecordDatasetChanged, object: nil, queue: nil) { [weak self] _ in
                 Task { @MainActor in
-                    AppRecordLinkRetry.shared.request(force: true)
-                    AppRecordLinkRetry.shared.syncFarewell()
+                    request(true)
+                    self?.syncFarewell()
                 }
             },
-            center.addObserver(forName: .appRecordsReadableAgain, object: nil, queue: nil) { _ in
+            center.addObserver(forName: .appRecordsReadableAgain, object: nil, queue: nil) { [weak self] _ in
                 Task { @MainActor in
-                    AppRecordLinkRetry.shared.request(force: true)
-                    AppRecordLinkRetry.shared.syncFarewell()
+                    request(true)
+                    self?.syncFarewell()
                 }
             },
-            center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: nil) { _ in
-                Task { @MainActor in AppRecordLinkRetry.shared.request(force: false) }
+            center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: nil) { [weak self] _ in
+                Task { @MainActor in
+                    request(false)
+                    self?.resumePendingFarewell()
+                }
             },
-            center.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: nil) { _ in
-                Task { @MainActor in AppRecordLinkRetry.shared.farewellMayHaveChanged() }
+            center.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: nil) { [weak self] _ in
+                Task { @MainActor in self?.farewellMayHaveChanged() }
             }
         ]
         farewellText = UserDefaults.standard.string(forKey: CatFarewell.key)
-        request(force: true)
+        request(true)
         syncFarewell()
     }
 
@@ -212,14 +226,29 @@ final class AppRecordLinkRetry: NSObject, PHPhotoLibraryChangeObserver {
         syncFarewell()
     }
 
+    var farewellIsDeferred: Bool { farewellAgain && farewellTask == nil }
+
+    func resumePendingFarewell() {
+        if farewellIsDeferred { syncFarewell() }
+    }
+
     func syncFarewell() {
-        if farewellTask != nil { farewellAgain = true; return }
+        guard isActive(), farewellTask == nil else {
+            farewellAgain = true
+            return
+        }
+        farewellAgain = false
+        let reconcile = self.reconcile
         farewellTask = Task { [weak self] in
-            let wrote = await Task.detached(priority: .utility) { (try? await AppRecordLinkRetry.reconcileFarewell()) ?? false }.value
+            let result = await Task.detached(priority: .utility) { try? await reconcile() }.value
             guard let self else { return }
             self.farewellTask = nil
+            guard let wrote = result else {
+                self.farewellAgain = true
+                return
+            }
             if wrote { self.farewellText = UserDefaults.standard.string(forKey: CatFarewell.key) }
-            if self.farewellAgain { self.farewellAgain = false; self.syncFarewell() }
+            if self.farewellAgain { self.syncFarewell() }
         }
     }
 
@@ -227,12 +256,13 @@ final class AppRecordLinkRetry: NSObject, PHPhotoLibraryChangeObserver {
     /// iPhone is left exactly as it is and nothing is written. The agreement
     /// is recorded only after both copies hold it. Returns whether the
     /// iPhone's copy was written.
-    nonisolated static func reconcileFarewell() async throws -> Bool {
-        let defaults = UserDefaults.standard
+    nonisolated static func reconcileFarewell(store suppliedStore: CatHouseholdIdentityStore? = nil,
+                                              defaultsSuite: String? = nil) async throws -> Bool {
+        let defaults = defaultsSuite.flatMap(UserDefaults.init(suiteName:)) ?? .standard
         let text = defaults.string(forKey: CatFarewell.key) ?? ""
         guard let user = CatFarewellDay.decodeAll(text) else { return false }
         let mirrored = defaults.string(forKey: mirroredFarewellKey).flatMap(CatFarewellDay.decodeAll)
-        let store = try CatHouseholdIdentityStore()
+        let store = try suppliedStore ?? CatHouseholdIdentityStore()
         guard let state = try await store.load() else { return false }
         let outcome = CatFarewellMirror.reconcile(user: user, mirrored: mirrored, record: state.farewellDays ?? [:])
         if outcome.writesRecord {
@@ -245,8 +275,9 @@ final class AppRecordLinkRetry: NSObject, PHPhotoLibraryChangeObserver {
             let next = CatFarewellDay.encodeAll(outcome.agreed, keepingUnreadableFrom: text)
             // Written only if no screen changed it meanwhile; the next try sees that change.
             wrote = await MainActor.run {
-                guard (UserDefaults.standard.string(forKey: CatFarewell.key) ?? "") == text else { return false }
-                UserDefaults.standard.set(next, forKey: CatFarewell.key)
+                let target = defaultsSuite.flatMap(UserDefaults.init(suiteName:)) ?? .standard
+                guard (target.string(forKey: CatFarewell.key) ?? "") == text else { return false }
+                target.set(next, forKey: CatFarewell.key)
                 return true
             }
             guard wrote else { return false }

@@ -15,6 +15,10 @@ final class ShareViewController: UIViewController {
             return
         }
 #endif
+        startPreparation()
+    }
+
+    private func startPreparation() {
         // 11/21m: a photo still coming from iCloud can be stopped here.
         let loading = UIHostingController(rootView: VStack(spacing: 20) {
             ProgressView("読み込んでいます")
@@ -45,6 +49,8 @@ final class ShareViewController: UIViewController {
                 photo = try await MomentShareIngressService().prepare(from: provider)
             } catch is CancellationError {
                 return
+            } catch let error as SuspensionSafeFileLock.ActivityError {
+                throw error
             } catch {
                 // 11/21m: the photo itself could not be read (an iCloud
                 // download that failed, an unreadable file): say so, not
@@ -71,6 +77,8 @@ final class ShareViewController: UIViewController {
         } catch {
             if ClientUpgradeRequirement.shared.isRequired {
                 install(UIHostingController(rootView: ClientUpgradeRequiredView()))
+            } else if error is SuspensionSafeFileLock.ActivityError {
+                showError(GroupShareComposerModel.loadFailureMessage, allowsRetry: true)
             } else {
                 showError(GroupShareComposerModel.message(for: error))
             }
@@ -94,9 +102,12 @@ final class ShareViewController: UIViewController {
         ])
         child.didMove(toParent: self)
     }
-    private func showError(_ text: String) {
+    private func showError(_ text: String, allowsRetry: Bool = false) {
         install(UIHostingController(rootView: VStack(spacing: 20) {
             Text(text)
+            if allowsRetry {
+                Button("もう一度試す") { [weak self] in self?.startPreparation() }
+            }
             Button("閉じる") { [weak self] in self?.cancel() }
         }.padding()))
     }

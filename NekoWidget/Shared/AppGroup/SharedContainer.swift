@@ -210,6 +210,7 @@ enum PrivateWindowCatalogStore {
                 .privateWindowCatalogStorageMarkerURL,
               try decodeCatalogIfPresent(at: protectedURL) == expected
         else { throw Error.invalidCatalog }
+        try SharingLifecycleGate.beginMutationWhileLocked()
         try SharingSecureFile.write(protectedStorageMarker, to: markerURL)
         do {
             try FileManager.default.removeItem(at: legacyURL)
@@ -399,12 +400,14 @@ enum PrivateWindowCatalogStore {
                 guard !fileManager.fileExists(atPath: displaced.path) else {
                     throw Error.conflictingLegacyMigration
                 }
+                try SharingLifecycleGate.beginMutationWhileLocked()
                 do {
                     try fileManager.moveItem(at: destination, to: displaced)
                 } catch {
                     throw Error.conflictingLegacyMigration
                 }
             }
+            try SharingLifecycleGate.beginMutationWhileLocked()
             do {
                 try fileManager.moveItem(at: source, to: destination)
                 try SharingSecureFile.enforceProtectionAndBackupExclusion(destination)
@@ -793,14 +796,17 @@ enum PrivateWindowCatalogStore {
         -> PrivateWindowCatalogState {
         if let directory = SharedContainer.privateWindowsDirectoryURL,
            FileManager.default.fileExists(atPath: directory.path) {
+            try SharingLifecycleGate.beginMutationWhileLocked()
             try FileManager.default.removeItem(at: directory)
         }
         if let legacy = SharedContainer.legacySharingCacheDirectoryURL,
            FileManager.default.fileExists(atPath: legacy.path) {
+            try SharingLifecycleGate.beginMutationWhileLocked()
             try FileManager.default.removeItem(at: legacy)
         }
         for catalog in SharedContainer.privateWindowCatalogAuthorityArtifactURLs
             where FileManager.default.fileExists(atPath: catalog.path) {
+            try SharingLifecycleGate.beginMutationWhileLocked()
             try FileManager.default.removeItem(at: catalog)
         }
         return try bootstrapLegacyMigrationWhileLifecycleLocked(now: now)
@@ -831,8 +837,10 @@ enum PrivateWindowCatalogStore {
                 at: destination.deletingLastPathComponent(),
                 withIntermediateDirectories: true
             )
+            try SharingLifecycleGate.beginMutationWhileLocked()
             try fileManager.moveItem(at: legacy, to: destination)
         } else if !destinationExists {
+            try SharingLifecycleGate.beginMutationWhileLocked()
             try fileManager.createDirectory(
                 at: destination,
                 withIntermediateDirectories: true
@@ -1038,6 +1046,7 @@ enum PrivateWindowCatalogStore {
         guard !fileManager.fileExists(atPath: quarantine.path) else {
             throw Error.conflictingLegacyMigration
         }
+        try SharingLifecycleGate.beginMutationWhileLocked()
         do {
             try fileManager.moveItem(at: legacy, to: quarantine)
         } catch {
@@ -1155,10 +1164,11 @@ enum PrivateWindowCatalogStore {
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         do {
-            try SharingSecureFile.write(
-                try encoder.encode(try value.validated()),
-                to: url
-            )
+            let data = try encoder.encode(try value.validated())
+            try SharingLifecycleGate.beginMutationWhileLocked()
+            try SharingSecureFile.write(data, to: url)
+        } catch let error as SuspensionSafeFileLock.ActivityError {
+            throw error
         } catch let error as Error {
             throw error
         } catch {
@@ -1207,17 +1217,28 @@ enum SharedContainer {
         containerURL?.appendingPathComponent("library-snapshot.json", isDirectory: false)
     }
 
+#if DEBUG && os(iOS)
+    @TaskLocal static var testingLikesDirectory: URL?
+#endif
+
+    private static var likesDirectory: URL? {
+#if DEBUG && os(iOS)
+        if let testingLikesDirectory { return testingLikesDirectory }
+#endif
+        return containerURL
+    }
+
     /// Canonical cross-process state for likes created by either the app or an
     /// interactive widget. Keeping this separate from the scan snapshot avoids
     /// a widget read/modify/write racing with a long-running library scan.
     static var likesURL: URL? {
-        containerURL?.appendingPathComponent("liked-assets.json", isDirectory: false)
+        likesDirectory?.appendingPathComponent("liked-assets.json", isDirectory: false)
     }
 
     /// `flock` operates on this stable inode while `liked-assets.json` can be
     /// atomically replaced. Both the app and extension must use the same lock.
     static var likesLockURL: URL? {
-        containerURL?.appendingPathComponent("liked-assets.lock", isDirectory: false)
+        likesDirectory?.appendingPathComponent("liked-assets.lock", isDirectory: false)
     }
 
     /// User curation is independent from scanner checkpoints. A source change

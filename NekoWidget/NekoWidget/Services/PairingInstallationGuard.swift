@@ -445,9 +445,13 @@ enum PairingInstallationGuard {
                     "Pairing lifecycle epoch recovered without changing credentials",
                     metadata: ["sharingFailureReason": "lifecycle-state-recovered"]
                 )
+            } catch let error as SuspensionSafeFileLock.ActivityError {
+                throw error
             } catch {
                 throw deferredBootstrapError(reason: .lifecycleStateUnavailable)
             }
+        } catch let error as SuspensionSafeFileLock.ActivityError {
+            throw error
         } catch {
             // Availability is not proof of corruption. Preserve the credential
             // and retry after Data Protection/App Group access recovers.
@@ -460,6 +464,8 @@ enum PairingInstallationGuard {
         do {
             _ = try PrivateWindowCatalogStore
                 .bootstrapLegacyMigrationWhileLifecycleLocked()
+        } catch let error as SuspensionSafeFileLock.ActivityError {
+            throw error
         } catch {
             // Build 62 could leave the authoritative legacy room beside a
             // cache-only destination. Recover only when exactly one fully
@@ -541,6 +547,8 @@ enum PairingInstallationGuard {
                 }
             } catch let error as RetryableBootstrapError {
                 throw error
+            } catch let error as SuspensionSafeFileLock.ActivityError {
+                throw error
             } catch {
                 throw deferredBootstrapError(
                     reason: .privateWindowMigrationUnavailable,
@@ -556,6 +564,8 @@ enum PairingInstallationGuard {
                             expectedSpaceID: spaceID,
                             expectedCredentialAccount: credentialAccount
                         )
+                } catch let error as SuspensionSafeFileLock.ActivityError {
+                    throw error
                 } catch {
                     throw deferredBootstrapError(
                         reason: .privateWindowMigrationUnavailable,
@@ -566,6 +576,8 @@ enum PairingInstallationGuard {
             do {
                 _ = try PrivateWindowCatalogStore
                     .bootstrapLegacyMigrationWhileLifecycleLocked()
+            } catch let error as SuspensionSafeFileLock.ActivityError {
+                throw error
             } catch {
                 throw deferredBootstrapError(
                     reason: .privateWindowMigrationUnavailable,
@@ -1075,6 +1087,8 @@ enum PairingInstallationGuard {
             // second bounded revoke removes the moved stale lease record.
             try DailySharingStateStore
                 .revokeAllSyncLeasesWhileLifecycleLocked()
+        } catch let error as SuspensionSafeFileLock.ActivityError {
+            throw error
         } catch {
             throw deferredBootstrapError(
                 reason: .privateWindowMigrationUnavailable,
@@ -1825,10 +1839,9 @@ enum PairingInstallationGuard {
         }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        try SharingSecureFile.write(
-            try encoder.encode(try scope.validated()),
-            to: url
-        )
+        let data = try encoder.encode(try scope.validated())
+        try SharingLifecycleGate.beginMutationWhileLocked()
+        try SharingSecureFile.write(data, to: url)
     }
 
     private static func deleteWindowCleanupScopeWhileLocked() throws {
@@ -1886,6 +1899,7 @@ enum PairingInstallationGuard {
 
     private static func writeLocalMarker(_ marker: String) throws {
         let url = try markerURL()
+        try SharingLifecycleGate.beginMutationWhileLocked()
         try SharingSecureFile.write(Data(marker.utf8), to: url)
     }
 

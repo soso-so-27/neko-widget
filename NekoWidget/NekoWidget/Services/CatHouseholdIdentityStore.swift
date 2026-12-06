@@ -22,9 +22,7 @@ enum CatHouseholdIdentityStoreError: LocalizedError {
     }
 }
 
-/// App-only persistence for user-owned cat identity. It lives in the App Group
-/// so a future Widget intent can read the same profiles, but no Widget or
-/// sharing code writes it today.
+/// Atomic identity snapshots in the legacy App Group or the active app dataset.
 actor CatHouseholdIdentityStore {
     static let filename = "cat-household-identity.json"
 
@@ -54,9 +52,7 @@ actor CatHouseholdIdentityStore {
     /// Returns nil before the first migration. Unsupported newer state is
     /// rejected rather than normalized down to a schema this build understands.
     func load() throws -> CatHouseholdIdentityState? {
-        try withExclusiveLock {
-            try loadUnlocked(repairingSecurityAttributes: true)
-        }
+        try snapshot().map(decode)
     }
 
     /// Creates or reconciles the compatibility state without modifying the
@@ -67,15 +63,14 @@ actor CatHouseholdIdentityStore {
         legacyCuration: CatCandidateCurationState,
         at date: Date = .now
     ) throws -> CatHouseholdIdentityState {
-        try withExclusiveLock {
-            guard let current = try loadUnlocked(repairingSecurityAttributes: true) else {
+        try updating { current in
+            guard let current else {
                 let initial = CatHouseholdIdentityState.legacyUnscoped(
                     lifeReference: legacyLifeReference,
                     curation: legacyCuration,
                     at: date
                 )
-                try writeUnlocked(initial)
-                return initial
+                return (initial, true)
             }
 
             let reconciled = current.reconcilingLegacyUnscoped(
@@ -83,34 +78,33 @@ actor CatHouseholdIdentityStore {
                 curation: legacyCuration,
                 at: date
             )
-            guard reconciled != current else { return current }
+            guard reconciled != current else { return (current, false) }
             let committed = try CatHouseholdIdentityRevisionPolicy.committing(
                 reconciled,
                 replacing: current,
                 expectedMutationRevision: current.mutationRevision,
                 at: date
             )
-            try writeUnlocked(committed)
-            return committed
+            return (committed, true)
         }
     }
 
     /// Compare-and-swap commit. The caller mutates a loaded value without
     /// changing its revision, then supplies that revision here. The store reads
-    /// disk again while holding the stable lock and rejects a stale caller.
+    /// the original bytes again at commit and rejects a stale caller.
     func save(
         _ proposed: CatHouseholdIdentityState,
         expectedMutationRevision: Int,
         at date: Date = .now
     ) throws -> CatHouseholdIdentityState {
-        try withExclusiveLock {
+        try updating { current in
             guard proposed.schemaVersion >= 1,
                   proposed.schemaVersion <= CatHouseholdIdentityState.currentSchemaVersion else {
                 throw CatHouseholdIdentityStoreError.unsupportedSchema(
                     proposed.schemaVersion
                 )
             }
-            guard let current = try loadUnlocked(repairingSecurityAttributes: true) else {
+            guard let current else {
                 throw CatHouseholdIdentityStoreError.missingState
             }
             let committed = try CatHouseholdIdentityRevisionPolicy.committing(
@@ -119,8 +113,7 @@ actor CatHouseholdIdentityStore {
                 expectedMutationRevision: expectedMutationRevision,
                 at: date
             )
-            try writeUnlocked(committed)
-            return committed
+            return (committed, true)
         }
     }
 
@@ -128,21 +121,34 @@ actor CatHouseholdIdentityStore {
         CatHouseholdIdentityProtectedFile.hasRequiredSecurity(at: url)
     }
 
-    private func loadUnlocked(
-        repairingSecurityAttributes: Bool
-    ) throws -> CatHouseholdIdentityState? {
+    /// A writer finishes and protects a temporary inode before renaming it.
+    /// Reading through an open file sees one complete generation. Only legacy
+    /// files missing attributes need the writer lock for repair.
+    private func snapshot() throws -> Data? {
 #if os(iOS)
         try AppRecordDataset.requirePreviouslyPresentManifest("CatIdentity/state.json", at: stateURL)
 #endif
-        guard FileManager.default.fileExists(atPath: stateURL.path) else { return nil }
-        if repairingSecurityAttributes {
-            try CatHouseholdIdentityProtectedFile.enforceSecurity(on: stateURL)
+        guard let bytes = try readBytes() else { return nil }
+        if !Self.hasRequiredFileSecurity(at: stateURL) {
+            try withExclusiveLock {
+                try SuspensionSafeFileLock.checkExpiration()
+                try CatHouseholdIdentityProtectedFile.enforceSecurity(on: stateURL)
+            }
         }
+        return bytes
+    }
+
+    private func readBytes() throws -> Data? {
+        do { return try Data(contentsOf: stateURL) }
+        catch where SharingFileReadFailureClassifier.disposition(error) == .missing { return nil }
+    }
+
+    private func decode(_ bytes: Data) throws -> CatHouseholdIdentityState {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let decoded = try decoder.decode(
             CatHouseholdIdentityState.self,
-            from: Data(contentsOf: stateURL)
+            from: bytes
         )
         guard decoded.schemaVersion >= 1,
               decoded.schemaVersion <= CatHouseholdIdentityState.currentSchemaVersion else {
@@ -162,19 +168,40 @@ actor CatHouseholdIdentityStore {
 #endif
     }
 
-    private func writeUnlocked(_ state: CatHouseholdIdentityState) throws {
+    /// Decode, normalize and encode outside the flock. Older writers still
+    /// use this same lock and rename, so compare their exact bytes at commit.
+    private func updating(
+        _ edit: (CatHouseholdIdentityState?) throws -> (state: CatHouseholdIdentityState, changed: Bool)
+    ) throws -> CatHouseholdIdentityState {
+        for _ in 0..<3 {
+            let original = try snapshot()
+            let result = try edit(original.map(decode))
+            guard result.changed else { return result.state }
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+            let data = try encoder.encode(result.state)
+            let committed = try commit(data, replacing: original)
+            if committed {
+                NotificationCenter.default.post(name: Notification.Name("neko.app-records.committed.v1"), object: stateURL)
+                return result.state
+            }
+        }
+        throw CatHouseholdIdentityStoreError.lockUnavailable(EAGAIN)
+    }
+
+    private func commit(_ data: Data, replacing original: Data?) throws -> Bool {
+        try withExclusiveLock {
 #if os(iOS)
-        AppRecordDataset.writeLock.lock(); defer { AppRecordDataset.writeLock.unlock() }
-        try AppRecordDataset.requireWritable(stateURL)
+            AppRecordDataset.writeLock.lock()
+            defer { AppRecordDataset.writeLock.unlock() }
+            try AppRecordDataset.requireWritable(stateURL)
 #endif
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        try CatHouseholdIdentityProtectedFile.write(
-            encoder.encode(state),
-            to: stateURL
-        )
-        NotificationCenter.default.post(name: Notification.Name("neko.app-records.committed.v1"), object: stateURL)
+            guard try readBytes() == original else { return false }
+            try SuspensionSafeFileLock.checkExpiration()
+            try CatHouseholdIdentityProtectedFile.write(data, to: stateURL)
+            return true
+        }
     }
 
     private func withExclusiveLock<Value>(
@@ -193,15 +220,11 @@ actor CatHouseholdIdentityStore {
         guard descriptor >= 0 else {
             throw CatHouseholdIdentityStoreError.lockUnavailable(Darwin.errno)
         }
-        defer {
-            _ = flock(descriptor, LOCK_UN)
-            Darwin.close(descriptor)
+        defer { Darwin.close(descriptor) }
+        return try SuspensionSafeFileLock.withExclusive(descriptor, failure: CatHouseholdIdentityStoreError.lockUnavailable) {
+            try CatHouseholdIdentityProtectedFile.enforceSecurity(on: lockURL)
+            return try operation()
         }
-        guard flock(descriptor, LOCK_EX) == 0 else {
-            throw CatHouseholdIdentityStoreError.lockUnavailable(Darwin.errno)
-        }
-        try CatHouseholdIdentityProtectedFile.enforceSecurity(on: lockURL)
-        return try operation()
     }
 }
 

@@ -97,6 +97,25 @@ final class GroupTodayRowTests: XCTestCase {
         XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
     }
 
+    func testLockExpirationDuringSendRemovesReservedPreview() throws {
+        let store = GroupSharePreviewStore(root: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+        defer { store.clear() }
+        var window = room(["me"])
+        window.deliveryStatus = .active
+        let preview = GroupShareDeliveryPreview(operationID: UUID(), windowID: window.id, participantID: "me",
+                                               jpeg: Data([1]), createdAt: .now)
+        try preview.begin(in: store, current: window)
+        var reserved = preview
+        reserved.photoID = "reserved"
+        store.update(reserved)
+        XCTAssertEqual(store.previews(windowID: window.id, participantID: "me"), [reserved])
+
+        preview.handleSendError(SuspensionSafeFileLock.Expired(), in: store)
+
+        let folder = store.root.appendingPathComponent(window.id)
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
+    }
+
     func testStoppedWindowNeverCreatesPreview() {
         let store = GroupSharePreviewStore(root: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
         defer { store.clear() }

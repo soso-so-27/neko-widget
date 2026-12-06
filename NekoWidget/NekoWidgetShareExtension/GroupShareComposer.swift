@@ -32,6 +32,7 @@ final class GroupShareComposerModel: ObservableObject {
     private var attemptedWindowID: String?
     /// An earlier try of this operation may have reached the relay.
     private var resultUnknown = false
+    static let loadFailureMessage = "まどを読み込めませんでした。ねこのまどを開いて、もう一度お試しください。"
 
     init(jpeg: Data, service: any GroupShareServing, requestedWindowID: String? = nil, onEmpty: @escaping () -> Void = {}) {
         self.requestedWindowID = requestedWindowID
@@ -60,7 +61,7 @@ final class GroupShareComposerModel: ObservableObject {
         } catch is CancellationError {
             return
         } catch {
-            message = "まどを読み込めませんでした。ねこのまどを開いて、もう一度お試しください。"
+            message = Self.loadFailureMessage
         }
         upgradeRequired = ClientUpgradeRequirement.shared.isRequired
         loading = false

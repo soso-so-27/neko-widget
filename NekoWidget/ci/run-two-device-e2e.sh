@@ -26,7 +26,7 @@ sources=(
   Shared/Models/CatCandidateCuration.swift Shared/Models/CatHouseholdIdentity.swift
   Shared/Models/CatProfileTransfer.swift Shared/Models/NekoWidgetError.swift
   Shared/Models/WidgetRenderPlan.swift Shared/Models/WidgetManifest.swift
-  Shared/Storage/AtomicJSON.swift Shared/AppGroup/SharedContainer.swift
+  Shared/Storage/SuspensionSafeFileLock.swift Shared/Storage/AtomicJSON.swift Shared/AppGroup/SharedContainer.swift
   NekoWidget/Services/FamilyNotebookCore.swift NekoWidget/Services/FamilyNotebookStore.swift
   NekoWidget/Services/FamilyNotebookCrypto.swift NekoWidget/Services/FamilyNotebookTransport.swift
   NekoWidget/Services/FamilyNotebookInvitationCrypto.swift NekoWidget/Services/FamilyNotebookKeyCoordinator.swift

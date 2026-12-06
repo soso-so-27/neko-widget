@@ -208,6 +208,19 @@ enum SharingSecureFile {
 /// outside the purgeable `sharing/` subtree, so unlinking media/state can never
 /// split the lock between an old writer and a new process.
 enum SharingLifecycleGate {
+    private static let pendingMutationKey = "jp.nekowidget.lifecycle-awaiting-first-mutation"
+
+    /// A synchronous lifecycle operation may update credentials, files and
+    /// the active catalog together. Only its first durable mutation can stop.
+    static func beginMutationWhileLocked() throws {
+#if os(iOS)
+        let thread = Thread.current.threadDictionary
+        guard thread[pendingMutationKey] != nil else { return }
+        try SuspensionSafeFileLock.checkExpiration()
+        thread.removeObject(forKey: pendingMutationKey)
+#endif
+    }
+
     enum Error: Swift.Error {
         case unavailable
         case corrupted
@@ -230,38 +243,7 @@ enum SharingLifecycleGate {
         }
     }
 
-    final class Lease: @unchecked Sendable {
-        private let descriptor: Int32
-        private let stateLock = NSLock()
-        private var released = false
-
-        fileprivate init(descriptor: Int32) { self.descriptor = descriptor }
-
-        func assertHeld() throws {
-            stateLock.lock()
-            let isReleased = released
-            stateLock.unlock()
-            guard !isReleased, Darwin.fcntl(descriptor, F_GETFD) != -1 else {
-                throw Error.unavailable
-            }
-        }
-
-        func release() {
-            stateLock.lock()
-            guard !released else {
-                stateLock.unlock()
-                return
-            }
-            released = true
-            stateLock.unlock()
-            _ = flock(descriptor, LOCK_UN)
-            Darwin.close(descriptor)
-        }
-
-        deinit { release() }
-    }
-
-    static func acquire(blocking: Bool) throws -> Lease? {
+    static func withExclusive<Value>(_ operation: () throws -> Value) throws -> Value {
         guard let lockURL = SharedContainer.sharingLifecycleLockURL else {
             throw Error.unavailable
         }
@@ -274,24 +256,19 @@ enum SharingLifecycleGate {
             S_IRUSR | S_IWUSR
         )
         guard descriptor >= 0 else { throw Error.unavailable }
-        let operation = blocking ? LOCK_EX : (LOCK_EX | LOCK_NB)
-        guard flock(descriptor, operation) == 0 else {
-            let code = Darwin.errno
-            Darwin.close(descriptor)
-            if !blocking, code == EWOULDBLOCK { return nil }
-            throw Error.unavailable
+        defer { Darwin.close(descriptor) }
+        return try SuspensionSafeFileLock.withExclusive(descriptor, failure: { _ in Error.unavailable }) {
+            try? FileManager.default.setAttributes(
+                [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
+                ofItemAtPath: lockURL.path
+            )
+#if os(iOS)
+            let thread = Thread.current.threadDictionary
+            thread[pendingMutationKey] = true
+            defer { thread.removeObject(forKey: pendingMutationKey) }
+#endif
+            return try operation()
         }
-        try? FileManager.default.setAttributes(
-            [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
-            ofItemAtPath: lockURL.path
-        )
-        return Lease(descriptor: descriptor)
-    }
-
-    static func withExclusive<Value>(_ operation: () throws -> Value) throws -> Value {
-        guard let lease = try acquire(blocking: true) else { throw Error.unavailable }
-        defer { lease.release() }
-        return try operation()
     }
 
     static func issueToken() throws -> Token {
@@ -391,6 +368,7 @@ enum SharingLifecycleGate {
         guard let url = SharedContainer.sharingCleanupRequiredURL else {
             throw Error.unavailable
         }
+        try beginMutationWhileLocked()
         try SharingSecureFile.write(Data("cleanup-required\n".utf8), to: url)
     }
 
@@ -398,6 +376,7 @@ enum SharingLifecycleGate {
         guard let url = SharedContainer.sharingCleanupRequiredURL else {
             throw Error.unavailable
         }
+        try beginMutationWhileLocked()
         do {
             try FileManager.default.removeItem(at: url)
         } catch {
@@ -432,7 +411,9 @@ enum SharingLifecycleGate {
     private static func writeLifecycleState(_ state: LifecycleState, to url: URL) throws {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        try SharingSecureFile.write(try encoder.encode(state), to: url)
+        let data = try encoder.encode(state)
+        try beginMutationWhileLocked()
+        try SharingSecureFile.write(data, to: url)
     }
 
     private static func freshEpoch(excluding value: Int?) -> Int {
