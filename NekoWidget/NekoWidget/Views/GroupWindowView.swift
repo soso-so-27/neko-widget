@@ -4913,7 +4913,9 @@ actor GroupWindowScreenFixture: GroupWindowMediaClient {
 #if MADO_SHARE_CAPTURE && targetEnvironment(simulator)
         if let scene = GroupWindowScreenFixture.todayScene { id = "fixture-today-" + scene }
 #endif
-        return GroupWindowFixture(scenario: GroupWindowUIFixture.scenario, now: GroupWindowUIFixture.fixtureNow, windowID: id)
+        // The real first-invite screen compares expiry to the current time.
+        let now = CommandLine.arguments.contains("--empty-window-fixture") ? Date.now : GroupWindowUIFixture.fixtureNow
+        return GroupWindowFixture(scenario: GroupWindowUIFixture.scenario, now: now, windowID: id)
     }()
     private var hearts: [String: [GroupHeart]] = [:]
     private var sent: [GroupPhoto] = []

@@ -146,7 +146,7 @@ final class ReviewScreenshotUITests: XCTestCase {
     @MainActor
     func test36WindowEntry() {
         continueAfterFailure = false
-        let base = fixture + ["--group-window-screens-fixture", "--empty-window-fixture", "--app-store-screenshot-nowa", "--seasonal-movie-hidden"]
+        let base = windowEntryArguments
         let photoID = "window-entry-photo"
         let entryID = "group-window-empty-create"
         for smallDark in (reviewSet == "se" ? [false, true] : [false]) {
@@ -168,10 +168,19 @@ final class ReviewScreenshotUITests: XCTestCase {
                 }
             }
         }
-        for member in [true, false] {
-            let app = launch(base + (member ? ["--window-entry-member"] : []))
+    }
+
+    private var windowEntryArguments: [String] {
+        fixture + ["--group-window-screens-fixture", "--empty-window-fixture", "--app-store-screenshot-nowa", "--seasonal-movie-hidden"]
+    }
+
+    @MainActor
+    func test37WindowCreation() {
+        continueAfterFailure = false
+        for member in [false, true] {
+            let app = launch(windowEntryArguments + (member ? ["--window-entry-member"] : []))
             XCTAssertTrue(tapTab(app, "main-tab-windows", "まど"))
-            let entry = app.buttons[entryID].firstMatch
+            let entry = app.buttons["group-window-empty-create"].firstMatch
             XCTAssertTrue(entry.waitForExistence(timeout: 20), app.debugDescription)
             XCTAssertEqual(entry.label, member ? "まどを作る" : "まどを作る、Plus")
             entry.tap()
@@ -197,7 +206,8 @@ final class ReviewScreenshotUITests: XCTestCase {
                 XCTAssertTrue(heading.waitForExistence(timeout: 10))
                 XCTAssertEqual(heading.label, "まどを作ると、家族のホーム画面に写真を届けられます。Plusがいるのは作る人だけです。")
                 let purchase = app.buttons["membership-offer-purchase"]
-                XCTAssertTrue(purchase.waitForExistence(timeout: 10))
+                let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND enabled == true"), object: purchase)
+                XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed)
                 shot("entry_plus", app) { nil }
                 purchase.tap()
             }
@@ -209,10 +219,16 @@ final class ReviewScreenshotUITests: XCTestCase {
                 let invite = app.buttons["group-window-first-invite-send"]
                 XCTAssertTrue(reveal(invite, app))
                 invite.tap()
-                let copy = app.descendants(matching: .any).matching(NSPredicate(
-                    format: "identifier == %@ OR label == %@ OR label == %@",
-                    "com.apple.UIKit.activity.CopyToPasteboard", "コピー", "Copy")).firstMatch
-                XCTAssertTrue(copy.waitForExistence(timeout: 10), app.debugDescription)
+                let copyAction = NSPredicate(format: "identifier == %@ OR label == %@ OR label == %@",
+                    "com.apple.UIKit.activity.CopyToPasteboard", "コピー", "Copy")
+                let inApp = app.descendants(matching: .any).matching(copyAction).firstMatch
+                let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+                let copy = inApp.waitForExistence(timeout: 8) ? inApp : springboard.descendants(matching: .any).matching(copyAction).firstMatch
+                guard copy.waitForExistence(timeout: 4) else {
+                    let missing = "entry_share_action"
+                    shot(missing, app) { app.debugDescription }
+                    return XCTFail("System copy activity was unavailable")
+                }
                 XCTAssertFalse(permission.exists)
                 copy.tap()
             } else {

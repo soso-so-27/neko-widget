@@ -227,7 +227,9 @@ def screens_by_method(source: str) -> dict[str, list[str]]:
         for base in re.findall(r'variantShot\("([A-Za-z0-9_]+)"', body):
             names += [base, base + "_ax5"]
         if method == "test36WindowEntry":
-            names = list(ENTRY_SCREENS + SE_DARK_ENTRY_CARDS)
+            names = list(ENTRY_CARDS + SE_DARK_ENTRY_CARDS)
+        if method == "test37WindowCreation":
+            names = ["entry_create_member", "entry_create_free", "entry_plus"]
         result[method] = names
     return result
 
