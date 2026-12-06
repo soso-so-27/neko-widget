@@ -204,6 +204,9 @@ struct ProductionAppRootView: View {
             .onReceive(NotificationCenter.default.publisher(for: .appRecordDatasetChanged)) { _ in
                 EvacuationStore.followRestoredPlan()
             }
+            .task(id: scenePhase) {
+                if scenePhase == .active { await GroupSharePreviewStore.pruneForHost() }
+            }
             // 11/25: 自動保存's Plus answer is read on launch and foreground (one
             // observing read, at most every 10 minutes), so 設定 has it when it
             // opens. Display only; it grants nothing.

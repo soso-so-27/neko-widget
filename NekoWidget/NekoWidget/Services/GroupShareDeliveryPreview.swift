@@ -11,12 +11,41 @@ struct GroupShareDeliveryPreview: Codable, Equatable, Sendable {
     var createdAt: Date
     var phase: Phase = .sending
     var photoID: String?
+
+    var nextChangeAt: Date {
+        switch phase {
+        case .sending: createdAt.addingTimeInterval(120)
+        case .unconfirmed: createdAt.addingTimeInterval(600)
+        case .delivered: createdAt.addingTimeInterval(GroupSharePreviewStore.lifetime)
+        case .failed: createdAt
+        }
+    }
+
+    func begin(in store: GroupSharePreviewStore?, current: GroupWindow) throws {
+        guard current.id == windowID, current.myParticipantID == participantID else { throw GroupClientError.notMember }
+        guard current.state == .active, current.deliveryStatus == .active else {
+            throw GroupSubscriptionError.windowPaused
+        }
+        // The display cache is optional; only the window checks can block sending.
+        try? store?.begin(self)
+    }
+
+    func handleSendError(_ error: Error, in store: GroupSharePreviewStore?) {
+        if let pending = error as? GroupDeliveryConfirmationPending {
+            var uncertain = self
+            uncertain.photoID = pending.photoID
+            uncertain.phase = .unconfirmed
+            store?.update(uncertain)
+        } else {
+            store?.remove(self)
+        }
+    }
 }
 
 struct GroupSharePreviewStore: Sendable {
     let root: URL
     static let notification = "jp.nekowidget.group-share-preview-changed"
-    private static let lifetime: TimeInterval = 86_400
+    fileprivate static let lifetime: TimeInterval = 86_400
 
 #if os(iOS)
     static var current: Self? {
@@ -48,6 +77,13 @@ struct GroupSharePreviewStore: Sendable {
         guard (try? snapshot.read("identity")) != nil, (try? snapshot.read("window:" + windowID)) != nil else { return nil }
         return store
     }
+
+    static func pruneForHost() async {
+        await Task.detached(priority: .utility) {
+            guard let store = current else { return }
+            store.prune()
+        }.value
+    }
 #endif
 
     private func folder(_ windowID: String) -> URL { root.appendingPathComponent(windowID, isDirectory: true) }
@@ -61,9 +97,7 @@ struct GroupSharePreviewStore: Sendable {
         }
         // Keep only short-lived local copies even when a window is never reopened.
         let fm = FileManager.default
-        for window in (try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? [] {
-            _ = recentFiles(in: window, now: .now)
-        }
+        prune()
         var directory = folder(preview.windowID)
         try fm.createDirectory(at: directory, withIntermediateDirectories: true)
         var values = URLResourceValues()
@@ -95,27 +129,45 @@ struct GroupSharePreviewStore: Sendable {
         changed()
     }
 
-    private func recentFiles(in directory: URL, now: Date) -> [URL] {
-        let files = (try? FileManager.default.contentsOfDirectory(at: directory,
+    private func files(in directory: URL) -> [URL] {
+        (try? FileManager.default.contentsOfDirectory(at: directory,
             includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
-        return files.filter { url in
-            guard url.pathExtension == "plist",
-                  let date = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate else { return false }
-            if now.timeIntervalSince(date) < Self.lifetime { return true }
+    }
+
+    private func read(_ url: URL, windowID: String, now: Date) -> GroupShareDeliveryPreview? {
+        guard url.pathExtension == "plist",
+              let date = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate else { return nil }
+        if now.timeIntervalSince(date) >= Self.lifetime {
             try? FileManager.default.removeItem(at: url)
-            return false
+            return nil
+        }
+        guard let data = try? Data(contentsOf: url),
+              var value = try? PropertyListDecoder().decode(GroupShareDeliveryPreview.self, from: data),
+              value.windowID == windowID, url.deletingPathExtension().lastPathComponent == value.operationID.uuidString
+        else { return nil }
+        if value.phase == .sending && now >= value.nextChangeAt { value.phase = .unconfirmed }
+        // Older extension versions persisted .failed. A killed extension may
+        // leave .sending without a reservation ID, even after verified receipt.
+        guard value.phase != .failed, now < value.nextChangeAt else {
+            try? FileManager.default.removeItem(at: url)
+            return nil
+        }
+        return value
+    }
+
+    func prune(now: Date = .now) {
+        for window in (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? [] {
+            for url in files(in: window) {
+                _ = read(url, windowID: window.lastPathComponent, now: now)
+            }
         }
     }
 
     func previews(windowID: String, participantID: String?, now: Date = .now) -> [GroupShareDeliveryPreview] {
         guard GroupCanonical.validID(windowID) else { return [] }
-        return recentFiles(in: folder(windowID), now: now).compactMap { url -> GroupShareDeliveryPreview? in
-            guard let data = try? Data(contentsOf: url),
-                  var value = try? PropertyListDecoder().decode(GroupShareDeliveryPreview.self, from: data),
-                  value.windowID == windowID, participantID == nil || value.participantID == participantID,
-                  url.deletingPathExtension().lastPathComponent == value.operationID.uuidString else { return nil }
-            // If iOS killed the extension, it cannot report the result.
-            if value.phase == .sending && now.timeIntervalSince(value.createdAt) >= 120 { value.phase = .unconfirmed }
+        return files(in: folder(windowID)).compactMap { url -> GroupShareDeliveryPreview? in
+            guard let value = read(url, windowID: windowID, now: now),
+                  participantID == nil || value.participantID == participantID else { return nil }
             return value
         }.sorted { $0.createdAt > $1.createdAt }
     }

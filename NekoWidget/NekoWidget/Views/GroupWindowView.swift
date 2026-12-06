@@ -1227,10 +1227,19 @@ private final class GroupSharePreviewChanges: ObservableObject {
     }
 }
 
+private struct GroupSharePreviewImage {
+    let record: GroupShareDeliveryPreview
+    let image: UIImage
+
+    func cover(after date: Date?) -> UIImage? {
+        record.createdAt >= (date ?? .distantPast) ? image : nil
+    }
+}
+
 private struct GroupSharePreviewReader: ViewModifier {
     let windowID: String
     let participantID: String?
-    @Binding var preview: GroupShareDeliveryPreview?
+    @Binding var preview: GroupSharePreviewImage?
     @Environment(\.scenePhase) private var scenePhase
     @ObservedObject private var changes = GroupSharePreviewChanges.shared
     @State private var photosChanged = 0
@@ -1245,14 +1254,23 @@ private struct GroupSharePreviewReader: ViewModifier {
                 let result = await GroupWindowLocalPhotoStore.shared.sharePreview(
                     in: store, windowID: windowID, participantID: participantID, excluding: withdrawn)
                 guard !Task.isCancelled else { return }
-                preview = result
-                if let result, result.phase == .sending {
-                    // A killed extension leaves no completion notification.
-                    let wait = max(0, result.createdAt.addingTimeInterval(120).timeIntervalSinceNow)
-                    try? await Task.sleep(for: .seconds(wait))
-                    guard !Task.isCancelled else { return }
-                    photosChanged += 1
+                guard let result else { preview = nil; return }
+                // Reservation and phase changes keep the same checked JPEG.
+                if let existing = preview, existing.record.operationID == result.operationID,
+                   existing.record.windowID == result.windowID, existing.record.participantID == result.participantID {
+                    preview = GroupSharePreviewImage(record: result, image: existing.image)
+                } else {
+                    preview = nil
+                    let image = await Task.detached(priority: .userInitiated) {
+                        GroupPhotoDecoder.image(data: result.jpeg, maxPixel: 900)
+                    }.value
+                    guard !Task.isCancelled, let image else { return }
+                    preview = GroupSharePreviewImage(record: result, image: image)
                 }
+                // Expire the visible copy even when the screen stays open.
+                try? await Task.sleep(for: .seconds(max(0, result.nextChangeAt.timeIntervalSinceNow)))
+                guard !Task.isCancelled else { return }
+                photosChanged += 1
             }
     }
 }
@@ -1284,14 +1302,14 @@ struct GroupTodayMember: Identifiable {
 private struct GroupTodayCircle: View {
     @ObservedObject var model: GroupWindowScreenModel
     let member: GroupTodayMember
-    var preview: GroupShareDeliveryPreview?
+    var preview: GroupSharePreviewImage?
     let choose: () -> Void
     let showPhoto: (String) -> Void
 
     private var name: String { member.isMe ? "あなた" : GroupDisplayName.plain(member.displayName) }
     private var canAdd: Bool { member.isMe && model.canSend }
     private var spoken: String {
-        if let preview, let status = preview.statusLabel { return name + "、" + status }
+        if let status = preview?.record.statusLabel { return name + "、" + status }
         return name + (member.photo == nil ? "、きょうはまだ" : "、きょう届けました")
     }
 
@@ -1300,8 +1318,8 @@ private struct GroupTodayCircle: View {
             ZStack(alignment: .bottomTrailing) {
                 if let photo = member.photo {
                     Button { showPhoto(photo.id) } label: {
-                        if let preview, let image = UIImage(data: preview.jpeg) {
-                            Image(uiImage: image).resizable().scaledToFill()
+                        if let preview {
+                            Image(uiImage: preview.image).resizable().scaledToFill()
                                 .frame(width: 48, height: 48).clipShape(Circle())
                         } else {
                             GroupTodayPhoto(model: model, photo: photo)
@@ -1389,34 +1407,26 @@ private struct GroupTodayPhoto: View {
 }
 
 private extension GroupShareDeliveryPreview {
-    func cover(after date: Date?) -> UIImage? {
-        guard createdAt >= (date ?? .distantPast) else { return nil }
-        return UIImage(data: jpeg)
-    }
-
     var statusLabel: String? {
         switch phase {
         case .sending: "届けています…"
         case .unconfirmed: "届いたか確かめています"
-        case .failed: "届けられなかった写真があります"
-        case .delivered: nil
+        case .delivered, .failed: nil
         }
     }
 }
 
 private struct GroupSharePreviewTile: View {
-    let preview: GroupShareDeliveryPreview
+    let preview: GroupSharePreviewImage
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if let image = UIImage(data: preview.jpeg) {
-                Image(uiImage: image).resizable().scaledToFit()
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                    .accessibilityLabel("あなた")
-                    .accessibilityIdentifier("group-share-preview-photo")
-            }
-            if let status = preview.statusLabel {
+            Image(uiImage: preview.image).resizable().scaledToFit()
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .accessibilityLabel("あなた")
+                .accessibilityIdentifier("group-share-preview-photo")
+            if let status = preview.record.statusLabel {
                 HStack {
-                    if preview.phase == .sending { ProgressView() }
+                    if preview.record.phase == .sending { ProgressView() }
                     Text(status).font(.footnote.weight(.semibold))
                 }
             }
@@ -1426,23 +1436,23 @@ private struct GroupSharePreviewTile: View {
 }
 
 struct GroupWindowScreen: View {
-    @State private var sharePreview: GroupShareDeliveryPreview?
+    @State private var sharePreview: GroupSharePreviewImage?
 
-    private var visiblePreview: GroupShareDeliveryPreview? {
+    private var visiblePreview: GroupSharePreviewImage? {
         guard !model.isFormer, !model.isGone, model.shownWindow?.state != .closed,
-              let sharePreview, !model.entries.contains(where: { $0.id == sharePreview.photoID }) else { return nil }
+              let sharePreview, !model.entries.contains(where: { $0.id == sharePreview.record.photoID }) else { return nil }
         return sharePreview
     }
 
     private var displayedEntries: [GroupWindowLocalPhotoStore.Entry] {
-        visiblePreview?.entries(alongside: model.entries) ?? model.entries
+        visiblePreview?.record.entries(alongside: model.entries) ?? model.entries
     }
 
     private func todayMembers(at date: Date) -> [GroupTodayMember] {
         if let window = model.shownWindow {
             return GroupTodayMember.row(window: window, entries: displayedEntries, now: date)
         }
-        if let preview = visiblePreview, GroupDeliveryDay.calendar.isDate(preview.createdAt, inSameDayAs: date) {
+        if let preview = visiblePreview?.record, GroupDeliveryDay.calendar.isDate(preview.createdAt, inSameDayAs: date) {
             return [.init(id: preview.participantID, displayName: "あなた", isMe: true, photo: preview.displayEntry)]
         }
         return []
@@ -1546,7 +1556,7 @@ struct GroupWindowScreen: View {
                             HStack(alignment: .top, spacing: 4) {
                                 ForEach(todayMembers(at: context.date)) { member in
                                     GroupTodayCircle(model: model, member: member,
-                                        preview: member.photo?.id == visiblePreview?.displayEntry.id ? visiblePreview : nil,
+                                        preview: member.photo?.id == visiblePreview?.record.displayEntry.id ? visiblePreview : nil,
                                         choose: choosePhoto) { photoID in
                                         scroll.scrollTo(photoID, anchor: .top)
                                     }
@@ -1631,7 +1641,7 @@ struct GroupWindowScreen: View {
                     // One photo per row, large, with who sent it and the hearts under it.
                     LazyVStack(spacing: 14) {
                         ForEach(displayedEntries) { entry in
-                            if let preview = visiblePreview, entry.id == preview.displayEntry.id {
+                            if let preview = visiblePreview, entry.id == preview.record.displayEntry.id {
                                 GroupSharePreviewTile(preview: preview).id(entry.id)
                             } else {
                                 GroupPhotoTile(model: model, entry: entry) { openedEntry = entry }
@@ -1781,11 +1791,11 @@ struct GroupWindowScreen: View {
         }
         .refreshable { await model.sync(); markSeen() }
         .onChange(of: model.entries) { _, entries in openStartPhoto(in: entries) }
-        .onChange(of: sharePreview?.operationID) { _, operation in
+        .onChange(of: sharePreview?.record.operationID) { _, operation in
             if operation == nil { Task { await model.reloadStored() } }
         }
-        .task(id: sharePreview?.phase == .delivered ? sharePreview?.photoID : nil) {
-            guard let preview = sharePreview, preview.phase == .delivered, let id = preview.photoID else { return }
+        .task(id: sharePreview?.record.phase == .delivered ? sharePreview?.record.photoID : nil) {
+            guard let preview = sharePreview?.record, preview.phase == .delivered, let id = preview.photoID else { return }
             // The opening read may already have listed photos before this commit.
             if model.isSyncing {
                 for await syncing in model.$isSyncing.values { if !syncing { break } }
@@ -1998,9 +2008,19 @@ private struct GroupWindowContinueSheets: ViewModifier {
 /// Reads a kept JPEG at a size fit for the screen, off the main thread, so a
 /// list of photos scrolls without stalls.
 enum GroupPhotoDecoder {
+    static func image(data: Data, maxPixel: CGFloat) -> UIImage? {
+        let options: [CFString: Any] = [kCGImageSourceShouldCache: false]
+        guard let source = CGImageSourceCreateWithData(data as CFData, options as CFDictionary) else { return nil }
+        return image(source: source, maxPixel: maxPixel)
+    }
+
     static func image(at url: URL, maxPixel: CGFloat) -> UIImage? {
         let options: [CFString: Any] = [kCGImageSourceShouldCache: false]
         guard let source = CGImageSourceCreateWithURL(url as CFURL, options as CFDictionary) else { return nil }
+        return image(source: source, maxPixel: maxPixel)
+    }
+
+    private static func image(source: CGImageSource, maxPixel: CGFloat) -> UIImage? {
         let thumbnail: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
@@ -3964,6 +3984,7 @@ struct GroupWindowListSection: View {
                 }
             }
         }
+        .task(id: tabVisit) { await GroupSharePreviewStore.pruneForHost() }
         .task(id: tabVisit) {
             GroupWidgetCache.markGroupWindowsOn()
             // Once, then when the app comes back or on a pull: switching tabs
@@ -4071,7 +4092,7 @@ struct GroupWindowListSection: View {
 /// one, 11/22), the name over it, and who is in it.
 private struct GroupWindowCard: View {
     let window: GroupWindow
-    @State private var sharePreview: GroupShareDeliveryPreview?
+    @State private var sharePreview: GroupSharePreviewImage?
     @State private var coverDate: Date?
     @State private var cover: UIImage?
     @State private var coverRevision = 0
@@ -4201,7 +4222,7 @@ private struct WindowCardEmptyCover: View {
 private struct KnownWindowCard: View {
     let entry: GroupWidgetCache.Entry
     let subtitle: String
-    @State private var sharePreview: GroupShareDeliveryPreview?
+    @State private var sharePreview: GroupSharePreviewImage?
     @State private var coverDate: Date?
     @State private var coverRevision = 0
     @State private var cover: UIImage?

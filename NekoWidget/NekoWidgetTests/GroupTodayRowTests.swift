@@ -41,6 +41,7 @@ final class GroupTodayRowTests: XCTestCase {
     }
 
     func testLocalShareBeforeFetchAndAfterReceipt() async throws {
+        let now = Date()
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let physical = root.appendingPathComponent("shared", isDirectory: true)
@@ -51,28 +52,97 @@ final class GroupTodayRowTests: XCTestCase {
         let previews = GroupSharePreviewStore(root: alias)
         let local = GroupWindowLocalPhotoStore(root: root.appendingPathComponent("host"), keychain: { nil })
         let window = room(["me", "other"])
-        let prior = photo("previous", "me", midnight.addingTimeInterval(-1))
+        let prior = photo("previous", "me", now.addingTimeInterval(-1))
         try await local.save(prior, jpeg: Data([1]), windowID: window.id)
         var outgoing = GroupShareDeliveryPreview(operationID: UUID(), windowID: window.id, participantID: "me",
-            jpeg: Data([2]), createdAt: midnight)
+            jpeg: Data([2]), createdAt: now)
         try previews.begin(outgoing)
         XCTAssertTrue(previews.previews(windowID: "another", participantID: "me").isEmpty)
         XCTAssertTrue(previews.previews(windowID: window.id, participantID: "other").isEmpty)
-        let pending = try XCTUnwrap(previews.previews(windowID: window.id, participantID: "me", now: midnight).first)
+        let pending = try XCTUnwrap(previews.previews(windowID: window.id, participantID: "me", now: now).first)
         let kept = await local.entries(windowID: window.id)
         let rows = pending.entries(alongside: kept)
         XCTAssertEqual(pending.phase, .sending)
         XCTAssertEqual(rows.first, pending.displayEntry)
-        XCTAssertEqual(GroupTodayMember.row(window: window, entries: rows, now: midnight).first?.photo, pending.displayEntry)
+        XCTAssertEqual(GroupTodayMember.row(window: window, entries: rows, now: now).first?.photo, pending.displayEntry)
         outgoing.photoID = "committed"
         outgoing.phase = .delivered
         previews.update(outgoing)
-        try await local.save(photo("committed", "me", midnight), jpeg: outgoing.jpeg, windowID: window.id)
+        try await local.save(photo("committed", "me", now), jpeg: outgoing.jpeg, windowID: window.id)
         let received = await local.entries(windowID: window.id)
         XCTAssertEqual(outgoing.entries(alongside: received), received)
         try await local.remove(photoID: "committed", windowID: window.id)
         let hidden = await local.sharePreview(in: previews, windowID: window.id, participantID: "me")
         XCTAssertNil(hidden)
+    }
+
+    func testSendFailureAndCancellationRemovePreviewAndLegacyFailureIsHidden() throws {
+        let store = GroupSharePreviewStore(root: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+        defer { store.clear() }
+        var window = room(["me"])
+        window.deliveryStatus = .active
+        var preview = GroupShareDeliveryPreview(operationID: UUID(), windowID: window.id, participantID: "me",
+                                               jpeg: Data([1]), createdAt: .now)
+        let folder = store.root.appendingPathComponent(window.id)
+        let errors: [Error] = [GroupClientError.offline, CancellationError()]
+        for error in errors {
+            try preview.begin(in: store, current: window)
+            XCTAssertEqual(store.previews(windowID: window.id, participantID: "me"), [preview])
+            preview.handleSendError(error, in: store)
+            XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
+        }
+        preview.phase = .failed // Record left by an older extension.
+        try store.begin(preview)
+        XCTAssertTrue(store.previews(windowID: window.id, participantID: nil).isEmpty)
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
+    }
+
+    func testStoppedWindowNeverCreatesPreview() {
+        let store = GroupSharePreviewStore(root: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+        defer { store.clear() }
+        var window = room(["me"])
+        let preview = GroupShareDeliveryPreview(operationID: UUID(), windowID: window.id, participantID: "me",
+                                               jpeg: Data([1]), createdAt: .now)
+        for (state, delivery) in [(GroupConnectionState.active, GroupDeliveryStatus.paused), (.closed, .active)] {
+            window.state = state
+            window.deliveryStatus = delivery
+            XCTAssertThrowsError(try preview.begin(in: store, current: window)) {
+                XCTAssertEqual($0 as? GroupSubscriptionError, .windowPaused)
+            }
+            XCTAssertFalse(FileManager.default.fileExists(atPath: store.root.path))
+        }
+    }
+
+    func testUnconfirmedExpiresAtTenMinutesLeavingOnlyTheReceivedPhoto() throws {
+        let store = GroupSharePreviewStore(root: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+        defer { store.clear() }
+        let now = Date()
+        let unknown = GroupShareDeliveryPreview(operationID: UUID(), windowID: "first", participantID: "me",
+                                               jpeg: Data([1]), createdAt: now)
+        let reserved = GroupShareDeliveryPreview(operationID: UUID(), windowID: "second", participantID: "me",
+                                                jpeg: Data([2]), createdAt: now)
+        let delivered = GroupShareDeliveryPreview(operationID: UUID(), windowID: "third", participantID: "me",
+                                                 jpeg: Data([3]), createdAt: now, phase: .delivered, photoID: "confirmed")
+        try store.begin(unknown)
+        try store.begin(reserved)
+        try store.begin(delivered)
+        reserved.handleSendError(GroupDeliveryConfirmationPending(photoID: "reserved"), in: store)
+        let received = [photo("received", "me", now)]
+        func firstWindowRows(at date: Date) -> [GroupWindowLocalPhotoStore.Entry] {
+            store.previews(windowID: "first", participantID: "me", now: date).first?.entries(alongside: received) ?? received
+        }
+        let before = now.addingTimeInterval(599)
+        XCTAssertEqual(firstWindowRows(at: before), [unknown.displayEntry] + received)
+        XCTAssertEqual(store.previews(windowID: "first", participantID: "me", now: before).first?.phase, .unconfirmed)
+        XCTAssertEqual(store.previews(windowID: "second", participantID: "me", now: before).first?.photoID, "reserved")
+        let deadline = now.addingTimeInterval(600)
+        store.prune(now: deadline)
+        for id in ["first", "second"] {
+            XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: store.root.appendingPathComponent(id).path).isEmpty)
+        }
+        XCTAssertEqual(firstWindowRows(at: deadline), received)
+        XCTAssertEqual(store.previews(windowID: "third", participantID: "me", now: now.addingTimeInterval(86_399)), [delivered])
+        XCTAssertTrue(store.previews(windowID: "third", participantID: "me", now: now.addingTimeInterval(86_400)).isEmpty)
     }
 
     func testWidgetDatesStartAtTheSecondJapaneseMidnight() {

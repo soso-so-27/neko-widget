@@ -92,42 +92,27 @@ enum GroupShareClientFactory {
         let id = try await client.sharePhotoOperation(jpeg: jpeg, caption: caption, windowID: window.id, proposed: operationID)
         var preview = GroupShareDeliveryPreview(operationID: id, windowID: window.id,
             participantID: window.myParticipantID, jpeg: jpeg, createdAt: .now)
-        // A display cache failure must not prevent the person's send.
-        try? previews?.begin(preview)
         let initial = preview
+        let delivered: GroupPhoto
         do {
             let current = try await client.window(id: window.id)
-            guard current.myParticipantID == window.myParticipantID else { throw GroupClientError.notMember }
-            guard current.state == .active, current.deliveryStatus == .active else {
-                throw GroupSubscriptionError.windowPaused
-            }
-            let delivered = try await client.sendSharePhoto(normalizedJPEG: jpeg, caption: caption,
+            try preview.begin(in: previews, current: current)
+            delivered = try await client.sendSharePhoto(normalizedJPEG: jpeg, caption: caption,
                 windowID: window.id, operationID: id) { photoID in
                     var reserved = initial
                     reserved.photoID = photoID
                     previews?.update(reserved)
                 }
-            preview.photoID = delivered.id
-            preview.createdAt = delivered.createdAt
-            preview.phase = .delivered
-            previews?.update(preview)
-            try await client.finishSharePhoto(operationID: id, photoID: delivered.id)
-            return delivered
         } catch {
-            if preview.phase != .delivered {
-                if let pending = error as? GroupDeliveryConfirmationPending {
-                    preview.photoID = pending.photoID
-                    preview.phase = .unconfirmed
-                } else if error as? GroupClientError == .notMember || error as? GroupClientError == .authenticationRequired {
-                    previews?.remove(preview)
-                    throw error
-                } else {
-                    preview.phase = .failed
-                }
-                previews?.update(preview)
-            }
+            preview.handleSendError(error, in: previews)
             throw error
         }
+        preview.photoID = delivered.id
+        preview.createdAt = delivered.createdAt
+        preview.phase = .delivered
+        previews?.update(preview)
+        try await client.finishSharePhoto(operationID: id, photoID: delivered.id)
+        return delivered
     }
 }
 #endif
