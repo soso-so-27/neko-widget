@@ -219,6 +219,7 @@ struct Family {
         let kept = await a.windowPhotos.entries(windowID: window.id)
         let preview = await a.windowPhotos.sharePreview(in: previews, windowID: window.id, participantID: current.myParticipantID)
         let local = preview?.entries(alongside: kept) ?? kept
+        Log.note("S24 preview diagnostics: records=\(previews.previews(windowID: window.id, participantID: current.myParticipantID).count), raw files=\((try? FileManager.default.contentsOfDirectory(atPath: previews.root.appendingPathComponent(window.id).path).count) ?? -1), kept=\(kept.count), phase=\(String(describing: preview?.phase)), correct receipt=\(preview?.photoID == sent.id)")
         try expect(local.first?.id == sent.id, "A sees its share-sheet photo locally before any host fetch")
         try expect(preview?.jpeg == jpeg && preview?.phase == .delivered, "A shows the committed bytes immediately")
         let synced = try await a.syncWindow(window.id)
