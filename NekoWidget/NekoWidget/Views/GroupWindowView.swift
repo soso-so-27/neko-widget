@@ -4914,8 +4914,10 @@ actor GroupWindowScreenFixture: GroupWindowMediaClient {
         if let scene = GroupWindowScreenFixture.todayScene { id = "fixture-today-" + scene }
 #endif
         // The real first-invite screen compares expiry to the current time.
-        let now = CommandLine.arguments.contains("--empty-window-fixture") ? Date.now : GroupWindowUIFixture.fixtureNow
-        return GroupWindowFixture(scenario: GroupWindowUIFixture.scenario, now: now, windowID: id)
+        if CommandLine.arguments.contains("--empty-window-fixture") {
+            return GroupWindowFixture(scenario: .empty, now: .now, windowID: id)
+        }
+        return GroupWindowFixture(scenario: GroupWindowUIFixture.scenario, now: GroupWindowUIFixture.fixtureNow, windowID: id)
     }()
     private var hearts: [String: [GroupHeart]] = [:]
     private var sent: [GroupPhoto] = []
@@ -5060,6 +5062,9 @@ actor GroupWindowScreenFixture: GroupWindowMediaClient {
     }
     func createWindow(name: String, ownerDisplayName: String, operationID: UUID) async throws -> GroupWindow {
         try await members.createWindow(name: name, ownerDisplayName: ownerDisplayName, operationID: operationID)
+    }
+    func reusableInvitation(windowID: String) async throws -> GroupInvitation? {
+        try await members.reusableInvitation(windowID: windowID)
     }
     func createInvitation(windowID: String, operation: GroupOperation) async throws -> GroupInvitation {
         try await members.createInvitation(windowID: windowID, operation: operation)

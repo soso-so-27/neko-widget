@@ -29,6 +29,17 @@ final class FamilyJourneyTests: XCTestCase {
         XCTAssertTrue(WindowEntryCard.photos(cover: nil, recent: []).isEmpty)
     }
 
+    func testNewWindowInvitationRemainsShareableAfterReload() async throws {
+        let client = GroupWindowFixture(scenario: .empty, now: .now)
+        let room = try await client.createWindow(name: "Mado", ownerDisplayName: "Sora", operationID: UUID())
+        let made = try await client.createInvitation(windowID: room.id, operation: GroupOperation(expectedRevision: room.revision))
+        let members = GroupWindowMembersModel(client: client, windowID: room.id)
+        await members.load()
+        XCTAssertEqual(members.activeInvitation?.id, made.id)
+        let share = await members.invitationToShare()
+        XCTAssertEqual(share?.id, made.id)
+    }
+
     func testWindowPurchaseReportsOneFixedOutcomeForEveryAttempt() {
         XCTAssertEqual(MembershipOfferActionResult.completed.usageOutcome, .completed)
         XCTAssertEqual(MembershipOfferActionResult.cancelled.usageOutcome, .cancelled)
