@@ -1,6 +1,42 @@
 import CryptoKit
 import Foundation
 
+#if os(iOS) || NEKO_TWO_DEVICE_E2E
+extension GroupShareDeliveryPreview {
+    /// Use the reserved ID as soon as it exists so receipt and preview coalesce.
+    var displayEntry: GroupWindowLocalPhotoStore.Entry {
+        .init(id: photoID ?? ("share:" + operationID.uuidString), senderParticipantID: participantID,
+              senderDisplayName: "あなた", createdAt: createdAt, isHidden: false, isOwn: true)
+    }
+
+    func entries(alongside kept: [GroupWindowLocalPhotoStore.Entry]) -> [GroupWindowLocalPhotoStore.Entry] {
+        if let photoID, kept.contains(where: { $0.id == photoID }) { return kept }
+        var rows = kept
+        let index = rows.firstIndex { $0.createdAt <= createdAt } ?? rows.endIndex
+        rows.insert(displayEntry, at: index)
+        return rows
+    }
+}
+
+extension GroupWindowLocalPhotoStore {
+    /// Removed and hidden photos count as received too: a preview can never
+    /// bring them back. This does not mark a pending operation as received.
+    func sharePreview(in previews: GroupSharePreviewStore, windowID: String,
+                      participantID: String?, excluding: Set<String> = []) -> GroupShareDeliveryPreview? {
+        let me = participantID ?? myParticipantID(windowID: windowID)
+        for preview in previews.previews(windowID: windowID, participantID: me) {
+            if let photoID = preview.photoID,
+               contains(photoID: photoID, windowID: windowID) || excluding.contains(photoID) {
+                previews.remove(preview)
+                continue
+            }
+            return preview
+        }
+        return nil
+    }
+}
+#endif
+
 /// Photos of a group window kept on this iPhone after they were verified,
 /// decrypted, and checked for sensitive content. This is a new, separate
 /// directory; it never reads or rewrites the two-person window's inbox,
