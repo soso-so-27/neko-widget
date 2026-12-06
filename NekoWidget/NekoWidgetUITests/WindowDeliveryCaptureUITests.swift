@@ -325,3 +325,40 @@ final class GroupSharePreviewUITests: XCTestCase {
         XCTAssertEqual(circle.label, "あなた、届けています…")
     }
 }
+
+final class GroupPhotoEntryUITests: XCTestCase {
+    @MainActor func testChooseFromListBeforePausedReply() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP", "--app-store-screenshot-fixture",
+                               "--review-public-presentation", "--group-window-screens-fixture", "--share-preview-fixture",
+                               "--delay-paused-window-reply", "--group-window-delivery=paused"]
+        app.launch()
+        let alert = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        if alert.waitForExistence(timeout: 2) {
+            let deny = alert.buttons.matching(NSPredicate(format: "label IN %@", ["Don’t Allow", "Don't Allow", "許可しない"])).firstMatch
+            if deny.exists { deny.tap() }
+        }
+        let tab = app.tabBars.buttons["まど"]
+        (tab.exists ? tab : app.buttons["main-tab-windows"]).tap()
+        let card = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "実家のまど")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 15))
+        card.tap()
+        let plus = app.buttons["group-window-send-photo"]
+        XCTAssertTrue(plus.waitForExistence(timeout: 4))
+        plus.tap()
+        let photo = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ OR identifier BEGINSWITH %@",
+                                                      "group-window-cat-photo-", "group-window-recent-")).firstMatch
+        XCTAssertTrue(photo.waitForExistence(timeout: 4))
+        photo.tap()
+        let checking = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "写真を確かめています…")).firstMatch
+        XCTAssertTrue(checking.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["group-library-delivery-send"].exists)
+        // A send call would fail the fixture immediately. The paused reply must
+        // dismiss the selection and hide both versions of the circle's +.
+        let paused = app.staticTexts["このまどは止まっています"]
+        XCTAssertTrue(paused.waitForExistence(timeout: 25))
+        XCTAssertFalse(plus.exists)
+        XCTAssertFalse(app.buttons["group-library-delivery-send"].exists)
+    }
+}
