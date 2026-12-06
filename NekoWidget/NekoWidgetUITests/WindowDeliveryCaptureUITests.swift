@@ -77,6 +77,56 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
         print("TAPS app rooms=\(count) count=\(taps.count) \(taps.joined(separator: " → "))")
     }
 
+    func test39WindowCamera() {
+        func open(_ extra: [String]) -> XCUIApplication {
+            let app = launch(base + ["--capture-prior-delivery", "--today-scene=family"] + extra)
+            XCTAssertTrue(tapTab(app, "main-tab-photos", "写真"))
+            XCTAssertTrue(tapTab(app, "main-tab-windows", "まど"))
+            XCTAssertTrue(app.buttons["group-window-send-photo"].waitForExistence(timeout: 15), app.debugDescription)
+            return app
+        }
+
+        let plain = open([])
+        XCTAssertFalse(plain.buttons["group-window-camera"].exists)
+        plain.terminate()
+
+        let app = open(["--window-camera-fixture"])
+        let camera = app.buttons["group-window-camera"]
+        XCTAssertTrue(camera.isHittable)
+        XCTAssertTrue(app.buttons["group-window-send-photo"].isHittable)
+        let standardHeight = camera.frame.height
+        shot("camera_entry", app)
+        camera.tap()
+        app.buttons["fixture-take-photo"].tap()
+        let send = app.buttons["group-window-send-confirm"]
+        XCTAssertTrue(send.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(app.descendants(matching: .any)["group-window-send-caption"].firstMatch.exists)
+        shot("camera_confirm", app)
+        send.tap()
+        let done = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "届けました")).firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(app.buttons["group-today-photo-fixture-owner"].waitForExistence(timeout: 15))
+        app.terminate()
+
+        let denied = open(["--window-camera-fixture", "--window-camera-denied"])
+        denied.buttons["group-window-camera"].tap()
+        let alert = denied.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 10))
+        XCTAssertTrue(alert.buttons["設定を開く"].isHittable)
+        XCTAssertTrue(alert.staticTexts["カメラを使うには、設定でカメラを許可してください。"].exists)
+        shot("camera_denied", denied)
+        alert.buttons["キャンセル"].tap()
+        denied.buttons["group-window-send-photo"].tap()
+        XCTAssertTrue(denied.buttons["ほかの写真"].waitForExistence(timeout: 15))
+        denied.terminate()
+
+        let large = open(["--window-camera-fixture", "--ux-large-text", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        XCTAssertTrue(large.buttons["group-window-camera"].isHittable)
+        XCTAssertTrue(large.buttons["group-window-send-photo"].isHittable)
+        XCTAssertGreaterThan(large.buttons["group-window-camera"].frame.height, standardHeight)
+        shot("camera_entry_ax5", large)
+    }
+
     func test32TodayWindow() {
         for scene in ["waiting", "family", "many", "paused"] {
             let app = launch(base + ["--capture-prior-delivery", "--today-scene=" + scene])

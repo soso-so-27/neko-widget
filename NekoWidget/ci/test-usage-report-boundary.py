@@ -108,7 +108,8 @@ class UsageReportBoundaryTests(unittest.TestCase):
 
     def test_counts_are_not_kept_in_user_defaults_or_written_per_tap(self) -> None:
         counter = source(COUNTER)
-        self.assertEqual(counter.count("UserDefaults.standard.set("), 1)
+        defaults_writes = re.findall(r"UserDefaults\.standard\.set\(([^\n]+)\)", counter)
+        self.assertEqual(set(defaults_writes), {"true, forKey: key", "records, forKey: Self.pendingPhotoSources"})
         self.assertIn('let key = "usageReporting.first." + event.name', counter)
         self.assertNotIn("UserDefaults.standard.set(ledger", counter)
         self.assertIn(".applicationSupportDirectory", counter)

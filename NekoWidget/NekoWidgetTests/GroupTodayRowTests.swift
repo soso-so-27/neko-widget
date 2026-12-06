@@ -1,5 +1,6 @@
 #if targetEnvironment(simulator)
 import XCTest
+import UIKit
 @testable import NekoWidget
 
 final class GroupTodayRowTests: XCTestCase {
@@ -163,6 +164,39 @@ final class GroupTodayRowTests: XCTestCase {
         XCTAssertEqual(store.previews(windowID: "third", participantID: "me", now: now.addingTimeInterval(86_399)), [delivered])
         XCTAssertTrue(store.previews(windowID: "third", participantID: "me", now: now.addingTimeInterval(86_400)).isEmpty)
     }
+
+#if DEBUG
+    @MainActor
+    func testCameraChecksAnUprightCanonicalPhotoBeforeConfirmation() async throws {
+        struct Reject: MomentModerating {
+            func requireSafeImage(at url: URL) async throws { throw MomentSharingError.sensitiveContent }
+        }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let source = UIGraphicsImageRenderer(size: CGSize(width: 60, height: 40), format: format).image { ctx in
+            UIColor.orange.setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 60, height: 40))
+        }
+        let portrait = UIImage(cgImage: try XCTUnwrap(source.cgImage), scale: 1, orientation: .right)
+        let client = GroupWindowScreenFixture()
+        let windows = try await client.windows()
+        let window = try XCTUnwrap(windows.first)
+        let model = GroupWindowScreenModel(client: client, windowID: window.id, moderation: GroupWindowFixtureModeration())
+        let loaded = await model.loadWindow()
+        XCTAssertTrue(loaded)
+        let prepared = await model.prepare(capture: portrait)
+        let photo = try XCTUnwrap(prepared)
+        XCTAssertEqual(photo.source, .camera)
+        let image = try XCTUnwrap(UIImage(data: photo.jpeg))
+        XCTAssertEqual(image.size, CGSize(width: 40, height: 60))
+        XCTAssertFalse(model.sendCompleted)
+        let blocked = GroupWindowScreenModel(client: client, windowID: window.id, moderation: Reject())
+        _ = await blocked.loadWindow()
+        let rejected = await blocked.prepare(capture: portrait)
+        XCTAssertNil(rejected)
+        XCTAssertTrue(blocked.message?.contains("センシティブ") == true)
+    }
+#endif
 
     func testWidgetDatesStartAtTheSecondJapaneseMidnight() {
         let sent = midnight.addingTimeInterval(-1)

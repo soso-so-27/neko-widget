@@ -86,7 +86,7 @@ class FirstInviteTests(unittest.TestCase):
         self.assertIn("guard canInvite else { return nil }", steps)
         self.assertIn("GroupInvitationShareSheet(", first)
         self.assertIn("onCompleted: onDone", first)
-        self.assertIn(".onDisappear { if sharing == nil { onLeave() } }", first)
+        self.assertIn(".background(FirstInviteNavigationExit(onPop: onLeave))", first)
         self.assertNotIn("placeOnHomeScreenAction", first)
 
     def test_share_sheet_reports_a_completed_share(self):

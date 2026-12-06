@@ -50,6 +50,8 @@ enum VeterinaryCapture {
         return nil
     }
 
+    static let cameraPermissionMessage = "カメラを使うには、設定でカメラを許可してください。"
+
     /// The camera part alone, for a shot that stays in the app (「この子のこと」's
     /// vaccination proof, 11/20): the same sentence and question, and no
     /// request to add to the photo library.
@@ -57,10 +59,10 @@ enum VeterinaryCapture {
     static func cameraBlockedReason() async -> String? {
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .denied, .restricted:
-            return "カメラを使うには、設定でカメラを許可してください。"
+            return cameraPermissionMessage
         case .notDetermined:
             guard await AVCaptureDevice.requestAccess(for: .video) else {
-                return "カメラを使うには、設定でカメラを許可してください。"
+                return cameraPermissionMessage
             }
         default: break
         }

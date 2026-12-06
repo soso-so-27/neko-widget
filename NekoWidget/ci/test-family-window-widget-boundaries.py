@@ -5172,7 +5172,7 @@ class CatCareProofCameraTests(unittest.TestCase):
         plist = source("NekoWidget/Info.plist")
         self.assertIn("<key>NSCameraUsageDescription</key>", plist)
         self.assertIn("写真アプリには追加しません", plist)
-        camera = section(view, "private struct CatCareCameraView", "// MARK: - Formatting")
+        camera = section(view, "struct PhotoOnlyCameraView", "// MARK: - Formatting")
         self.assertIn("picker.sourceType = .camera", camera)
         for forbidden in ("UIImageWriteToSavedPhotosAlbum", "PHPhotoLibrary", "PHAssetChangeRequest"):
             self.assertNotIn(forbidden, view)

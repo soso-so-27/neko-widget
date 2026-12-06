@@ -37,6 +37,45 @@ final class UsageCounter: @unchecked Sendable {
         noteDayLocked(today)
     }
 
+    // Only local retry attribution. The random send-operation ID never enters a usage report.
+    private static let pendingPhotoSources = "usageReporting.pendingWindowPhotoSources"
+
+    func rememberWindowPhoto(_ source: WindowPhotoSource?, operation: UUID) {
+        guard let source else { return }
+        locked {
+            guard enabled else { return }
+            var records = pendingWindowPhotos()
+            records[operation.uuidString] = [source.rawValue, String(Date.now.timeIntervalSince1970)]
+            UserDefaults.standard.set(records, forKey: Self.pendingPhotoSources)
+        }
+    }
+
+    private func pendingWindowPhotos() -> [String: [String]] {
+        let stored = UserDefaults.standard.dictionary(forKey: Self.pendingPhotoSources) as? [String: [String]] ?? [:]
+        let cutoff = Date.now.addingTimeInterval(-7 * 86_400).timeIntervalSince1970
+        return stored.filter { $0.value.count == 2 && (Double($0.value[1]) ?? 0) >= cutoff }
+    }
+
+    func windowPhotoSource(operation: UUID) -> WindowPhotoSource? {
+        locked { pendingWindowPhotos()[operation.uuidString]?.first.flatMap(WindowPhotoSource.init(rawValue:)) }
+    }
+
+    func forgetWindowPhoto(operation: UUID) {
+        locked {
+            var records = pendingWindowPhotos()
+            records.removeValue(forKey: operation.uuidString)
+            UserDefaults.standard.set(records, forKey: Self.pendingPhotoSources)
+        }
+    }
+
+    func windowPhotoDelivered(operation: UUID) {
+        count(.madoPhotoSent)
+        if let source = windowPhotoSource(operation: operation) {
+            count(source.deliveredEvent)
+            forgetWindowPhoto(operation: operation)
+        }
+    }
+
     /// Counts `event` the first time it ever happens on this iPhone (cats_found).
     func countFirstTime(_ event: UsageEvent) {
         let key = "usageReporting.first." + event.name
@@ -51,6 +90,7 @@ final class UsageCounter: @unchecked Sendable {
         enabled = value
         guard !value else { return }
         ledger = UsageLedger()
+        UserDefaults.standard.removeObject(forKey: Self.pendingPhotoSources)
         lastDay = nil
         if let url = Self.fileURL() { try? FileManager.default.removeItem(at: url) }
     }

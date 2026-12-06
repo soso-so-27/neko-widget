@@ -16,6 +16,7 @@ private struct UsageReportVerifier {
             "album_work_opened", "seasonal_movie_opened", "nine_exported", "showcase_opened",
             "photo_favorited", "photo_memo_written", "related_photos_opened",
             "mado_tab_empty", "mado_tab_populated", "mado_create_opened", "mado_create_submitted", "nowa_opened",
+            "mado_camera_tapped", "mado_library_tapped", "mado_camera_delivered", "mado_library_delivered",
             "mado_opened", "mado_photo_sent", "mado_heart", "official_window_started", "mado_cloudy_cleared",
             "cat_care_edited", "tool_care_handoff", "tool_vet_visit", "tool_lost_cat", "tool_evacuation",
             "mado_created", "mado_invite_shared", "mado_joined",
