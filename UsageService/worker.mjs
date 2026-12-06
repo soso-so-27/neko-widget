@@ -1,5 +1,13 @@
 export const contexts = ['onboarding','widget-resume','monthly-summary','new-memo','create-window','continue-window','create-family','continue-family','preservation','settings'];
 export const events = new Set(('onboarding_completed photo_access_granted cats_found widget_guide_opened album_work_opened seasonal_movie_opened nine_exported showcase_opened photo_favorited photo_memo_written related_photos_opened mado_opened mado_photo_sent mado_heart mado_cloudy_cleared official_window_started cat_care_edited tool_care_handoff tool_vet_visit tool_lost_cat tool_evacuation mado_created mado_invite_shared mado_joined family_created family_invite_shared family_joined app_recommended plus_restored autosave_started').split(' ').concat(contexts.flatMap(c=>['plus_offer_shown.'+c,'plus_purchased.'+c])));
+for (const event of ['mado_tab_empty', 'mado_tab_populated', 'mado_create_opened', 'mado_create_submitted', 'nowa_opened']) {
+ events.add(event);
+}
+for (const entry of contexts) {
+ for (const action of ['tapped', 'completed', 'cancelled', 'pending', 'failed']) {
+  events.add('plus_purchase_' + action + '.' + entry);
+ }
+}
 const DAY=86400000;
 const object=x=>x!==null && typeof x==='object' && !Array.isArray(x);
 export function validate(x, now=Date.now()) {

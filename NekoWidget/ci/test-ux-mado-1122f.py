@@ -100,11 +100,16 @@ class FirstInviteTests(unittest.TestCase):
         self.assertIn("offersWidgetPlacement: true", members)
         self.assertEqual(SETUP.count('"group-window-place-widget"'), 1)
 
-    def test_orphan_message_is_gone_and_permission_timing_kept(self):
+    def test_notification_permission_follows_the_first_invite(self):
         self.assertNotIn("招待リンクは、まどの「メンバー」から作れます。", WINDOW)
         create = section(WINDOW, "    func create(name: String, ownerName: String) async -> GroupWindow? {", "struct GroupWindowCreateScreen: View {")
         self.assertIn("_ = try? await client.createInvitation(windowID: window.id", create)
-        self.assertIn("Task { await GroupAdmissionService.shared.refresh(requestPermission: true) }", create)
+        model = create.split("extension EnvironmentValues", 1)[0]
+        self.assertNotIn("requestPermission: true", model)
+        form = section(WINDOW, "struct GroupWindowCreateScreen: View {", "private var form: some View {")
+        detail = section(form, "if invitedOrLater {", "} else {")
+        self.assertIn("GroupWindowScreen(client:", detail)
+        self.assertIn("requestNotifications()", detail)
 
 
 if __name__ == "__main__":

@@ -141,6 +141,75 @@ final class ReviewScreenshotUITests: XCTestCase {
         }
     }
 
+    @MainActor
+    func test36WindowEntry() {
+        continueAfterFailure = false
+        let base = fixture + ["--group-window-screens-fixture", "--empty-window-fixture", "--app-store-screenshot-nowa"]
+        let photoID = "window-entry-photo"
+        let entryID = "group-window-empty-create"
+        for smallDark in (reviewSet == "se" ? [false, true] : [false]) {
+            for large in [false, true] {
+                for hasPhoto in [true, false] {
+                    var args = base + (large ? ["--ux-large-text"] : [])
+                    if smallDark { args.append("--tools-hub-dark") }
+                    if !hasPhoto { args.append("--window-entry-no-photos") }
+                    let app = launch(args, environment: ["NEKO_UX_RECOVERY_CASE": "cats"])
+                    XCTAssertTrue(tapTab(app, "main-tab-windows", "まど"))
+                    let photo = app.descendants(matching: .any)[photoID].firstMatch
+                    let entry = app.buttons[entryID].firstMatch
+                    XCTAssertTrue(entry.waitForExistence(timeout: 20), app.debugDescription)
+                    XCTAssertEqual(photo.exists, hasPhoto)
+                    let name = (hasPhoto ? "entry_photo" : "entry_plain") + (large ? "_ax5" : "") + (smallDark ? "_dark" : "")
+                    shot(name, app) { nil }
+                    XCTAssertTrue(reveal(entry, app))
+                    app.terminate()
+                }
+            }
+        }
+        for member in [true, false] {
+            let app = launch(base + (member ? ["--window-entry-member"] : []))
+            XCTAssertTrue(tapTab(app, "main-tab-windows", "まど"))
+            let entry = app.buttons[entryID].firstMatch
+            XCTAssertTrue(entry.waitForExistence(timeout: 20), app.debugDescription)
+            XCTAssertEqual(entry.label, member ? "まどを作る" : "まどを作る、Plus")
+            entry.tap()
+            let submit = app.buttons["group-window-create-confirm"]
+            XCTAssertTrue(submit.waitForExistence(timeout: 10), app.debugDescription)
+            XCTAssertEqual(submit.label, "作る")
+            XCTAssertFalse(submit.isEnabled)
+            shot(member ? "entry_create_member" : "entry_create_free", app) { nil }
+            let name = app.textFields["group-window-create-name"]
+            let owner = app.textFields["group-window-create-owner-name"]
+            name.tap()
+            name.typeText("Mado\n")
+            if owner.value as? String == owner.placeholderValue {
+                XCTAssertFalse(submit.isEnabled)
+                owner.tap()
+                owner.typeText("Sora\n")
+            }
+            XCTAssertTrue(reveal(submit, app))
+            XCTAssertTrue(submit.isEnabled)
+            submit.tap()
+            if !member {
+                let heading = app.staticTexts["membership-offer-heading"]
+                XCTAssertTrue(heading.waitForExistence(timeout: 10))
+                XCTAssertEqual(heading.label, "まどを作ると、家族のホーム画面に写真を届けられます。Plusがいるのは作る人だけです。")
+                let purchase = app.buttons["membership-offer-purchase"]
+                XCTAssertTrue(purchase.waitForExistence(timeout: 10))
+                shot("entry_plus", app) { nil }
+                purchase.tap()
+            }
+            let later = app.buttons["group-window-first-invite-later"]
+            XCTAssertTrue(later.waitForExistence(timeout: 15), app.debugDescription)
+            let permission = app.staticTexts["fixture-window-permission-request"]
+            XCTAssertFalse(permission.exists)
+            XCTAssertTrue(reveal(later, app))
+            later.tap()
+            XCTAssertTrue(permission.waitForExistence(timeout: 10))
+            app.terminate()
+        }
+    }
+
     // MARK: - 写真
 
     @MainActor
@@ -2209,7 +2278,7 @@ final class ReviewScreenshotUITests: XCTestCase {
     }
 
     private func wants(_ name: String) -> Bool {
-        reviewSet != "se" || Self.seScreens.contains(name)
+        reviewSet != "se" || Self.seScreens.contains(name) || name.hasPrefix("entry_")
     }
 
     private func note(_ text: String) {

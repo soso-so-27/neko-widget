@@ -227,6 +227,10 @@ def screens_by_method(source: str) -> dict[str, list[str]]:
 
 def expected_screens(review_set: str, only: str = "", source: str | None = None) -> tuple[str, ...]:
     """The set's screens; with `only` (comma-separated methods), just theirs."""
+    if only.strip() == "test36WindowEntry":
+        cards = ("entry_photo", "entry_plain", "entry_photo_ax5", "entry_plain_ax5")
+        return cards + ("entry_create_member", "entry_create_free", "entry_plus") + (
+            tuple(name + "_dark" for name in cards) if review_set == "se" else ())
     if only.strip() == "test32TodayWindow":
         return ("01_waiting", "02_mother", "03_self", "04_eight", "05_paused", "06_picker")
     if only.strip() == "test31WindowDelivery":

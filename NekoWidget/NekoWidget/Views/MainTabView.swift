@@ -572,7 +572,16 @@ struct MainTabView: View {
     @State private var arrivalStory: MonthlyWindowPresentation?
     @State private var arrivalUnavailable = false
 
+    @AppStorage("catHome.selectedCat.v1") private var windowCoverCatID = ""
+    @State private var windowUsageVisit: UUID?
     @State private var windowTabVisit: UUID?
+
+    private func windowEntryPhotos() -> [PlusOfferPhoto] {
+        guard hasPhotoAccess else { return [] }
+        let profiles = catProfilesPresentation.profiles
+        let selected = windowCoverCatID.isEmpty ? profiles.first : catProfilesPresentation.profile(identifier: windowCoverCatID)
+        return WindowEntryCard.photos(cover: selected?.coverPhoto, recent: catPhotos)
+    }
 
     private var tabContent: some View {
         TabView(selection: Binding(get: { selectedTab }, set: { tab in
@@ -660,12 +669,12 @@ struct MainTabView: View {
             NavigationStack {
 #if DEBUG
                 if let nowa = AppStoreScreenshotFixture.nowaWindow {
-                    WindowListView(publicWindows: [nowa], tabVisit: windowTabVisit)
+                    WindowListView(publicWindows: [nowa], tabVisit: windowTabVisit, usageVisit: windowUsageVisit, entryPhotos: windowEntryPhotos)
                 } else {
-                    WindowListView(tabVisit: windowTabVisit)
+                    WindowListView(tabVisit: windowTabVisit, usageVisit: windowUsageVisit, entryPhotos: windowEntryPhotos)
                 }
 #else
-                WindowListView(tabVisit: windowTabVisit)
+                WindowListView(tabVisit: windowTabVisit, usageVisit: windowUsageVisit, entryPhotos: windowEntryPhotos)
 #endif
             }
             // The window screens start 「写真を届ける」 from these cat photos.
@@ -1018,6 +1027,9 @@ struct MainTabView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .photoLibraryContentDidChange)) { _ in
             photoLibraryChangeCount &+= 1
+        }
+        .onChange(of: selectedTab, initial: true) { _, tab in
+            windowUsageVisit = tab == .windows ? UUID() : nil
         }
         .onChange(of: selectedTab) { oldTab, tab in
             if tab != .windows { groupWindowOpenInbox.dismissCreatePrompt() }
@@ -3584,11 +3596,16 @@ private struct WindowListView: View {
     @State private var refreshedPublicWindows = false
     let publicWindows: [PublicWindowPresentationSource]
     let tabVisit: UUID?
+    let usageVisit: UUID?
+    let entryPhotos: () -> [PlusOfferPhoto]
 
     init(officialStore: OfficialWindowStore = .shared,
          refreshOfficialFeed: (() async throws -> Void)? = nil,
          previewOfficialFeed: (() async throws -> OfficialWindowPreview)? = nil,
-         publicWindows: [PublicWindowPresentationSource]? = nil, tabVisit: UUID? = nil) {
+         publicWindows: [PublicWindowPresentationSource]? = nil, tabVisit: UUID? = nil,
+         usageVisit: UUID? = nil, entryPhotos: @escaping () -> [PlusOfferPhoto] = { [] }) {
+        self.entryPhotos = entryPhotos
+        self.usageVisit = usageVisit
         self.tabVisit = tabVisit
         let sources = publicWindows ?? OfficialWindowConfiguration.definitions.map { definition in
             definition.id == officialStore.windowID
@@ -3601,7 +3618,8 @@ private struct WindowListView: View {
 
     @ViewBuilder private var groupSection: some View {
         if let client = GroupWindowClientProvider.ui {
-            GroupWindowListSection(client: client, compactHeader: Version1.isOn, tabVisit: tabVisit)
+            GroupWindowListSection(client: client, compactHeader: Version1.isOn, tabVisit: tabVisit,
+                                   usageVisit: usageVisit, entryPhotos: entryPhotos)
         } else if Bundle.main.object(forInfoDictionaryKey: "GroupWindowsEnabled") as? String == "YES" {
             ContentUnavailableView("みんなのまどを読み込めません", systemImage: "window.vertical.closed",
                 description: Text("ねこのまどを開き直してください。"))

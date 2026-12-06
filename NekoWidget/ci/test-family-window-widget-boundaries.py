@@ -3534,7 +3534,7 @@ class GroupWindowScreenTests(unittest.TestCase):
 
         tab = source("NekoWidget/Views/MainTabView.swift")
         self.assertIn("if let client = GroupWindowClientProvider.ui {", tab)
-        self.assertIn("GroupWindowListSection(client: client, compactHeader: Version1.isOn, tabVisit: tabVisit)", tab)
+        self.assertIn("GroupWindowListSection(client: client, compactHeader: Version1.isOn, tabVisit: tabVisit,", tab)
         project = source("NekoWidget.xcodeproj/project.pbxproj")
         self.assertIn("GroupWindowView.swift in Sources", project)
         self.assertIn("GroupWindowLocalPhotoStore.swift in Sources", project)
@@ -5818,8 +5818,8 @@ class GroupSendConfirmTests(unittest.TestCase):
         self.assertIn('"group-window-send-progress"', screen)
         # Making a window asks for Plus first, and again if the relay says so.
         create = section(screen, "struct GroupWindowCreateScreen: View {", "struct GroupWindowListSection: View {")
-        self.assertIn("PlusOfferPrompt(context: .createWindow", create)
-        self.assertIn("MembershipOfferSheet(model: .live(), context: .createWindow)", create)
+        self.assertIn("model.needsPlus = true", create)
+        self.assertIn("MembershipOfferSheet(model: createOfferModel(), context: .createWindow)", create)
         self.assertIn("(error as? GroupSubscriptionError) == .ownerPlusRequired", screen)
         # One way to make a window: the list links to the same screen.
         listing = section(screen, "struct GroupWindowListSection: View {", "private func row(")
@@ -8236,7 +8236,7 @@ class PresubmitFixes1110Tests(unittest.TestCase):
         self.assertNotIn("trialPeriod:", no_trial)
         self.assertIn("trialPeriod: trialPeriod)", monthly)
         offer = source("NekoWidget/Views/MembershipOfferView.swift")
-        self.assertIn("if let reason = reasonOverride ?? context.reason {", offer)
+        self.assertIn("if context != .createWindow, let reason = reasonOverride ?? context.reason {", offer)
         self.assertNotIn("trialPeriod", section(offer, "    private var photoHeader: some View {", "    private static func photoBox"))
         note = source("NekoWidget/Views/PhotoMemoryNoteView.swift")
         self.assertNotIn("メモを書くのはPlusの機能です", note)

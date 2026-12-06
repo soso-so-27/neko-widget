@@ -106,12 +106,13 @@ class PurchaseContinuesTests(unittest.TestCase):
         prompt = section(OFFER, "struct PlusOfferPrompt: View {", "struct PlusSettingsSection<Rows: View>: View {")
         self.assertIn("if !finishedWithPlus { onDeclined?() } else { onPurchased?() }", prompt)
         create = section(WINDOW, "struct GroupWindowCreateScreen: View {", "struct GroupWindowStandardsAgreement: View {")
-        self.assertIn("onPurchased: createAfterPromptPurchase)", create)
+        self.assertIn("createAfterPromptPurchase()", create)
+        self.assertIn(".disabled(!validNames || model.isWorking)", create)
         after = section(create, "private func createAfterPromptPurchase() {", "var body: some View {")
         self.assertIn("PlusPurchaseContinuation.createsWindow(", after)
         self.assertIn("create()", after)
         # The making shows on the same button while membership re-reads.
-        self.assertIn("!= .allowed, !model.isWorking {", create)
+        self.assertIn("model.needsPlus = true", create)
         self.assertIn('WorkingLabel(title: "作る", workingTitle: "作っています…", working: model.isWorking)', create)
         # The relay's own refusal still retries once by itself.
         self.assertIn("guard createsAfterPurchase, !retriedAfterPurchase else { return }", create)

@@ -69,8 +69,9 @@ struct MembershipOfferView: View {
     ]
     /// 11/22 (④): with no work to open yet (a kitten just met), the works'
     /// row goes last, after what Plus already does today. Same rows, same words.
-    static func values(worksFirst: Bool) -> [(String, String)] {
-        worksFirst ? values : Array(values.dropFirst()) + values.prefix(1)
+    static func values(worksFirst: Bool, context: PlusOfferContext = .onboarding) -> [(String, String)] {
+        if context == .createWindow { return [values[1], values[0]] + values.dropFirst(2) }
+        return worksFirst ? values : Array(values.dropFirst()) + values.prefix(1)
     }
     static let reassurances = [
         "いつでも解約できます",
@@ -214,7 +215,7 @@ struct MembershipOfferView: View {
     /// What Plus does: six rows, regular weight; only the heading is bold.
     private var valueRows: some View {
         VStack(alignment: .leading, spacing: 12) {
-            ForEach(Self.values(worksFirst: worksFirst), id: \.0) { value in
+            ForEach(Self.values(worksFirst: worksFirst, context: context), id: \.0) { value in
                 Label {
                     Text(value.0).font(.subheadline)
                         .fixedSize(horizontal: false, vertical: true)
@@ -287,7 +288,7 @@ struct MembershipOfferView: View {
                 Self.nowaBox
             }
 
-            if let reason = reasonOverride ?? context.reason {
+            if context != .createWindow, let reason = reasonOverride ?? context.reason {
                 Text(reason)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -296,7 +297,7 @@ struct MembershipOfferView: View {
                     .accessibilityIdentifier("membership-offer-reason")
             }
 
-            Text(Self.heading)
+            Text(context == .createWindow ? (context.reason ?? Self.heading) : Self.heading)
                 .font(.title2.weight(.bold))
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)

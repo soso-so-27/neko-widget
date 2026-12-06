@@ -227,6 +227,15 @@ enum MembershipRestoreFailure: Equatable {
 enum MembershipOfferActionResult: Equatable {
     case completed, cancelled, waiting, denied, nothingToRestore, unavailable, failed, offerChanged
     case restoreFailed(MembershipRestoreFailure)
+
+    var usageOutcome: UsagePurchaseOutcome {
+        switch self {
+        case .completed: .completed
+        case .cancelled: .cancelled
+        case .waiting: .pending
+        case .denied, .nothingToRestore, .unavailable, .failed, .offerChanged, .restoreFailed: .failed
+        }
+    }
 }
 
 /// Ephemeral presentation state only. It never grants an entitlement, writes
@@ -1213,8 +1222,11 @@ struct MembershipOfferSheet: View {
     }
 
     private func purchase() {
+        let entry = UsagePlusEntry(context)
+        if !model.isPreview { UsageCounter.shared.count(.plusPurchaseTapped(entry)) }
         Task {
             let result = await model.purchase()
+            if !model.isPreview { UsageCounter.shared.count(.plusPurchaseResult(entry, result.usageOutcome)) }
             guard result == .completed else {
                 awaitsConfirmation = result == .waiting && !model.isMember
                 if model.isPreview && result == .cancelled { onFinish(result) }

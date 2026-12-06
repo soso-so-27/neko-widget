@@ -8,6 +8,7 @@ actor GroupWindowFixture: GroupWindowClient {
     enum Scenario: Equatable, Sendable { case normal, sixPeople, threeDevices, offline, conflict, expiredInvitation, rotationPending }
     private let scenario: Scenario
     private let now: Date
+    private var emptyEntry = CommandLine.arguments.contains("--empty-window-fixture")
     private var room: GroupWindow
     private var invitations: [String: GroupInvitation] = [:]
     private var requests: [String: GroupJoinRequest] = [:]
@@ -94,7 +95,7 @@ actor GroupWindowFixture: GroupWindowClient {
         return value
     }
 
-    func windows() async throws -> [GroupWindow] { try online(); return [room] }
+    func windows() async throws -> [GroupWindow] { try online(); return emptyEntry ? [] : [room] }
     func window(id: String) async throws -> GroupWindow { try validate(id); return room }
     func createWindow(name: String, operationID: UUID) async throws -> GroupWindow {
         try online()
@@ -102,9 +103,18 @@ actor GroupWindowFixture: GroupWindowClient {
         throw GroupClientError.ownedWindowLimit
     }
     func createWindow(name: String, ownerDisplayName: String, operationID: UUID) async throws -> GroupWindow {
+        if emptyEntry {
+            emptyEntry = false
+            room.name = name
+            room.members = [GroupMember(id: room.myParticipantID, personID: "fixture-person-a",
+                displayName: ownerDisplayName, role: .owner, state: .active, devices: [])]
+            requests = [:]
+            pictures = []
+            return room
+        }
         // Keep the fixture's existing occupied-window scenario. No supplied
         // display name is silently stored as a successful creation.
-        try await createWindow(name: name, operationID: operationID)
+        return try await createWindow(name: name, operationID: operationID)
     }
     func createInvitation(windowID: String, operation: GroupOperation) async throws -> GroupInvitation {
         try validate(windowID)

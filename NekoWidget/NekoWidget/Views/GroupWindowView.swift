@@ -3567,7 +3567,7 @@ final class GroupWindowListModel: ObservableObject {
         return await SharingPersonAction.run {
             let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
             let owner = ownerName.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty, !owner.isEmpty, !isWorking else { return nil }
+            guard (try? GroupWire.name(trimmed)) != nil, (try? GroupWire.name(owner)) != nil, !isWorking else { return nil }
             isWorking = true
             defer { isWorking = false }
             let draft = trimmed + "\u{1F}" + owner
@@ -3584,7 +3584,6 @@ final class GroupWindowListModel: ObservableObject {
                 // Keep the created window on an invitation-network failure; retrying must not create another window.
                 // 11/22 (A5): the next screen's 「招待リンクを送る」 makes the link then.
                 _ = try? await client.createInvitation(windowID: window.id, operation: GroupOperation(expectedRevision: window.revision))
-                Task { await GroupAdmissionService.shared.refresh(requestPermission: true) }
                 await load()
                 return window
             } catch {
@@ -3600,6 +3599,12 @@ final class GroupWindowListModel: ObservableObject {
     }
 }
 
+extension EnvironmentValues {
+    @Entry var requestFirstWindowNotifications: @MainActor () -> Void = {
+        _ = Task { await GroupAdmissionService.shared.refresh(requestPermission: true) }
+    }
+}
+
 /// Creating a window for up to six people (two people use it too). Reached
 /// from 「まどを作る」 in the まど tab.
 struct GroupWindowCreateScreen: View {
@@ -3610,12 +3615,16 @@ struct GroupWindowCreateScreen: View {
     @State private var createdWindowID: String?
     /// 11/22 (A5): the invitation was sent, or 「あとで」 was pressed.
     @State private var invitedOrLater = false
+    @Environment(\.requestFirstWindowNotifications) private var requestNotifications
+    @State private var countedEntry = false
+    @State private var requestedPermission = false
     private enum Field { case name, owner }
     @FocusState private var typing: Field?
     /// Plus was bought from the relay's 「Plus required」: make the window
     /// once more by itself, without a second 「作る」.
     @State private var createsAfterPurchase = false
     @State private var retriedAfterPurchase = false
+    @State private var offeredBeforeCreation = false
 
     init(client: any GroupWindowMediaClient) {
         _model = StateObject(wrappedValue: GroupWindowListModel(client: client))
@@ -3634,9 +3643,20 @@ struct GroupWindowCreateScreen: View {
     /// 11/14 (family journey A3): Plus bought (or restored) from the prompt
     /// under the names: make the window with them, as 「作る」 would, without
     /// a second press. A cancelled, failed or pending purchase never calls this.
+    private func createOfferModel() -> MembershipOfferModel {
+#if DEBUG
+        if CommandLine.arguments.contains("--empty-window-fixture") { return .preview() }
+#endif
+        return .live()
+    }
+
+    private var validNames: Bool {
+        (try? GroupWire.name(trimmed)) != nil && (try? GroupWire.name(trimmedOwner)) != nil
+    }
+
     private func createAfterPromptPurchase() {
         guard PlusPurchaseContinuation.createsWindow(
-            name: trimmed, ownerName: trimmedOwner, namesFit: !tooLong,
+            name: trimmed, ownerName: trimmedOwner, namesFit: validNames,
             isWorking: model.isWorking, alreadyCreated: createdWindowID != nil)
         else { return }
         // The relay can still refuse once (Plus not seen there yet): the
@@ -3651,6 +3671,11 @@ struct GroupWindowCreateScreen: View {
             if invitedOrLater {
                 // 11/22 (A5): then the new まど itself, with 「写真を届ける」.
                 GroupWindowScreen(client: model.client, windowID: createdWindowID)
+                    .onAppear {
+                        guard !requestedPermission else { return }
+                        requestedPermission = true
+                        requestNotifications()
+                    }
             } else {
                 // 11/22 (A5): just made, the one thing to do is inviting.
                 GroupWindowFirstInviteScreen(client: model.client, windowID: createdWindowID) {
@@ -3658,7 +3683,11 @@ struct GroupWindowCreateScreen: View {
                 }
             }
         } else {
-            form
+            form.onAppear {
+                guard !countedEntry else { return }
+                countedEntry = true
+                UsageCounter.shared.count(.madoCreateOpened)
+            }
         }
     }
 
@@ -3686,25 +3715,27 @@ struct GroupWindowCreateScreen: View {
             }
             // The button sits right under the name, not at the bottom of an empty screen.
             Section {
-                // 11/14 (A3): bought from here, the making goes on under this
-                // same button (「作っています…」) before membership re-reads.
-                if membershipAccess.decision(for: .createOwnWindow) != .allowed, !model.isWorking {
-                    // まどを作るのは Plus（App Store の14日間無料を含む）。押したときだけ開く。
-                    PlusOfferPrompt(context: .createWindow,
-                                    decision: membershipAccess.decision(for: .createOwnWindow),
-                                    presentsImmediately: false,
-                                    onPurchased: createAfterPromptPurchase)
-                } else {
+                let decision = membershipAccess.decision(for: .createOwnWindow)
+                if decision == .allowed || decision == .membershipRequired || model.isWorking {
                     Button {
-                        create()
+                        UsageCounter.shared.count(.madoCreateSubmitted)
+                        typing = nil
+                        retriedAfterPurchase = false
+                        offeredBeforeCreation = false
+                        if decision == .allowed { create() }
+                        else {
+                            offeredBeforeCreation = true
+                            model.needsPlus = true
+                        }
                     } label: {
-                        // While the relay makes it, the button says so instead of only graying out.
                         WorkingLabel(title: "作る", workingTitle: "作っています…", working: model.isWorking)
                             .font(.headline).frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(trimmed.isEmpty || trimmedOwner.isEmpty || tooLong || model.isWorking)
+                    .disabled(!validNames || model.isWorking)
                     .accessibilityIdentifier("group-window-create-confirm")
+                } else {
+                    MembershipAccessNotice(decision: decision)
                 }
             } footer: {
                 GroupWindowStandardsAgreement(action: "作る")
@@ -3721,11 +3752,13 @@ struct GroupWindowCreateScreen: View {
             NotificationCenter.default.post(name: .membershipAccessRefreshRequested, object: nil)
             guard createsAfterPurchase, !retriedAfterPurchase else { return }
             createsAfterPurchase = false
-            retriedAfterPurchase = true
-            create()
+            // A preflight purchase makes the first attempt. Only a relay refusal uses the retry.
+            retriedAfterPurchase = !offeredBeforeCreation
+            offeredBeforeCreation = false
+            createAfterPromptPurchase()
         }) {
             // The relay said Plus is needed (for example, the trial ended on another iPhone).
-            MembershipOfferSheet(model: .live(), context: .createWindow) { result in
+            MembershipOfferSheet(model: createOfferModel(), context: .createWindow) { result in
                 createsAfterPurchase = result == .completed
                 model.needsPlus = false
             }
@@ -3839,6 +3872,86 @@ struct WorkingLabel: View {
     }
 }
 
+/// The selected cat's cover, then recent photos, fetched only from this iPhone.
+struct WindowEntryCard<Destination: View>: View {
+    let candidates: [PlusOfferPhoto]
+    let destination: () -> Destination
+    @Environment(\.membershipAccess) private var access
+    @State private var unavailable = Set<String>()
+    @State private var loadedID: String?
+
+    var body: some View {
+        let photo = candidates.first { !unavailable.contains($0.localIdentifier) }
+        VStack(alignment: .leading, spacing: 0) {
+            if let photo {
+                Color.clear.aspectRatio(2, contentMode: .fit)
+                    .overlay {
+                        PhotoAssetImageView(localIdentifier: photo.localIdentifier, catBoundingBox: photo.catBoundingBox,
+                                            targetPixelSize: CGSize(width: 1000, height: 500), targetAspectRatio: 2,
+                                            networkAccessAllowed: false, onLoadResult: { success in
+                            if success { loadedID = photo.localIdentifier }
+                            else { unavailable.insert(photo.localIdentifier) }
+                        })
+                        .id(photo.localIdentifier)
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("猫の写真")
+                    .accessibilityIdentifier("window-entry-photo")
+            }
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 8) {
+                    Group {
+                        if let photo, loadedID == photo.localIdentifier {
+                            PhotoAssetImageView(localIdentifier: photo.localIdentifier, catBoundingBox: photo.catBoundingBox,
+                                                targetPixelSize: CGSize(width: 100, height: 100), networkAccessAllowed: false)
+                                .clipShape(Circle())
+                        } else {
+                            GroupMemberAvatar(name: GroupDisplayName.remembered, size: 36)
+                        }
+                    }
+                    .frame(width: 36, height: 36)
+                    .overlay { Circle().strokeBorder(Color.accentColor, lineWidth: 2) }
+                    ForEach(0..<3) { _ in
+                        Circle().strokeBorder(.secondary.opacity(0.55), style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+                            .frame(width: 34, height: 34)
+                    }
+                }
+                .accessibilityHidden(true)
+                Text("家族や猫友と、猫の写真を届け合えます。")
+                    .font(.subheadline.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                NavigationLink { destination() } label: {
+                    HStack(spacing: 6) {
+                        Text("まどを作る")
+                        FamilyNotebookPlusMark()
+                    }
+                    .font(.headline)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
+                .accessibilityLabel(FamilyNotebookPlusMark.isShown(for: access) ? "まどを作る、Plus" : "まどを作る")
+                .accessibilityIdentifier("group-window-empty-create")
+            }
+            .padding(16)
+        }
+        .background(Color(uiColor: .secondarySystemGroupedBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("group-window-empty")
+    }
+}
+
+extension WindowEntryCard where Destination == EmptyView {
+    static func photos(cover: CatProfilePhotoPresentation?, recent: [PhotoPresentation]) -> [PlusOfferPhoto] {
+        let sorted = recent.sorted { ($0.creationDate ?? .distantPast) > ($1.creationDate ?? .distantPast) }
+        let first = cover.map { [PlusOfferPhoto(localIdentifier: $0.localIdentifier, catBoundingBox: $0.catBoundingBox)] } ?? []
+        return first + sorted.filter { $0.localIdentifier != cover?.localIdentifier }.map {
+            PlusOfferPhoto(localIdentifier: $0.localIdentifier, catBoundingBox: $0.catBoundingBox)
+        }
+    }
+}
+
 /// Shown in the まど tab only in builds with group windows turned on.
 struct GroupWindowListSection: View {
     @StateObject private var model: GroupWindowListModel
@@ -3858,11 +3971,18 @@ struct GroupWindowListSection: View {
     /// large create button (making a window is rare; seeing them is daily).
     let compactHeader: Bool
     let tabVisit: UUID?
+    let usageVisit: UUID?
+    let entryPhotos: () -> [PlusOfferPhoto]
+    @State private var countedVisit: UUID?
+    @State private var checkedFormerWindows = false
     /// 11/22: a long press on 「みんなのまど」 shows where the last failed list
     /// read stopped (no words for anyone who does not look for it).
     @State private var showsDiagnosis = false
 
-    init(client: any GroupWindowMediaClient, compactHeader: Bool = false, tabVisit: UUID? = nil) {
+    init(client: any GroupWindowMediaClient, compactHeader: Bool = false, tabVisit: UUID? = nil,
+         usageVisit: UUID? = nil, entryPhotos: @escaping () -> [PlusOfferPhoto] = { [] }) {
+        self.entryPhotos = entryPhotos
+        self.usageVisit = usageVisit
         self.tabVisit = tabVisit
         _model = StateObject(wrappedValue: GroupWindowListModel(client: client))
         self.compactHeader = compactHeader
@@ -3919,28 +4039,35 @@ struct GroupWindowListSection: View {
                 }
             }
             if model.windows.isEmpty, model.hasLoaded, model.message == nil, known.isEmpty {
-                // Nothing yet: what a まど is, in one line, and the way in
-                // (11/24). An invited person comes by the link, not here.
-                VStack(spacing: 12) {
-                    Text("家族や猫友と、猫の写真を届け合えます。").font(.subheadline).foregroundStyle(.secondary)
-                    if compactHeader {
-                        NavigationLink {
-                            GroupWindowCreateScreen(client: model.client)
-                        } label: {
-                            HStack(spacing: 8) {
-                                Label("まどを作る", systemImage: "plus")
-                                FamilyNotebookPlusMark()
-                            }
-                            .frame(minHeight: 44)
-                        }
-                        .accessibilityLabel(FamilyNotebookPlusMark.isShown(for: membershipAccess)
-                            ? "まどを作る、Plus" : "まどを作る")
-                        .accessibilityIdentifier("group-window-empty-create")
+                if compactHeader, checkedFormerWindows, formerWindows.isEmpty,
+                   !(invitationInbox.isSetAside && invitationInbox.isWaiting && invitationInbox.pending != nil) {
+                    WindowEntryCard(candidates: entryPhotos()) {
+                        GroupWindowCreateScreen(client: model.client)
                     }
+                } else if checkedFormerWindows || !compactHeader {
+                    // Nothing yet: what a まど is, in one line, and the way in
+                    // (11/24). An invited person comes by the link, not here.
+                    VStack(spacing: 12) {
+                        Text("家族や猫友と、猫の写真を届け合えます。").font(.subheadline).foregroundStyle(.secondary)
+                        if compactHeader {
+                            NavigationLink {
+                                GroupWindowCreateScreen(client: model.client)
+                            } label: {
+                                HStack(spacing: 8) {
+                                    Label("まどを作る", systemImage: "plus")
+                                    FamilyNotebookPlusMark()
+                                }
+                                .frame(minHeight: 44)
+                            }
+                            .accessibilityLabel(FamilyNotebookPlusMark.isShown(for: membershipAccess)
+                                ? "まどを作る、Plus" : "まどを作る")
+                            .accessibilityIdentifier("group-window-empty-create")
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 20)
+                    .accessibilityIdentifier("group-window-empty")
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 20)
-                .accessibilityIdentifier("group-window-empty")
             }
             if let message = model.message {
                 if model.windows.isEmpty && known.isEmpty {
@@ -4029,6 +4156,11 @@ struct GroupWindowListSection: View {
                 }
             }
         }
+        .onChange(of: model.hasLoaded && model.message == nil ? usageVisit : nil, initial: true) { _, visit in
+            guard let visit, visit != countedVisit else { return }
+            countedVisit = visit
+            UsageCounter.shared.count(model.windows.isEmpty ? .madoTabEmpty : .madoTabPopulated)
+        }
         .task(id: tabVisit) { await GroupSharePreviewStore.pruneForHost() }
         .task(id: tabVisit) {
             GroupWidgetCache.markGroupWindowsOn()
@@ -4111,6 +4243,7 @@ struct GroupWindowListSection: View {
             if !(await store.entries(windowID: known.id)).isEmpty { former.append(known) }
         }
         formerWindows = former
+        checkedFormerWindows = true
     }
 
     private func formerRow(_ name: String) -> some View {

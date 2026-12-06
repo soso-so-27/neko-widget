@@ -480,6 +480,7 @@ struct OfficialWindowView: View {
     @State private var confirmsStop = false
     @State private var stoppedHere = false
     @State private var offersWidgetSetup = false
+    @State private var countedOpen = false
     @State private var showsOverview = false
     @State private var hasCheckedFeed = false
     @State private var displayDate = Date()
@@ -549,6 +550,11 @@ struct OfficialWindowView: View {
             } else {
                 overview
             }
+        }
+        .onAppear {
+            guard store.windowID == "black-cats", !countedOpen else { return }
+            countedOpen = true
+            UsageCounter.shared.count(.nowaOpened)
         }
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }

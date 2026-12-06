@@ -4130,9 +4130,9 @@ final class SoloMemoriesUITests: XCTestCase {
         let reasons: [(String, String?)] = [
             ("onboarding", nil),
             ("monthly-summary", "10月の作品ができています。Plusで開けます。"),
-            ("create-window", "Plusがいるのは作る人だけです。"), ("continue-window", "作った人のPlus"),
+            ("create-window", nil), ("continue-window", "作った人のPlus"),
             ("create-family", "家族で一緒に書けます。"), ("continue-family", "家族の誰か1人のPlus"),
-            ("preservation", "新しいiPhoneに戻せます。"), ("settings", nil),
+            ("preservation", nil), ("settings", nil),
         ]
         XCTAssertTrue(app.buttons["membership-preview-open"].waitForExistence(timeout: 10))
         XCTAssertEqual(app.buttons["membership-preview-open-monthly-summary"].label, "Plusで10月の作品を見る")
@@ -4143,7 +4143,9 @@ final class SoloMemoriesUITests: XCTestCase {
             open.tap()
             let heading = app.staticTexts["membership-offer-heading"]
             XCTAssertTrue(heading.waitForExistence(timeout: 5), identifier)
-            XCTAssertEqual(heading.label, "うちの子との毎日を、もっと残す")
+            XCTAssertEqual(heading.label, identifier == "create-window"
+                ? "まどを作ると、家族のホーム画面に写真を届けられます。Plusがいるのは作る人だけです。"
+                : "うちの子との毎日を、もっと残す")
             XCTAssertEqual(app.buttons["membership-offer-purchase"].label, "14日間無料で試す")
             let reasonText = app.staticTexts["membership-offer-reason"]
             if let reason {

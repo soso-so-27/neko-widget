@@ -22,6 +22,10 @@ enum UsagePlusEntry: String, CaseIterable, Sendable {
     case settings
 }
 
+enum UsagePurchaseOutcome: String, CaseIterable, Sendable {
+    case completed, cancelled, pending, failed
+}
+
 /// Exactly the spec's names, plus `app_opened` (once a day, so the days a
 /// device was used can be counted even when nothing else happened).
 enum UsageEvent: Hashable, Sendable {
@@ -32,6 +36,7 @@ enum UsageEvent: Hashable, Sendable {
     case albumWorkOpened, seasonalMovieOpened, nineExported, showcaseOpened
     case photoFavorited, photoMemoWritten, relatedPhotosOpened
     // まど
+    case madoTabEmpty, madoTabPopulated, madoCreateOpened, madoCreateSubmitted, nowaOpened
     case madoOpened, madoPhotoSent, madoHeart, officialWindowStarted, madoCloudyCleared
     // 記録する
     case catCareEdited, toolCareHandoff, toolVetVisit, toolLostCat, toolEvacuation
@@ -40,6 +45,8 @@ enum UsageEvent: Hashable, Sendable {
     case familyCreated, familyInviteShared, familyJoined, appRecommended
     // 稼ぐ
     case plusOfferShown(UsagePlusEntry)
+    case plusPurchaseTapped(UsagePlusEntry)
+    case plusPurchaseResult(UsagePlusEntry, UsagePurchaseOutcome)
     case plusPurchased(UsagePlusEntry)
     case plusRestored, autosaveStarted
 
@@ -57,6 +64,11 @@ enum UsageEvent: Hashable, Sendable {
         case .photoFavorited: "photo_favorited"
         case .photoMemoWritten: "photo_memo_written"
         case .relatedPhotosOpened: "related_photos_opened"
+        case .madoTabEmpty: "mado_tab_empty"
+        case .madoTabPopulated: "mado_tab_populated"
+        case .madoCreateOpened: "mado_create_opened"
+        case .madoCreateSubmitted: "mado_create_submitted"
+        case .nowaOpened: "nowa_opened"
         case .madoOpened: "mado_opened"
         case .madoPhotoSent: "mado_photo_sent"
         case .madoHeart: "mado_heart"
@@ -75,6 +87,8 @@ enum UsageEvent: Hashable, Sendable {
         case .familyJoined: "family_joined"
         case .appRecommended: "app_recommended"
         case let .plusOfferShown(entry): "plus_offer_shown." + entry.rawValue
+        case let .plusPurchaseTapped(entry): "plus_purchase_tapped." + entry.rawValue
+        case let .plusPurchaseResult(entry, result): "plus_purchase_" + result.rawValue + "." + entry.rawValue
         case let .plusPurchased(entry): "plus_purchased." + entry.rawValue
         case .plusRestored: "plus_restored"
         case .autosaveStarted: "autosave_started"
@@ -86,6 +100,7 @@ enum UsageEvent: Hashable, Sendable {
         .onboardingCompleted, .photoAccessGranted, .catsFound, .widgetGuideOpened,
         .albumWorkOpened, .seasonalMovieOpened, .nineExported, .showcaseOpened,
         .photoFavorited, .photoMemoWritten, .relatedPhotosOpened,
+        .madoTabEmpty, .madoTabPopulated, .madoCreateOpened, .madoCreateSubmitted, .nowaOpened,
         .madoOpened, .madoPhotoSent, .madoHeart, .officialWindowStarted, .madoCloudyCleared,
         .catCareEdited, .toolCareHandoff, .toolVetVisit, .toolLostCat, .toolEvacuation,
         .madoCreated, .madoInviteShared, .madoJoined,
@@ -93,6 +108,10 @@ enum UsageEvent: Hashable, Sendable {
         .plusRestored, .autosaveStarted,
     ] + UsagePlusEntry.allCases.map(UsageEvent.plusOfferShown)
       + UsagePlusEntry.allCases.map(UsageEvent.plusPurchased)
+      + UsagePlusEntry.allCases.map(UsageEvent.plusPurchaseTapped)
+      + UsagePlusEntry.allCases.flatMap { entry in
+          UsagePurchaseOutcome.allCases.map { UsageEvent.plusPurchaseResult(entry, $0) }
+      }
 
     /// The only keys `counts` can hold. A stored file is filtered by this too.
     static let allNames: Set<String> = Set(all.map(\.name))

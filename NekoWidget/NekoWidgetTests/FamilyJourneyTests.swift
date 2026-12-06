@@ -19,6 +19,25 @@ final class FamilyJourneyTests: XCTestCase {
         }
     }
 
+    func testEntryUsesTheSelectedCoverThenRecentCatPhotosWithoutDuplicates() {
+        let cat = CatProfilePhotoPresentation(localIdentifier: "cover")
+        let older = PhotoPresentation(localIdentifier: "older", creationDate: .distantPast)
+        let newer = PhotoPresentation(localIdentifier: "newer", creationDate: .now)
+        let recent = [older, newer, PhotoPresentation(localIdentifier: "cover")]
+        XCTAssertEqual(WindowEntryCard.photos(cover: cat, recent: recent).map(\.localIdentifier), ["cover", "newer", "older"])
+        XCTAssertEqual(WindowEntryCard.photos(cover: nil, recent: [older, newer]).first?.localIdentifier, "newer")
+        XCTAssertTrue(WindowEntryCard.photos(cover: nil, recent: []).isEmpty)
+    }
+
+    func testWindowPurchaseReportsOneFixedOutcomeForEveryAttempt() {
+        XCTAssertEqual(MembershipOfferActionResult.completed.usageOutcome, .completed)
+        XCTAssertEqual(MembershipOfferActionResult.cancelled.usageOutcome, .cancelled)
+        XCTAssertEqual(MembershipOfferActionResult.waiting.usageOutcome, .pending)
+        for result in [MembershipOfferActionResult.denied, .offerChanged, .failed, .unavailable] {
+            XCTAssertEqual(result.usageOutcome, .failed)
+        }
+    }
+
     func testWindowIsMadeWithTheNamesAlreadyTyped() {
         XCTAssertTrue(PlusPurchaseContinuation.createsWindow(
             name: "実家のまど", ownerName: "お母さん", namesFit: true, isWorking: false, alreadyCreated: false))

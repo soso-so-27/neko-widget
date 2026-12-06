@@ -235,7 +235,11 @@ enum AppStoreScreenshotFixture {
             directory: FileManager.default.temporaryDirectory.appendingPathComponent("app-store-nowa-" + UUID().uuidString),
             definition: .blackCatsFixture)
         guard let seeded = try? seedNowa(in: store) else { return nil }
-        return PublicWindowPresentationSource(store: store, refresh: {},
+        let shownStore = CommandLine.arguments.contains("--empty-window-fixture")
+            ? OfficialWindowStore(directory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString),
+                                  definition: .blackCatsFixture)
+            : store
+        return PublicWindowPresentationSource(store: shownStore, refresh: {},
             preview: { OfficialWindowPreview(catalog: seeded.catalog, photo: seeded.photo, imageData: seeded.data) })
     }()
 
@@ -466,6 +470,7 @@ enum AppStoreScreenshotFixture {
 struct AppStoreScreenshotFixtureRootView: View {
     var widgetPhotoIdentifier: String? = nil
     var widgetPhotoShownAt: Date? = nil
+    @State private var permissionRequested = false
     var photoAccess = true
     var startsInPhotos = false
     var ignoresAcceptanceScenario = false
@@ -502,7 +507,7 @@ struct AppStoreScreenshotFixtureRootView: View {
         ProcessInfo.processInfo.environment["NEKO_UX_RECOVERY_CASE"]
     }
     private var scopedPhotos: [PhotoPresentation] {
-        if widgetRecoveryCase == "source-unavailable" { return [] }
+        if widgetRecoveryCase == "source-unavailable" || CommandLine.arguments.contains("--window-entry-no-photos") { return [] }
         if widgetRecoveryCase == "excluded" || widgetRecoveryCase == "scoped" {
             return Array(photos.dropFirst())
         }
@@ -518,6 +523,7 @@ struct AppStoreScreenshotFixtureRootView: View {
         }
     }
     private var catProfiles: CatProfilesPresentation {
+        if CommandLine.arguments.contains("--window-entry-no-photos") { return .init() }
         if AppStoreScreenshotFixture.CatHomeStress.isRequested {
             // 11/26: a cat added on this run is listed as the app lists it.
             return CatProfilesPresentation(profiles: AppStoreScreenshotFixture.CatHomeStress.profiles() + addedToolProfiles)
@@ -567,7 +573,17 @@ struct AppStoreScreenshotFixtureRootView: View {
     private let windowPhoto = AppStoreScreenshotFixture.windowPhoto
 
     var body: some View {
-        if ProcessInfo.processInfo.environment["NEKO_TOOL_PROFILE_DATA_CHECK"] == "1" {
+        if CommandLine.arguments.contains("--empty-window-fixture") {
+            productScreens
+                .environment(\.membershipAccess, MembershipAccessContext(enforcementEnabled: true,
+                    personal: CommandLine.arguments.contains("--window-entry-member") ? .verified(validUntil: .distantFuture) : .inactive))
+                .environment(\.requestFirstWindowNotifications, { permissionRequested = true })
+                .overlay {
+                    if permissionRequested {
+                        Text("通知").accessibilityIdentifier("fixture-window-permission-request")
+                    }
+                }
+        } else if ProcessInfo.processInfo.environment["NEKO_TOOL_PROFILE_DATA_CHECK"] == "1" {
             ToolProfileDataCheckView()
         } else if let widgetPhotoIdentifier {
             // Match AppRootView's direct destination call inside its own

@@ -259,7 +259,7 @@ jobs:
             run_tests 2 "${retry[@]}"
             for method in "${retry[@]}"; do
               case "$method" in
-                test33RecordedExpiredPurchase|test34LostDraftSaveFailure|test35PlusFeatureRows)
+                test33RecordedExpiredPurchase|test34LostDraftSaveFailure|test35PlusFeatureRows|test36WindowEntry)
                   grep -Fq "ReviewScreenshotUITests $method]' passed" "$WORK/test-2.log" || exit 1 ;;
               esac
             done
