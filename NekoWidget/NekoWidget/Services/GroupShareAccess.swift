@@ -32,10 +32,6 @@ enum GroupShareInstallation {
         if try read(sharedFile) != value { try write(value, to: sharedFile) }
         return value
     }
-    static func isCurrentHost(_ installation: String) -> Bool {
-        guard let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return false }
-        return (try? read(support.appendingPathComponent("group-share-installation-v1"))) == installation
-    }
     static func existingForShare() throws -> String? {
         guard let sharedFile else { throw GroupClientError.authenticationRequired }
         return try read(sharedFile)
@@ -186,9 +182,6 @@ final class GroupSharePublishingStore: GroupSecretStore, @unchecked Sendable {
     /// told the app holds nothing, so it clears its own checkpoints and
     /// unsent copies the next time it opens.
     func clearSnapshot() {
-#if os(iOS)
-        GroupSharePreviewStore.current?.clear()
-#endif
         guard let snapshot else { return }
         for account in (try? snapshot.accounts(prefix: "")) ?? [] where account != "host-confirmed-empty" {
             try? snapshot.remove(account)
@@ -211,11 +204,6 @@ final class GroupSharePublishingStore: GroupSecretStore, @unchecked Sendable {
                 try snapshot.write(permitted, account: account, createOnly: false)
             } else {
                 try snapshot.remove(account)
-#if os(iOS)
-                if account.hasPrefix("window:") {
-                    GroupSharePreviewStore.current?.clear(windowID: String(account.dropFirst("window:".count)))
-                }
-#endif
             }
         } catch is GroupShareKeychain.Locked {
             // 11/20: only the lock stopped this write (a silent push while the

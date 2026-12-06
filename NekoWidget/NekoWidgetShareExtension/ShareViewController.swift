@@ -57,8 +57,7 @@ final class ShareViewController: UIViewController {
 #if DEBUG && MADO_SHARE_CAPTURE && targetEnvironment(simulator)
             let service: any GroupShareServing = CaptureDestinations()
 #else
-            let service = try GroupShareService.live()
-            try await service.checkPhoto(photo.canonicalJPEG)
+            let service: any GroupShareServing = try GroupShareService.live()
 #endif
             let model = GroupShareComposerModel(jpeg: photo.canonicalJPEG,
                 service: service,

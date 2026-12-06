@@ -2250,7 +2250,7 @@ try MomentSharingStateStore.verifyPrivateAlias()
         # the group Share Extension a destination or a fallback recipient.
         self.assertNotIn("MomentShareHandoffStore", share_view)
         self.assertNotIn("selectedAdmission", share_view)
-        self.assertIn("let service = try GroupShareService.live()", share_view)
+        self.assertIn("let service: any GroupShareServing = try GroupShareService.live()", share_view)
         composer = source("NekoWidgetShareExtension/GroupShareComposer.swift")
         self.assertIn("windows.contains(where: { $0.id == window.id })", composer)
         self.assertIn("attemptedWindowID == selected.id", composer)
@@ -5563,7 +5563,7 @@ class WidgetHygieneTests(unittest.TestCase):
         self.assertNotIn("if !isFormer { await updateHomeScreenPhoto() }", window)
         self.assertIn(".onReceive(GroupSafety.shared.$records.dropFirst())", window)
         card = section(window, "private struct GroupWindowCard: View {", "private struct KnownWindowCard: View {")
-        self.assertIn("!GroupSafety.shared.hasReported($0.id, in: windowID)", card)
+        self.assertIn("!GroupSafety.shared.hasReported($0.id, in: window.id)", card)
         load = section(window, "    func load() async {", "    func create(name: String, ownerName: String)")
         # 11/20: a window left out because it could not be verified keeps its copy.
         self.assertIn("GroupWidgetCache.keepOnly(windowIDs: Set(windows.map(\\.id)).union(unreadable))", load)
@@ -5632,7 +5632,7 @@ class WindowStateTests(unittest.TestCase):
     def test_gone_window_rotation_wait_and_kept_failure_reason(self) -> None:
         window = source("NekoWidget/Views/GroupWindowView.swift")
         self.assertIn("} catch GroupClientError.notMember {\n            window = nil; failedDelivery = nil; message = nil; isGone = true", window)
-        self.assertIn("if !model.isFormer, model.shownWindow != nil || visiblePreview != nil {", window)
+        self.assertIn("if let window = model.shownWindow, !model.isFormer {", window)
         self.assertIn("var shownWindow: GroupWindow? { isGone ? nil :", window)
         self.assertIn("if message == nil, !isGone { message = reason }", window)
         self.assertIn("window.state == .rotationRequired, !window.canManage", window)
@@ -5839,7 +5839,7 @@ class GroupWindowSpeedTests(unittest.TestCase):
         # read is done with none (96b: a まど with photos flashed as empty);
         # a small spinner until then.
         # 11/20: also while more photos are still on their way (the call limit).
-        self.assertIn("if displayedEntries.isEmpty && (!model.finishedFirstRead || model.morePhotosComing) && !model.isFormer {", screen)
+        self.assertIn("if model.entries.isEmpty && (!model.finishedFirstRead || model.morePhotosComing) && !model.isFormer {", screen)
         self.assertNotIn("(!model.knowsPhotos ||", screen)
         self.assertIn("knowsPhotos = true\n        entries = await store.entries(windowID: windowID)\n        finishedFirstRead = true", sync)
         self.assertIn('.navigationTitle(model.shownName ?? "まど")', screen)
