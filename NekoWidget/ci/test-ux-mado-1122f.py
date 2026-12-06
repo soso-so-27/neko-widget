@@ -45,13 +45,14 @@ class ListCardCoverTests(unittest.TestCase):
 
     def test_card_redraws_and_keeps_the_safety_filters(self):
         card = section(WINDOW, "private struct GroupWindowCard: View {", "private struct WindowCardEmptyCover: View {")
-        self.assertIn("Task { await loadCover(); await loadNewMark() }", card)
-        cover = section(card, "private func loadCover() async {", "\n}\n")
-        self.assertIn("!$0.isHidden && !GroupSafety.shared.hasReported($0.id, in: window.id) && !withdrawn.contains($0.id)", cover)
-        self.assertIn("GroupWidgetCache.withdrawnPhotoIDs(windowID: window.id)", cover)
-        self.assertIn("cover = nil", cover)
+        self.assertIn("coverRevision += 1", card)
+        self.assertIn("await loadCover(); await loadNewMark()", card)
+        cover = section(card, "private func windowCardCover(", "\n}\n")
+        self.assertIn("!$0.isHidden && !GroupSafety.shared.hasReported($0.id, in: windowID) && !withdrawn.contains($0.id)", cover)
+        self.assertIn("GroupWidgetCache.withdrawnPhotoIDs(windowID: windowID)", cover)
+        self.assertIn("return (nil, nil)", cover)
         # Blocked and hidden people are left out by the store itself.
-        self.assertIn("await store.entries(windowID: window.id)", cover)
+        self.assertIn("await store.entries(windowID: windowID)", cover)
         # The Widget copy the card reads first skips the same photos.
         home = section(WINDOW, "    func updateHomeScreenPhoto() async {", "    /// What happened to one photo of a sync.")
         self.assertIn("!$0.isHidden && !safety.hasReported($0.id, in: windowID) && !withdrawn.contains($0.id)", home)

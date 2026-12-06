@@ -32,6 +32,22 @@ struct GroupSharePreviewStore: Sendable {
         return Self(root: container.appendingPathComponent("group-share-previews-v1")
             .appendingPathComponent(mode).appendingPathComponent(installation))
     }
+
+    static func forHost(windowID: String) -> Self? {
+        guard let store = current, GroupCanonical.validID(windowID),
+              FileManager.default.fileExists(atPath: store.folder(windowID).path) else { return nil }
+#if DEBUG && targetEnvironment(simulator)
+        if CommandLine.arguments.contains("--share-preview-fixture") { return store }
+#endif
+        let installation = store.root.lastPathComponent
+        guard GroupShareInstallation.isCurrentHost(installation),
+              let accessGroup = GroupShareAccess.accessGroup else { return nil }
+        let mode = store.root.deletingLastPathComponent().lastPathComponent
+        let namespace = "jp.nekowidget.app.group-v3." + (mode == "production" ? "production" : "staging")
+        let snapshot = GroupShareKeychain(namespace: namespace + "." + installation, accessGroup: accessGroup)
+        guard (try? snapshot.read("identity")) != nil, (try? snapshot.read("window:" + windowID)) != nil else { return nil }
+        return store
+    }
 #endif
 
     private func folder(_ windowID: String) -> URL { root.appendingPathComponent(windowID, isDirectory: true) }
@@ -63,12 +79,20 @@ struct GroupSharePreviewStore: Sendable {
         try? write(preview)
     }
 
+    private func changed() {
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
+            CFNotificationName(Self.notification as CFString), nil, nil, true)
+    }
+
     private func write(_ preview: GroupShareDeliveryPreview) throws {
         let encoder = PropertyListEncoder()
         encoder.outputFormat = .binary
+#if os(iOS)
         try encoder.encode(preview).write(to: file(preview), options: [.atomic, .completeFileProtection])
-        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
-            CFNotificationName(Self.notification as CFString), nil, nil, true)
+#else
+        try encoder.encode(preview).write(to: file(preview), options: .atomic)
+#endif
+        changed()
     }
 
     private func recentFiles(in directory: URL, now: Date) -> [URL] {
@@ -98,13 +122,14 @@ struct GroupSharePreviewStore: Sendable {
 
     func remove(_ preview: GroupShareDeliveryPreview) {
         guard GroupCanonical.validID(preview.windowID) else { return }
-        try? FileManager.default.removeItem(at: file(preview))
+        guard (try? FileManager.default.removeItem(at: file(preview))) != nil else { return }
+        changed()
     }
 
     func clear(windowID: String? = nil) {
         if let windowID, !GroupCanonical.validID(windowID) { return }
-        try? FileManager.default.removeItem(at: windowID.map(folder) ?? root)
-        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
-            CFNotificationName(Self.notification as CFString), nil, nil, true)
+        let directory = windowID.map(folder) ?? root
+        guard (try? FileManager.default.removeItem(at: directory)) != nil else { return }
+        changed()
     }
 }

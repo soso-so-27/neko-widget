@@ -2012,20 +2012,26 @@ extension ProductionGroupWindowClient {
         try await sendPhoto(normalizedJPEG: normalizedJPEG, caption: nil, windowID: windowID, operationID: operationID)
     }
     func sendPhoto(normalizedJPEG: Data, caption: String?, windowID: String, operationID: UUID) async throws -> GroupPhoto {
+        try await sendSharePhoto(normalizedJPEG: normalizedJPEG, caption: caption, windowID: windowID,
+                                 operationID: operationID, onReservation: nil)
+    }
+
+    func sendSharePhoto(normalizedJPEG: Data, caption: String?, windowID: String, operationID: UUID,
+                        onReservation: (@Sendable (String) -> Void)?) async throws -> GroupPhoto {
         let caption = try GroupPhotoCaption.normalized(caption)
         try GroupJPEG.validate(normalizedJPEG)
         do {
-            return try await sendPhotoOnce(normalizedJPEG, caption: caption, windowID: windowID, operationID: operationID, reseal: false)
+            return try await sendPhotoOnce(normalizedJPEG, caption: caption, windowID: windowID, operationID: operationID, reseal: false, onReservation: onReservation)
         } catch is GroupReservationEnded {
             // 11/20: once per send. Still refused after that: said as an
             // ordinary failure, and 「もう一度届ける」 seals anew.
             do {
-                return try await sendPhotoOnce(normalizedJPEG, caption: caption, windowID: windowID, operationID: operationID, reseal: true)
+                return try await sendPhotoOnce(normalizedJPEG, caption: caption, windowID: windowID, operationID: operationID, reseal: true, onReservation: onReservation)
             } catch is GroupReservationEnded { throw GroupClientError.reservationExpired }
         }
     }
     private func sendPhotoOnce(_ normalizedJPEG: Data, caption: String?, windowID: String, operationID: UUID,
-                               reseal: Bool) async throws -> GroupPhoto {
+                               reseal: Bool, onReservation: (@Sendable (String) -> Void)?) async throws -> GroupPhoto {
         let current = try await window(id: windowID), identity = try identity(), record = try local(windowID)
         guard current.state == .active, let roster = try record.verified(), let rawKey = record.keys[String(current.keyEpoch)] else { throw GroupClientError.rotationPending }
         let file = outboxDirectory.appendingPathComponent(operationID.uuidString.lowercased() + ".json")
@@ -2085,6 +2091,7 @@ extension ProductionGroupWindowClient {
             throw GroupReservationEnded()
         }
         guard GroupCanonical.validID(reservation.momentID) else { throw GroupClientError.invalidResponse }
+        onReservation?(reservation.momentID)
         let commitIntent = "commit:\(windowID):\(reservation.momentID)"
         // Once commit was attempted, both uploads already succeeded. Retry only
         // that exact persisted commit; never PUT again over a committed photo.

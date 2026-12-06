@@ -40,6 +40,36 @@ final class GroupTodayRowTests: XCTestCase {
         XCTAssertEqual(row.compactMap { $0.photo?.id }, ["self", "latest", "early"])
     }
 
+    func testLocalShareBeforeFetchAndAfterReceipt() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let previews = GroupSharePreviewStore(root: root.appendingPathComponent("shared"))
+        let local = GroupWindowLocalPhotoStore(root: root.appendingPathComponent("host"), keychain: { nil })
+        let window = room(["me", "other"])
+        let prior = photo("previous", "me", midnight.addingTimeInterval(-1))
+        try await local.save(prior, jpeg: Data([1]), windowID: window.id)
+        var outgoing = GroupShareDeliveryPreview(operationID: UUID(), windowID: window.id, participantID: "me",
+            jpeg: Data([2]), createdAt: midnight)
+        try previews.begin(outgoing)
+        XCTAssertTrue(previews.previews(windowID: "another", participantID: "me").isEmpty)
+        XCTAssertTrue(previews.previews(windowID: window.id, participantID: "other").isEmpty)
+        let pending = try XCTUnwrap(previews.previews(windowID: window.id, participantID: "me", now: midnight).first)
+        let kept = await local.entries(windowID: window.id)
+        let rows = pending.entries(alongside: kept)
+        XCTAssertEqual(pending.phase, .sending)
+        XCTAssertEqual(rows.first, pending.displayEntry)
+        XCTAssertEqual(GroupTodayMember.row(window: window, entries: rows, now: midnight).first?.photo, pending.displayEntry)
+        outgoing.photoID = "committed"
+        outgoing.phase = .delivered
+        previews.update(outgoing)
+        try await local.save(photo("committed", "me", midnight), jpeg: outgoing.jpeg, windowID: window.id)
+        let received = await local.entries(windowID: window.id)
+        XCTAssertEqual(outgoing.entries(alongside: received), received)
+        try await local.remove(photoID: "committed", windowID: window.id)
+        let hidden = await local.sharePreview(in: previews, windowID: window.id, participantID: "me")
+        XCTAssertNil(hidden)
+    }
+
     func testWidgetDatesStartAtTheSecondJapaneseMidnight() {
         let sent = midnight.addingTimeInterval(-1)
         XCTAssertFalse(GroupDeliveryDay.showsWidgetDate(sent: sent, now: sent))

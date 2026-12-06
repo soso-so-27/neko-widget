@@ -1215,11 +1215,53 @@ struct GroupFirstPhotoChoiceRow: View {
     }
 }
 
+/// Wakes visible cards and the open window when the other process finishes.
+@MainActor
+private final class GroupSharePreviewChanges: ObservableObject {
+    static let shared = GroupSharePreviewChanges()
+    @Published private(set) var revision = 0
+    private init() {
+        CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), Unmanaged.passUnretained(self).toOpaque(), { _, _, _, _, _ in
+            Task { @MainActor in GroupSharePreviewChanges.shared.revision += 1 }
+        }, GroupSharePreviewStore.notification as CFString, nil, .deliverImmediately)
+    }
+}
+
+private struct GroupSharePreviewReader: ViewModifier {
+    let windowID: String
+    let participantID: String?
+    @Binding var preview: GroupShareDeliveryPreview?
+    @Environment(\.scenePhase) private var scenePhase
+    @ObservedObject private var changes = GroupSharePreviewChanges.shared
+    @State private var photosChanged = 0
+
+    func body(content: Content) -> some View {
+        content
+            .onReceive(NotificationCenter.default.publisher(for: .groupWindowNewPhotosDidChange)) { _ in photosChanged += 1 }
+            .task(id: "\(windowID)/\(participantID ?? "")/\(scenePhase)/\(changes.revision)/\(photosChanged)") {
+                guard scenePhase == .active else { return }
+                guard let store = GroupSharePreviewStore.forHost(windowID: windowID) else { preview = nil; return }
+                let withdrawn = GroupWidgetCache.withdrawnPhotoIDs(windowID: windowID)
+                let result = await GroupWindowLocalPhotoStore.shared.sharePreview(
+                    in: store, windowID: windowID, participantID: participantID, excluding: withdrawn)
+                guard !Task.isCancelled else { return }
+                preview = result
+                if let result, result.phase == .sending {
+                    // A killed extension leaves no completion notification.
+                    let wait = max(0, result.createdAt.addingTimeInterval(120).timeIntervalSinceNow)
+                    try? await Task.sleep(for: .seconds(wait))
+                    guard !Task.isCancelled else { return }
+                    photosChanged += 1
+                }
+            }
+    }
+}
+
 struct GroupTodayMember: Identifiable {
-    let member: GroupMember
+    let id: String
+    let displayName: String
     let isMe: Bool
     let photo: GroupWindowLocalPhotoStore.Entry?
-    var id: String { member.id }
 
     static func row(window: GroupWindow, entries: [GroupWindowLocalPhotoStore.Entry], now: Date) -> [Self] {
         let today = GroupDeliveryDay.calendar.startOfDay(for: now)
@@ -1231,7 +1273,7 @@ struct GroupTodayMember: Identifiable {
         }
         // Swift's stable sort keeps the roster order for people still waiting or tied.
         return window.activeMembers.map {
-            Self(member: $0, isMe: $0.id == window.myParticipantID, photo: latest[$0.id])
+            Self(id: $0.id, displayName: $0.displayName, isMe: $0.id == window.myParticipantID, photo: latest[$0.id])
         }.sorted { lhs, rhs in
             if lhs.isMe != rhs.isMe { return lhs.isMe }
             return (lhs.photo?.createdAt ?? .distantPast) > (rhs.photo?.createdAt ?? .distantPast)
@@ -1242,20 +1284,29 @@ struct GroupTodayMember: Identifiable {
 private struct GroupTodayCircle: View {
     @ObservedObject var model: GroupWindowScreenModel
     let member: GroupTodayMember
+    var preview: GroupShareDeliveryPreview?
     let choose: () -> Void
     let showPhoto: (String) -> Void
 
-    private var name: String { member.isMe ? "あなた" : GroupDisplayName.plain(member.member.displayName) }
+    private var name: String { member.isMe ? "あなた" : GroupDisplayName.plain(member.displayName) }
     private var canAdd: Bool { member.isMe && model.canSend }
-    private var spoken: String { name + (member.photo == nil ? "、きょうはまだ" : "、きょう届けました") }
+    private var spoken: String {
+        if let preview, let status = preview.statusLabel { return name + "、" + status }
+        return name + (member.photo == nil ? "、きょうはまだ" : "、きょう届けました")
+    }
 
     var body: some View {
         VStack(spacing: 4) {
             ZStack(alignment: .bottomTrailing) {
                 if let photo = member.photo {
                     Button { showPhoto(photo.id) } label: {
-                        GroupTodayPhoto(model: model, photo: photo)
-                            .id("today-thumbnail-" + photo.id)
+                        if let preview, let image = UIImage(data: preview.jpeg) {
+                            Image(uiImage: image).resizable().scaledToFill()
+                                .frame(width: 48, height: 48).clipShape(Circle())
+                        } else {
+                            GroupTodayPhoto(model: model, photo: photo)
+                                .id("today-thumbnail-" + photo.id)
+                        }
                     }
                     .accessibilityLabel(spoken)
                     .accessibilityHint("一覧の写真に移動します")
@@ -1337,7 +1388,65 @@ private struct GroupTodayPhoto: View {
     }
 }
 
+private extension GroupShareDeliveryPreview {
+    func cover(after date: Date?) -> UIImage? {
+        guard createdAt >= (date ?? .distantPast) else { return nil }
+        return UIImage(data: jpeg)
+    }
+
+    var statusLabel: String? {
+        switch phase {
+        case .sending: "届けています…"
+        case .unconfirmed: "届いたか確かめています"
+        case .failed: "届けられなかった写真があります"
+        case .delivered: nil
+        }
+    }
+}
+
+private struct GroupSharePreviewTile: View {
+    let preview: GroupShareDeliveryPreview
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let image = UIImage(data: preview.jpeg) {
+                Image(uiImage: image).resizable().scaledToFit()
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .accessibilityLabel("あなた")
+                    .accessibilityIdentifier("group-share-preview-photo")
+            }
+            if let status = preview.statusLabel {
+                HStack {
+                    if preview.phase == .sending { ProgressView() }
+                    Text(status).font(.footnote.weight(.semibold))
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 struct GroupWindowScreen: View {
+    @State private var sharePreview: GroupShareDeliveryPreview?
+
+    private var visiblePreview: GroupShareDeliveryPreview? {
+        guard !model.isFormer, !model.isGone, model.shownWindow?.state != .closed,
+              let sharePreview, !model.entries.contains(where: { $0.id == sharePreview.photoID }) else { return nil }
+        return sharePreview
+    }
+
+    private var displayedEntries: [GroupWindowLocalPhotoStore.Entry] {
+        visiblePreview?.entries(alongside: model.entries) ?? model.entries
+    }
+
+    private func todayMembers(at date: Date) -> [GroupTodayMember] {
+        if let window = model.shownWindow {
+            return GroupTodayMember.row(window: window, entries: displayedEntries, now: date)
+        }
+        if let preview = visiblePreview, GroupDeliveryDay.calendar.isDate(preview.createdAt, inSameDayAs: date) {
+            return [.init(id: preview.participantID, displayName: "あなた", isMe: true, photo: preview.displayEntry)]
+        }
+        return []
+    }
     @StateObject private var model: GroupWindowScreenModel
     @Environment(\.groupWindowCatPhotos) private var catPhotos
     @State private var showsSystemPicker = false
@@ -1431,12 +1540,14 @@ struct GroupWindowScreen: View {
     private func feed(_ scroll: ScrollViewProxy) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                if let window = model.shownWindow, !model.isFormer {
+                if !model.isFormer, model.shownWindow != nil || visiblePreview != nil {
                     TimelineView(.periodic(from: GroupDeliveryDay.calendar.startOfDay(for: .now), by: 86_400)) { context in
                         ScrollView(.horizontal) {
                             HStack(alignment: .top, spacing: 4) {
-                                ForEach(GroupTodayMember.row(window: window, entries: model.entries, now: context.date)) { member in
-                                    GroupTodayCircle(model: model, member: member, choose: choosePhoto) { photoID in
+                                ForEach(todayMembers(at: context.date)) { member in
+                                    GroupTodayCircle(model: model, member: member,
+                                        preview: member.photo?.id == visiblePreview?.displayEntry.id ? visiblePreview : nil,
+                                        choose: choosePhoto) { photoID in
                                         scroll.scrollTo(photoID, anchor: .top)
                                     }
                                 }
@@ -1496,14 +1607,14 @@ struct GroupWindowScreen: View {
                 // Photos already here stay as they are while new ones are checked
                 // quietly; new photos simply appear. Only a window never read on
                 // this iPhone shows a small spinner (11/7: a blank page for 3 s).
-                if model.entries.isEmpty && (!model.finishedFirstRead || model.morePhotosComing) && !model.isFormer {
+                if displayedEntries.isEmpty && (!model.finishedFirstRead || model.morePhotosComing) && !model.isFormer {
                     ProgressView()
                         .controlSize(.small)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 24)
                         .accessibilityLabel("写真を読み込んでいます")
                         .accessibilityIdentifier("group-window-syncing")
-                } else if model.entries.isEmpty {
+                } else if displayedEntries.isEmpty {
                     // 11/24: a failed read is not 「まだ写真はありません」; the
                     // red line and its 「もう一度」 above say it alone.
                     if !model.messageOffersReload {
@@ -1519,9 +1630,13 @@ struct GroupWindowScreen: View {
                 } else {
                     // One photo per row, large, with who sent it and the hearts under it.
                     LazyVStack(spacing: 14) {
-                        ForEach(model.entries) { entry in
-                            GroupPhotoTile(model: model, entry: entry) { openedEntry = entry }
-                                .id(entry.id)
+                        ForEach(displayedEntries) { entry in
+                            if let preview = visiblePreview, entry.id == preview.displayEntry.id {
+                                GroupSharePreviewTile(preview: preview).id(entry.id)
+                            } else {
+                                GroupPhotoTile(model: model, entry: entry) { openedEntry = entry }
+                                    .id(entry.id)
+                            }
                         }
                     }
                     .padding(.horizontal, 12)
@@ -1548,6 +1663,8 @@ struct GroupWindowScreen: View {
 
     var body: some View {
         ScrollViewReader { scroll in feed(scroll) }
+        .modifier(GroupSharePreviewReader(windowID: model.windowID, participantID: model.shownWindow?.myParticipantID,
+                                         preview: $sharePreview))
         .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle(model.shownName ?? "まど")
         .navigationBarTitleDisplayMode(.inline)
@@ -1664,6 +1781,18 @@ struct GroupWindowScreen: View {
         }
         .refreshable { await model.sync(); markSeen() }
         .onChange(of: model.entries) { _, entries in openStartPhoto(in: entries) }
+        .onChange(of: sharePreview?.operationID) { _, operation in
+            if operation == nil { Task { await model.reloadStored() } }
+        }
+        .task(id: sharePreview?.phase == .delivered ? sharePreview?.photoID : nil) {
+            guard let preview = sharePreview, preview.phase == .delivered, let id = preview.photoID else { return }
+            // The opening read may already have listed photos before this commit.
+            if model.isSyncing {
+                for await syncing in model.$isSyncing.values { if !syncing { break } }
+            }
+            guard !Task.isCancelled, !model.entries.contains(where: { $0.id == id }) else { return }
+            await model.sync()
+        }
         .onAppear { Task { await model.reloadStored() } }
         .onDisappear { markSeen() }
         .modifier(GroupWindowContinueSheets(showsPlusOffer: $showsPlusOffer) {
@@ -3942,12 +4071,15 @@ struct GroupWindowListSection: View {
 /// one, 11/22), the name over it, and who is in it.
 private struct GroupWindowCard: View {
     let window: GroupWindow
+    @State private var sharePreview: GroupShareDeliveryPreview?
+    @State private var coverDate: Date?
     @State private var cover: UIImage?
-    @State private var senderName: String?
+    @State private var coverRevision = 0
     /// 11/7 (W1): photos kept here that came after this window was last open.
     @State private var hasNew = false
 
     var body: some View {
+        let shownCover = sharePreview?.cover(after: coverDate) ?? cover
         let paused = GroupWindowPresentation.isPaused(window)
         ZStack(alignment: .bottomLeading) {
             // The card's height comes from the 16:10 box, never from the photo's pixels.
@@ -3955,7 +4087,7 @@ private struct GroupWindowCard: View {
                 .aspectRatio(16 / 10, contentMode: .fit)
                 .frame(maxWidth: .infinity)
                 .overlay {
-                    if let cover {
+                    if let cover = shownCover {
                         Image(uiImage: cover).resizable().scaledToFill()
                     } else {
                         WindowCardEmptyCover()
@@ -3963,7 +4095,7 @@ private struct GroupWindowCard: View {
                 }
             .clipped()
             .overlay(alignment: .bottom) {
-                if cover != nil {
+                if shownCover != nil {
                     LinearGradient(colors: [.clear, .black.opacity(0.62)], startPoint: .top, endPoint: .bottom)
                         .frame(height: 96)
                 }
@@ -3975,8 +4107,8 @@ private struct GroupWindowCard: View {
                     Text(paused ? "止まっています" : "\(window.memberCount)人")
                         .font(.footnote)
                 }
-                .foregroundStyle(cover != nil ? Color.white : paused ? Color.orange : NekoPalette.ink)
-                .shadow(color: cover != nil ? .black.opacity(0.5) : .clear, radius: 4, y: 1)
+                .foregroundStyle(shownCover != nil ? Color.white : paused ? Color.orange : NekoPalette.ink)
+                .shadow(color: shownCover != nil ? .black.opacity(0.5) : .clear, radius: 4, y: 1)
                 Spacer(minLength: 0)
             }
             .padding(14)
@@ -3997,10 +4129,11 @@ private struct GroupWindowCard: View {
         .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(window.name)、\(paused ? "止まっています" : GroupWindowPresentation.memberCountText(window))\(hasNew ? "、新着あり" : "")")
-        .task(id: window.id) { await loadCover(); await loadNewMark() }
+        .modifier(GroupSharePreviewReader(windowID: window.id, participantID: window.myParticipantID, preview: $sharePreview))
+        .task(id: "\(window.id)/\(coverRevision)") { await loadCover(); await loadNewMark() }
         .onReceive(NotificationCenter.default.publisher(for: .groupWindowNewPhotosDidChange)) { _ in
             // 11/22 (A4): the list's pass just kept this まど's newest photo.
-            Task { await loadCover(); await loadNewMark() }
+            coverRevision += 1
         }
     }
 
@@ -4011,28 +4144,37 @@ private struct GroupWindowCard: View {
     }
 
     private func loadCover() async {
-        if let cached = GroupWidgetCache.entry(windowID: window.id),
-           let url = GroupWidgetCache.imageURL(for: cached) {
-            cover = await Task.detached(priority: .userInitiated) { GroupPhotoDecoder.image(at: url, maxPixel: 800) }.value
-            senderName = cached.senderDisplayName
-            if cover != nil { return }
-        }
-        // Not yet on the Widget: the newest photo this iPhone received. Not
-        // a hidden, reported, blocked (`entries`) or taken-down photo (11/22).
-        let store = GroupWindowLocalPhotoStore.shared
-        await GroupSafety.shared.loadRecords(windowID: window.id)
-        let withdrawn = GroupWidgetCache.withdrawnPhotoIDs(windowID: window.id)
-        let newest = await store.entries(windowID: window.id)
-            .filter { !$0.isHidden && !GroupSafety.shared.hasReported($0.id, in: window.id) && !withdrawn.contains($0.id) }
-            .max { $0.createdAt < $1.createdAt }
-        guard let newest, let url = await store.imageURL(photoID: newest.id, windowID: window.id) else {
-            // Nothing to show any more: のわ's window again, not an old photo.
-            cover = nil
-            return
-        }
-        cover = await Task.detached(priority: .userInitiated) { GroupPhotoDecoder.image(at: url, maxPixel: 800) }.value
-        senderName = newest.isOwn ? nil : newest.senderDisplayName
+        let value = await windowCardCover(windowID: window.id, cached: GroupWidgetCache.entry(windowID: window.id))
+        guard !Task.isCancelled else { return }
+        cover = value.image
+        coverDate = value.date
     }
+
+}
+
+/// A received share can already be in the private photo store while the
+/// widget still has the previous cover. Both kinds of card use the newer copy.
+@MainActor
+private func windowCardCover(windowID: String, cached: GroupWidgetCache.Entry?) async -> (image: UIImage?, date: Date?) {
+    let store = GroupWindowLocalPhotoStore.shared
+    await GroupSafety.shared.loadRecords(windowID: windowID)
+    let withdrawn = GroupWidgetCache.withdrawnPhotoIDs(windowID: windowID)
+    let newest = await store.entries(windowID: windowID).first {
+        !$0.isHidden && !GroupSafety.shared.hasReported($0.id, in: windowID) && !withdrawn.contains($0.id)
+    }
+    var storedCachePhoto = false
+    if let id = cached?.photoID { storedCachePhoto = await store.contains(photoID: id, windowID: windowID) }
+    if let cached, let photoID = cached.photoID,
+       !withdrawn.contains(photoID), !GroupSafety.shared.hasReported(photoID, in: windowID),
+       newest == nil || photoID == newest?.id || (cached.capturedAt ?? .distantPast) > (newest?.createdAt ?? .distantPast),
+       (photoID == newest?.id || !storedCachePhoto),
+       let url = GroupWidgetCache.imageURL(for: cached),
+       let image = await Task.detached(priority: .userInitiated, operation: { GroupPhotoDecoder.image(at: url, maxPixel: 800) }).value {
+        return (image, cached.capturedAt)
+    }
+    guard let newest, let url = await store.imageURL(photoID: newest.id, windowID: windowID) else { return (nil, nil) }
+    let image = await Task.detached(priority: .userInitiated) { GroupPhotoDecoder.image(at: url, maxPixel: 800) }.value
+    return (image, newest.createdAt)
 }
 
 /// A window with no photo kept on this iPhone yet (11/12 review 10): のわ
@@ -4059,6 +4201,9 @@ private struct WindowCardEmptyCover: View {
 private struct KnownWindowCard: View {
     let entry: GroupWidgetCache.Entry
     let subtitle: String
+    @State private var sharePreview: GroupShareDeliveryPreview?
+    @State private var coverDate: Date?
+    @State private var coverRevision = 0
     @State private var cover: UIImage?
 
     /// A window known to be paused says so offline too, as a loaded card does (11/7).
@@ -4068,12 +4213,13 @@ private struct KnownWindowCard: View {
     }
 
     var body: some View {
+        let shownCover = sharePreview?.cover(after: coverDate ?? entry.capturedAt) ?? cover
         ZStack(alignment: .bottomLeading) {
             Color(uiColor: .secondarySystemGroupedBackground)
                 .aspectRatio(16 / 10, contentMode: .fit)
                 .frame(maxWidth: .infinity)
                 .overlay {
-                    if let cover {
+                    if let cover = shownCover {
                         Image(uiImage: cover).resizable().scaledToFill()
                     } else {
                         WindowCardEmptyCover()
@@ -4081,7 +4227,7 @@ private struct KnownWindowCard: View {
                 }
                 .clipped()
                 .overlay(alignment: .bottom) {
-                    if cover != nil {
+                    if shownCover != nil {
                         LinearGradient(colors: [.clear, .black.opacity(0.62)], startPoint: .top, endPoint: .bottom)
                             .frame(height: 96)
                     }
@@ -4090,17 +4236,21 @@ private struct KnownWindowCard: View {
                 Text(entry.windowName).font(.title3.bold())
                 if !detail.isEmpty { Text(detail).font(.footnote) }
             }
-            .foregroundStyle(cover != nil ? Color.white : entry.isPaused ? Color.orange : NekoPalette.ink)
-            .shadow(color: cover != nil ? .black.opacity(0.5) : .clear, radius: 4, y: 1)
+            .foregroundStyle(shownCover != nil ? Color.white : entry.isPaused ? Color.orange : NekoPalette.ink)
+            .shadow(color: shownCover != nil ? .black.opacity(0.5) : .clear, radius: 4, y: 1)
             .padding(14)
         }
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(detail.isEmpty ? entry.windowName : "\(entry.windowName)、\(detail)")
-        .task(id: entry.windowID) {
-            guard let url = GroupWidgetCache.imageURL(for: entry) else { return }
-            cover = await Task.detached(priority: .userInitiated) { GroupPhotoDecoder.image(at: url, maxPixel: 800) }.value
+        .modifier(GroupSharePreviewReader(windowID: entry.windowID, participantID: nil, preview: $sharePreview))
+        .onReceive(NotificationCenter.default.publisher(for: .groupWindowNewPhotosDidChange)) { _ in coverRevision += 1 }
+        .task(id: "\(entry.windowID)/\(entry.photoID ?? "")/\(coverRevision)") {
+            let value = await windowCardCover(windowID: entry.windowID, cached: entry)
+            guard !Task.isCancelled else { return }
+            cover = value.image
+            coverDate = value.date
         }
     }
 }

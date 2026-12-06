@@ -85,6 +85,50 @@ enum GroupShareClientFactory {
             revocations: checkpoints)
         return client
     }
+
+    /// The same sender path runs in the share sheet and the two-device test.
+    static func deliver(jpeg: Data, caption: String?, window: GroupWindow, operationID: UUID,
+                        client: ProductionGroupWindowClient, previews: GroupSharePreviewStore?) async throws -> GroupPhoto {
+        let id = try await client.sharePhotoOperation(jpeg: jpeg, caption: caption, windowID: window.id, proposed: operationID)
+        var preview = GroupShareDeliveryPreview(operationID: id, windowID: window.id,
+            participantID: window.myParticipantID, jpeg: jpeg, createdAt: .now)
+        // A display cache failure must not prevent the person's send.
+        try? previews?.begin(preview)
+        let initial = preview
+        do {
+            let current = try await client.window(id: window.id)
+            guard current.myParticipantID == window.myParticipantID else { throw GroupClientError.notMember }
+            guard current.state == .active, current.deliveryStatus == .active else {
+                throw GroupSubscriptionError.windowPaused
+            }
+            let delivered = try await client.sendSharePhoto(normalizedJPEG: jpeg, caption: caption,
+                windowID: window.id, operationID: id) { photoID in
+                    var reserved = initial
+                    reserved.photoID = photoID
+                    previews?.update(reserved)
+                }
+            preview.photoID = delivered.id
+            preview.createdAt = delivered.createdAt
+            preview.phase = .delivered
+            previews?.update(preview)
+            try await client.finishSharePhoto(operationID: id, photoID: delivered.id)
+            return delivered
+        } catch {
+            if preview.phase != .delivered {
+                if let pending = error as? GroupDeliveryConfirmationPending {
+                    preview.photoID = pending.photoID
+                    preview.phase = .unconfirmed
+                } else if error as? GroupClientError == .notMember || error as? GroupClientError == .authenticationRequired {
+                    previews?.remove(preview)
+                    throw error
+                } else {
+                    preview.phase = .failed
+                }
+                previews?.update(preview)
+            }
+            throw error
+        }
+    }
 }
 #endif
 
@@ -92,6 +136,8 @@ enum GroupShareClientFactory {
 actor GroupShareService: GroupShareServing {
     private let client: ProductionGroupWindowClient
     private let snapshot: any GroupSecretStore
+    private var listedWindows: [GroupWindow] = []
+    private var checkedJPEG: Data?
     private let moderation: any MomentModerating
     /// 11/21m: this extension's own copies, cleared once the app says it holds
     /// nothing (「データを消す」): its checkpoints and its unsent sealed photos.
@@ -140,28 +186,27 @@ actor GroupShareService: GroupShareServing {
             return []
         }
         let windows = try await client.windows()
+        listedWindows = windows
         GroupDeliverySuggestions.reconcile(windows, unreadable: await client.unreadableWindowIDs())
         return windows
     }
 
     func send(jpeg: Data, caption: String?, windowID: String, operationID: UUID) async throws {
         _ = try GroupPhotoCaption.normalized(caption)
+        guard let chosen = listedWindows.first(where: { $0.id == windowID }) else { throw GroupClientError.notMember }
+        if checkedJPEG != jpeg { try await checkPhoto(jpeg) }
+        _ = try await GroupShareClientFactory.deliver(jpeg: jpeg, caption: caption, window: chosen,
+            operationID: operationID, client: client, previews: GroupSharePreviewStore.current)
+    }
+
+    /// Finish the sender's safety check before the delivery button is offered.
+    func checkPhoto(_ jpeg: Data) async throws {
         try GroupJPEG.validate(jpeg)
-        let current = try await client.window(id: windowID)
-        guard current.state == .active, current.deliveryStatus == .active else {
-            throw GroupSubscriptionError.windowPaused
-        }
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
         defer { try? FileManager.default.removeItem(at: file) }
         try jpeg.write(to: file, options: [.atomic, .completeFileProtection])
         try await moderation.requireSafeImage(at: file)
-        // This is exactly the host's roster/epoch/AEAD/signature/reserve/commit
-        // path. No success state is emitted until the committed photo is read.
-        let retainedOperation = try await client.sharePhotoOperation(jpeg: jpeg, caption: caption,
-            windowID: windowID, proposed: operationID)
-        let delivered = try await client.sendPhoto(normalizedJPEG: jpeg, caption: caption,
-            windowID: windowID, operationID: retainedOperation)
-        try await client.finishSharePhoto(operationID: retainedOperation, photoID: delivered.id)
+        checkedJPEG = jpeg
     }
 
     /// 11/21m: the app holds no まど (a fresh app, or 「データを消す」): what

@@ -141,37 +141,6 @@ final class ReviewScreenshotUITests: XCTestCase {
         }
     }
 
-    /// The relay fixture returns no photos. The magenta JPEG exists only in
-    /// the local handoff, so a successful network fetch cannot satisfy this test.
-    @MainActor func testShareSheetPhotoBeforeFetch() throws {
-        let app = launch(fixture + ["--group-window-screens-fixture", "--share-preview-fixture"])
-        XCTAssertTrue(tapTab(app, "main-tab-windows", "まど"))
-        let card = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "実家のまど")).firstMatch
-        XCTAssertTrue(card.waitForExistence(timeout: 15))
-
-        func showsSharedJPEG(_ element: XCUIElement) -> Bool {
-            guard let image = element.screenshot().image.cgImage else { return false }
-            let space = CGColorSpaceCreateDeviceRGB()
-            var rgba = [UInt8](repeating: 0, count: 4)
-            return rgba.withUnsafeMutableBytes { bytes in
-                guard let context = CGContext(data: bytes.baseAddress, width: 1, height: 1, bitsPerComponent: 8,
-                                              bytesPerRow: 4, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-                else { return false }
-                context.interpolationQuality = .high
-                context.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1))
-                return bytes[0] > 150 && bytes[1] < 100 && bytes[2] > 150
-            }
-        }
-        XCTAssertTrue(showsSharedJPEG(card), "The window cover must show the sender's local JPEG")
-        card.tap()
-        let circle = app.buttons["group-today-photo-fixture-owner"]
-        XCTAssertTrue(circle.waitForExistence(timeout: 4))
-        XCTAssertTrue(showsSharedJPEG(circle))
-        let top = app.images["group-share-preview-photo"].firstMatch
-        XCTAssertTrue(top.exists && showsSharedJPEG(top))
-        XCTAssertTrue(app.staticTexts["届けています…"].exists)
-    }
-
     // MARK: - 写真
 
     @MainActor
