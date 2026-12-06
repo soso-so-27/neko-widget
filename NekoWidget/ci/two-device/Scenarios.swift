@@ -216,6 +216,8 @@ struct Family {
         try await share.finishSharePhoto(operationID: operation, photoID: sent.id)
         let received = try await b.syncWindow(window.id)
         try expect(received.shown == [sent.id], "B sees the committed photo from the Share Extension")
+        let local = await a.windowPhotos.entries(windowID: window.id)
+        try expect(local.first?.id == sent.id, "A sees its share-sheet photo locally before any host fetch")
         return "the Share Extension's client factory, checkpoint store, and route filter are real; Photos UI and on-device moderation are outside this driver"
     }
 
