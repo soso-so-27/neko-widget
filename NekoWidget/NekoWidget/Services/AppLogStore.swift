@@ -64,6 +64,7 @@ actor AppLogStore {
 
     func clear() {
         SharedLog.clearAll()
+        GroupDeliveryFailureLog.clear()
     }
 
     func makeExportFile() throws -> URL {
@@ -74,6 +75,9 @@ actor AppLogStore {
         text += "# malformedLines=\(result.malformedLineCount)\n"
         text += "# PhotoKit local identifiers and photo content are intentionally omitted.\n\n"
         text += SharedLog.formattedText(for: result.entries)
+        for entry in GroupDeliveryFailureLog.read(from: GroupDeliveryFailureLog.file) {
+            text += "\n[group-delivery] \(entry.stage.rawValue) \(entry.reason.description)"
+        }
         text += "\n"
 
         let filename = "neko-widget-diagnostics-\(Int(Date().timeIntervalSince1970)).txt"

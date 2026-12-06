@@ -43,7 +43,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        set: ${{ fromJSON(inputs.sets == 'both' && '["light","se"]' || inputs.sets == 'all' && (inputs.only == 'test31WindowDelivery' || inputs.only == 'test32TodayWindow') && '["light","se"]' || inputs.sets == 'all' && '["light","dark","se"]' || format('["{0}"]', inputs.sets)) }}
+        set: ${{ fromJSON(inputs.sets == 'both' && '["light","se"]' || inputs.sets == 'all' && (inputs.only == 'test31WindowDelivery' || inputs.only == 'test32TodayWindow' || inputs.only == 'test33ShareDeliveryStates') && '["light","se"]' || inputs.sets == 'all' && '["light","dark","se"]' || format('["{0}"]', inputs.sets)) }}
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
       REVIEW_SET: ${{ matrix.set }}
@@ -105,12 +105,12 @@ jobs:
             --batteryState charged || true
 
       - name: Exercise photo delivery in a disposable Photos library
-        if: (inputs.only == 'test31WindowDelivery' || inputs.only == 'test32TodayWindow')
+        if: (inputs.only == 'test31WindowDelivery' || inputs.only == 'test32TodayWindow' || inputs.only == 'test33ShareDeliveryStates')
         working-directory: NekoWidget
         run: bash ci/run-window-delivery-capture.sh
 
       - name: Build the local-only capture app for testing
-        if: inputs.only != 'test31WindowDelivery' && inputs.only != 'test32TodayWindow'
+        if: inputs.only != 'test31WindowDelivery' && inputs.only != 'test32TodayWindow' && inputs.only != 'test33ShareDeliveryStates'
         timeout-minutes: 35
         working-directory: NekoWidget
         shell: bash
@@ -166,7 +166,7 @@ jobs:
           PY
 
       - name: Walk every screen (failed tests retried once)
-        if: inputs.only != 'test31WindowDelivery' && inputs.only != 'test32TodayWindow'
+        if: inputs.only != 'test31WindowDelivery' && inputs.only != 'test32TodayWindow' && inputs.only != 'test33ShareDeliveryStates'
         timeout-minutes: 75
         working-directory: NekoWidget
         shell: bash
@@ -266,7 +266,7 @@ jobs:
           fi
 
       - name: Keep only the named PNGs and the index
-        if: always() && inputs.only != 'test31WindowDelivery' && inputs.only != 'test32TodayWindow'
+        if: always() && inputs.only != 'test31WindowDelivery' && inputs.only != 'test32TodayWindow' && inputs.only != 'test33ShareDeliveryStates'
         working-directory: NekoWidget
         shell: bash
         run: |

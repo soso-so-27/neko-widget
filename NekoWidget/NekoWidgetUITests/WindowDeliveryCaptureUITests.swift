@@ -156,6 +156,34 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
     func testHostedShareOneWindow() { checkHostedShare(count: 1) }
     func testHostedShareTwoWindows() { checkHostedShare(count: 2) }
 
+    func test33ShareDeliveryStates() throws {
+        let app = launch(base + ["--capture-share-composer", "--capture-share-retry"])
+        let send = app.buttons["group-share-send"]
+        XCTAssertTrue(send.waitForExistence(timeout: 15))
+        if !send.isHittable { app.swipeUp() }
+        send.tap()
+
+        let sending = app.descendants(matching: .any)["group-share-sending"].firstMatch
+        XCTAssertTrue(sending.waitForExistence(timeout: 3))
+        XCTAssertEqual(sending.label, "届けています")
+        XCTAssertFalse(send.exists)
+        XCTAssertFalse(app.buttons["キャンセル"].isEnabled)
+        shot("share_sending", app)
+
+        let failure = app.staticTexts["group-share-failure"]
+        XCTAssertTrue(failure.waitForExistence(timeout: 10))
+        XCTAssertEqual(failure.label, "接続できません。電波のあるところで、もう一度お試しください。")
+        if !send.isHittable { app.swipeUp() }
+        XCTAssertTrue(send.isEnabled && send.isHittable)
+        shot("share_failed", app)
+        send.tap()
+
+        let success = app.descendants(matching: .any)["group-share-delivered"].firstMatch
+        XCTAssertTrue(success.waitForExistence(timeout: 5))
+        XCTAssertEqual(success.label, "届けました")
+        shot("share_delivered", app)
+    }
+
     private func checkHostedShare(count: Int) {
         let app = launch(base + ["--capture-share-composer"] + (count == 2 ? ["--two-windows"] : []))
         let destination = app.buttons["group-share-destination"]

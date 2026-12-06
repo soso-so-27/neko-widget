@@ -8075,7 +8075,7 @@ class MemoCaptionOneWayTests(unittest.TestCase):
         for old in ("まどのみんなに届きます", "メモにも残ります", "文字・改行"):
             self.assertNotIn(old, self.screen)
         # The share extension says the same, right under its ひとこと field.
-        composer = section(self.share, 'TextField("ひとこと", text: $model.caption, axis: .vertical)', 'Button(model.sending')
+        composer = section(self.share, 'TextField("ひとこと", text: $model.caption, axis: .vertical)', 'Button("届ける")')
         self.assertIn("Text(GroupPhotoCaption.visibilityFooter)", composer)
         # The memo button still says the memo is private.
         self.assertIn('.accessibilityHint("自分だけのメモです。相手には送られません")', self.browser)
