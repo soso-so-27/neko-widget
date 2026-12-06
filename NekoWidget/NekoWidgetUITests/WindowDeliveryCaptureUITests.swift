@@ -308,7 +308,7 @@ final class GroupSharePreviewUITests: XCTestCase {
                 let matched = bytes[0] > 150 && bytes[1] < 100 && bytes[2] > 150
                 if !matched {
                     let evidence = XCTAttachment(screenshot: screenshot)
-                    evidence.name = "Unexpected preview color at " + NSStringFromCGRect(sample)
+                    evidence.name = "Unexpected preview color at \(sample)"
                     evidence.lifetime = .keepAlways
                     add(evidence)
                 }
