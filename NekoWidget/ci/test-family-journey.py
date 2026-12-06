@@ -513,7 +513,7 @@ class DefaultAutomatic1115sTests(unittest.TestCase):
             "remove": section(WINDOW_VIEW, "    func remove(_ entry: GroupWindowLocalPhotoStore.Entry) async {", "\n    }\n"),
             "block sender": section(WINDOW_VIEW, "    func blockSender(of entry", "\n    }\n"),
             "forget": section(WINDOW_VIEW, "    func forgetFormerWindow() async {", "\n    }\n"),
-            "photo window read": section(WINDOW_VIEW, "    func loadWindow() async {", "\n    }\n"),
+            "photo window read": section(WINDOW_VIEW, "    func loadWindow()", "\n    }\n"),
             "heart": section(WINDOW_VIEW, "    func toggleHeart(_ photoID: String) async {", "\n    }\n"),
             "create まど": section(WINDOW_VIEW, "    func create(name: String, ownerName: String) async -> GroupWindow? {", "\n    }\n"),
             "report and block": section(REPORTING, "func run<Value>(windowID: String", "\n    }\n"),

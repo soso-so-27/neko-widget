@@ -1,3 +1,4 @@
+import Combine
 import ImageIO
 import PhotosUI
 import SwiftUI
@@ -189,7 +190,7 @@ final class GroupWindowScreenModel: ObservableObject {
     }
 
     /// The list's last read of this window, shown until the relay answers.
-    /// Only for drawing: sending still waits for `window` (11/7).
+    /// Also opens the picker. Preparing a delivery still waits for the relay.
     @Published private(set) var listedWindow: GroupWindow?
     /// The name kept on this iPhone from an earlier visit (11/7).
     @Published private(set) var knownName: String?
@@ -212,9 +213,25 @@ final class GroupWindowScreenModel: ObservableObject {
 
     var isPaused: Bool { window.map(GroupWindowPresentation.isPaused) ?? false }
 
-    var canSend: Bool {
-        guard !isFormer, let window, window.state == .active, !isPaused, !window.hasUnknownDelivery else { return false }
-        return !isSending && !isPreparing
+    private func acceptsPhoto(_ candidate: GroupWindow?) -> Bool {
+        guard !isFormer, !isGone, let candidate else { return false }
+        return candidate.state == .active && !GroupWindowPresentation.isPaused(candidate) && !candidate.hasUnknownDelivery
+    }
+
+    var canChoosePhoto: Bool { acceptsPhoto(shownWindow) && !isSending && !isPreparing }
+    var canSend: Bool { acceptsPhoto(window) && !isSending && !isPreparing }
+
+    /// A selection made from the list's snapshot joins the opening read, including
+    /// its failure path. A later selection after a failed read retries the window.
+    private func waitForDeliveryWindow() async -> Bool {
+        if window == nil && finishedFirstRead {
+            guard await loadWindow() else { return false }
+        } else if window == nil {
+            for await (reply, finished) in $window.combineLatest($finishedFirstRead).values {
+                if reply != nil || finished { break }
+            }
+        }
+        return !Task.isCancelled && acceptsPhoto(window)
     }
 
     /// A checked photo waiting on the confirmation screen.
@@ -631,10 +648,12 @@ final class GroupWindowScreenModel: ObservableObject {
     /// Reads and checks a picked photo, before the confirmation screen.
     /// Nothing is sent here.
     func prepare(_ item: PhotosPickerItem) async -> PreparedPhoto? {
-        guard canSend else { return nil }
+        guard canChoosePhoto else { return nil }
+        let participant = shownWindow?.myParticipantID
         isPreparing = true
         sendCompleted = false
         defer { isPreparing = false }
+        guard await waitForDeliveryWindow(), window?.myParticipantID == participant else { return nil }
         guard let picked = try? await item.loadTransferable(type: PickedGroupPhoto.self) else {
             message = "写真を読み込めませんでした。別の写真でお試しください。"
             return nil
@@ -644,6 +663,7 @@ final class GroupWindowScreenModel: ObservableObject {
             message = reason
             return nil
         }
+        guard !Task.isCancelled, acceptsPhoto(window), window?.myParticipantID == participant else { return nil }
         message = nil
         return PreparedPhoto(jpeg: picked.jpeg)
     }
@@ -945,21 +965,32 @@ final class GroupWindowScreenModel: ObservableObject {
 
     /// Reads only the window (state, name, members), so a delivery from a
     /// photo's detail can check it without downloading every photo.
-    func loadWindow() async {
-        // 1115s: the person's own action, outside the automatic budget.
+    func loadWindow() async -> Bool {
         await SharingPersonAction.run {
-            do { window = try await client.window(id: windowID); message = nil }
-            catch is CancellationError {}
-            catch { message = GroupWindowPresentation.message(for: error); reloadMessage = message }
+            do {
+                window = try await client.window(id: windowID)
+                message = nil
+                return true
+            } catch GroupClientError.notMember {
+                window = nil
+                isGone = true
+            } catch is CancellationError {
+            } catch {
+                message = GroupWindowPresentation.message(for: error)
+                reloadMessage = message
+            }
+            return false
         }
     }
 
     /// The same checks as a picked photo, for a photo opened in the 写真 tab or an album.
     func prepare(localIdentifier: String) async -> PreparedPhoto? {
-        guard canSend else { return nil }
+        guard canChoosePhoto else { return nil }
+        let participant = shownWindow?.myParticipantID
         isPreparing = true
         sendCompleted = false
         defer { isPreparing = false }
+        guard await waitForDeliveryWindow(), window?.myParticipantID == participant else { return nil }
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
         defer { try? FileManager.default.removeItem(at: file) }
         let jpeg: Data
@@ -991,6 +1022,7 @@ final class GroupWindowScreenModel: ObservableObject {
             message = reason
             return nil
         }
+        guard !Task.isCancelled, acceptsPhoto(window), window?.myParticipantID == participant else { return nil }
         message = nil
         return PreparedPhoto(jpeg: jpeg)
     }
@@ -1307,7 +1339,7 @@ private struct GroupTodayCircle: View {
     let showPhoto: (String) -> Void
 
     private var name: String { member.isMe ? "あなた" : GroupDisplayName.plain(member.displayName) }
-    private var canAdd: Bool { member.isMe && model.canSend }
+    private var canAdd: Bool { member.isMe && model.canChoosePhoto }
     private var spoken: String {
         if let status = preview?.record.statusLabel { return name + "、" + status }
         return name + (member.photo == nil ? "、きょうはまだ" : "、きょう届けました")
@@ -1666,7 +1698,7 @@ struct GroupWindowScreen: View {
     }
 
     private func choosePhoto() {
-        guard model.canSend else { return }
+        guard model.canChoosePhoto else { return }
         if catPhotos.isEmpty { showsSystemPicker = true }
         else { showsCatPicker = true }
     }
@@ -1808,10 +1840,12 @@ struct GroupWindowScreen: View {
         .modifier(GroupWindowContinueSheets(showsPlusOffer: $showsPlusOffer) {
             Task { await model.sync() }
         })
-        .onChange(of: pickedItem) { _, item in
-            guard let item else { return }
+        .task(id: pickedItem) {
+            guard let item = pickedItem else { return }
+            let photo = await model.prepare(item)
+            guard !Task.isCancelled else { return }
+            prepared = photo
             pickedItem = nil
-            Task { prepared = await model.prepare(item) }
         }
         .sheet(item: $prepared) { photo in
             GroupSendConfirmSheet(photo: photo, windowName: model.window?.name ?? "まど") { memo in
@@ -2784,8 +2818,19 @@ private struct GroupLibraryDeliveryStep: View {
                 checked = true
                 return
             }
-            await model.loadWindow()
+            // Inside the window its opening read is already on the way. Other
+            // destinations own a separate model and must start their own read.
+            if closesOnSend && !model.canChoosePhoto { close(); return }
+            if !closesOnSend {
+                guard await model.loadWindow() else { checked = true; return }
+            } else if model.window != nil {
+                // 12/6: inside an open window a failed re-read (no connection)
+                // keeps the chosen photo; the window it already holds decides.
+                _ = await model.loadWindow()
+            }
             prepared = await model.prepare(localIdentifier: localIdentifier)
+            guard !Task.isCancelled else { return }
+            if closesOnSend && prepared == nil && !model.canSend { close(); return }
             checked = true
         }
     }
@@ -4862,6 +4907,9 @@ actor GroupWindowScreenFixture: GroupWindowMediaClient {
             return room
         }
 #endif
+        if CommandLine.arguments.contains("--delay-paused-window-reply") {
+            try await Task.sleep(for: .seconds(20))
+        }
         return GroupWindowUIFixture.applyDelivery(try await members.window(id: id))
     }
     func createWindow(name: String, operationID: UUID) async throws -> GroupWindow {
@@ -4939,6 +4987,7 @@ actor GroupWindowScreenFixture: GroupWindowMediaClient {
         try await sendPhoto(normalizedJPEG: normalizedJPEG, caption: nil, windowID: windowID, operationID: operationID)
     }
     func sendPhoto(normalizedJPEG: Data, caption: String?, windowID: String, operationID: UUID) async throws -> GroupPhoto {
+        precondition(!CommandLine.arguments.contains("--delay-paused-window-reply"), "Unexpected photo submission to the paused fixture")
         let caption = try GroupPhotoCaption.normalized(caption)
         let window = try await self.window(id: windowID)
         let photo = GroupPhoto(id: "fixture-sent-" + operationID.uuidString.lowercased(), windowID: windowID,

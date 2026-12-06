@@ -3518,7 +3518,8 @@ class GroupWindowScreenTests(unittest.TestCase):
         self.assertIn("MomentShareIngressService().prepare(fromFileURL: received.file).canonicalJPEG", screen)
         # Paused windows cannot send; the card points to who can resume.
         # 11/20: a delivery state only a newer relay sends also waits.
-        self.assertIn("guard !isFormer, let window, window.state == .active, !isPaused, !window.hasUnknownDelivery else { return false }", screen)
+        self.assertIn("candidate.state == .active && !GroupWindowPresentation.isPaused(candidate) && !candidate.hasUnknownDelivery", screen)
+        self.assertIn("var canSend: Bool { acceptsPhoto(window)", screen)
         self.assertIn('"group-window-screen-paused"', screen)
 
         store = source("NekoWidget/Services/GroupWindowLocalPhotoStore.swift")
@@ -5805,7 +5806,7 @@ class GroupSendConfirmTests(unittest.TestCase):
         # Picking only prepares; sending waits for 「届ける」 on the confirmation screen.
         prepare = section(screen, "func prepare(_ item: PhotosPickerItem) async", "func deliver(")
         self.assertNotIn("client.sendPhoto(", prepare)
-        self.assertIn("Task { prepared = await model.prepare(item) }", screen)
+        self.assertIn("let photo = await model.prepare(item)", screen)
         self.assertIn("GroupSendConfirmSheet(photo: photo", screen)
         self.assertIn('"group-window-send-confirm"', screen)
         # 11/9: one-way. Sending never writes the photo's own memo on this iPhone.
