@@ -43,7 +43,12 @@ final class GroupTodayRowTests: XCTestCase {
     func testLocalShareBeforeFetchAndAfterReceipt() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
-        let previews = GroupSharePreviewStore(root: root.appendingPathComponent("shared"))
+        let physical = root.appendingPathComponent("shared", isDirectory: true)
+        try FileManager.default.createDirectory(at: physical, withIntermediateDirectories: true)
+        let alias = root.appendingPathComponent("shared-link", isDirectory: true)
+        try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: physical)
+        // Enumeration may return the resolved path (e.g. /private/var for /var).
+        let previews = GroupSharePreviewStore(root: alias)
         let local = GroupWindowLocalPhotoStore(root: root.appendingPathComponent("host"), keychain: { nil })
         let window = room(["me", "other"])
         let prior = photo("previous", "me", midnight.addingTimeInterval(-1))

@@ -11,35 +11,6 @@ cd "$(dirname "$0")/.."
 build="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/two-device-e2e"
 mkdir -p "$build"
 
-# Focused synthetic filesystem diagnosis for the sender's failed S24 assertion.
-cat > "$build/preview-probe.swift" <<'SWIFT'
-import Foundation
-enum GroupCanonical { static func validID(_ id: String) -> Bool { !id.isEmpty } }
-enum GroupClientError: Error { case invalidResponse }
-@main struct PreviewProbe {
-    static func main() throws {
-        let fm = FileManager.default
-        let root = fm.temporaryDirectory.appendingPathComponent("neko-two-device-" + UUID().uuidString, isDirectory: true)
-        defer { try? fm.removeItem(at: root) }
-        let writer = GroupSharePreviewStore(root: root.appendingPathComponent("shared-previews"))
-        let record = GroupShareDeliveryPreview(operationID: UUID(), windowID: "room", participantID: "sender", jpeg: Data([1]), createdAt: Date())
-        try writer.begin(record)
-        let directory = writer.root.appendingPathComponent("room", isDirectory: true)
-        let expected = directory.appendingPathComponent(record.operationID.uuidString + ".plist")
-        let files = try fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.contentModificationDateKey])
-        for url in files {
-            let saved = try PropertyListDecoder().decode(GroupShareDeliveryPreview.self, from: Data(contentsOf: url))
-            print("PREVIEW-PROBE wrote=\(saved == record) urlEqual=\(url == expected) pathEqual=\(url.path == expected.path) filenameEqual=\(url.lastPathComponent == expected.lastPathComponent) date=\(String(describing: try url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate))")
-            print("PREVIEW-PROBE readURL=\(url) expectedURL=\(expected)")
-        }
-        print("PREVIEW-PROBE visibleCount=\(writer.previews(windowID: "room", participantID: "sender").count)")
-    }
-}
-SWIFT
-xcrun --sdk macosx swiftc -parse-as-library NekoWidget/Services/GroupShareDeliveryPreview.swift "$build/preview-probe.swift" -o "$build/preview-probe"
-"$build/preview-probe"
-export NEKO_TWO_DEVICE_ONLY=S24
-
 # The app's own sources: the family notebook's (run-family-notebook-network-checks.sh)
 # with the usual client and the recovery builder (verify-group-adapter /
 # run-group-recovery-client-checks.sh), the cat bridge (run-family-notebook-checks.sh)

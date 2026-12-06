@@ -113,7 +113,7 @@ struct GroupSharePreviewStore: Sendable {
             guard let data = try? Data(contentsOf: url),
                   var value = try? PropertyListDecoder().decode(GroupShareDeliveryPreview.self, from: data),
                   value.windowID == windowID, participantID == nil || value.participantID == participantID,
-                  url == file(value) else { return nil }
+                  url.deletingPathExtension().lastPathComponent == value.operationID.uuidString else { return nil }
             // If iOS killed the extension, it cannot report the result.
             if value.phase == .sending && now.timeIntervalSince(value.createdAt) >= 120 { value.phase = .unconfirmed }
             return value
