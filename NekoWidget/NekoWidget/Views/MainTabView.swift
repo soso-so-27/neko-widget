@@ -1028,10 +1028,8 @@ struct MainTabView: View {
         .onReceive(NotificationCenter.default.publisher(for: .photoLibraryContentDidChange)) { _ in
             photoLibraryChangeCount &+= 1
         }
-        .onChange(of: selectedTab, initial: true) { _, tab in
-            windowUsageVisit = tab == .windows ? UUID() : nil
-        }
         .onChange(of: selectedTab) { oldTab, tab in
+            windowUsageVisit = tab == .windows ? UUID() : nil
             if tab != .windows { groupWindowOpenInbox.dismissCreatePrompt() }
             if oldTab == .windows && tab != .windows { rememberMadoVisit() }
             // The last tab is remembered only from a person's tap (the tab
