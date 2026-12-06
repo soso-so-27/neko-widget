@@ -190,6 +190,8 @@ struct GroupShareComposer: View {
                 if model.delivered {
                     Label("届けました", systemImage: "checkmark.circle.fill")
                         .font(.title2.weight(.semibold))
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("届けました")
                         .accessibilityIdentifier("group-share-delivered")
                         .task {
                             announce("届けました")
