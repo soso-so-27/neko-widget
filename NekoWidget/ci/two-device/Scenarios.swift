@@ -211,12 +211,20 @@ struct Family {
         let current = try await share.window(id: window.id)
         try expect(current.state == .active && current.deliveryStatus == .active, "the Share Extension can write to the destination")
         try GroupJPEG.validate(jpeg)
-        let operation = try await share.sharePhotoOperation(jpeg: jpeg, caption: nil, windowID: window.id, proposed: UUID())
-        let sent = try await share.sendPhoto(normalizedJPEG: jpeg, windowID: window.id, operationID: operation)
-        try await share.finishSharePhoto(operationID: operation, photoID: sent.id)
+        let previews = GroupSharePreviewStore(root: a.support.appendingPathComponent("shared-previews"))
+        let sent = try await GroupShareClientFactory.deliver(jpeg: jpeg, caption: nil, window: current,
+            operationID: UUID(), client: share, previews: previews)
         let received = try await b.syncWindow(window.id)
         try expect(received.shown == [sent.id], "B sees the committed photo from the Share Extension")
-        return "the Share Extension's client factory, checkpoint store, and route filter are real; Photos UI and on-device moderation are outside this driver"
+        let kept = await a.windowPhotos.entries(windowID: window.id)
+        let preview = await a.windowPhotos.sharePreview(in: previews, windowID: window.id, participantID: current.myParticipantID)
+        let local = preview?.entries(alongside: kept) ?? kept
+        try expect(local.first?.id == sent.id, "A sees its share-sheet photo locally before any host fetch")
+        try expect(preview?.jpeg == jpeg && preview?.phase == .delivered, "A shows the committed bytes immediately")
+        let synced = try await a.syncWindow(window.id)
+        let after = await a.windowPhotos.sharePreview(in: previews, windowID: window.id, participantID: current.myParticipantID)
+        try expect(synced.shown == [sent.id] && after == nil, "verified receipt replaces the preview exactly once")
+        return "A shows its own bytes before fetching, receives once, and B receives once"
     }
 
     static func s25(_ relay: Relay) async throws -> String? {

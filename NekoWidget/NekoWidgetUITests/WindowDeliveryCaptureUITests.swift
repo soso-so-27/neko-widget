@@ -1,5 +1,6 @@
-#if MADO_SHARE_CAPTURE && targetEnvironment(simulator)
 import XCTest
+
+#if MADO_SHARE_CAPTURE && targetEnvironment(simulator)
 
 @MainActor
 final class WindowDeliveryCaptureUITests: XCTestCase {
@@ -265,3 +266,62 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
 
 }
 #endif
+
+final class GroupSharePreviewUITests: XCTestCase {
+    /// The relay fixture returns no photos. The magenta JPEG exists only in
+    /// the local handoff, so a successful network fetch cannot satisfy this test.
+    @MainActor func testShareSheetPhotoBeforeFetch() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP", "--app-store-screenshot-fixture",
+                               "--review-public-presentation", "--group-window-screens-fixture", "--share-preview-fixture"]
+        app.launch()
+        let alert = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        if alert.waitForExistence(timeout: 2) {
+            let deny = alert.buttons.matching(NSPredicate(format: "label IN %@", ["Don’t Allow", "Don't Allow", "許可しない"])).firstMatch
+            if deny.exists { deny.tap() }
+        }
+        let nativeTab = app.tabBars.buttons["まど"]
+        let tab = nativeTab.exists ? nativeTab : app.buttons["main-tab-windows"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 15))
+        tab.tap()
+        let card = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "実家のまど")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 15))
+
+        func showsSharedJPEG(_ element: XCUIElement) -> Bool {
+            // The circle's accessibility frame also contains the surrounding
+            // background and the corner +. Sample its interior in screen pixels.
+            let screenshot = XCUIScreen.main.screenshot()
+            guard let screen = screenshot.image.cgImage else { return false }
+            let frame = element.frame
+            let scale = CGFloat(screen.width) / app.frame.width
+            let sample = CGRect(x: (frame.midX - app.frame.minX) * scale - 2,
+                                y: (frame.midY - app.frame.minY) * scale - 2, width: 5, height: 5).integral
+            guard let image = screen.cropping(to: sample) else { return false }
+            let space = CGColorSpaceCreateDeviceRGB()
+            var rgba = [UInt8](repeating: 0, count: 4)
+            return rgba.withUnsafeMutableBytes { bytes in
+                guard let context = CGContext(data: bytes.baseAddress, width: 1, height: 1, bitsPerComponent: 8,
+                                              bytesPerRow: 4, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+                else { return false }
+                context.interpolationQuality = .high
+                context.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+                let matched = bytes[0] > 150 && bytes[1] < 100 && bytes[2] > 150
+                if !matched {
+                    let evidence = XCTAttachment(screenshot: screenshot)
+                    evidence.name = "Unexpected preview color at \(sample)"
+                    evidence.lifetime = .keepAlways
+                    add(evidence)
+                }
+                return matched
+            }
+        }
+        XCTAssertTrue(showsSharedJPEG(card), "The window cover must show the sender's local JPEG")
+        card.tap()
+        let circle = app.buttons["group-today-photo-fixture-owner"]
+        XCTAssertTrue(circle.waitForExistence(timeout: 4))
+        XCTAssertTrue(showsSharedJPEG(circle))
+        let top = app.images["group-share-preview-photo"].firstMatch
+        XCTAssertTrue(top.exists && showsSharedJPEG(top))
+        XCTAssertEqual(circle.label, "あなた、届けています…")
+    }
+}

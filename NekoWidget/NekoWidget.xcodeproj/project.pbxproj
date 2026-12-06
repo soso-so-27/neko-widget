@@ -370,7 +370,9 @@
 		FA2610290000000000000022 /* FamilyNotebookServiceFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2610290000000000000021 /* FamilyNotebookServiceFactory.swift */; };
 		FA2610290000000000000024 /* FamilyNotebookCatCareBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2610290000000000000023 /* FamilyNotebookCatCareBridge.swift */; };
 		EA7DD542CA806C07D8A4B418 /* GroupShareAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47456092FA3FEBB653B7F58F /* GroupShareAccess.swift */; };
+		7225E0458CB0A3113979CC6F /* GroupShareDeliveryPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A3326981DC43EFF94CDC600 /* GroupShareDeliveryPreview.swift */; };
 		9DB3A8EC5044144EFC58A05C /* GroupShareAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47456092FA3FEBB653B7F58F /* GroupShareAccess.swift */; };
+		86E3D3BA2B8E5EA57E2008A3 /* GroupShareDeliveryPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A3326981DC43EFF94CDC600 /* GroupShareDeliveryPreview.swift */; };
 		93483D27026CF4E63D650048 /* GroupShareCreateRequest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 883A79798C1B57281136345B /* GroupShareCreateRequest.swift */; };
 		2E50D7FDE2B52A8C6B357D0E /* GroupDeliverySuggestions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7961714C84D8136A52367832 /* GroupDeliverySuggestions.swift */; };
 		820B4E9890F1E3946B5DD818 /* GroupShareCreateRequest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 883A79798C1B57281136345B /* GroupShareCreateRequest.swift */; };
@@ -706,6 +708,7 @@
 		FA2610290000000000000021 /* FamilyNotebookServiceFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilyNotebookServiceFactory.swift; sourceTree = "<group>"; };
 		FA2610290000000000000023 /* FamilyNotebookCatCareBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilyNotebookCatCareBridge.swift; sourceTree = "<group>"; };
 		47456092FA3FEBB653B7F58F /* GroupShareAccess.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NekoWidget/Services/GroupShareAccess.swift"; sourceTree = SOURCE_ROOT; };
+		9A3326981DC43EFF94CDC600 /* GroupShareDeliveryPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NekoWidget/Services/GroupShareDeliveryPreview.swift"; sourceTree = SOURCE_ROOT; };
 		883A79798C1B57281136345B /* GroupShareCreateRequest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Shared/Sharing/GroupShareCreateRequest.swift"; sourceTree = SOURCE_ROOT; };
 		7961714C84D8136A52367832 /* GroupDeliverySuggestions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Shared/Sharing/GroupDeliverySuggestions.swift"; sourceTree = SOURCE_ROOT; };
 		F8D2F64B9372951AAC3F9853 /* GroupShareComposer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NekoWidgetShareExtension/GroupShareComposer.swift"; sourceTree = SOURCE_ROOT; };
@@ -1371,6 +1374,7 @@
 				93483D27026CF4E63D650048 /* GroupShareCreateRequest.swift in Sources */,
 				2E50D7FDE2B52A8C6B357D0E /* GroupDeliverySuggestions.swift in Sources */,
 				EA7DD542CA806C07D8A4B418 /* GroupShareAccess.swift in Sources */,
+				7225E0458CB0A3113979CC6F /* GroupShareDeliveryPreview.swift in Sources */,
 				C02610140000000000000001 /* ToolPreservation.swift in Sources */,
 				C02611160000000000000001 /* PreservationJPEGEnvelope.swift in Sources */,
                 C02610150000000000000001 /* AppRecordPersistence.swift in Sources */,
@@ -1681,6 +1685,7 @@
 				820B4E9890F1E3946B5DD818 /* GroupShareCreateRequest.swift in Sources */,
 				930A5FC692981CFD61757ABE /* GroupDeliverySuggestions.swift in Sources */,
 				9DB3A8EC5044144EFC58A05C /* GroupShareAccess.swift in Sources */,
+				86E3D3BA2B8E5EA57E2008A3 /* GroupShareDeliveryPreview.swift in Sources */,
 				700000000000000000000001 /* SharedContainer.swift in Sources */,
 				700000000000000000000002 /* AtomicJSON.swift in Sources */,
 				A12070000000000000000003 /* SuspensionSafeFileLock.swift in Sources */,
