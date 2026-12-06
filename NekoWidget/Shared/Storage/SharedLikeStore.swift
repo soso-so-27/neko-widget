@@ -452,6 +452,7 @@ enum SharedLikeStore {
                 SharedContainer.appGroupIdentifier
             )
         }
+        try SuspensionSafeFileLock.checkExpiration()
         try AtomicJSON.write(file, to: url)
     }
 

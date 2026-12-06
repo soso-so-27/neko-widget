@@ -196,6 +196,7 @@ struct OfficialWindowStore: Sendable {
         guard !subscribed || endpoint != nil else { throw OfficialWindowError.notConfigured }
         try locked { root in
             let state = OfficialWindowState(windowID: windowID, subscriptionID: subscribed ? UUID() : nil, endpoint: endpoint)
+            try SuspensionSafeFileLock.checkExpiration()
             try AtomicJSON.write(state, to: root.appendingPathComponent("state.json"))
             try purgeImages(in: root, keeping: [])
         }
@@ -233,6 +234,7 @@ struct OfficialWindowStore: Sendable {
             else { throw OfficialWindowError.invalidCatalog }
             state.catalog = catalog
             state.checkedAt = Date()
+            try SuspensionSafeFileLock.checkExpiration()
             try AtomicJSON.write(state, to: root.appendingPathComponent("state.json"))
             try purgeImages(in: root, keeping: Set(state.retainedPhotos.map(\.imageFilename)))
         }

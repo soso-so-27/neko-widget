@@ -483,6 +483,7 @@ struct PersonalRediscoveryStore: Sendable {
                 guard try readData() == original else { return false }
                 // No side effect happens before the comparison. Once admitted,
                 // a callback/save failure propagates and is never retried.
+                try SuspensionSafeFileLock.checkExpiration()
                 try prepareFiles(before.union(nextFiles))
                 // Every name was validated by decode/the incoming-item check
                 // before locking. Keep only the required file IO at commit.
@@ -1256,7 +1257,6 @@ struct PersonalRediscoveryStore: Sendable {
     }
 
     private func decode(_ data: Data) throws -> PersonalRediscoveryFile {
-        try SuspensionSafeFileLock.checkExpiration()
         guard let state = try? JSONDecoder().decode(PersonalRediscoveryFile.self, from: data),
               state.schemaVersion == 1, state.sourceID == Self.personalSourceID,
               UUID(uuidString: state.eligibilityRevision) != nil,
@@ -1275,7 +1275,9 @@ struct PersonalRediscoveryStore: Sendable {
     }
 
     private func write(_ state: PersonalRediscoveryFile) throws {
-        try writeData(encode(state))
+        let data = try encode(state)
+        try SuspensionSafeFileLock.checkExpiration()
+        try writeData(data)
     }
 
     private func encode(_ state: PersonalRediscoveryFile) throws -> Data {

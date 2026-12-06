@@ -974,34 +974,31 @@ enum CatHouseholdIdentityVerifier {
         defer { close(holder); close(contender) }
         let denied = SuspensionSafeFileLock.Activity()
         denied.handleGrant(expired: true)
-        try require(!denied.waitForGrant(), "initial denial granted an activity")
         do {
-            try denied.withLock(contender, failure: { _ in CancellationError() }) {
-                throw VerificationError.failed("denied activity acquired flock")
-            }
-            throw VerificationError.failed("denial did not cancel")
-        } catch is CancellationError {}
+            try denied.waitForGrant()
+            throw VerificationError.failed("initial denial granted an activity")
+        } catch is SuspensionSafeFileLock.GrantUnavailable {}
 
         try require(flock(holder, LOCK_EX | LOCK_NB) == 0, "could not hold test file")
         defer { _ = flock(holder, LOCK_UN) }
         let activity = SuspensionSafeFileLock.Activity()
         DispatchQueue.global().async { activity.handleGrant(expired: false) }
         defer { activity.finish() }
-        try require(activity.waitForGrant(), "activity did not start")
+        try activity.waitForGrant()
         DispatchQueue.global().asyncAfter(deadline: .now() + 0.03) { activity.handleGrant(expired: true) }
         do {
-            try activity.withLock(contender, failure: { _ in CancellationError() }) {
+            try activity.withLock(contender, failure: CatHouseholdIdentityStoreError.lockUnavailable) {
                 throw VerificationError.failed("expired waiter entered the critical section")
             }
             throw VerificationError.failed("contended lock did not cancel")
-        } catch is CancellationError {}
+        } catch is SuspensionSafeFileLock.Expired {}
         let running = SuspensionSafeFileLock.Activity()
         DispatchQueue.global().async { running.handleGrant(expired: false) }
         defer { running.finish() }
-        try require(running.waitForGrant(), "second activity did not start")
+        try running.waitForGrant()
         _ = flock(holder, LOCK_UN)
         let expiredReturned = DispatchSemaphore(value: 0)
-        try running.withLock(holder, failure: { _ in CancellationError() }) {
+        try running.withLock(holder, failure: CatHouseholdIdentityStoreError.lockUnavailable) {
             DispatchQueue.global().async {
                 running.handleGrant(expired: true)
                 expiredReturned.signal()
@@ -1013,10 +1010,10 @@ enum CatHouseholdIdentityVerifier {
                         "expiry unlocked an in-flight transaction")
             try require(expiredReturned.wait(timeout: .now()) == .timedOut, "expiry ended before unlock")
             do {
-                try running.withLock(contender, failure: { _ in CancellationError() }) {
+                try running.withLock(contender, failure: CatHouseholdIdentityStoreError.lockUnavailable) {
                     throw VerificationError.failed("nested work started after expiry")
                 }
-            } catch is CancellationError {}
+            } catch is SuspensionSafeFileLock.Expired {}
         }
         running.finish()
         try require(expiredReturned.wait(timeout: .now() + 2) == .success, "activity remained after unlock")

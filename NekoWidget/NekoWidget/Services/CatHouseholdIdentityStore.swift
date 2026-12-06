@@ -131,6 +131,7 @@ actor CatHouseholdIdentityStore {
         guard let bytes = try readBytes() else { return nil }
         if !Self.hasRequiredFileSecurity(at: stateURL) {
             try withExclusiveLock {
+                try SuspensionSafeFileLock.checkExpiration()
                 try CatHouseholdIdentityProtectedFile.enforceSecurity(on: stateURL)
             }
         }
@@ -190,12 +191,12 @@ actor CatHouseholdIdentityStore {
     }
 
     private func commit(_ data: Data, replacing original: Data?) throws -> Bool {
+        try withExclusiveLock {
 #if os(iOS)
-        AppRecordDataset.writeLock.lock()
-        defer { AppRecordDataset.writeLock.unlock() }
-        try AppRecordDataset.requireWritable(stateURL)
+            AppRecordDataset.writeLock.lock()
+            defer { AppRecordDataset.writeLock.unlock() }
+            try AppRecordDataset.requireWritable(stateURL)
 #endif
-        return try withExclusiveLock {
             guard try readBytes() == original else { return false }
             try SuspensionSafeFileLock.checkExpiration()
             try CatHouseholdIdentityProtectedFile.write(data, to: stateURL)

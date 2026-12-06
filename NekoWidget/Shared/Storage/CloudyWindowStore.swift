@@ -245,6 +245,7 @@ enum CloudyWindowSourceStatus: Equatable, Sendable {
     /// The saved state could not be read now (locked before the first
     /// unlock, a lock or read error, a damaged file).
     case unreadable
+    case grantUnavailable
 }
 
 struct CloudyWindowEntry: Sendable {
@@ -525,6 +526,8 @@ struct CloudyWindowStore: Sendable {
                 guard try stateExists() else { return sourceID == Self.personalScope ? .cloudy : .notReady }
                 return supports(sourceID, in: try read()) ? .cloudy : .notCloudy
             }
+        } catch is SuspensionSafeFileLock.GrantUnavailable {
+            return .grantUnavailable
         } catch {
             return .unreadable
         }
@@ -572,12 +575,11 @@ struct CloudyWindowStore: Sendable {
     func releasePreparedImages() throws {
         guard internalPresentation else { return }
         try authorityStore.withAuthoritySnapshot { _ in
-            if try stateExists() {
-                var state = try read()
-                if !state.photos.isEmpty {
-                    state.photos = []
-                    try write(state)
-                }
+            var state = try read()
+            try SuspensionSafeFileLock.checkExpiration()
+            if !state.photos.isEmpty {
+                state.photos = []
+                try writeState(state)
             }
             collectFiles(keeping: [])
         }
@@ -908,6 +910,7 @@ struct CloudyWindowStore: Sendable {
                 state.photos.remove(at: index)
             }
             let directory = try imageDirectory()
+            try SuspensionSafeFileLock.checkExpiration()
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             for (filename, bytes) in files {
                 let url = directory.appendingPathComponent(filename)
@@ -919,7 +922,7 @@ struct CloudyWindowStore: Sendable {
             }
             state.photos.append(photo)
             state.libraryChangedAt = now
-            try write(state)
+            try writeState(state)
             collectFiles(keeping: Set(state.photos.flatMap(\.filenames)))
         }
     }
@@ -1625,6 +1628,11 @@ struct CloudyWindowStore: Sendable {
         catch PersonalRediscoveryStore.Error.corrupted { return .init() }
     }
     private func write(_ state: CloudyWindowState) throws {
+        try SuspensionSafeFileLock.checkExpiration()
+        try writeState(state)
+    }
+
+    private func writeState(_ state: CloudyWindowState) throws {
         var folder = try directory()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         var values = URLResourceValues()
