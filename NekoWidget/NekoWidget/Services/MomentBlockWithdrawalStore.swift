@@ -170,6 +170,7 @@ enum MomentBlockWithdrawalStore {
 
     /// Called only as part of installation-wide cleanup, not block/unpair.
     static func deleteAllWhileLifecycleLocked() throws {
+        try SharingLifecycleGate.beginMutationWhileLocked()
         let status = SecItemDelete(query as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else {
             throw PairingError.keychainUnavailable(status)
@@ -220,6 +221,7 @@ enum MomentBlockWithdrawalStore {
             kSecValueData: data,
             kSecAttrAccessible: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         ]
+        try SharingLifecycleGate.beginMutationWhileLocked()
         let status = SecItemAdd(
             query.merging(attributes) { _, new in new } as CFDictionary, nil
         )

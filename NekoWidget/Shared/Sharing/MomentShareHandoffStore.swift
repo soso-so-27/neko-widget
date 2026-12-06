@@ -552,6 +552,8 @@ enum MomentShareHandoffStore {
                         updatedAt: now
                     )
                 }
+            } catch let error as SuspensionSafeFileLock.ActivityError {
+                throw error
             } catch {
                 // This cache contains no irreplaceable user state. A malformed
                 // admission must never be treated as authority, and the host
@@ -689,10 +691,9 @@ enum MomentShareHandoffStore {
             createdAt: fixedCreatedAt,
             until: fixedUntil
         ).validated()
-        try SharingSecureFile.write(
-            try encode(marker),
-            to: markerURL
-        )
+        let data = try encode(marker)
+        try SharingLifecycleGate.beginMutationWhileLocked()
+        try SharingSecureFile.write(data, to: markerURL)
         if let recoveredFileAnchor {
             // Atomic replacement necessarily creates a new inode. Preserve a
             // stable filesystem fallback across repeated payload corruption
@@ -928,6 +929,7 @@ enum MomentShareHandoffStore {
                 throw MomentSharingError.stateUnavailable
             }
             if FileManager.default.fileExists(atPath: url.path) {
+                try SharingLifecycleGate.beginMutationWhileLocked()
                 try FileManager.default.removeItem(at: url)
             }
         }
@@ -1068,6 +1070,7 @@ enum MomentShareHandoffStore {
             guard !FileManager.default.fileExists(atPath: url.path) else {
                 throw MomentSharingError.stateUnavailable
             }
+            try SharingLifecycleGate.beginMutationWhileLocked()
             try MomentShareHandoffProtectedFile.write(encoded, to: url)
         }
         return record
@@ -1301,6 +1304,7 @@ enum MomentShareHandoffStore {
         guard encoded.count <= maximumAdmissionFileBytes else {
             throw MomentSharingError.stateUnavailable
         }
+        try SharingLifecycleGate.beginMutationWhileLocked()
         try SharingSecureFile.write(encoded, to: url)
     }
 
@@ -1324,9 +1328,12 @@ enum MomentShareHandoffStore {
                 try writeTerminalOutcomesWhileLocked(catalog.outcomes)
             }
             return catalog.outcomes
+        } catch let error as SuspensionSafeFileLock.ActivityError {
+            throw error
         } catch {
             // Presentation history is replaceable and grants no authority. A
             // malformed file must not block capture cleanup or sharing state.
+            try SharingLifecycleGate.beginMutationWhileLocked()
             try? FileManager.default.removeItem(at: url)
             return []
         }
@@ -1364,6 +1371,7 @@ enum MomentShareHandoffStore {
         }
         if outcomes.isEmpty {
             if FileManager.default.fileExists(atPath: url.path) {
+                try SharingLifecycleGate.beginMutationWhileLocked()
                 try FileManager.default.removeItem(at: url)
             }
             return
@@ -1375,6 +1383,7 @@ enum MomentShareHandoffStore {
         guard data.count <= maximumOutcomeFileBytes else {
             throw MomentSharingError.stateUnavailable
         }
+        try SharingLifecycleGate.beginMutationWhileLocked()
         try MomentShareHandoffProtectedFile.write(data, to: url)
     }
 
@@ -1395,6 +1404,7 @@ enum MomentShareHandoffStore {
                 // This directory is exclusively owned by the handoff store.
                 // Unknown visible entries cannot be treated as input or kept
                 // outside the retention/cap accounting.
+                try SharingLifecycleGate.beginMutationWhileLocked()
                 try FileManager.default.removeItem(at: url)
                 continue
             }
@@ -1404,6 +1414,7 @@ enum MomentShareHandoffStore {
             } catch {
                 // Pending captures are short-lived derived input. Corrupt or
                 // foreign-schema files are never promoted and may be removed.
+                try SharingLifecycleGate.beginMutationWhileLocked()
                 do {
                     try FileManager.default.removeItem(at: url)
                 } catch {
@@ -1449,6 +1460,7 @@ enum MomentShareHandoffStore {
         guard data.count <= maximumEncodedCaptureBytes else {
             throw MomentSharingError.stateUnavailable
         }
+        try SharingLifecycleGate.beginMutationWhileLocked()
         try MomentShareHandoffProtectedFile.write(
             data,
             to: try captureURL(for: record.id)
@@ -1599,6 +1611,7 @@ enum MomentShareHandoffStore {
     private static func removeCaptureWhileLocked(id: UUID) throws {
         let url = try captureURL(for: id)
         guard FileManager.default.fileExists(atPath: url.path) else { return }
+        try SharingLifecycleGate.beginMutationWhileLocked()
         try FileManager.default.removeItem(at: url)
     }
 
@@ -1615,6 +1628,7 @@ enum MomentShareHandoffStore {
         // copies too; quarantine is never a retention exception.
         directories.append(contentsOf: legacyQuarantineDirectories)
         for candidate in directories where fileManager.fileExists(atPath: candidate.path) {
+            try SharingLifecycleGate.beginMutationWhileLocked()
             do { try fileManager.removeItem(at: candidate) }
             catch { if firstError == nil { firstError = error } }
         }
@@ -1671,6 +1685,7 @@ enum MomentShareHandoffStore {
                 isDirectory: true
             )
             if fileManager.fileExists(atPath: scopedDirectory.path) {
+                try SharingLifecycleGate.beginMutationWhileLocked()
                 do { try fileManager.removeItem(at: scopedDirectory) }
                 catch { firstError = error }
             }
@@ -1682,6 +1697,7 @@ enum MomentShareHandoffStore {
            let sharingRoot = SharedContainer
             .privateWindowLegacySharingQuarantineDirectoryURL,
            fileManager.fileExists(atPath: sharingRoot.path) {
+            try SharingLifecycleGate.beginMutationWhileLocked()
             do { try fileManager.removeItem(at: sharingRoot) }
             catch { if firstError == nil { firstError = error } }
         }
@@ -1776,6 +1792,7 @@ enum MomentShareHandoffStore {
         guard SharedContainer
             .legacyMomentShareHandoffDirectoryIsSafelyQuarantinable(source)
         else { throw MomentSharingError.stateUnavailable }
+        try SharingLifecycleGate.beginMutationWhileLocked()
         do {
             try fileManager.createDirectory(
                 at: destination.deletingLastPathComponent(),
@@ -1800,6 +1817,7 @@ enum MomentShareHandoffStore {
             ?? SharedContainer.momentShareHandoffLegacyQuarantineDirectoryURL
         else { throw MomentSharingError.stateUnavailable }
         let fileManager = FileManager.default
+        try SharingLifecycleGate.beginMutationWhileLocked()
         do {
             try fileManager.createDirectory(
                 at: quarantineRoot,

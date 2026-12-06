@@ -174,7 +174,7 @@ class StoredFieldTests(unittest.TestCase):
     field means updating the list below on purpose."""
 
     def test_plain_identity_load_does_not_write(self):
-        load = section(IDENTITY_STORE, "    private func loadUnlocked(", "    private var usesLiveDataset: Bool {")
+        load = section(IDENTITY_STORE, "    private func snapshot(", "    private var usesLiveDataset: Bool {")
         self.assertNotIn("writeUnlocked", load)
         self.assertNotIn("write(", load)
 

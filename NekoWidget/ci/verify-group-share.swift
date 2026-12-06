@@ -30,12 +30,20 @@ func requireRejection(_ operation: () throws -> Void) {
 actor ShareStub: GroupShareServing {
     var values: [GroupWindow]
     var failOnce: Bool
+    var loadError: Error?
     var calls: [(String, UUID, String?)] = []
-    init(_ values: [GroupWindow], failOnce: Bool = false) {
+    init(_ values: [GroupWindow], failOnce: Bool = false, loadError: Error? = nil) {
         self.values = values
         self.failOnce = failOnce
+        self.loadError = loadError
     }
-    func destinations() async throws -> [GroupWindow] { values }
+    func destinations() async throws -> [GroupWindow] {
+        if let loadError {
+            self.loadError = nil
+            throw loadError
+        }
+        return values
+    }
     func send(jpeg: Data, caption: String?, windowID: String, operationID: UUID) async throws {
         calls.append((windowID, operationID, caption))
         if failOnce { failOnce = false; throw GroupClientError.offline }
@@ -93,6 +101,14 @@ actor ScriptedShareStub: GroupShareServing {
         await empty.load()
         precondition(!empty.loading && empty.windows.isEmpty && empty.message == nil && emptyCalls == 1)
         print("PASS empty: creation hint only after a confirmed empty list")
+
+        let retry = GroupShareComposerModel(jpeg: Data(),
+            service: ShareStub([active], loadError: SuspensionSafeFileLock.Expired()))
+        await retry.load()
+        precondition(!retry.loading && retry.listFailed && retry.message == GroupShareComposerModel.loadFailureMessage)
+        await retry.load()
+        precondition(!retry.loading && retry.message == nil && retry.selected == active)
+        print("PASS expired activity shows the existing load failure and allows retry")
 
         let pausedModel = GroupShareComposerModel(jpeg: Data(), service: ShareStub([paused]))
         await pausedModel.load()

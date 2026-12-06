@@ -817,9 +817,8 @@ enum DailySharingStateStore {
                             }
                         } catch {
                             // A malformed/old schema lease cannot authorize a
-                            // writer. Remove it only while both stable locks are held.
+                            // writer. Replace it atomically while both stable locks are held.
                         }
-                        try? FileManager.default.removeItem(at: url)
                     }
                     let ownerID = UUID().uuidString.lowercased()
                     _ = try createSyncLease(
@@ -839,6 +838,8 @@ enum DailySharingStateStore {
                     )
                 }
             }
+        } catch let error as SuspensionSafeFileLock.ActivityError {
+            throw error
         } catch {
             throw DailySharingError.stateUnavailable
         }
@@ -869,6 +870,7 @@ enum DailySharingStateStore {
             let encoder = JSONEncoder()
             encoder.dateEncodingStrategy = .iso8601
             encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+            try SuspensionSafeFileLock.checkExpiration()
             try writeSecurely(try encoder.encode(value), to: url)
         }
     }
@@ -892,10 +894,13 @@ enum DailySharingStateStore {
                 guard value.spaceID == spaceID, value.memberID == memberID else {
                     throw DailySharingError.stateUnavailable
                 }
+                try SuspensionSafeFileLock.checkExpiration()
                 try? removeUnreferencedInboundDownloadDirectoriesUnlocked(state: value)
                 try? removeUnreferencedInboundFinalDirectoriesUnlocked(state: value)
                 try? removeUnreferencedOutboundCiphertextsUnlocked(state: value)
                 return value
+            } catch let error as SuspensionSafeFileLock.ActivityError {
+                throw error
             } catch let error as DailySharingError {
                 throw error
             } catch {
@@ -931,7 +936,9 @@ enum DailySharingStateStore {
             let encoder = JSONEncoder()
             encoder.dateEncodingStrategy = .iso8601
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-            try writeSecurely(try encoder.encode(try next.validated()), to: url)
+            let data = try encoder.encode(try next.validated())
+            try SuspensionSafeFileLock.checkExpiration()
+            try writeSecurely(data, to: url)
             return next
           }
         }
@@ -946,6 +953,7 @@ enum DailySharingStateStore {
               let directory = SharedContainer.sharingOutboundDirectoryURL
         else { throw DailySharingError.stateUnavailable }
         try lease.withValidatedMutation {
+            try SuspensionSafeFileLock.checkExpiration()
             try writeProtected(
                 data,
                 to: directory.appendingPathComponent(filename, isDirectory: false)
@@ -960,6 +968,7 @@ enum DailySharingStateStore {
         try lease.withValidatedMutation {
             let url = directory.appendingPathComponent(filename, isDirectory: false)
             if FileManager.default.fileExists(atPath: url.path) {
+                try SuspensionSafeFileLock.checkExpiration()
                 try FileManager.default.removeItem(at: url)
             }
         }
@@ -1047,21 +1056,21 @@ enum DailySharingStateStore {
                     named: "\(existing.sourceID)-\(existing.generationID)",
                     root: root
                    ), FileManager.default.fileExists(atPath: final.path) {
-                    do {
-                        try removeInterruptedWriteFiles(in: final)
-                        try verifyInboundDownloadDirectory(final, draft: existing)
+                    if isCompleteInboundDirectory(final, draft: existing) {
                         // finalize may have renamed immediately before the
                         // state pointer commit. A complete exact final recovers
                         // with zero downloads; discard any redundant staging.
                         if FileManager.default.fileExists(atPath: staging.path) {
+                            try SuspensionSafeFileLock.checkExpiration()
                             try FileManager.default.removeItem(at: staging)
                         }
                         return disk
-                    } catch {
+                    } else {
                         // Never merge a partial replacement with a corrupt
                         // final: reset progress and rebuild a complete staging
                         // directory. This rare path favors all-or-nothing
                         // integrity over saving a few downloads.
+                        try SuspensionSafeFileLock.checkExpiration()
                         try FileManager.default.removeItem(at: final)
                         if FileManager.default.fileExists(atPath: staging.path) {
                             try FileManager.default.removeItem(at: staging)
@@ -1090,6 +1099,7 @@ enum DailySharingStateStore {
                         return next
                     }
                 }
+                try SuspensionSafeFileLock.checkExpiration()
                 try FileManager.default.createDirectory(
                     at: staging,
                     withIntermediateDirectories: true
@@ -1100,6 +1110,7 @@ enum DailySharingStateStore {
 
             let oldStagingName = disk.inboundDownloadBySource[candidate.sourceID]?
                 .stagingDirectoryName
+            try SuspensionSafeFileLock.checkExpiration()
             try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
             try enforceProtectionAndBackupExclusion(staging)
             var next = disk
@@ -1169,6 +1180,7 @@ enum DailySharingStateStore {
                   PairingCrypto.sha256(data).base64URLEncodedString()
                     == draft.manifestCiphertextSHA256
             else { throw PairingError.invalidServerResponse }
+            try SuspensionSafeFileLock.checkExpiration()
             try writeSecurely(
                 data,
                 to: directory.appendingPathComponent("manifest.enc", isDirectory: false)
@@ -1195,6 +1207,7 @@ enum DailySharingStateStore {
                   PairingCrypto.sha256(data).base64URLEncodedString()
                     == descriptor.ciphertextSHA256
             else { throw PairingError.invalidServerResponse }
+            try SuspensionSafeFileLock.checkExpiration()
             try writeSecurely(
                 data,
                 to: directory.appendingPathComponent("\(mediaID).enc", isDirectory: false)
@@ -1240,13 +1253,13 @@ enum DailySharingStateStore {
                 try removeInterruptedWriteFiles(in: staging)
                 try verifyInboundDownloadDirectory(staging, draft: draft)
                 if manager.fileExists(atPath: final.path) {
-                    do {
-                        try removeInterruptedWriteFiles(in: final)
-                        try verifyInboundDownloadDirectory(final, draft: draft)
+                    if isCompleteInboundDirectory(final, draft: draft) {
+                        try SuspensionSafeFileLock.checkExpiration()
                         try manager.removeItem(at: staging)
-                    } catch {
+                    } else {
                         // A fully verified staging generation is authoritative
                         // over a locally missing/corrupt same-identity final.
+                        try SuspensionSafeFileLock.checkExpiration()
                         try manager.removeItem(at: final)
                         let result = staging.path.withCString { source in
                             final.path.withCString { destination in
@@ -1256,6 +1269,7 @@ enum DailySharingStateStore {
                         guard result == 0 else { throw DailySharingError.stateUnavailable }
                     }
                 } else {
+                    try SuspensionSafeFileLock.checkExpiration()
                     let result = staging.path.withCString { source in
                         final.path.withCString { destination in
                             Darwin.rename(source, destination)
@@ -1267,6 +1281,7 @@ enum DailySharingStateStore {
                 // Crash recovery after the directory rename but before the
                 // state pointer commit.
                 try verifyInboundDownloadDirectory(final, draft: draft)
+                try SuspensionSafeFileLock.checkExpiration()
             }
 
             let verified = InboundSharingHighWater(
@@ -1366,6 +1381,7 @@ enum DailySharingStateStore {
         guard FileManager.default.fileExists(atPath: url.path) else { return nil }
         let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
         guard (attributes[.size] as? NSNumber)?.intValue == expectedSize else {
+            try SuspensionSafeFileLock.checkExpiration()
             try? FileManager.default.removeItem(at: url)
             return nil
         }
@@ -1373,6 +1389,7 @@ enum DailySharingStateStore {
         guard data.count == expectedSize,
               PairingCrypto.sha256(data).base64URLEncodedString() == expectedSHA256
         else {
+            try SuspensionSafeFileLock.checkExpiration()
             try? FileManager.default.removeItem(at: url)
             return nil
         }
@@ -1387,6 +1404,16 @@ enum DailySharingStateStore {
         ) where value.lastPathComponent.hasPrefix(".sharing-secure-")
             || value.lastPathComponent.hasPrefix(".partial-") {
             try? FileManager.default.removeItem(at: value)
+        }
+    }
+
+    private static func isCompleteInboundDirectory(_ directory: URL, draft: InboundDownloadDraft) -> Bool {
+        do {
+            try removeInterruptedWriteFiles(in: directory)
+            try verifyInboundDownloadDirectory(directory, draft: draft)
+            return true
+        } catch {
+            return false
         }
     }
 
@@ -1578,7 +1605,9 @@ enum DailySharingStateStore {
             let encoder = JSONEncoder()
             encoder.dateEncodingStrategy = .iso8601
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-            try writeSecurely(try encoder.encode(try next.validated()), to: stateURL)
+            let data = try encoder.encode(try next.validated())
+            try SuspensionSafeFileLock.checkExpiration()
+            try writeSecurely(data, to: stateURL)
             if let root = SharedContainer.sharingInboundDirectoryURL {
                 for sourceID in due.keys {
                     try? removeUnreferencedInboundDirectoriesUnlocked(
@@ -1633,7 +1662,9 @@ enum DailySharingStateStore {
             let encoder = JSONEncoder()
             encoder.dateEncodingStrategy = .iso8601
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-            try writeSecurely(try encoder.encode(try next.validated()), to: stateURL)
+            let data = try encoder.encode(try next.validated())
+            try SuspensionSafeFileLock.checkExpiration()
+            try writeSecurely(data, to: stateURL)
 
             if let root = SharedContainer.sharingInboundDirectoryURL {
                 for directoryName in expiredDirectories {
@@ -1708,10 +1739,12 @@ enum DailySharingStateStore {
                     manifestCiphertext: manifestCiphertext,
                     mediaCiphertexts: mediaCiphertexts
                 )
+                try SuspensionSafeFileLock.checkExpiration()
                 try FileManager.default.removeItem(at: stagingDirectory)
                 try enforceProtectionAndBackupExclusion(finalDirectory)
                 return (directoryName, root, finalDirectory, false)
             } else {
+                try SuspensionSafeFileLock.checkExpiration()
                 try FileManager.default.moveItem(at: stagingDirectory, to: finalDirectory)
             }
             try enforceProtectionAndBackupExclusion(finalDirectory)
@@ -1945,6 +1978,7 @@ enum DailySharingStateStore {
               FileManager.default.fileExists(atPath: root.path)
         else { return }
         try lease.withValidatedMutation {
+            try SuspensionSafeFileLock.checkExpiration()
             let prefix = "\(generationID)-"
             for url in try FileManager.default.contentsOfDirectory(
                 at: root,
@@ -2025,15 +2059,13 @@ enum DailySharingStateStore {
         )
         guard descriptor >= 0 else { throw DailySharingError.stateUnavailable }
         defer { Darwin.close(descriptor) }
-        guard flock(descriptor, LOCK_EX) == 0 else {
-            throw DailySharingError.stateUnavailable
+        return try SuspensionSafeFileLock.withExclusive(descriptor, failure: { _ in DailySharingError.stateUnavailable }) {
+            try FileManager.default.setAttributes(
+                [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
+                ofItemAtPath: lockURL.path
+            )
+            return try operation()
         }
-        defer { flock(descriptor, LOCK_UN) }
-        try FileManager.default.setAttributes(
-            [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
-            ofItemAtPath: lockURL.path
-        )
-        return try operation()
     }
 
     private static func createSyncLease(
@@ -2053,7 +2085,9 @@ enum DailySharingStateStore {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        try writeSecurely(try encoder.encode(value), to: url)
+        let data = try encoder.encode(value)
+        try SuspensionSafeFileLock.checkExpiration()
+        try writeSecurely(data, to: url)
         return true
     }
 
@@ -2092,10 +2126,14 @@ enum DailySharingStateStore {
                     let encoder = JSONEncoder()
                     encoder.dateEncodingStrategy = .iso8601
                     encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-                    try writeSecurely(try encoder.encode(value), to: url)
+                    let data = try encoder.encode(value)
+                    try SuspensionSafeFileLock.checkExpiration()
+                    try writeSecurely(data, to: url)
                     return try operation()
                 }
             }
+        } catch let error as SuspensionSafeFileLock.ActivityError {
+            throw error
         } catch let error as DailySharingError {
             throw error
         } catch {
@@ -2115,6 +2153,7 @@ enum DailySharingStateStore {
                       value.ownerID == lease.ownerID,
                       value.lifecycleEpoch == lease.lifecycleEpoch
                 else { return }
+                try SuspensionSafeFileLock.checkExpiration()
                 try FileManager.default.removeItem(at: url)
             }
         }
@@ -2124,13 +2163,13 @@ enum DailySharingStateStore {
     /// after the epoch has been bumped. Removing the logical lease wakes the
     /// next process after cleanup while every old owner fails its epoch check.
     static func revokeAllSyncLeasesWhileLifecycleLocked() throws {
-        try withSyncLeaseLock {
-            guard let url = SharedContainer.dailySharingSyncLeaseURL else {
-                throw DailySharingError.stateUnavailable
-            }
-            if FileManager.default.fileExists(atPath: url.path) {
-                try FileManager.default.removeItem(at: url)
-            }
+        // Every lease reader and writer holds this same stable lifecycle lock.
+        guard let url = SharedContainer.dailySharingSyncLeaseURL else {
+            throw DailySharingError.stateUnavailable
+        }
+        if FileManager.default.fileExists(atPath: url.path) {
+            try SharingLifecycleGate.beginMutationWhileLocked()
+            try FileManager.default.removeItem(at: url)
         }
     }
 
@@ -2153,15 +2192,13 @@ enum DailySharingStateStore {
         )
         guard descriptor >= 0 else { throw DailySharingError.stateUnavailable }
         defer { Darwin.close(descriptor) }
-        guard flock(descriptor, LOCK_EX) == 0 else {
-            throw DailySharingError.stateUnavailable
+        return try SuspensionSafeFileLock.withExclusive(descriptor, failure: { _ in DailySharingError.stateUnavailable }) {
+            try FileManager.default.setAttributes(
+                [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
+                ofItemAtPath: lockURL.path
+            )
+            return try operation()
         }
-        defer { flock(descriptor, LOCK_UN) }
-        try FileManager.default.setAttributes(
-            [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
-            ofItemAtPath: lockURL.path
-        )
-        return try operation()
     }
 }
 

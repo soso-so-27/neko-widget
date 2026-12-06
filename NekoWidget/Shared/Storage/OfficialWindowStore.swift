@@ -196,6 +196,7 @@ struct OfficialWindowStore: Sendable {
         guard !subscribed || endpoint != nil else { throw OfficialWindowError.notConfigured }
         try locked { root in
             let state = OfficialWindowState(windowID: windowID, subscriptionID: subscribed ? UUID() : nil, endpoint: endpoint)
+            try SuspensionSafeFileLock.checkExpiration()
             try AtomicJSON.write(state, to: root.appendingPathComponent("state.json"))
             try purgeImages(in: root, keeping: [])
         }
@@ -233,6 +234,7 @@ struct OfficialWindowStore: Sendable {
             else { throw OfficialWindowError.invalidCatalog }
             state.catalog = catalog
             state.checkedAt = Date()
+            try SuspensionSafeFileLock.checkExpiration()
             try AtomicJSON.write(state, to: root.appendingPathComponent("state.json"))
             try purgeImages(in: root, keeping: Set(state.retainedPhotos.map(\.imageFilename)))
         }
@@ -247,6 +249,7 @@ struct OfficialWindowStore: Sendable {
                   state.endpoint == endpoint, request.endpoint == endpoint,
                   state.retainedPhotos.contains(photo) else { throw OfficialWindowError.subscriptionChanged }
             let url = root.appendingPathComponent(photo.imageFilename)
+            try SuspensionSafeFileLock.checkExpiration()
             try data.write(to: url, options: .atomic)
             try? FileManager.default.setAttributes(
                 [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: url.path
@@ -291,9 +294,9 @@ struct OfficialWindowStore: Sendable {
         let descriptor = Darwin.open(root.appendingPathComponent("store.lock").path, O_CREAT | O_RDWR, S_IRUSR | S_IWUSR)
         guard descriptor >= 0 else { throw OfficialWindowError.unavailableStorage }
         defer { Darwin.close(descriptor) }
-        guard flock(descriptor, LOCK_EX) == 0 else { throw OfficialWindowError.unavailableStorage }
-        defer { flock(descriptor, LOCK_UN) }
-        return try operation(root)
+        return try SuspensionSafeFileLock.withExclusive(descriptor, failure: { _ in OfficialWindowError.unavailableStorage }) {
+            return try operation(root)
+        }
     }
 }
 

@@ -21,7 +21,7 @@ xcrun --sdk macosx swiftc -D INTERNAL_PRESENTATION -parse-as-library -target "$(
   NekoWidget/Services/GroupWindowContract.swift NekoWidget/Services/GroupWindowWire.swift \
   NekoWidget/Services/GroupInvitationLink.swift NekoWidget/Services/GroupWindowStorage.swift \
   Shared/Sharing/ClientUpgradeRequirement.swift NekoWidget/Services/GroupWindowTransport.swift NekoWidget/Services/GroupShareAccess.swift \
-  NekoWidgetShareExtension/GroupShareComposer.swift NekoWidgetShareExtension/GroupShareService.swift \
+  Shared/Storage/SuspensionSafeFileLock.swift NekoWidgetShareExtension/GroupShareComposer.swift NekoWidgetShareExtension/GroupShareService.swift \
   ci/verify-group-share.swift -o "$RUNNER_TEMP/group-share-tests"
 "$RUNNER_TEMP/group-share-tests"
 
@@ -42,7 +42,7 @@ READABLE_EXPORT_SAMPLE="$RUNNER_TEMP/readable-export-synthetic.zip" "$RUNNER_TEM
 # No UI suite, remote calls or publication.
 node --test ../OfficialWindowService/test/program.test.js ../OfficialWindowService/test/black-cat-days.test.js ../OfficialWindowService/test/program-black-cat.test.js ../OfficialWindowService/test/black-cat-loop.test.js ../OfficialWindowService/test/black-cat-loop-monitor.test.js ../OfficialWindowService/test/production.test.js
 xcrun swiftc -parse-as-library -D OFFICIAL_WINDOW_CHECKS \
-  Shared/Models/OfficialWindowCatalog.swift Shared/Storage/AtomicJSON.swift \
+  Shared/Models/OfficialWindowCatalog.swift Shared/Storage/SuspensionSafeFileLock.swift Shared/Storage/AtomicJSON.swift \
   Shared/Storage/OfficialWindowStore.swift ci/verify-official-window.swift \
   -o "$RUNNER_TEMP/verify-official-window"
 "$RUNNER_TEMP/verify-official-window"
@@ -76,22 +76,7 @@ python3 ci/test-app-store-screenshot-workflow.py
 python3 ci/test-runtime-preparation.py
 python3 ci/test-background-moment-refresh.py
 
-xcrun --sdk macosx swiftc \
-  -parse-as-library \
-  Shared/Models/AppSettings.swift Shared/Models/NekoCalendar.swift \
-  Shared/Models/NormalizedRect.swift \
-  Shared/Models/CatCandidateCuration.swift \
-  Shared/Models/CatHouseholdIdentity.swift \
-  Shared/Models/CatProfileTransfer.swift \
-  Shared/Models/NekoWidgetError.swift \
-  Shared/Models/WidgetRenderPlan.swift \
-  Shared/Models/WidgetManifest.swift \
-  Shared/Storage/AtomicJSON.swift \
-  Shared/AppGroup/SharedContainer.swift \
-  NekoWidget/Services/CatHouseholdIdentityStore.swift \
-  ci/verify-cat-household-identity.swift \
-  -o "$RUNNER_TEMP/verify-cat-household-identity"
-"$RUNNER_TEMP/verify-cat-household-identity"
+bash ci/run-identity-store-check.sh
 
 # 11/20: 保存 carries photo decisions, liked photos and 旅立った日 by iCloud
 # identity; a new iPhone restores them, waiting ones are kept, and an
@@ -106,7 +91,7 @@ xcrun --sdk macosx swiftc \
   Shared/Models/NekoWidgetError.swift \
   Shared/Models/WidgetRenderPlan.swift \
   Shared/Models/WidgetManifest.swift \
-  Shared/Storage/AtomicJSON.swift \
+  Shared/Storage/SuspensionSafeFileLock.swift Shared/Storage/AtomicJSON.swift \
   Shared/AppGroup/SharedContainer.swift \
   ci/verify-backup-photo-links.swift \
   -o "$RUNNER_TEMP/verify-backup-photo-links"
@@ -150,7 +135,7 @@ xcrun --sdk macosx swiftc \
   -parse-as-library -D PERSONAL_REDISCOVERY_CHECKS \
   Shared/Models/WidgetManifest.swift \
   Shared/Models/WidgetRenderPlan.swift \
-  Shared/Storage/PersonalRediscoveryStore.swift \
+  Shared/Storage/SuspensionSafeFileLock.swift Shared/Storage/PersonalRediscoveryStore.swift \
   ci/verify-personal-rediscovery.swift \
   -o "$RUNNER_TEMP/verify-personal-rediscovery"
 "$RUNNER_TEMP/verify-personal-rediscovery"
@@ -158,7 +143,7 @@ xcrun --sdk macosx swiftc \
 xcrun --sdk macosx swiftc -parse-as-library -D PERSONAL_REDISCOVERY_CHECKS \
   Shared/Models/OfficialWindowCatalog.swift \
   Shared/Models/WidgetManifest.swift Shared/Models/WidgetRenderPlan.swift \
-  Shared/Storage/PersonalRediscoveryStore.swift Shared/Storage/CloudyWindowStore.swift \
+  Shared/Storage/SuspensionSafeFileLock.swift Shared/Storage/PersonalRediscoveryStore.swift Shared/Storage/CloudyWindowStore.swift \
   ci/verify-cloudy-window.swift -o "$RUNNER_TEMP/verify-cloudy-window"
 "$RUNNER_TEMP/verify-cloudy-window"
 

@@ -1,10 +1,283 @@
+import Darwin
+import UIKit
 import XCTest
 @testable import NekoWidget
+
+#if DEBUG && os(iOS)
+final class SuspensionSafeFileLockTests: XCTestCase {
+    private typealias Lock = SuspensionSafeFileLock
+    private static let grant: @Sendable (Lock.Activity) -> Void = { activity in
+        DispatchQueue.global().async { activity.handleGrant(expired: false) }
+    }
+
+    private func temporaryDirectory() throws -> URL {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        return directory
+    }
+
+    /// Each attempted edit would change the real store. Deny the initial grant,
+    /// then grant the lock and expire it at the store's cancellation checkpoint.
+    private func assertFailedEditsPreserveFile(
+        _ url: URL, file: StaticString = #filePath, line: UInt = #line,
+        edit: () async throws -> Void
+    ) async throws {
+        let before = try Data(contentsOf: url)
+        XCTAssertFalse(before.isEmpty, file: file, line: line)
+        do {
+            try await Lock.$testingGrant.withValue({ $0.handleGrant(expired: true) }) {
+                try await edit()
+            }
+            XCTFail("A denied grant performed the edit", file: file, line: line)
+        } catch {
+            XCTAssertTrue(error is Lock.GrantUnavailable, "\(error)", file: file, line: line)
+        }
+        XCTAssertEqual(try Data(contentsOf: url), before, file: file, line: line)
+        do {
+            try await Lock.$testingGrant.withValue(Self.grant) {
+                try await Lock.$testingBeforeExpirationCheck.withValue({ $0.expireForTesting() }) {
+                    try await edit()
+                }
+            }
+            XCTFail("An expired grant performed the edit", file: file, line: line)
+        } catch {
+            XCTAssertTrue(error is Lock.Expired, "\(error)", file: file, line: line)
+        }
+        XCTAssertEqual(try Data(contentsOf: url), before, file: file, line: line)
+    }
+
+    func testLikeSurvivesDeniedAndExpiredUnlike() async throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try await SharedContainer.$testingLikesDirectory.withValue(directory) {
+            try Lock.$testingGrant.withValue(Self.grant) {
+                try SharedLikeStore.ensureInitialized()
+                _ = try SharedLikeStore.set(localIdentifier: "liked-photo", isLiked: true)
+            }
+            let url = try XCTUnwrap(SharedContainer.likesURL)
+            try await assertFailedEditsPreserveFile(url) {
+                _ = try SharedLikeStore.set(localIdentifier: "liked-photo", isLiked: false)
+            }
+        }
+    }
+
+    @MainActor
+    private func smallJPEG() -> Data {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let rect = CGRect(x: 0, y: 0, width: 8, height: 8)
+        return UIGraphicsImageRenderer(size: rect.size, format: format).jpegData(withCompressionQuality: 0.8) {
+            UIColor.gray.setFill()
+            $0.fill(rect)
+        }
+    }
+
+    @MainActor
+    func testRediscoveryTurnSurvivesDenialAndExpiryWithQuotaAvailable() async throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let cache = directory.appendingPathComponent("widget-cache")
+        try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let jpeg = smallJPEG()
+        let candidates = try ["photo-a", "photo-b"].map { id in
+            let files = WidgetCacheFilenames(small: "\(id)-s.jpg", medium: "\(id)-m.jpg", large: "\(id)-l.jpg")
+            for name in files.all { try jpeg.write(to: cache.appendingPathComponent(name)) }
+            let item = WidgetManifestItem(localIdentifier: id, cacheFilename: files.small,
+                                          cacheFilenames: files, scheduledDate: now)
+            return PersonalRediscoveryCandidate(item: item, preparedAt: now)
+        }
+        let store = PersonalRediscoveryStore(containerURL: directory)
+        let entry = try Lock.$testingGrant.withValue(Self.grant) {
+            try store.updateEligibility(photoIDs: Set(candidates.map { $0.item.localIdentifier }),
+                                        scopeIdentifier: "fixture", isAuthorized: true, now: now,
+                                        bootstrapCandidates: candidates)
+            return try XCTUnwrap(store.issueTimeline(now: now, variant: .medium)?.entries.first)
+        }
+        guard case let .available(token) = entry.action else { return XCTFail("Missing daily turn") }
+        let operationID = UUID().uuidString
+        let stateURL = directory.appendingPathComponent("personal-rediscovery.v1/state.json")
+        try await assertFailedEditsPreserveFile(stateURL) {
+            _ = try store.perform(token: token, operationID: operationID, operationCreatedAt: now, now: now)
+        }
+        let retry = try Lock.$testingGrant.withValue(Self.grant) {
+            try store.perform(token: token, operationID: operationID, operationCreatedAt: now, now: now)
+        }
+        guard case let .committed(grant) = retry else { return XCTFail("The turn was already spent") }
+        XCTAssertNotEqual(grant.photoID, token.photoID)
+    }
+
+    @MainActor
+    func testRediscoveryPublicationFinishesAfterFirstImageIsCommittedAndGrantExpires() throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let cache = directory.appendingPathComponent("widget-cache")
+        try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
+        let manifestURL = directory.appendingPathComponent("widget-manifest.json")
+        let store = PersonalRediscoveryStore(containerURL: directory)
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let files = WidgetCacheFilenames(small: "new-s.jpg", medium: "new-m.jpg", large: "new-l.jpg")
+        let item = WidgetManifestItem(localIdentifier: "new-photo", cacheFilename: files.small,
+                                      cacheFilenames: files, scheduledDate: now)
+        let candidate = PersonalRediscoveryCandidate(item: item, preparedAt: now)
+        let manifest = WidgetManifest(items: [item], generatedAt: now)
+        let jpeg = smallJPEG()
+
+        try Lock.$testingGrant.withValue(Self.grant) {
+            let revision = try store.updateEligibility(photoIDs: [item.localIdentifier], scopeIdentifier: "fixture",
+                                                       isAuthorized: true, now: now)
+            try store.publish(candidates: [candidate], expectedRevision: revision, now: now) { _ in
+                try jpeg.write(to: cache.appendingPathComponent(files.small), options: .atomic)
+                XCTAssertThrowsError(try Lock.$testingBeforeExpirationCheck.withValue({ $0.expireForTesting() }) {
+                    try Lock.checkExpiration()
+                }) { XCTAssertTrue($0 is Lock.Expired) }
+                for name in [files.medium, files.large] {
+                    try jpeg.write(to: cache.appendingPathComponent(name), options: .atomic)
+                }
+                try AtomicJSON.write(manifest, to: manifestURL)
+            }
+        }
+
+        XCTAssertEqual(try store.snapshot(now: now)?.candidates, [candidate])
+        XCTAssertEqual(try AtomicJSON.read(WidgetManifest.self, from: manifestURL), manifest)
+        for name in files.all {
+            XCTAssertEqual(try Data(contentsOf: cache.appendingPathComponent(name)), jpeg)
+        }
+    }
+
+    func testCatPhotoMembershipSurvivesDeniedAndExpiredEdit() async throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("identity.json")
+        let store = try CatHouseholdIdentityStore(stateURL: url)
+        let profile = CatProfile(displayName: "Sample")
+        let saved = try await Lock.$testingGrant.withValue(Self.grant) {
+            var state = try await store.loadOrMigrate(legacyLifeReference: nil, legacyCuration: .empty)
+            state.upsertProfile(profile)
+            state.memberships = [.init(assetLocalIdentifier: "photo-a", profileID: profile.id, decision: .included)]
+            return try await store.save(state, expectedMutationRevision: state.mutationRevision)
+        }
+        var edit = saved
+        XCTAssertEqual(saved.memberships.count, 1)
+        edit.memberships.removeAll()
+        try await assertFailedEditsPreserveFile(url) {
+            _ = try await store.save(edit, expectedMutationRevision: saved.mutationRevision)
+        }
+    }
+
+    func testNestedLocksReuseTheOuterGrant() throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let outer = try openLock(in: directory, name: "outer")
+        defer { Darwin.close(outer) }
+        let inner = try openLock(in: directory, name: "inner")
+        defer { Darwin.close(inner) }
+        let value = try Lock.$testingGrant.withValue(Self.grant) {
+            try Lock.withExclusive(outer, failure: SharedLikeStoreError.lockFailed) {
+                try Lock.$testingGrant.withValue({ activity in
+                    XCTFail("Nested lock requested a second grant")
+                    activity.handleGrant(expired: true)
+                }) {
+                    try Lock.withExclusive(inner, failure: SharedLikeStoreError.lockFailed) { 42 }
+                }
+            }
+        }
+        XCTAssertEqual(value, 42)
+    }
+
+    func testNoGrantTimesOutAfterOneSecondWithoutEnteringOperation() throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let descriptor = try openLock(in: directory, name: "timeout")
+        defer { Darwin.close(descriptor) }
+        let clock = ContinuousClock()
+        let start = clock.now
+        XCTAssertThrowsError(try Lock.$testingGrant.withValue({ activity in
+            // Bound the test even if the one-second deadline regresses.
+            DispatchQueue.global().asyncAfter(deadline: .now() + 4) { activity.handleGrant(expired: false) }
+        }) {
+            try Lock.withExclusive(descriptor, failure: SharedLikeStoreError.lockFailed) {
+                XCTFail("A late grant must not start the work")
+            }
+        }) { XCTAssertTrue($0 is Lock.GrantUnavailable, "\($0)") }
+        let elapsed = start.duration(to: clock.now)
+        XCTAssertGreaterThanOrEqual(elapsed, .milliseconds(900))
+        XCTAssertLessThan(elapsed, .seconds(2))
+    }
+
+    private func openLock(in directory: URL, name: String) throws -> Int32 {
+        let descriptor = Darwin.open(directory.appendingPathComponent(name).path, O_CREAT | O_RDWR, S_IRUSR | S_IWUSR)
+        guard descriptor >= 0 else { throw SharedLikeStoreError.lockOpenFailed(errno) }
+        return descriptor
+    }
+}
+#endif
 
 /// 11/14: the decisions that keep the first seconds after opening the app
 /// light. Synthetic records only: no photos, no PhotoKit, no network.
 final class LaunchWorkTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    @MainActor
+    func testBackgroundFarewellRetriesOnForegroundNotificationAndReads2400Memberships() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let url = folder.appendingPathComponent("identity.json")
+        let store = try CatHouseholdIdentityStore(stateURL: url)
+        let suite = "farewell-test-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: folder)
+        }
+        var state = try await store.loadOrMigrate(legacyLifeReference: nil, legacyCuration: .empty)
+        let profile = CatProfile(displayName: "Sample")
+        state.upsertProfile(profile)
+        state.memberships = (0..<2400).map {
+            CatAssetProfileMembership(assetLocalIdentifier: "sample-\($0)", profileID: profile.id, decision: .included)
+        }
+        let days = ["sample": CatFarewellDay(year: 2026, month: 10, day: 1)]
+        state.farewellDays = days
+        _ = try await store.save(state, expectedMutationRevision: state.mutationRevision)
+        let savedBytes = try Data(contentsOf: url)
+
+        var active = false
+        let center = NotificationCenter()
+        let failed = expectation(description: "unreadable record")
+        let done = expectation(description: "foreground reconciliation")
+        let retry = AppRecordLinkRetry(isActive: { active }) {
+            do {
+                let wrote = try await AppRecordLinkRetry.reconcileFarewell(store: store, defaultsSuite: suite)
+                XCTAssertTrue(wrote)
+                done.fulfill()
+                return wrote
+            } catch {
+                failed.fulfill()
+                throw error
+            }
+        }
+        retry.start(notifications: center, requestPhotoLinks: { _ in })
+        retry.syncFarewell()
+        XCTAssertTrue(retry.farewellIsDeferred)
+        XCTAssertNil(retry.farewellTask)
+        try Data("incomplete record".utf8).write(to: url)
+        active = true
+        center.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+        await fulfillment(of: [failed], timeout: 8)
+        await retry.farewellTask?.value
+        XCTAssertTrue(retry.farewellIsDeferred)
+        XCTAssertNil(defaults.string(forKey: CatFarewell.key))
+        XCTAssertNil(defaults.string(forKey: AppRecordLinkRetry.mirroredFarewellKey))
+
+        try savedBytes.write(to: url)
+        center.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+        await fulfillment(of: [done], timeout: 8)
+        await retry.farewellTask?.value
+        XCTAssertFalse(retry.farewellIsDeferred)
+        XCTAssertEqual(CatFarewellDay.decodeAll(defaults.string(forKey: CatFarewell.key) ?? ""), days)
+        let saved = try await store.load()
+        XCTAssertEqual(saved?.memberships.count, 2400)
+    }
 
     // MARK: - Library verification (Photos' change token)
 

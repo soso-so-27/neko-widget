@@ -319,8 +319,9 @@ struct NekoWidgetTimelineProvider: AppIntentTimelineProvider {
     private func cloudyTimeline(sourceID: String, now: Date, variant: WidgetImageVariant) -> Timeline<NekoWidgetEntry>? {
         let isProfile = sourceID.hasPrefix(CloudyWindowStore.profilePrefix)
         guard sourceID == WidgetPhotoSource.personalLibraryID || isProfile else { return nil }
-        let retry = now.addingTimeInterval(20 * 60)
-        switch CloudyWindowStore.shared.sourceStatus(sourceID) {
+        var retry = now.addingTimeInterval(20 * 60)
+        let status = CloudyWindowStore.shared.sourceStatus(sourceID)
+        switch status {
         case .cloudy:
             break
         case .notCloudy:
@@ -333,10 +334,11 @@ struct NekoWidgetTimelineProvider: AppIntentTimelineProvider {
             // 11/20: nothing saved yet. Never the clear legacy photo.
             return Timeline(entries: [personalStuckEntry(at: now, variant: variant, sourceID: sourceID,
                 unreadable: false)], policy: .after(retry))
-        case .unreadable:
+        case .unreadable, .grantUnavailable:
             // 11/20: fails closed. A read error (before the first unlock, a
             // lock, a damaged file) is neither the clear legacy photo nor
             // "this cat was removed"; WidgetKit asks again.
+            if status == .grantUnavailable { retry = now.addingTimeInterval(5 * 60) }
             return Timeline(entries: [personalStuckEntry(at: now, variant: variant, sourceID: sourceID,
                 unreadable: true)], policy: .after(retry))
         }
@@ -351,6 +353,7 @@ struct NekoWidgetTimelineProvider: AppIntentTimelineProvider {
             // selection; every timeline is asked again so none keeps it.
             if result.replacedSelection { WidgetCenter.shared.reloadTimelines(ofKind: "NekoWidget") }
         } catch {
+            if error is SuspensionSafeFileLock.GrantUnavailable { retry = now.addingTimeInterval(5 * 60) }
             plan = []
             unreadable = true
         }
@@ -424,8 +427,9 @@ struct NekoWidgetTimelineProvider: AppIntentTimelineProvider {
         } catch {
             SharedLog.widget.error("timeline", "Personal photo plan could not be read",
                                    metadata: SharedLog.errorMetadata(error, category: .widgetTimeline))
+            let retryMinutes = error is SuspensionSafeFileLock.GrantUnavailable ? 5 : 20
             return Timeline(entries: [personalStuckEntry(at: now, variant: variant, unreadable: true)],
-                            policy: .after(now.addingTimeInterval(20 * 60)))
+                            policy: .after(now.addingTimeInterval(TimeInterval(retryMinutes * 60))))
         }
     }
 

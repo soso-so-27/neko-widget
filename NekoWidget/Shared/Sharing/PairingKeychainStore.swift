@@ -124,6 +124,7 @@ enum PairingKeychainStore {
     }
 
     static func delete(account: String) throws {
+        try SharingLifecycleGate.beginMutationWhileLocked()
         let status = SecItemDelete(itemQuery(account: account) as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else {
             throw PairingError.keychainUnavailable(status)
@@ -141,6 +142,7 @@ enum PairingKeychainStore {
             kSecAttrService: service,
             kSecAttrSynchronizable: kCFBooleanFalse as Any
         ]
+        try SharingLifecycleGate.beginMutationWhileLocked()
         let status = SecItemDelete(query as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else {
             throw PairingError.keychainUnavailable(status)
@@ -177,6 +179,7 @@ enum PairingKeychainStore {
     }
 
     private static func deleteLegacy(_ query: [CFString: Any]) throws {
+        try SharingLifecycleGate.beginMutationWhileLocked()
         let status = SecItemDelete(query as CFDictionary)
         // A profile that never granted the former group cannot see such an
         // item, which is already the desired isolation boundary. Any other
@@ -571,10 +574,11 @@ enum PairingStateStore {
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         do {
-            try SharingSecureFile.write(
-                try encoder.encode(try state.validated()),
-                to: url
-            )
+            let data = try encoder.encode(try state.validated())
+            try SharingLifecycleGate.beginMutationWhileLocked()
+            try SharingSecureFile.write(data, to: url)
+        } catch let error as SuspensionSafeFileLock.ActivityError {
+            throw error
         } catch {
             throw PairingError.stateUnavailable
         }
@@ -585,6 +589,7 @@ enum PairingStateStore {
             throw PairingError.stateUnavailable
         }
         guard FileManager.default.fileExists(atPath: url.path) else { return }
+        try SharingLifecycleGate.beginMutationWhileLocked()
         try FileManager.default.removeItem(at: url)
     }
 
@@ -592,6 +597,7 @@ enum PairingStateStore {
         guard let directory = SharedContainer.sharingCacheDirectoryURL,
               FileManager.default.fileExists(atPath: directory.path)
         else { return }
+        try SharingLifecycleGate.beginMutationWhileLocked()
         try FileManager.default.removeItem(at: directory)
     }
 }
@@ -986,7 +992,9 @@ enum PrivateWindowPresentationStore {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        try SharingSecureFile.write(try encoder.encode(value.validated()), to: url)
+        let data = try encoder.encode(value.validated())
+        try SharingLifecycleGate.beginMutationWhileLocked()
+        try SharingSecureFile.write(data, to: url)
     }
 }
 
@@ -1296,6 +1304,8 @@ enum PrivateWindowNameSyncStore {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        try SharingSecureFile.write(try encoder.encode(value.validated()), to: url)
+        let data = try encoder.encode(value.validated())
+        try SharingLifecycleGate.beginMutationWhileLocked()
+        try SharingSecureFile.write(data, to: url)
     }
 }
