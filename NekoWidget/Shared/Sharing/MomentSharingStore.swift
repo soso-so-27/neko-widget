@@ -1311,6 +1311,7 @@ enum MomentSharingStateStore {
             }
 
             let url = directory.appendingPathComponent(fileName, isDirectory: false)
+            try SharingLifecycleGate.beginMutationWhileLocked()
             try SharingSecureFile.write(jpeg, to: url)
             do {
                 state.inbox.removeAll { $0.id == candidate.id }
@@ -1411,6 +1412,7 @@ enum MomentSharingStateStore {
             // treats the already-missing file as success.
             if let fileURL,
                FileManager.default.fileExists(atPath: fileURL.path) {
+                try SharingLifecycleGate.beginMutationWhileLocked()
                 try FileManager.default.removeItem(at: fileURL)
             }
 
@@ -2097,6 +2099,7 @@ enum MomentSharingStateStore {
         guard pending.count < maximumPendingOutboxCount,
               pendingBytes <= maximumPendingOutboxBytes - item.ciphertextSize
         else { throw MomentSharingError.outboxFull }
+        try SharingLifecycleGate.beginMutationWhileLocked()
         try SharingSecureFile.write(payload.ciphertext, to: url)
         do {
             if let localThumbnailJPEG, let thumbnailFileName {
@@ -2243,6 +2246,7 @@ enum MomentSharingStateStore {
                   let directory = SharedContainer.momentSharingCiphertextDirectoryURL
             else { throw MomentSharingError.stateUnavailable }
             let name = "shared-record-\(item.id.uuidString.lowercased()).ciphertext"
+            try SharingLifecycleGate.beginMutationWhileLocked()
             try SharingSecureFile.write(data, to: directory.appendingPathComponent(name))
             state.outbox[index].sharedRecordCommit = .init(fileName: name, sha256: PairingCrypto.sha256(data))
         }
@@ -2312,6 +2316,7 @@ enum MomentSharingStateStore {
                   pendingReportBytes <= maximumPendingReportBytes - item.ciphertextSize
             else { throw MomentSharingError.outboxFull }
             let url = directory.appendingPathComponent(item.ciphertextFileName)
+            try SharingLifecycleGate.beginMutationWhileLocked()
             try SharingSecureFile.write(prepared.ciphertext, to: url)
             do {
                 state.reportOutbox.append(item)
@@ -2370,6 +2375,7 @@ enum MomentSharingStateStore {
         }
         let url = directory.appendingPathComponent(item.ciphertextFileName)
         if FileManager.default.fileExists(atPath: url.path) {
+            try SharingLifecycleGate.beginMutationWhileLocked()
             try FileManager.default.removeItem(at: url)
         }
     }
@@ -2380,11 +2386,13 @@ enum MomentSharingStateStore {
         }
         let url = directory.appendingPathComponent(item.ciphertextFileName)
         if FileManager.default.fileExists(atPath: url.path) {
+            try SharingLifecycleGate.beginMutationWhileLocked()
             try FileManager.default.removeItem(at: url)
         }
         if let reference = item.sharedRecordCommit {
             let sharedURL = directory.appendingPathComponent(reference.fileName)
             if FileManager.default.fileExists(atPath: sharedURL.path) {
+                try SharingLifecycleGate.beginMutationWhileLocked()
                 try FileManager.default.removeItem(at: sharedURL)
             }
         }
@@ -2469,6 +2477,7 @@ enum MomentSharingStateStore {
         guard count < maximumFiles, data.count <= maximumLocalDetailBytes - bytes else {
             throw MomentSharingError.stateUnavailable
         }
+        try SharingLifecycleGate.beginMutationWhileLocked()
         try SharingSecureFile.write(data, to: url)
         let committed = try localThumbnailURL(fileName: fileName)
         guard SharingSecureFile.hasRequiredProtectionAndBackupExclusion(committed),
@@ -2539,6 +2548,7 @@ enum MomentSharingStateStore {
     private static func removeLocalThumbnail(fileName: String) throws {
         let url = try localThumbnailURL(fileName: fileName)
         if FileManager.default.fileExists(atPath: url.path) {
+            try SharingLifecycleGate.beginMutationWhileLocked()
             try FileManager.default.removeItem(at: url)
         }
     }
@@ -2551,6 +2561,7 @@ enum MomentSharingStateStore {
             throw MomentSharingError.stateUnavailable
         }
         let url = try localThumbnailURL(fileName: fileName)
+        try SharingLifecycleGate.beginMutationWhileLocked()
         try SharingSecureFile.write(
             data,
             to: url
@@ -3110,6 +3121,7 @@ enum MomentSharingStateStore {
                 // foreign names; otherwise a final plaintext JPEG can outlive
                 // the 90-day cache policy when no later write occurs.
                 for name in names where !retainedNames.contains(name) {
+                    try SharingLifecycleGate.beginMutationWhileLocked()
                     try? FileManager.default.removeItem(
                         at: receivedDirectory.appendingPathComponent(name)
                     )
@@ -3173,6 +3185,7 @@ enum MomentSharingStateStore {
                 // has no state reference and must be bounded by this prune,
                 // not by the chance of a future write to the same directory.
                 for name in names where !retainedNames.contains(name) {
+                    try SharingLifecycleGate.beginMutationWhileLocked()
                     try? FileManager.default.removeItem(
                         at: ciphertextDirectory.appendingPathComponent(name)
                     )
@@ -3198,6 +3211,8 @@ enum MomentSharingStateStore {
                 try? writeWhileLocked(state)
             }
             return state
+        } catch let error as SuspensionSafeFileLock.ActivityError {
+            throw error
         } catch {
             throw MomentSharingError.stateUnavailable
         }
@@ -3297,7 +3312,9 @@ enum MomentSharingStateStore {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        try SharingSecureFile.write(try encoder.encode(try state.validated()), to: url)
+        let data = try encoder.encode(try state.validated())
+        try SharingLifecycleGate.beginMutationWhileLocked()
+        try SharingSecureFile.write(data, to: url)
     }
 
     private static func withLifecycleLock<Value>(

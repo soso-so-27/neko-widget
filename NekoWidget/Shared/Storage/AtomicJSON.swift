@@ -63,7 +63,6 @@ enum AtomicJSON {
         // Encoder/decoder instances are intentionally not shared. LibraryStore
         // and WidgetCacheBuilder can run on different actors at the same time,
         // and Foundation does not document JSONEncoder as thread-safe.
-        try SuspensionSafeFileLock.checkExpiration()
         let data = try makeEncoder().encode(value)
         try data.write(to: url, options: .atomic)
 
@@ -86,7 +85,6 @@ enum SharingSecureFile {
     /// parent are protected/excluded before any private metadata or ciphertext
     /// is written. Callers serialize writes with their state/lease lock.
     static func write(_ data: Data, to url: URL) throws {
-        try SuspensionSafeFileLock.checkExpiration()
         let manager = FileManager.default
         let directory = url.deletingLastPathComponent()
         try manager.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -210,6 +208,19 @@ enum SharingSecureFile {
 /// outside the purgeable `sharing/` subtree, so unlinking media/state can never
 /// split the lock between an old writer and a new process.
 enum SharingLifecycleGate {
+    private static let pendingMutationKey = "jp.nekowidget.lifecycle-awaiting-first-mutation"
+
+    /// A synchronous lifecycle operation may update credentials, files and
+    /// the active catalog together. Only its first durable mutation can stop.
+    static func beginMutationWhileLocked() throws {
+#if os(iOS)
+        let thread = Thread.current.threadDictionary
+        guard thread[pendingMutationKey] != nil else { return }
+        try SuspensionSafeFileLock.checkExpiration()
+        thread.removeObject(forKey: pendingMutationKey)
+#endif
+    }
+
     enum Error: Swift.Error {
         case unavailable
         case corrupted
@@ -251,6 +262,11 @@ enum SharingLifecycleGate {
                 [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
                 ofItemAtPath: lockURL.path
             )
+#if os(iOS)
+            let thread = Thread.current.threadDictionary
+            thread[pendingMutationKey] = true
+            defer { thread.removeObject(forKey: pendingMutationKey) }
+#endif
             return try operation()
         }
     }
@@ -352,6 +368,7 @@ enum SharingLifecycleGate {
         guard let url = SharedContainer.sharingCleanupRequiredURL else {
             throw Error.unavailable
         }
+        try beginMutationWhileLocked()
         try SharingSecureFile.write(Data("cleanup-required\n".utf8), to: url)
     }
 
@@ -359,6 +376,7 @@ enum SharingLifecycleGate {
         guard let url = SharedContainer.sharingCleanupRequiredURL else {
             throw Error.unavailable
         }
+        try beginMutationWhileLocked()
         do {
             try FileManager.default.removeItem(at: url)
         } catch {
@@ -393,7 +411,9 @@ enum SharingLifecycleGate {
     private static func writeLifecycleState(_ state: LifecycleState, to url: URL) throws {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        try SharingSecureFile.write(try encoder.encode(state), to: url)
+        let data = try encoder.encode(state)
+        try beginMutationWhileLocked()
+        try SharingSecureFile.write(data, to: url)
     }
 
     private static func freshEpoch(excluding value: Int?) -> Int {

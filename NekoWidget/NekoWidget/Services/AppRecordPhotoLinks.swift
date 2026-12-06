@@ -82,7 +82,7 @@ final class AppRecordLinkRetry: NSObject, PHPhotoLibraryChangeObserver {
     private var lastAuthorization: PHAuthorizationStatus?
     private var observesLibrary = false
     private var farewellText: String?
-    private var farewellTask: Task<Void, Never>?
+    private(set) var farewellTask: Task<Void, Never>?
     private var farewellAgain = false
 
     private let isActive: @MainActor () -> Bool
@@ -95,36 +95,36 @@ final class AppRecordLinkRetry: NSObject, PHPhotoLibraryChangeObserver {
         super.init()
     }
 
-    func start() {
+    func start(notifications center: NotificationCenter = .default,
+               requestPhotoLinks: (@MainActor (Bool) -> Void)? = nil) {
         guard observers.isEmpty else { return }
-        let center = NotificationCenter.default
+        let request = requestPhotoLinks ?? { [weak self] force in self?.request(force: force) }
         // queue nil: a poster off the main thread never waits for the main thread.
         observers = [
-            center.addObserver(forName: .appRecordDatasetChanged, object: nil, queue: nil) { _ in
+            center.addObserver(forName: .appRecordDatasetChanged, object: nil, queue: nil) { [weak self] _ in
                 Task { @MainActor in
-                    AppRecordLinkRetry.shared.request(force: true)
-                    AppRecordLinkRetry.shared.syncFarewell()
+                    request(true)
+                    self?.syncFarewell()
                 }
             },
-            center.addObserver(forName: .appRecordsReadableAgain, object: nil, queue: nil) { _ in
+            center.addObserver(forName: .appRecordsReadableAgain, object: nil, queue: nil) { [weak self] _ in
                 Task { @MainActor in
-                    AppRecordLinkRetry.shared.request(force: true)
-                    AppRecordLinkRetry.shared.syncFarewell()
+                    request(true)
+                    self?.syncFarewell()
                 }
             },
-            center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: nil) { _ in
+            center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: nil) { [weak self] _ in
                 Task { @MainActor in
-                    let retry = AppRecordLinkRetry.shared
-                    retry.request(force: false)
-                    retry.resumePendingFarewell()
+                    request(false)
+                    self?.resumePendingFarewell()
                 }
             },
-            center.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: nil) { _ in
-                Task { @MainActor in AppRecordLinkRetry.shared.farewellMayHaveChanged() }
+            center.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: nil) { [weak self] _ in
+                Task { @MainActor in self?.farewellMayHaveChanged() }
             }
         ]
         farewellText = UserDefaults.standard.string(forKey: CatFarewell.key)
-        request(force: true)
+        request(true)
         syncFarewell()
     }
 

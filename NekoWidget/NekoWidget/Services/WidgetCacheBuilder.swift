@@ -896,6 +896,8 @@ actor WidgetCacheBuilder {
             ) { state in
                 try Self.familySourceSnapshot(for: item, in: state)
             }
+        } catch let error as SuspensionSafeFileLock.ActivityError {
+            throw error
         } catch {
             return try clearFamilyWindow(
                 validating: lifecycleToken,
@@ -936,6 +938,7 @@ actor WidgetCacheBuilder {
                 refreshed.item = refreshedItem
                 refreshed.windowDisplayName = resolvedWindowDisplayName
                 refreshed.generatedAt = now
+                try SharingLifecycleGate.beginMutationWhileLocked()
                 try Self.writeSharingJSON(refreshed, to: manifestURL)
                 return refreshed
             }
@@ -1003,6 +1006,7 @@ actor WidgetCacheBuilder {
                 )
             }
 
+            try SharingLifecycleGate.beginMutationWhileLocked()
             for file in renderedFiles {
                 let filename = filenames.filename(for: file.variant)
                 try SharingSecureFile.write(
@@ -1332,6 +1336,7 @@ actor WidgetCacheBuilder {
         // Still attempt both operations so either one independently closes
         // the display path, and report any cleanup failure to the caller.
         var cacheRemovalError: Error?
+        try SharingLifecycleGate.beginMutationWhileLocked()
         if FileManager.default.fileExists(atPath: cacheDirectory.path) {
             do {
                 try FileManager.default.removeItem(at: cacheDirectory)

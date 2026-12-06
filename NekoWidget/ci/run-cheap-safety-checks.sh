@@ -21,7 +21,7 @@ xcrun --sdk macosx swiftc -D INTERNAL_PRESENTATION -parse-as-library -target "$(
   NekoWidget/Services/GroupWindowContract.swift NekoWidget/Services/GroupWindowWire.swift \
   NekoWidget/Services/GroupInvitationLink.swift NekoWidget/Services/GroupWindowStorage.swift \
   Shared/Sharing/ClientUpgradeRequirement.swift NekoWidget/Services/GroupWindowTransport.swift NekoWidget/Services/GroupShareAccess.swift \
-  NekoWidgetShareExtension/GroupShareComposer.swift NekoWidgetShareExtension/GroupShareService.swift \
+  Shared/Storage/SuspensionSafeFileLock.swift NekoWidgetShareExtension/GroupShareComposer.swift NekoWidgetShareExtension/GroupShareService.swift \
   ci/verify-group-share.swift -o "$RUNNER_TEMP/group-share-tests"
 "$RUNNER_TEMP/group-share-tests"
 
