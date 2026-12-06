@@ -164,14 +164,15 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
         send.tap()
 
         let sending = app.descendants(matching: .any)["group-share-sending"].firstMatch
-        XCTAssertTrue(sending.waitForExistence(timeout: 3))
+        XCTAssertTrue(sending.waitForExistence(timeout: 15), app.debugDescription)
         XCTAssertEqual(sending.label, "届けています")
         XCTAssertFalse(send.exists)
         XCTAssertFalse(app.buttons["キャンセル"].isEnabled)
         shot("share_sending", app)
+        sending.press(forDuration: 1)
 
         let failure = app.staticTexts["group-share-failure"]
-        XCTAssertTrue(failure.waitForExistence(timeout: 10))
+        XCTAssertTrue(failure.waitForExistence(timeout: 10), app.debugDescription)
         XCTAssertEqual(failure.label, "接続できません。電波のあるところで、もう一度お試しください。")
         if !send.isHittable { app.swipeUp() }
         XCTAssertTrue(send.isEnabled && send.isHittable)

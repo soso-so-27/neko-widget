@@ -323,6 +323,15 @@ struct GroupShareComposer: View {
 struct GroupShareComposerCapture: View {
     private actor FixtureService: GroupShareServing {
         private var firstAttempt = true
+        private var waiting: CheckedContinuation<Void, Never>?
+        private var interrupted = false
+
+        func interrupt() {
+            interrupted = true
+            waiting?.resume()
+            waiting = nil
+        }
+
         func destinations() async throws -> [GroupWindow] {
             try await GroupWindowScreenFixture.shared.windows()
         }
@@ -331,13 +340,16 @@ struct GroupShareComposerCapture: View {
             if CommandLine.arguments.contains("--capture-share-retry") {
                 if !firstAttempt { return }
                 firstAttempt = false
-                try await Task.sleep(for: .seconds(5))
+                if !interrupted {
+                    await withCheckedContinuation { waiting = $0 }
+                }
             }
             throw GroupClientError.offline
         }
     }
 
     @StateObject private var model: GroupShareComposerModel
+    @State private var service: FixtureService
 
     init() {
         if CommandLine.arguments.contains("--two-windows") {
@@ -347,11 +359,19 @@ struct GroupShareComposerCapture: View {
             GroupDeliverySuggestions.left("fixture-friends")
         }
         let jpeg = AppStoreScreenshotFixture.image(for: "app-store-screenshot-fixture-7")?.jpegData(compressionQuality: 0.9)
-        _model = StateObject(wrappedValue: GroupShareComposerModel(jpeg: jpeg ?? Data(), service: FixtureService()))
+        let service = FixtureService()
+        _service = State(initialValue: service)
+        _model = StateObject(wrappedValue: GroupShareComposerModel(jpeg: jpeg ?? Data(), service: service))
     }
 
     var body: some View {
         GroupShareComposer(model: model, cancel: {}, finish: {})
+            // Only the capture host has this gesture. XCTest releases the pending
+            // fixture response once it has observed and photographed the real view.
+            .simultaneousGesture(LongPressGesture(minimumDuration: 0.4).onEnded { _ in
+                guard model.sending else { return }
+                Task { await service.interrupt() }
+            })
     }
 }
 #endif
