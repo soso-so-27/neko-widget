@@ -288,7 +288,15 @@ final class GroupSharePreviewUITests: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 15))
 
         func showsSharedJPEG(_ element: XCUIElement) -> Bool {
-            guard let image = element.screenshot().image.cgImage else { return false }
+            // The circle's accessibility frame also contains the surrounding
+            // background and the corner +. Sample its interior in screen pixels.
+            let screenshot = XCUIScreen.main.screenshot()
+            guard let screen = screenshot.image.cgImage else { return false }
+            let frame = element.frame
+            let scale = CGFloat(screen.width) / app.frame.width
+            let sample = CGRect(x: (frame.midX - app.frame.minX) * scale - 2,
+                                y: (frame.midY - app.frame.minY) * scale - 2, width: 5, height: 5).integral
+            guard let image = screen.cropping(to: sample) else { return false }
             let space = CGColorSpaceCreateDeviceRGB()
             var rgba = [UInt8](repeating: 0, count: 4)
             return rgba.withUnsafeMutableBytes { bytes in
@@ -297,7 +305,14 @@ final class GroupSharePreviewUITests: XCTestCase {
                 else { return false }
                 context.interpolationQuality = .high
                 context.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1))
-                return bytes[0] > 150 && bytes[1] < 100 && bytes[2] > 150
+                let matched = bytes[0] > 150 && bytes[1] < 100 && bytes[2] > 150
+                if !matched {
+                    let evidence = XCTAttachment(screenshot: screenshot)
+                    evidence.name = "Unexpected preview color at " + NSStringFromCGRect(sample)
+                    evidence.lifetime = .keepAlways
+                    add(evidence)
+                }
+                return matched
             }
         }
         XCTAssertTrue(showsSharedJPEG(card), "The window cover must show the sender's local JPEG")
