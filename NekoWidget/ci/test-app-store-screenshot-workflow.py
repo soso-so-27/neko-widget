@@ -596,7 +596,7 @@ class ReviewScreenshotWorkflowTests(unittest.TestCase):
             captured |= {base, base + "_ax5"}
         # The empty-window walk composes these names from photo access and text size.
         cards = {base + size for base in ("entry_photo", "entry_plain") for size in ("", "_ax5")}
-        entry = cards | {"entry_create_member", "entry_create_free", "entry_plus"}
+        entry = cards | {"entry_create_member", "entry_create_free", "entry_plus", "entry_plus_ax5"}
         small_dark = {name + "_dark" for name in cards}
         both = "test36WindowEntry,test37WindowCreation"
         self.assertEqual(set(self.collector.expected_screens("light", both, self.ui_test)), entry)

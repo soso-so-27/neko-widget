@@ -62,8 +62,8 @@ class FirstInviteTests(unittest.TestCase):
     def test_create_opens_the_invitation_then_the_window(self):
         create = section(WINDOW, "struct GroupWindowCreateScreen: View {", "struct GroupWindowStandardsAgreement: View {")
         body = section(create, "    var body: some View {", "    private var form: some View {")
-        self.assertLess(body.index("GroupWindowScreen(client: model.client, windowID: createdWindowID)"),
-                        body.index("GroupWindowFirstInviteScreen(client: model.client, windowID: createdWindowID)"))
+        self.assertLess(body.index("GroupWindowScreen(client: model.client, windowID: createdWindowID,"),
+                        body.index("GroupWindowFirstInviteScreen(client: model.client, windowID: createdWindowID,"))
         self.assertIn("invitedOrLater = true", body)
         self.assertNotIn("GroupWindowMembersScreen(", body)
 
@@ -85,8 +85,8 @@ class FirstInviteTests(unittest.TestCase):
         self.assertLess(steps.index("await revokeInvitation()"), steps.index("await createInvitation()"))
         self.assertIn("guard canInvite else { return nil }", steps)
         self.assertIn("GroupInvitationShareSheet(", first)
-        self.assertIn("onCompleted: { sent = true }", first)
-        self.assertIn(".sheet(item: $sharing, onDismiss: { if sent { onDone() } })", first)
+        self.assertIn("onCompleted: onDone", first)
+        self.assertIn(".onDisappear { if sharing == nil { onLeave() } }", first)
         self.assertNotIn("placeOnHomeScreenAction", first)
 
     def test_share_sheet_reports_a_completed_share(self):
@@ -109,7 +109,9 @@ class FirstInviteTests(unittest.TestCase):
         form = section(WINDOW, "struct GroupWindowCreateScreen: View {", "private var form: some View {")
         detail = section(form, "if invitedOrLater {", "} else {")
         self.assertIn("GroupWindowScreen(client:", detail)
-        self.assertIn("requestNotifications()", detail)
+        self.assertIn(".onAppear(perform: requestNotificationsOnce)", detail)
+        self.assertIn("onLeave: requestNotificationsOnce", form)
+        self.assertLess(form.index("requestedPermission = true"), form.index("requestNotifications()"))
 
 
 if __name__ == "__main__":

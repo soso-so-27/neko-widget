@@ -5395,8 +5395,8 @@ class WindowCreationEntryTests(unittest.TestCase):
         self.assertNotIn("グループのまど", window)
         create = section(window, "struct GroupWindowCreateScreen: View {", "struct GroupWindowListSection: View {")
         # 11/22 (A5): the new window first offers its invitation, then opens.
-        self.assertIn("GroupWindowFirstInviteScreen(client: model.client, windowID: createdWindowID)", create)
-        self.assertIn("GroupWindowScreen(client: model.client, windowID: createdWindowID)", create)
+        self.assertIn("GroupWindowFirstInviteScreen(client: model.client, windowID: createdWindowID,", create)
+        self.assertIn("GroupWindowScreen(client: model.client, windowID: createdWindowID, reopeningWindow: false)", create)
 
     def test_create_says_it_is_making_and_puts_the_keyboard_away(self) -> None:
         window = source("NekoWidget/Views/GroupWindowView.swift")
@@ -8566,7 +8566,7 @@ class PlusMomentOfBuying1112Tests(unittest.TestCase):
         reasons = section(self.model, "    var reason: String? {", "func hasPendingAction(")
         for line in ('"\\(month)月の作品ができています。Plusで開けます。"',
                      '"季節のムービーができています。Plusで見られます。"',
-                     '"まどを作ると、家族のホーム画面に写真を届けられます。Plusがいるのは作る人だけです。"',
+                     'case .createWindow: Self.windowHeading.joined() + Self.windowSubtitle.joined()',
                      '"お世話の記録を、家族で一緒に書けます。Plusがいるのは作る人だけです。"'):
             self.assertIn(line, reasons)
         # 11/24: 自動保存's sheet has no line above the heading; its value row says it.

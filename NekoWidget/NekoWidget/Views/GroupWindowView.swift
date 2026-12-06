@@ -3,6 +3,7 @@ import ImageIO
 import PhotosUI
 import SwiftUI
 import UIKit
+import UserNotifications
 import WidgetKit
 import UniformTypeIdentifiers
 
@@ -1508,15 +1509,17 @@ struct GroupWindowScreen: View {
     @Environment(\.membershipAccess) private var membershipAccess
     /// 11/7 (W4): the home-screen photo this page was opened for, shown once.
     private let startPhotoID: String?
+    private let reopeningWindow: Bool
     @State private var showedStartPhoto = false
     @State private var countedOpen = false
     @Environment(\.dismiss) private var dismiss
 
     init(client: any GroupWindowMediaClient, windowID: String, formerName: String? = nil,
-         startPhotoID: String? = nil) {
+         startPhotoID: String? = nil, reopeningWindow: Bool = true) {
         _model = StateObject(wrappedValue: GroupWindowScreenModel(
             client: client, windowID: windowID, formerName: formerName))
         self.startPhotoID = startPhotoID
+        self.reopeningWindow = reopeningWindow
     }
 
     /// What this page showed counts as seen for the new marks (W1). Called
@@ -1814,6 +1817,12 @@ struct GroupWindowScreen: View {
             await model.sync()
             if firstOpen, !Task.isCancelled, let window = model.window {
                 GroupDeliverySuggestions.donate(window)
+                // The creator may have quit while the first invitation was showing.
+                if reopeningWindow, window.canManage,
+                   await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .notDetermined,
+                   !Task.isCancelled {
+                    await GroupAdmissionService.shared.refresh(requestPermission: true)
+                }
             }
             markSeen()
             offerFirstPhoto()
@@ -3636,6 +3645,12 @@ struct GroupWindowCreateScreen: View {
         Task { createdWindowID = await model.create(name: trimmed, ownerName: trimmedOwner)?.id }
     }
 
+    private func requestNotificationsOnce() {
+        guard !requestedPermission else { return }
+        requestedPermission = true
+        requestNotifications()
+    }
+
     private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var trimmedOwner: String { ownerName.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var tooLong: Bool { !GroupDisplayName.fits(trimmed) || !GroupDisplayName.fits(trimmedOwner) }
@@ -3670,15 +3685,12 @@ struct GroupWindowCreateScreen: View {
         if let createdWindowID {
             if invitedOrLater {
                 // 11/22 (A5): then the new まど itself, with 「写真を届ける」.
-                GroupWindowScreen(client: model.client, windowID: createdWindowID)
-                    .onAppear {
-                        guard !requestedPermission else { return }
-                        requestedPermission = true
-                        requestNotifications()
-                    }
+                GroupWindowScreen(client: model.client, windowID: createdWindowID, reopeningWindow: false)
+                    .onAppear(perform: requestNotificationsOnce)
             } else {
                 // 11/22 (A5): just made, the one thing to do is inviting.
-                GroupWindowFirstInviteScreen(client: model.client, windowID: createdWindowID) {
+                GroupWindowFirstInviteScreen(client: model.client, windowID: createdWindowID,
+                                             onLeave: requestNotificationsOnce) {
                     invitedOrLater = true
                 }
             }
@@ -3853,8 +3865,8 @@ struct GroupInvitationShareSheet: UIViewControllerRepresentable {
         let controller = UIActivityViewController(activityItems: [message, item], applicationActivities: nil)
         controller.completionWithItemsHandler = { _, completed, _, _ in
             if completed { UsageCounter.shared.count(completedUsage) }  // Usage (11/7)
-            if completed { onCompleted?() }
             onFinish()
+            if completed { onCompleted?() }
         }
         return controller
     }
@@ -4199,7 +4211,10 @@ struct GroupWindowListSection: View {
             let photoID = openInbox.pendingPhotoID
             openInbox.consume()
             // Opened from a notification or the Widget: the person's own read (1115s).
-            if !model.windows.contains(where: { $0.id == requested }) { await SharingPersonAction.run { await model.load() } }
+            if !model.windows.contains(where: { $0.id == requested }) {
+                await SharingPersonAction.run { await model.load() }
+                await loadFormerWindows()
+            }
             // Open only a window this iPhone is still a member of.
             if model.windows.contains(where: { $0.id == requested }) {
                 GroupWindowListNavigation.shared.openedWindow = GroupWindowRoute(windowID: requested, photoID: photoID)
@@ -4522,13 +4537,15 @@ struct GroupSeatsInviteButton<Content: View>: View {
 /// rest stay on 「メンバー」.
 struct GroupWindowFirstInviteScreen: View {
     @StateObject private var model: GroupWindowMembersModel
+    private let onLeave: () -> Void
     private let onDone: () -> Void
     @State private var sharing: GroupInvitation?
-    @State private var sent = false
     @State private var preparing = false
 
-    init(client: any GroupWindowClient, windowID: String, onDone: @escaping () -> Void) {
+    init(client: any GroupWindowClient, windowID: String, onLeave: @escaping () -> Void,
+         onDone: @escaping () -> Void) {
         _model = StateObject(wrappedValue: GroupWindowMembersModel(client: client, windowID: windowID))
+        self.onLeave = onLeave
         self.onDone = onDone
     }
 
@@ -4611,12 +4628,13 @@ struct GroupWindowFirstInviteScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .announcesWhenShown(problem)
         .task { await model.load() }
-        .sheet(item: $sharing, onDismiss: { if sent { onDone() } }) { invitation in
+        .onDisappear { if sharing == nil { onLeave() } }
+        .sheet(item: $sharing) { invitation in
             GroupInvitationShareSheet(
                 item: invitation.shareText,
                 message: GroupWindowPresentation.inviteMessage(windowName: name),
                 onFinish: { sharing = nil },
-                onCompleted: { sent = true }
+                onCompleted: onDone
             )
             .presentationDetents([.medium, .large])
             .ignoresSafeArea()

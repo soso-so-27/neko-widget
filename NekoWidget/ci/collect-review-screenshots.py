@@ -146,7 +146,7 @@ IN_BETWEEN_SCREENS = (
 )
 # Empty-window card configurations. The SE also exercises dark appearance on the same device.
 ENTRY_CARDS = ("entry_photo", "entry_plain", "entry_photo_ax5", "entry_plain_ax5")
-ENTRY_SCREENS = ENTRY_CARDS + ("entry_create_member", "entry_create_free", "entry_plus")
+ENTRY_SCREENS = ENTRY_CARDS + ("entry_create_member", "entry_create_free", "entry_plus", "entry_plus_ax5")
 SE_DARK_ENTRY_CARDS = tuple(name + "_dark" for name in ENTRY_CARDS)
 
 # Every screen ReviewScreenshotUITests captures, in review order.
@@ -229,7 +229,7 @@ def screens_by_method(source: str) -> dict[str, list[str]]:
         if method == "test36WindowEntry":
             names = list(ENTRY_CARDS + SE_DARK_ENTRY_CARDS)
         if method == "test37WindowCreation":
-            names = ["entry_create_member", "entry_create_free", "entry_plus"]
+            names = ["entry_create_member", "entry_create_free", "entry_plus", "entry_plus_ax5"]
         result[method] = names
     return result
 

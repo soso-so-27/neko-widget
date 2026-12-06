@@ -470,7 +470,7 @@ enum AppStoreScreenshotFixture {
 struct AppStoreScreenshotFixtureRootView: View {
     var widgetPhotoIdentifier: String? = nil
     var widgetPhotoShownAt: Date? = nil
-    @State private var permissionRequested = false
+    @State private var permissionRequests = 0
     var photoAccess = true
     var startsInPhotos = false
     var ignoresAcceptanceScenario = false
@@ -577,10 +577,12 @@ struct AppStoreScreenshotFixtureRootView: View {
             productScreens
                 .environment(\.membershipAccess, MembershipAccessContext(enforcementEnabled: true,
                     personal: CommandLine.arguments.contains("--window-entry-member") ? .verified(validUntil: .distantFuture) : .inactive))
-                .environment(\.requestFirstWindowNotifications, { permissionRequested = true })
-                .overlay {
-                    if permissionRequested {
-                        Text("通知").accessibilityIdentifier("fixture-window-permission-request")
+                .environment(\.requestFirstWindowNotifications, { permissionRequests += 1 })
+                .overlay(alignment: .bottomTrailing) {
+                    if permissionRequests > 0 {
+                        Text(verbatim: String(permissionRequests))
+                            .accessibilityIdentifier("fixture-window-permission-request")
+                            .allowsHitTesting(false)
                     }
                 }
         } else if ProcessInfo.processInfo.environment["NEKO_TOOL_PROFILE_DATA_CHECK"] == "1" {

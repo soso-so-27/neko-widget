@@ -297,13 +297,47 @@ struct MembershipOfferView: View {
                     .accessibilityIdentifier("membership-offer-reason")
             }
 
-            Text(context == .createWindow ? (context.reason ?? Self.heading) : Self.heading)
+            Group {
+                if context == .createWindow {
+                    windowOfferText(PlusOfferContext.windowHeading, breaks: [[3], [1, 3]])
+                } else {
+                    Text(Self.heading)
+                }
+            }
                 .font(.title2.weight(.bold))
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("membership-offer-heading")
+            if context == .createWindow {
+                windowOfferText(PlusOfferContext.windowSubtitle, breaks: [[]])
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("membership-offer-reason")
+            }
         }
+    }
+
+    /// Try the longer lines at their full Dynamic Type size. At narrow widths
+    /// each phrase gets its own line, including the entire final verb.
+    private func windowOfferText(_ phrases: [String], breaks: [[Int]]) -> some View {
+        ViewThatFits(in: .horizontal) {
+            ForEach(breaks.indices, id: \.self) { choice in
+                Text(verbatim: phrases.enumerated().map { index, phrase in
+                    (breaks[choice].contains(index) ? "\n" : "") + phrase
+                }.joined())
+                .fixedSize()
+            }
+            VStack(spacing: 0) {
+                ForEach(phrases, id: \.self) { phrase in
+                    Text(verbatim: phrase).lineLimit(1).minimumScaleFactor(0.75)
+                }
+            }
+        }
+        .multilineTextAlignment(.center)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(phrases.joined())
+        .accessibilityAddTraits(.isStaticText)
     }
 
     /// The header box: its size comes from the margins, never from the photo.
