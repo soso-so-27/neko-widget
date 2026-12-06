@@ -995,6 +995,33 @@ enum CatHouseholdIdentityVerifier {
             }
             throw VerificationError.failed("contended lock did not cancel")
         } catch is CancellationError {}
+        let running = SuspensionSafeFileLock.Activity()
+        DispatchQueue.global().async { running.handleGrant(expired: false) }
+        defer { running.finish() }
+        try require(running.waitForGrant(), "second activity did not start")
+        _ = flock(holder, LOCK_UN)
+        let expiredReturned = DispatchSemaphore(value: 0)
+        try running.withLock(holder, failure: { _ in CancellationError() }) {
+            DispatchQueue.global().async {
+                running.handleGrant(expired: true)
+                expiredReturned.signal()
+            }
+            let deadline = Date(timeIntervalSinceNow: 2)
+            while !running.isExpired && Date() < deadline { Thread.sleep(forTimeInterval: 0.001) }
+            try require(running.isExpired, "expiry did not reach the owner")
+            try require(flock(contender, LOCK_EX | LOCK_NB) != 0 && errno == EWOULDBLOCK,
+                        "expiry unlocked an in-flight transaction")
+            try require(expiredReturned.wait(timeout: .now()) == .timedOut, "expiry ended before unlock")
+            do {
+                try running.withLock(contender, failure: { _ in CancellationError() }) {
+                    throw VerificationError.failed("nested work started after expiry")
+                }
+            } catch is CancellationError {}
+        }
+        running.finish()
+        try require(expiredReturned.wait(timeout: .now() + 2) == .success, "activity remained after unlock")
+        try require(flock(contender, LOCK_EX | LOCK_NB) == 0, "lock leaked after expiration")
+        _ = flock(contender, LOCK_UN)
         print("PASS denied grant and expiry during flock contention")
     }
 
@@ -1011,8 +1038,18 @@ enum CatHouseholdIdentityVerifier {
         }
         let days = [profile.id.uuidString: CatFarewellDay(year: 2026, month: 10, day: 1)]
         state.farewellDays = days
+        print("FAREWELL seed with 2400 memberships")
         _ = try await store.save(state, expectedMutationRevision: state.mutationRevision)
 
+        guard var changed = try await store.load() else { throw VerificationError.failed("missing seeded record") }
+        changed.farewellDays = nil
+        print("FAREWELL change day with 2400 memberships")
+        let withoutDay = try await store.save(changed, expectedMutationRevision: changed.mutationRevision)
+        var restored = withoutDay
+        restored.farewellDays = days
+        print("FAREWELL restore day with 2400 memberships")
+        _ = try await store.save(restored, expectedMutationRevision: withoutDay.mutationRevision)
+        print("FAREWELL read only under contention")
         let lockURL = url.deletingPathExtension().appendingPathExtension("lock")
         let holder = open(lockURL.path, O_RDWR)
         try require(holder >= 0, "missing real identity lock")

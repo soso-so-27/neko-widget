@@ -1256,6 +1256,7 @@ struct PersonalRediscoveryStore: Sendable {
     }
 
     private func decode(_ data: Data) throws -> PersonalRediscoveryFile {
+        try SuspensionSafeFileLock.checkExpiration()
         guard let state = try? JSONDecoder().decode(PersonalRediscoveryFile.self, from: data),
               state.schemaVersion == 1, state.sourceID == Self.personalSourceID,
               UUID(uuidString: state.eligibilityRevision) != nil,

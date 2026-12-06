@@ -26,8 +26,22 @@ enum SuspensionSafeFileLock {
         return try activity.withLock(descriptor, failure: failure, operation)
 #else
         guard flock(descriptor, LOCK_EX) == 0 else { throw failure(errno) }
+#if FILE_LOCK_MEASUREMENT
+        let acquired = DispatchTime.now().uptimeNanoseconds
+        defer { print("FLOCK held ms=\(Double(DispatchTime.now().uptimeNanoseconds - acquired) / 1_000_000)") }
+#endif
         defer { _ = flock(descriptor, LOCK_UN) }
         return try operation()
+#endif
+    }
+
+    /// Between cancellable steps only. A commit that has published its durable
+    /// result must complete its bookkeeping before returning.
+    static func checkExpiration() throws {
+#if os(iOS)
+        if let active = Thread.current.threadDictionary[activityKey] as? Activity, active.isExpired {
+            throw CancellationError()
+        }
 #endif
     }
 
@@ -36,6 +50,12 @@ enum SuspensionSafeFileLock {
         private var granted = false
         private var expired = false
         private var finished = false
+
+        var isExpired: Bool {
+            condition.lock()
+            defer { condition.unlock() }
+            return expired
+        }
 
         func handleGrant(expired: Bool) {
             condition.lock()

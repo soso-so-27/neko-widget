@@ -63,6 +63,7 @@ enum AtomicJSON {
         // Encoder/decoder instances are intentionally not shared. LibraryStore
         // and WidgetCacheBuilder can run on different actors at the same time,
         // and Foundation does not document JSONEncoder as thread-safe.
+        try SuspensionSafeFileLock.checkExpiration()
         let data = try makeEncoder().encode(value)
         try data.write(to: url, options: .atomic)
 
@@ -85,6 +86,7 @@ enum SharingSecureFile {
     /// parent are protected/excluded before any private metadata or ciphertext
     /// is written. Callers serialize writes with their state/lease lock.
     static func write(_ data: Data, to url: URL) throws {
+        try SuspensionSafeFileLock.checkExpiration()
         let manager = FileManager.default
         let directory = url.deletingLastPathComponent()
         try manager.createDirectory(at: directory, withIntermediateDirectories: true)

@@ -247,6 +247,7 @@ struct OfficialWindowStore: Sendable {
                   state.endpoint == endpoint, request.endpoint == endpoint,
                   state.retainedPhotos.contains(photo) else { throw OfficialWindowError.subscriptionChanged }
             let url = root.appendingPathComponent(photo.imageFilename)
+            try SuspensionSafeFileLock.checkExpiration()
             try data.write(to: url, options: .atomic)
             try? FileManager.default.setAttributes(
                 [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: url.path

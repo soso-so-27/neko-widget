@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 xcrun --sdk macosx swiftc \
-  -parse-as-library \
+  -parse-as-library -D FILE_LOCK_MEASUREMENT \
   Shared/Models/AppSettings.swift Shared/Models/NekoCalendar.swift \
   Shared/Models/NormalizedRect.swift \
   Shared/Models/CatCandidateCuration.swift \

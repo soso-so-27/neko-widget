@@ -91,7 +91,7 @@ actor CatHouseholdIdentityStore {
 
     /// Compare-and-swap commit. The caller mutates a loaded value without
     /// changing its revision, then supplies that revision here. The store reads
-    /// disk again while holding the stable lock and rejects a stale caller.
+    /// the original bytes again at commit and rejects a stale caller.
     func save(
         _ proposed: CatHouseholdIdentityState,
         expectedMutationRevision: Int,
@@ -180,22 +180,27 @@ actor CatHouseholdIdentityStore {
             encoder.dateEncodingStrategy = .iso8601
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
             let data = try encoder.encode(result.state)
-            let committed = try withExclusiveLock {
-#if os(iOS)
-                AppRecordDataset.writeLock.lock()
-                defer { AppRecordDataset.writeLock.unlock() }
-                try AppRecordDataset.requireWritable(stateURL)
-#endif
-                guard try readBytes() == original else { return false }
-                try CatHouseholdIdentityProtectedFile.write(data, to: stateURL)
-                return true
-            }
+            let committed = try commit(data, replacing: original)
             if committed {
                 NotificationCenter.default.post(name: Notification.Name("neko.app-records.committed.v1"), object: stateURL)
                 return result.state
             }
         }
         throw CatHouseholdIdentityStoreError.lockUnavailable(EAGAIN)
+    }
+
+    private func commit(_ data: Data, replacing original: Data?) throws -> Bool {
+#if os(iOS)
+        AppRecordDataset.writeLock.lock()
+        defer { AppRecordDataset.writeLock.unlock() }
+        try AppRecordDataset.requireWritable(stateURL)
+#endif
+        return try withExclusiveLock {
+            guard try readBytes() == original else { return false }
+            try SuspensionSafeFileLock.checkExpiration()
+            try CatHouseholdIdentityProtectedFile.write(data, to: stateURL)
+            return true
+        }
     }
 
     private func withExclusiveLock<Value>(
