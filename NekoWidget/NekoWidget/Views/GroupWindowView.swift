@@ -4561,12 +4561,14 @@ actor GroupWindowScreenFixture: GroupWindowMediaClient {
     }()
     private var hearts: [String: [GroupHeart]] = [:]
     private var sent: [GroupPhoto] = []
+    private var seededSharePreview = false
     static let captionExamples: [String?] = [nil, "きょうものんびり", String(repeating: "猫", count: 100), "朝のまど\nお昼寝\nまたあした"]
 
 
     private func photoList(_ window: GroupWindow) -> [GroupPhoto] {
         let others = window.members.filter { $0.id != window.myParticipantID }
         let now = GroupWindowUIFixture.fixtureNow
+        if CommandLine.arguments.contains("--share-preview-fixture") { return [] }
 #if MADO_SHARE_CAPTURE && targetEnvironment(simulator)
         if let scene = Self.todayScene {
             if scene == "waiting" { return [] }
@@ -4642,6 +4644,25 @@ actor GroupWindowScreenFixture: GroupWindowMediaClient {
 
     func windows() async throws -> [GroupWindow] {
         var rooms = try await members.windows()
+#if targetEnvironment(simulator)
+        if CommandLine.arguments.contains("--share-preview-fixture"), let room = rooms.first,
+           let store = GroupSharePreviewStore.current {
+            if !seededSharePreview {
+                let jpeg = await MainActor.run {
+                    UIGraphicsImageRenderer(size: CGSize(width: 80, height: 60)).image { context in
+                        UIColor.magenta.setFill()
+                        context.fill(CGRect(x: 0, y: 0, width: 80, height: 60))
+                    }.jpegData(compressionQuality: 1)
+                }
+                if let jpeg {
+                    try store.begin(.init(operationID: UUID(), windowID: room.id, participantID: room.myParticipantID,
+                                          jpeg: jpeg, createdAt: .now))
+                    seededSharePreview = true
+                }
+            }
+            rooms += try await GroupWindowFixture(windowID: "fixture-friends").windows()
+        }
+#endif
 #if MADO_SHARE_CAPTURE && targetEnvironment(simulator)
         if CommandLine.arguments.contains("--mado-delivery-capture") {
             if CommandLine.arguments.contains("--two-windows") {
