@@ -23,7 +23,7 @@ final class LaunchWorkUITests: XCTestCase {
 
         // 1. First launch: the library is written, then the first pass.
         app.launch()
-        allowPhotosIfAsked()
+        settlePermissionAlerts()
         report("初回", read(app, window: 1))
         // Let the first pass finish before closing, as a person would.
         sleep(40)
@@ -31,14 +31,23 @@ final class LaunchWorkUITests: XCTestCase {
 
         // 2. Opening again, nothing changed in Photos.
         app.launch()
-        allowPhotosIfAsked()
+        settlePermissionAlerts()
         report("再起動（写真は同じ）", read(app, window: 1))
 
         // 3. Home, then back to the app.
+        settlePermissionAlerts()
         XCUIDevice.shared.press(.home)
+        guard app.wait(for: .runningBackground, timeout: 5) || app.state == .runningBackgroundSuspended else {
+            XCTFail("Home did not move the app into the background (state \(app.state.rawValue))")
+            return
+        }
         sleep(3)
+        guard app.state == .runningBackground || app.state == .runningBackgroundSuspended else {
+            XCTFail("App stopped before returning from Home (state \(app.state.rawValue))")
+            return
+        }
         app.activate()
-        allowPhotosIfAsked()
+        settlePermissionAlerts()
         report("前面に戻る", read(app, window: 2))
         app.terminate()
     }
@@ -50,7 +59,8 @@ final class LaunchWorkUITests: XCTestCase {
             if meter.exists, meter.label.hasPrefix("window=\(window);") { return meter.label }
             usleep(500_000)
         }
-        XCTFail("launch-work-meter window \(window) did not report")
+        let last = meter.exists ? meter.label : "absent"
+        XCTFail("launch-work-meter window \(window) did not report; state \(app.state.rawValue), last \(last)")
         return "missing"
     }
 
@@ -62,14 +72,29 @@ final class LaunchWorkUITests: XCTestCase {
         add(attachment)
     }
 
-    private func allowPhotosIfAsked() {
+    private func settlePermissionAlerts() {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let alert = springboard.alerts.firstMatch
-        guard alert.waitForExistence(timeout: 6) else { return }
-        print("LAUNCHWORK|alert|\(alert.label)")
-        for label in ["フルアクセスを許可", "すべての写真へのアクセスを許可", "Allow Full Access", "許可", "OK"] {
-            let button = alert.buttons[label]
-            if button.exists { button.tap(); return }
+        // Both prompts can appear, one after the other, on a fresh Simulator.
+        // A Home press with a system prompt still up may only dismiss the prompt.
+        for _ in 0..<3 {
+            guard alert.waitForExistence(timeout: 3) else { return }
+            let title = alert.label
+            let labels: [String]
+            if title.localizedCaseInsensitiveContains("notification") || title.contains("通知") {
+                labels = ["Don’t Allow", "Don't Allow", "許可しない"]
+            } else if title.localizedCaseInsensitiveContains("photo") || title.contains("写真") {
+                labels = ["フルアクセスを許可", "すべての写真へのアクセスを許可", "Allow Full Access"]
+            } else {
+                XCTFail("Unexpected system prompt: \(title)")
+                return
+            }
+            guard let button = labels.map({ alert.buttons[$0] }).first(where: { $0.exists }) else {
+                XCTFail("No expected action on system prompt: \(title)")
+                return
+            }
+            print("LAUNCHWORK|alert|\(title)|\(button.label)")
+            button.tap()
         }
     }
 }
