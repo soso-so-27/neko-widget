@@ -78,23 +78,47 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
     }
 
     func test39WindowCamera() {
-        func open(_ extra: [String]) -> XCUIApplication {
-            let app = launch(base + ["--capture-prior-delivery", "--today-scene=family"] + extra)
+        func open(_ extra: [String], scene: String = "family") -> XCUIApplication {
+            let app = launch(base + ["--capture-prior-delivery", "--today-scene=" + scene] + extra)
             XCTAssertTrue(tapTab(app, "main-tab-photos", "写真"))
             XCTAssertTrue(tapTab(app, "main-tab-windows", "まど"))
             XCTAssertTrue(app.buttons["group-window-send-photo"].waitForExistence(timeout: 15), app.debugDescription)
             return app
         }
 
+        let empty = open(["--window-camera-fixture"], scene: "waiting")
+        XCTAssertTrue(empty.staticTexts["まだ写真はありません"].waitForExistence(timeout: 15))
+        XCTAssertTrue(empty.buttons["group-window-camera"].isHittable)
+        XCTAssertTrue(empty.buttons["group-window-send-photo"].isHittable)
+        shot("camera_entry_empty", empty)
+        empty.terminate()
+
         let plain = open([])
         XCTAssertFalse(plain.buttons["group-window-camera"].exists)
+        XCTAssertTrue(plain.buttons["group-today-photo-fixture-mother"].waitForExistence(timeout: 15))
+        let singlePhoto = plain.buttons["group-window-send-photo"]
+        XCTAssertTrue(singlePhoto.isHittable)
+        let singleFrame = singlePhoto.frame
+        shot("camera_entry_photos_only", plain)
         plain.terminate()
 
         let app = open(["--window-camera-fixture"])
         let camera = app.buttons["group-window-camera"]
         XCTAssertTrue(camera.isHittable)
-        XCTAssertTrue(app.buttons["group-window-send-photo"].isHittable)
+        let photo = app.buttons["group-window-send-photo"]
+        XCTAssertTrue(photo.isHittable)
+        XCTAssertTrue(app.buttons["group-today-photo-fixture-mother"].waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons["group-today-photo-fixture-owner"].exists)
+        let card = app.buttons["group-photo-tile-photo"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 15))
+        XCTAssertEqual(camera.frame.minX, card.frame.minX, accuracy: 1)
+        XCTAssertEqual(photo.frame.maxX, card.frame.maxX, accuracy: 1)
+        XCTAssertEqual(camera.frame.midY, photo.frame.midY, accuracy: 1)
+        XCTAssertEqual(camera.frame.width, photo.frame.width, accuracy: 1)
+        XCTAssertEqual(singleFrame.minX, camera.frame.minX, accuracy: 1)
+        XCTAssertEqual(singleFrame.width, camera.frame.width, accuracy: 1)
         let standardHeight = camera.frame.height
+        XCTAssertEqual(standardHeight, 48, accuracy: 1)
         shot("camera_entry", app)
         camera.tap()
         app.buttons["fixture-take-photo"].tap()
@@ -130,9 +154,13 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
         denied.terminate()
 
         let large = open(["--window-camera-fixture", "--ux-large-text", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
-        XCTAssertTrue(large.buttons["group-window-camera"].isHittable)
-        XCTAssertTrue(large.buttons["group-window-send-photo"].isHittable)
-        XCTAssertGreaterThan(large.buttons["group-window-camera"].frame.height, standardHeight)
+        let largeCamera = large.buttons["group-window-camera"]
+        let largePhoto = large.buttons["group-window-send-photo"]
+        XCTAssertTrue(largeCamera.isHittable && largePhoto.isHittable)
+        XCTAssertGreaterThan(largeCamera.frame.height, standardHeight)
+        XCTAssertEqual(largeCamera.frame.width, largePhoto.frame.width, accuracy: 1)
+        XCTAssertFalse(largeCamera.frame.intersects(largePhoto.frame))
+        XCTAssertTrue(large.frame.contains(largeCamera.frame) && large.frame.contains(largePhoto.frame))
         shot("camera_entry_ax5", large)
     }
 

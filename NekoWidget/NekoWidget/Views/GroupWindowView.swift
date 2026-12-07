@@ -1361,8 +1361,6 @@ private struct GroupTodayCircle: View {
     @ObservedObject var model: GroupWindowScreenModel
     let member: GroupTodayMember
     var preview: GroupSharePreviewImage?
-    let choose: () -> Void
-    let takePhoto: (() -> Void)?
     let showPhoto: (String) -> Void
 
     private var name: String { member.isMe ? "あなた" : GroupDisplayName.plain(member.displayName) }
@@ -1404,31 +1402,53 @@ private struct GroupTodayCircle: View {
                 .foregroundStyle(member.photo == nil && !member.isMe ? Color.secondary : Color.primary)
                 .lineLimit(1)
                 .accessibilityHidden(!canAdd)
-            if canAdd {
-                HStack(spacing: 4) {
-                    if let takePhoto {
-                        entry("カメラ", icon: "camera", id: "group-window-camera", action: takePhoto)
-                    }
-                    entry("写真", icon: "photo", id: "group-window-send-photo", action: choose)
-                }
-            }
         }
         .frame(minWidth: 68, maxWidth: canAdd ? nil : 68)
         .buttonStyle(.plain)
     }
+}
 
-    private func entry(_ title: LocalizedStringKey, icon: String, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 3) {
-                Image(systemName: icon)
-                Text(title).font(.caption.weight(.semibold))
-            }
-            .fixedSize().padding(.horizontal, 6)
-            .frame(minWidth: 44, minHeight: 44)
-            .background(Color.accentColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 9))
+private extension View {
+    func groupWindowActionSurface(minHeight: CGFloat) -> some View {
+        padding(.horizontal, 14)
+            .frame(maxWidth: .infinity, minHeight: minHeight)
+            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+            .contentShape(RoundedRectangle(cornerRadius: 12))
+    }
+}
+
+/// Reserve two equal slots, including on devices that only offer Photos.
+/// The unwrapped labels determine when both actions need their own row.
+private struct GroupDeliveryButtonLayout: Layout {
+    private let gap: CGFloat = 8
+
+    private func frames(width proposedWidth: CGFloat?, subviews: Subviews) -> [CGRect] {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let widest = sizes.map(\.width).max() ?? 0
+        let height = sizes.map(\.height).max() ?? 0
+        let width = proposedWidth.flatMap { $0.isFinite ? $0 : nil } ?? (2 * widest + gap)
+        let half = max(0, (width - gap) / 2)
+        let stacked = subviews.count > 1 && widest > half
+        let buttonWidth = stacked ? width : min(width, max(half, widest))
+        return sizes.indices.map { index in
+            let offset = CGFloat(index)
+            return CGRect(x: stacked ? 0 : offset * (buttonWidth + gap),
+                          y: stacked ? offset * (height + gap) : 0,
+                          width: buttonWidth, height: height)
         }
-        .foregroundStyle(Color.accentColor)
-        .accessibilityIdentifier(id)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let last = frames(width: proposal.width, subviews: subviews).last ?? .zero
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? last.maxX
+        return CGSize(width: width, height: last.maxY)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (button, frame) in zip(subviews, frames(width: bounds.width, subviews: subviews)) {
+            button.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                         anchor: .topLeading, proposal: ProposedViewSize(frame.size))
+        }
     }
 }
 
@@ -1616,19 +1636,30 @@ struct GroupWindowScreen: View {
             VStack(alignment: .leading, spacing: 16) {
                 if !model.isFormer, model.shownWindow != nil || visiblePreview != nil {
                     TimelineView(.periodic(from: GroupDeliveryDay.calendar.startOfDay(for: .now), by: 86_400)) { context in
-                        ScrollView(.horizontal) {
-                            HStack(alignment: .top, spacing: 4) {
-                                ForEach(todayMembers(at: context.date)) { member in
-                                    GroupTodayCircle(model: model, member: member,
-                                        preview: member.photo?.id == visiblePreview?.record.displayEntry.id ? visiblePreview : nil,
-                                        choose: choosePhoto, takePhoto: cameraAvailable ? takePhoto : nil) { photoID in
-                                        scroll.scrollTo(photoID, anchor: .top)
+                        let members = todayMembers(at: context.date)
+                        VStack(alignment: .leading, spacing: 12) {
+                            ScrollView(.horizontal) {
+                                HStack(alignment: .top, spacing: 4) {
+                                    ForEach(members) { member in
+                                        GroupTodayCircle(model: model, member: member,
+                                            preview: member.photo?.id == visiblePreview?.record.displayEntry.id ? visiblePreview : nil) { photoID in
+                                            scroll.scrollTo(photoID, anchor: .top)
+                                        }
                                     }
                                 }
+                                .padding(.horizontal, 8)
                             }
-                            .padding(.horizontal, 8)
+                            .scrollIndicators(.hidden)
+                            if model.canChoosePhoto && members.contains(where: \.isMe) {
+                                GroupDeliveryButtonLayout {
+                                    if cameraAvailable {
+                                        deliveryButton("カメラ", icon: "camera", id: "group-window-camera", action: takePhoto)
+                                    }
+                                    deliveryButton("写真", icon: "photo", id: "group-window-send-photo", action: choosePhoto)
+                                }
+                                .padding(.horizontal, 12)
+                            }
                         }
-                        .scrollIndicators(.hidden)
                     }
                 }
                 // One name for a window this iPhone is no longer in: 「前のまど」,
@@ -1727,6 +1758,22 @@ struct GroupWindowScreen: View {
             }
             .padding(.vertical, 12)
         }
+    }
+
+    private func deliveryButton(_ title: LocalizedStringKey, icon: String, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: icon)
+                Text(title)
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.primary)
+            .fixedSize()
+            .padding(.vertical, 6)
+            .groupWindowActionSurface(minHeight: 48)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id)
     }
 
     private var cameraAvailable: Bool {
@@ -1986,9 +2033,7 @@ struct GroupWindowScreen: View {
             }
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(Color.accentColor)
-            .padding(.horizontal, 14)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+            .groupWindowActionSurface(minHeight: 44)
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 12)
