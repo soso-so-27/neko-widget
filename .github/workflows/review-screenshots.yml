@@ -105,12 +105,12 @@ jobs:
             --batteryState charged || true
 
       - name: Exercise photo delivery in a disposable Photos library
-        if: (inputs.only == 'test31WindowDelivery' || inputs.only == 'test32TodayWindow' || inputs.only == 'test39WindowCamera' || inputs.only == 'test40WindowList')
+        if: (inputs.only == 'test31WindowDelivery' || inputs.only == 'test32TodayWindow' || inputs.only == 'test39WindowCamera' || inputs.only == 'test40WindowList' || inputs.only == 'test41WindowListActions')
         working-directory: NekoWidget
         run: bash ci/run-window-delivery-capture.sh
 
       - name: Build the local-only capture app for testing
-        if: inputs.only != 'test31WindowDelivery' && inputs.only != 'test32TodayWindow' && inputs.only != 'test39WindowCamera' && inputs.only != 'test40WindowList'
+        if: inputs.only != 'test31WindowDelivery' && inputs.only != 'test32TodayWindow' && inputs.only != 'test39WindowCamera' && inputs.only != 'test40WindowList' && inputs.only != 'test41WindowListActions'
         timeout-minutes: 35
         working-directory: NekoWidget
         shell: bash
@@ -166,7 +166,7 @@ jobs:
           PY
 
       - name: Walk every screen (failed tests retried once)
-        if: inputs.only != 'test31WindowDelivery' && inputs.only != 'test32TodayWindow' && inputs.only != 'test39WindowCamera' && inputs.only != 'test40WindowList'
+        if: inputs.only != 'test31WindowDelivery' && inputs.only != 'test32TodayWindow' && inputs.only != 'test39WindowCamera' && inputs.only != 'test40WindowList' && inputs.only != 'test41WindowListActions'
         timeout-minutes: 75
         working-directory: NekoWidget
         shell: bash
@@ -266,7 +266,7 @@ jobs:
           fi
 
       - name: Keep only the named PNGs and the index
-        if: always() && inputs.only != 'test31WindowDelivery' && inputs.only != 'test32TodayWindow' && inputs.only != 'test39WindowCamera' && inputs.only != 'test40WindowList'
+        if: always() && inputs.only != 'test31WindowDelivery' && inputs.only != 'test32TodayWindow' && inputs.only != 'test39WindowCamera' && inputs.only != 'test40WindowList' && inputs.only != 'test41WindowListActions'
         working-directory: NekoWidget
         shell: bash
         run: |

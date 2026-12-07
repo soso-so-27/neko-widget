@@ -239,8 +239,11 @@ def expected_screens(review_set: str, only: str = "", source: str | None = None)
     if only.strip() == "test40WindowList":
         matrix = tuple(f"{variant}_{count}{size}" for variant in ("now", "A", "B")
                        for count in (1, 3, 6) for size in ("", "_ax5"))
-        return matrix + ("now_6_scroll", "A_6_scroll", "B_6_scroll", "A_detail_keep", "A_detail_remove",
-                         "B_menu", "B_destinations", "B_previous", "B_multiple")
+        return matrix + ("now_6_scroll", "A_6_scroll", "B_6_scroll", "A_detail_keep", "A_detail_remove")
+    if only.strip() == "test41WindowListActions":
+        matched = tuple(f"{variant}_{count}{size}" for count in (1, 3)
+                        for variant in ("A", "B") for size in ("", "_ax5"))
+        return matched + ("B_menu", "B_destinations", "B_previous", "B_multiple")
     if only.strip() == "test39WindowCamera":
         return ("camera_entry", "camera_entry_photos_only", "camera_entry_empty",
                 "camera_confirm", "camera_denied", "camera_entry_ax5")

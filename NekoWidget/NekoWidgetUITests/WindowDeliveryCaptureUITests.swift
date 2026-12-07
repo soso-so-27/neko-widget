@@ -189,8 +189,8 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
 
     func test40WindowList() {
         let names = ["実家のまど", "猫友のまど", "わが家のまど", "姉のまど", "祖父母のまど", "友だちのまど"]
-        for variant in ["now", "A", "B"] {
-            for count in [1, 3, 6] {
+        for count in [1, 3, 6] {
+            for variant in ["now", "A", "B"] {
                 for large in [false, true] {
                     let app = studyList(variant, count, large: large)
                     let first = studyCard(names[0], app), last = studyCard(names[count - 1], app)
@@ -215,18 +215,37 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
             shot(keep ? "A_detail_keep" : "A_detail_remove", app)
             app.terminate()
         }
+    }
+
+    func test41WindowListActions() {
+        // On this fresh simulator create rooms only in ascending order. All
+        // 1-room and 3-room comparisons then have identical former-room history.
+        for count in [1, 3] {
+            for variant in ["A", "B"] {
+                for large in [false, true] {
+                    let app = studyList(variant, count, large: large)
+                    XCTAssertFalse(app.staticTexts["前のまど"].exists)
+                    shot("\(variant)_\(count)" + (large ? "_ax5" : ""), app)
+                    app.terminate()
+                }
+            }
+        }
+        exerciseStudyActions()
+    }
+
+    private func exerciseStudyActions() {
         for variant in ["A", "B"] {
             for count in [1, 3] {
                 let app = studyList(variant, count)
                 for camera in [false, true] {
                     if variant == "A" {
-                        let room = count == 3 ? "study-room-2" : "fixture-window"
-                        let button = app.buttons["study-" + (camera ? "camera-" : "library-") + room]
+                        let room = count == 3 ? "猫友のまど" : "実家のまど"
+                        let button = app.buttons.matching(NSPredicate(format: "label == %@", room + "、" + (camera ? "カメラ" : "写真"))).firstMatch
                         for _ in 0..<3 where !button.isHittable { app.swipeUp() }
                         XCTAssertTrue(button.isHittable, app.debugDescription)
                         button.tap()
                     } else {
-                        app.buttons["study-menu"].tap()
+                        app.navigationBars.buttons["届ける"].firstMatch.tap()
                         if count == 3 && !camera { shot("B_menu", app) }
                         app.buttons[camera ? "カメラ" : "写真"].firstMatch.tap()
                     }
