@@ -36,6 +36,16 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  card-unit-tests:
+    if: inputs.only == 'windowCards'
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - run: bash NekoWidget/ci/run-native-test-layer.sh unit
+
   capture:
     name: Capture ${{ matrix.set }}
     runs-on: macos-15
@@ -105,12 +115,12 @@ jobs:
             --batteryState charged || true
 
       - name: Exercise photo delivery in a disposable Photos library
-        if: (inputs.only == 'test31WindowDelivery' || inputs.only == 'test32TodayWindow' || inputs.only == 'test39WindowCamera' || inputs.only == 'test40WindowList' || inputs.only == 'test41WindowListActions')
+        if: (inputs.only == 'test31WindowDelivery' || inputs.only == 'test32TodayWindow' || inputs.only == 'test39WindowCamera' || inputs.only == 'windowCards' || startsWith(inputs.only, 'test42WindowCard') || startsWith(inputs.only, 'test43WindowCard') || startsWith(inputs.only, 'test44WindowCard'))
         working-directory: NekoWidget
         run: bash ci/run-window-delivery-capture.sh
 
       - name: Build the local-only capture app for testing
-        if: inputs.only != 'test31WindowDelivery' && inputs.only != 'test32TodayWindow' && inputs.only != 'test39WindowCamera' && inputs.only != 'test40WindowList' && inputs.only != 'test41WindowListActions'
+        if: inputs.only != 'test31WindowDelivery' && inputs.only != 'test32TodayWindow' && inputs.only != 'test39WindowCamera' && inputs.only != 'windowCards' && !startsWith(inputs.only, 'test42WindowCard') && !startsWith(inputs.only, 'test43WindowCard') && !startsWith(inputs.only, 'test44WindowCard')
         timeout-minutes: 35
         working-directory: NekoWidget
         shell: bash
@@ -166,7 +176,7 @@ jobs:
           PY
 
       - name: Walk every screen (failed tests retried once)
-        if: inputs.only != 'test31WindowDelivery' && inputs.only != 'test32TodayWindow' && inputs.only != 'test39WindowCamera' && inputs.only != 'test40WindowList' && inputs.only != 'test41WindowListActions'
+        if: inputs.only != 'test31WindowDelivery' && inputs.only != 'test32TodayWindow' && inputs.only != 'test39WindowCamera' && inputs.only != 'windowCards' && !startsWith(inputs.only, 'test42WindowCard') && !startsWith(inputs.only, 'test43WindowCard') && !startsWith(inputs.only, 'test44WindowCard')
         timeout-minutes: 75
         working-directory: NekoWidget
         shell: bash
@@ -266,7 +276,7 @@ jobs:
           fi
 
       - name: Keep only the named PNGs and the index
-        if: always() && inputs.only != 'test31WindowDelivery' && inputs.only != 'test32TodayWindow' && inputs.only != 'test39WindowCamera' && inputs.only != 'test40WindowList' && inputs.only != 'test41WindowListActions'
+        if: always() && inputs.only != 'test31WindowDelivery' && inputs.only != 'test32TodayWindow' && inputs.only != 'test39WindowCamera' && inputs.only != 'windowCards' && !startsWith(inputs.only, 'test42WindowCard') && !startsWith(inputs.only, 'test43WindowCard') && !startsWith(inputs.only, 'test44WindowCard')
         working-directory: NekoWidget
         shell: bash
         run: |

@@ -111,14 +111,14 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
         XCTAssertFalse(app.buttons["group-today-photo-fixture-owner"].exists)
         let card = app.buttons["group-photo-tile-photo"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 15))
-        XCTAssertEqual(camera.frame.minX, card.frame.minX, accuracy: 1)
-        XCTAssertEqual(photo.frame.maxX, card.frame.maxX, accuracy: 1)
+        XCTAssertEqual(photo.frame.maxY, card.frame.maxY - 13, accuracy: 1)
+        XCTAssertEqual(photo.frame.maxX, card.frame.maxX - 13, accuracy: 1)
         XCTAssertEqual(camera.frame.midY, photo.frame.midY, accuracy: 1)
         XCTAssertEqual(camera.frame.width, photo.frame.width, accuracy: 1)
-        XCTAssertEqual(singleFrame.minX, camera.frame.minX, accuracy: 1)
+        XCTAssertEqual(singleFrame.minX, photo.frame.minX, accuracy: 1)
         XCTAssertEqual(singleFrame.width, camera.frame.width, accuracy: 1)
         let standardHeight = camera.frame.height
-        XCTAssertEqual(standardHeight, 48, accuracy: 1)
+        XCTAssertEqual(standardHeight, 44, accuracy: 1)
         shot("camera_entry", app)
         camera.tap()
         app.buttons["fixture-take-photo"].tap()
@@ -157,7 +157,7 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
         let largeCamera = large.buttons["group-window-camera"]
         let largePhoto = large.buttons["group-window-send-photo"]
         XCTAssertTrue(largeCamera.isHittable && largePhoto.isHittable)
-        XCTAssertGreaterThan(largeCamera.frame.height, standardHeight)
+        XCTAssertEqual(largeCamera.frame.height, standardHeight, accuracy: 1)
         XCTAssertEqual(largeCamera.frame.width, largePhoto.frame.width, accuracy: 1)
         XCTAssertFalse(largeCamera.frame.intersects(largePhoto.frame))
         XCTAssertTrue(large.frame.contains(largeCamera.frame) && large.frame.contains(largePhoto.frame))
@@ -169,110 +169,134 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", name + "、", "人")).firstMatch
     }
 
-    private func studyList(_ variant: String, _ count: Int, large: Bool = false, keep: Bool = false) -> XCUIApplication {
-        var args = base + ["--list-study=" + variant, "--capture-prior-delivery", "--window-camera-fixture"]
+    private let roomNames = ["実家のまど", "猫友のまど", "わが家のまど", "姉のまど", "祖父母のまど", "友だちのまど"]
+
+    private func cardApp(count: Int, large: Bool = false, scene: String = "cards") -> XCUIApplication {
+        var args = base + ["--list-study=" + scene, "--capture-prior-delivery", "--window-camera-fixture"]
         if count == 3 { args.append("--three-rooms") }
         if count == 6 { args.append("--six-rooms") }
         if large { args += ["--ux-large-text", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
-        if keep { args.append("--keep-detail-entry") }
         let app = launch(args)
         XCTAssertTrue(tapTab(app, "main-tab-photos", "写真"))
         XCTAssertTrue(tapTab(app, "main-tab-windows", "まど"))
-        if variant == "now", count == 1 {
-            let detail = app.navigationBars["実家のまど"]
-            XCTAssertTrue(detail.waitForExistence(timeout: 15))
-            detail.buttons.element(boundBy: 0).tap()
-        }
-        XCTAssertTrue(studyCard("実家のまど", app).waitForExistence(timeout: 15), app.debugDescription)
         return app
     }
 
-    func test40WindowList() {
-        let names = ["実家のまど", "猫友のまど", "わが家のまど", "姉のまど", "祖父母のまど", "友だちのまど"]
+    private func checkButtons(camera: XCUIElement, photo: XCUIElement, cover: CGRect) {
+        XCTAssertTrue(camera.waitForExistence(timeout: 12), camera.debugDescription)
+        XCTAssertTrue(photo.exists)
+        XCTAssertEqual(camera.label, "カメラ")
+        XCTAssertEqual(photo.label, "写真")
+        XCTAssertEqual(photo.frame.width, 44, accuracy: 0.6)
+        XCTAssertEqual(camera.frame.height, 44, accuracy: 0.6)
+        XCTAssertEqual(photo.frame.minX - camera.frame.maxX, 9, accuracy: 0.6)
+        XCTAssertEqual(cover.maxX - photo.frame.maxX, 13, accuracy: 0.6)
+        XCTAssertEqual(cover.maxY - photo.frame.maxY, 13, accuracy: 0.6)
+    }
+
+    func test42WindowCardLists() {
         for count in [1, 3, 6] {
-            for variant in ["now", "A", "B"] {
-                for large in [false, true] {
-                    let app = studyList(variant, count, large: large)
-                    let first = studyCard(names[0], app), last = studyCard(names[count - 1], app)
-                    let name = "\(variant)_\(count)" + (large ? "_ax5" : "")
-                    shot(name, app)
-                    print("TAPS LAYOUT \(name) width=\(first.frame.width) card=\(first.frame.height) span=\(last.frame.maxY - first.frame.minY)")
-                    if count == 6 && !large {
-                        for _ in 0..<6 where !last.isHittable { app.swipeUp() }
-                        XCTAssertTrue(last.isHittable)
-                        shot("\(variant)_6_scroll", app)
-                    }
-                    app.terminate()
+            for large in [false, true] {
+                let app = cardApp(count: count, large: large)
+                let suffix = large ? "_ax5" : ""
+                if count == 1 {
+                    let detail = app.navigationBars[roomNames[0]]
+                    XCTAssertTrue(detail.waitForExistence(timeout: 15))
+                    let tile = app.buttons["group-photo-tile-photo"].firstMatch
+                    XCTAssertTrue(tile.waitForExistence(timeout: 15), app.debugDescription)
+                    checkButtons(camera: app.buttons["group-window-camera"], photo: app.buttons["group-window-send-photo"], cover: tile.frame)
+                    shot("detail" + suffix, app)
+                    detail.buttons.element(boundBy: 0).tap()
                 }
-            }
-        }
-        for keep in [false, true] {
-            let app = studyList("A", 3, keep: keep)
-            studyCard(names[0], app).tap()
-            XCTAssertTrue(app.navigationBars[names[0]].waitForExistence(timeout: 12))
-            if keep { XCTAssertTrue(app.buttons["group-window-camera"].waitForExistence(timeout: 10)) }
-            else { XCTAssertFalse(app.buttons["group-window-camera"].exists) }
-            shot(keep ? "A_detail_keep" : "A_detail_remove", app)
-            app.terminate()
-        }
-    }
-
-    func test41WindowListActions() {
-        // On this fresh simulator create rooms only in ascending order. All
-        // 1-room and 3-room comparisons then have identical former-room history.
-        for count in [1, 3] {
-            for variant in ["A", "B"] {
-                for large in [false, true] {
-                    let app = studyList(variant, count, large: large)
-                    XCTAssertFalse(app.staticTexts["前のまど"].exists)
-                    shot("\(variant)_\(count)" + (large ? "_ax5" : ""), app)
-                    app.terminate()
-                }
-            }
-        }
-        exerciseStudyActions()
-    }
-
-    private func exerciseStudyActions() {
-        for variant in ["A", "B"] {
-            for count in [1, 3] {
-                let app = studyList(variant, count)
-                for camera in [false, true] {
-                    if variant == "A" {
-                        let room = count == 3 ? "猫友のまど" : "実家のまど"
-                        let button = app.buttons.matching(NSPredicate(format: "label == %@", room + "、" + (camera ? "カメラ" : "写真"))).firstMatch
-                        for _ in 0..<3 where !button.isHittable { app.swipeUp() }
-                        XCTAssertTrue(button.isHittable, app.debugDescription)
-                        button.tap()
-                    } else {
-                        app.navigationBars.buttons["届ける"].firstMatch.tap()
-                        if count == 3 && !camera { shot("B_menu", app) }
-                        app.buttons[camera ? "カメラ" : "写真"].firstMatch.tap()
-                    }
-                    app.buttons[camera ? "study-shutter" : "study-photo-1"].tap()
-                    let send = app.buttons["study-send"]
-                    XCTAssertTrue(send.waitForExistence(timeout: 8))
-                    if variant == "B" && count == 3 {
-                        let first = app.buttons["study-destination-fixture-window"]
-                        let second = app.buttons["study-destination-study-room-2"]
-                        XCTAssertTrue(first.exists && second.exists)
-                        XCTAssertTrue(first.isSelected, app.debugDescription)
-                        shot(camera ? "B_previous" : "B_destinations", app)
-                        if !camera {
-                            second.tap()
-                            XCTAssertTrue(first.isSelected && second.isSelected)
-                            shot("B_multiple", app)
-                        }
-                    } else {
-                        XCTAssertFalse(app.buttons["study-destination-fixture-window"].exists)
-                    }
-                    send.tap()
-                    XCTAssertTrue(app.descendants(matching: .any)["study-done"].firstMatch.waitForExistence(timeout: 20), app.debugDescription)
-                    app.buttons["閉じる"].firstMatch.tap()
+                let first = studyCard(roomNames[0], app), last = studyCard(roomNames[count - 1], app)
+                XCTAssertTrue(first.waitForExistence(timeout: 15), app.debugDescription)
+                checkButtons(camera: app.buttons["card-camera-fixture-window"], photo: app.buttons["card-photo-fixture-window"], cover: first.frame)
+                let name = "list_\(count)" + suffix
+                let span = last.frame.maxY - first.frame.minY
+                let old: [Int: CGFloat] = first.frame.width < 360 ? [1: 214.5, 3: 663, 6: 1336.5] : [1: 255, 3: 785, 6: 1580]
+                print("TAPS LAYOUT \(name) width=\(first.frame.width) card=\(first.frame.height) span=\(span)")
+                XCTAssertEqual(span, old[count]!, accuracy: 0.6)
+                shot(name, app)
+                if count == 6 {
+                    let bottom = app.buttons["card-photo-study-room-6"]
+                    for _ in 0..<8 where !bottom.isHittable { app.swipeUp() }
+                    XCTAssertTrue(bottom.isHittable)
+                    shot("list_6_scroll" + suffix, app)
                 }
                 app.terminate()
             }
         }
+    }
+
+    func test43WindowCardScenes() {
+        let mixed = cardApp(count: 3, large: true, scene: "mixed")
+        let long = studyCard("春夏秋冬ずっと一緒に暮らす猫たちの家の窓", mixed)
+        XCTAssertTrue(long.waitForExistence(timeout: 15), mixed.debugDescription)
+        XCTAssertEqual(mixed.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "card-photo-")).count, 2)
+        XCTAssertFalse(mixed.buttons["card-camera-study-room-2"].exists)
+        XCTAssertTrue(mixed.buttons.matching(NSPredicate(format: "label CONTAINS %@", "止まっています")).firstMatch.exists)
+        shot("list_mixed", mixed)
+        mixed.terminate()
+        let contrast = cardApp(count: 3, scene: "contrast")
+        XCTAssertTrue(contrast.buttons["card-photo-study-room-2"].waitForExistence(timeout: 15))
+        shot("list_contrast", contrast)
+        contrast.terminate()
+    }
+
+    func test44WindowCardDelivery() {
+        let one = cardApp(count: 1)
+        XCTAssertTrue(one.navigationBars[roomNames[0]].waitForExistence(timeout: 15))
+        one.buttons["group-window-camera"].tap()
+        one.buttons["fixture-take-photo"].tap()
+        let cameraSend = one.buttons["group-window-send-confirm"]
+        XCTAssertTrue(cameraSend.waitForExistence(timeout: 15), one.debugDescription)
+        XCTAssertFalse(one.staticTexts["届け先"].exists)
+        XCTAssertEqual(one.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "card-destination-")).count, 0)
+        shot("confirm_1", one)
+        cameraSend.tap()
+        XCTAssertTrue(one.buttons["group-today-photo-fixture-owner"].waitForExistence(timeout: 15), one.debugDescription)
+        print("TAPS one camera=3")
+        one.terminate()
+
+        let app = cardApp(count: 3)
+        let roomIDs = ["fixture-window", "study-room-2", "study-room-3"]
+        for (target, multi) in [(0, false), (1, false), (0, true)] {
+            let button = app.buttons["card-photo-" + roomIDs[target]]
+            XCTAssertTrue(button.waitForExistence(timeout: 15), app.debugDescription)
+            for _ in 0..<3 where !button.isHittable { app.swipeUp() }
+            button.tap()
+            let choice = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ OR identifier BEGINSWITH %@",
+                                                         "group-window-cat-photo-", "group-window-recent-")).firstMatch
+            XCTAssertTrue(choice.waitForExistence(timeout: 15), app.debugDescription)
+            choice.tap()
+            let send = app.buttons["group-library-delivery-send"]
+            XCTAssertTrue(send.waitForExistence(timeout: 15), app.debugDescription)
+            for index in roomIDs.indices {
+                let row = app.buttons["card-destination-" + roomIDs[index]]
+                XCTAssertTrue(row.exists)
+                XCTAssertEqual(row.isSelected, index == target)
+            }
+            if target == 1 { shot("confirm_3", app) }
+            if multi {
+                let first = app.buttons["card-destination-" + roomIDs[0]]
+                first.tap()
+                XCTAssertTrue(first.isSelected)
+                let second = app.buttons["card-destination-" + roomIDs[1]]
+                second.tap()
+                XCTAssertTrue(first.isSelected && second.isSelected)
+                shot("confirm_multi", app)
+            }
+            send.tap()
+            XCTAssertTrue(app.descendants(matching: .any)["card-delivered"].firstMatch.waitForExistence(timeout: 20), app.debugDescription)
+            app.buttons["閉じる"].firstMatch.tap()
+            XCTAssertTrue(app.navigationBars["まど"].waitForExistence(timeout: 10))
+            print("TAPS three target=\(target) multi=\(multi) count=\(multi ? 4 : 3)")
+        }
+        let card = studyCard(roomNames[0], app)
+        for _ in 0..<3 where !card.isHittable { app.swipeDown() }
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.18, dy: 0.44)).tap()
+        XCTAssertTrue(app.navigationBars[roomNames[0]].waitForExistence(timeout: 12))
+        app.terminate()
     }
 
     func test32TodayWindow() {
