@@ -19,6 +19,17 @@ final class GroupTodayRowTests: XCTestCase {
         .init(id: id, senderParticipantID: who, senderDisplayName: who, createdAt: date, isHidden: false, isOwn: who == "me")
     }
 
+    func testCardUsesTheWindowAndCurrentMembershipForEligibility() {
+        var legacy = room(["me"])
+        XCTAssertNil(legacy.deliveryStatus)
+        XCTAssertTrue(GroupWindowPhotoSelection.canDeliver(legacy))
+        XCTAssertFalse(GroupWindowPhotoSelection.canDeliver(room(["other"])))
+        legacy.deliveryStatus = .paused
+        XCTAssertFalse(GroupWindowPhotoSelection.canDeliver(legacy))
+        legacy.deliveryStatus = .unknown
+        XCTAssertFalse(GroupWindowPhotoSelection.canDeliver(legacy))
+    }
+
     func testCardKeepsTheLastSelectedRecipient() {
         var recipients = WindowCardRecipients(target: "second")
         recipients.toggle("second")

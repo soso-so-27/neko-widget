@@ -224,7 +224,7 @@ final class GroupWindowScreenModel: ObservableObject {
 
     private func acceptsPhoto(_ candidate: GroupWindow?) -> Bool {
         guard !isFormer, !isGone, let candidate else { return false }
-        return candidate.state == .active && !GroupWindowPresentation.isPaused(candidate) && !candidate.hasUnknownDelivery
+        return GroupWindowPhotoSelection.acceptsPhoto(candidate)
     }
 
     var eligibleCameraParticipant: String? {
@@ -1532,9 +1532,17 @@ private struct GroupSharePreviewTile: View {
 }
 
 enum GroupWindowPhotoSelection {
+    static func acceptsPhoto(_ room: GroupWindow) -> Bool {
+        room.state == .active && !GroupWindowPresentation.isPaused(room) && !room.hasUnknownDelivery
+    }
+
+    static func canDeliver(_ room: GroupWindow) -> Bool {
+        acceptsPhoto(room) && room.activeMembers.contains { $0.id == room.myParticipantID }
+    }
+
     static func isAvailable(room: GroupWindow, listed: [GroupWindow], participant: String?) -> Bool {
         participant == room.myParticipantID && listed.contains {
-            $0.id == room.id && $0.myParticipantID == room.myParticipantID && GroupDeliverySuggestions.canDeliver($0)
+            $0.id == room.id && $0.myParticipantID == room.myParticipantID && GroupWindowPhotoSelection.canDeliver($0)
         }
     }
 
@@ -1782,7 +1790,7 @@ struct GroupWindowScreen: View {
     }
 
     private var detailActions: WindowPhotoButtons? {
-        guard let room = model.shownWindow, model.canChoosePhoto, GroupDeliverySuggestions.canDeliver(room) else { return nil }
+        guard let room = model.shownWindow, model.canChoosePhoto, GroupWindowPhotoSelection.canDeliver(room) else { return nil }
         return WindowPhotoButtons(client: model.client, roomID: nil) { camera in
             cardAction = WindowCardAction(room: room, camera: camera)
         }
@@ -2668,7 +2676,7 @@ private struct GroupWindowCatPhotoDelivery: View {
         // The window's own send bar, under this sheet, gives the haptic.
         // 11/25: inside the まど the sheet closes on 「届ける」; the まど's
         // send bar shows 「届けています…」, 「届けました」 or 「もう一度届ける」,
-        // as for a photo from the Photos app (GroupSendConfirmSheet).
+        // using the same delivery model as a photo from the Photos app.
         GroupLibraryDeliveryStep(model: model, localIdentifier: localIdentifier, memo: $memo,
                                  givesDeliveryHaptic: false, closesOnSend: true, source: source, close: close)
     }
@@ -4077,7 +4085,7 @@ private struct WindowCardComposer: View {
     }
 
     private var eligibleRooms: [GroupWindow] {
-        rooms.filter { originalMembers[$0.id] == $0.myParticipantID && GroupDeliverySuggestions.canDeliver($0) }
+        rooms.filter { originalMembers[$0.id] == $0.myParticipantID && GroupWindowPhotoSelection.canDeliver($0) }
     }
     private var targetAvailable: Bool {
         GroupWindowPhotoSelection.isAvailable(room: action.room, listed: rooms, participant: model.eligibleCameraParticipant)
@@ -4255,7 +4263,8 @@ private struct WindowCardComposer: View {
             let copy = retries[room.id] ?? GroupWindowScreenModel.PreparedPhoto(jpeg: photo.jpeg, source: photo.source)
             await destination.deliver(copy, memo: memo)
             guard destination.sendCompleted else {
-                retries[room.id] = destination.failedDelivery?.photo ?? copy
+                let retry = destination.failedDelivery?.photo
+                retries[room.id] = retry?.id == copy.id ? retry : copy
                 problem = destination.message ?? "届けられません"
                 return
             }
@@ -4326,7 +4335,7 @@ struct GroupWindowListSection: View {
             // The window page is pushed by the まど list itself (openedWindow),
             // so a window opened from anywhere has the list under it.
             ForEach(model.windows) { window in
-                let canDeliver = GroupDeliverySuggestions.canDeliver(window)
+                let canDeliver = GroupWindowPhotoSelection.canDeliver(window)
                 ZStack(alignment: .bottomTrailing) {
                     Button {
                         GroupWindowListNavigation.shared.openedWindow = GroupWindowRoute(windowID: window.id)
