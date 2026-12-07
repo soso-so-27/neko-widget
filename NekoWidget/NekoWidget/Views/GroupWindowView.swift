@@ -1879,7 +1879,7 @@ struct GroupWindowScreen: View {
         else { selection.showsCatPicker = true }
     }
 
-    var body: some View {
+    private var windowFeed: some View {
         ScrollViewReader { scroll in feed(scroll) }
         .modifier(GroupSharePreviewReader(windowID: model.windowID, participantID: model.shownWindow?.myParticipantID,
                                          preview: $sharePreview))
@@ -1954,6 +1954,10 @@ struct GroupWindowScreen: View {
             }
         }
         .sensoryFeedback(.success, trigger: model.sendCompleted) { old, new in !old && new }
+    }
+
+    private var windowWithPhotoSheets: some View {
+        windowFeed
         .onChange(of: model.eligibleCameraParticipant) { _, participant in
             selection.updateCameraAccess(participant: participant)
         }
@@ -1987,6 +1991,10 @@ struct GroupWindowScreen: View {
                 .navigationBarTitleDisplayMode(.inline)
             }
         }
+    }
+
+    var body: some View {
+        windowWithPhotoSheets
         // A report taken here takes the photo off the home screen at once.
         .onReceive(GroupSafety.shared.$records.dropFirst()) { _ in
             Task { await model.updateHomeScreenPhoto() }
