@@ -12,7 +12,7 @@ const day = 86400000;
 const unavailable = () => new ServiceError('COST_EVIDENCE_UNAVAILABLE', 503);
 const interrupted = () => new ServiceError('COST_FETCH_INTERRUPTED', 503);
 async function readJson(fetcher: CostFetch, url: RequestInfo | URL, init: RequestInit, diagnostic: CostDiagnostic): Promise<any> {
-  const signal = AbortSignal.timeout(7000);
+  const signal = AbortSignal.timeout(5000);
   diagnostic.stage = 'fetch'; diagnostic.reason = 'transport'; diagnostic.httpStatus = null;
   let response: Response;
   try { response = await fetcher(url, { ...init, signal, redirect: 'manual' }); }

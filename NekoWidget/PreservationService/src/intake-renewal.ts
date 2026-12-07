@@ -63,7 +63,7 @@ export async function renewIntake(db: D1Database, now: () => number,
   // admissions can update counters during IO. Neither the comparison nor the write touches them.
   const owns = 'SELECT 1 FROM pa_intake_renewal WHERE singleton=1 AND generation=? AND claim_id=?';
   const detail = event?.outcome === 'failure' ? event : decision === 'renewed' ? event?.lastRetry : undefined;
-  const rows = await db.batch([
+  const finalWrites = [
     db.prepare(`UPDATE pa_intake_renewal SET last_result=CASE
       WHEN enabled=0 OR NOT EXISTS(SELECT 1 FROM pa_intake_control WHERE singleton=1 AND ${receipt}) THEN 'superseded'
       WHEN NOT EXISTS(SELECT 1 FROM pa_intake_control WHERE singleton=1 AND ${limits}) THEN 'limits'
@@ -71,10 +71,13 @@ export async function renewIntake(db: D1Database, now: () => number,
       WHEN ?='renewed' AND lease_until<=? THEN 'expired'
       WHEN ?='renewed' AND approved_until<? THEN 'expired'
       WHEN ?='fetch-failed' AND EXISTS(SELECT 1 FROM pa_intake_control WHERE singleton=1 AND ${validReceipt}) THEN 'cost-held'
-      ELSE ? END, checked_at=?,forecast_yen=?,warning=?,lease_until=0
+      ELSE ? END, checked_at=?,lease_until=0
       WHERE singleton=1 AND generation=? AND claim_id=? RETURNING last_result`)
       .bind(...snapshot,...approvedLimits,finished,finished,start,decision,finished,decision,validUntil,decision,
-        finished,finished,p.lifetimeMs,decision,finished,forecast,warning?1:0,generation,claim),
+        finished,finished,p.lifetimeMs,decision,finished,generation,claim),
+    db.prepare(`UPDATE pa_intake_renewal SET forecast_yen=?,warning=?
+      WHERE singleton=1 AND generation=? AND claim_id=? AND last_result<>'cost-held'`)
+      .bind(forecast,warning?1:0,generation,claim),
     db.prepare(`UPDATE pa_intake_control SET enabled=1,reviewed_at=?,valid_until=?,forecast_yen=?
       WHERE singleton=1 AND EXISTS(${owns} AND last_result='renewed')`).bind(finished,validUntil,forecast,generation,claim),
     db.prepare(`UPDATE pa_intake_control SET enabled=0,valid_until=reviewed_at WHERE singleton=1
@@ -89,7 +92,26 @@ export async function renewIntake(db: D1Database, now: () => number,
       .bind(finished, detail?.provider ?? (decision==='renewed' || decision==='budget' ? 'both' : 'renewal'),
         detail?.stage ?? 'decision', detail?.reason ?? decision, detail ? detail.httpStatus : event?.httpStatus ?? null,
         forecast,generation,claim,slot),
-  ]);
+  ];
+  let rows;
+  try {
+    rows = await db.batch(finalWrites);
+  } catch (batchError) {
+    if (decision === 'renewed' || decision === 'fetch-failed') throw batchError;
+    // A rolled-back batch leaves the claim at 'checking'. Close only its original
+    // receipt, even if another review ran while the failed batch was in flight.
+    try {
+      const closed = await db.prepare(`UPDATE pa_intake_control SET enabled=0,valid_until=reviewed_at
+        WHERE singleton=1 AND ${receipt} AND EXISTS(${owns} AND enabled=1 AND last_result='checking')
+        RETURNING singleton`).bind(...snapshot,generation,claim).first();
+      if (!closed) throw batchError;
+    } catch (error) {
+      console.error(JSON.stringify({event:'preservation_intake_close',decision,slot,result:'unconfirmed'}));
+      throw error;
+    }
+    console.warn(JSON.stringify({event:'preservation_intake_close',decision,slot,result:'closed'}));
+    return 'closed';
+  }
   const result = (rows[0]?.results[0] as {last_result:string} | undefined)?.last_result;
   if (!result || result === 'superseded') return 'superseded';
   if (result === 'cost-held') return 'held';

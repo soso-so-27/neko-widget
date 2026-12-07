@@ -141,8 +141,25 @@ it('missing credentials make no provider requests',async()=>{
  let calls=0;await expect(collectCosts({},()=>now,async()=>{calls++;throw Error();})).rejects.toThrow();expect(calls).toBe(0);
 });
 
-it('401 and 403 classify rejected credentials without retaining provider diagnostics',async()=>{
- for(const status of [401,403]) await expect(collectCosts(config,()=>now,async()=>new Response('secret diagnostic',{status}))).rejects.toMatchObject({code:'COST_CREDENTIAL_REJECTED'});
+it.each([401,403])('closes a valid receipt on HTTP %i without retrying either provider', async status => {
+ const db=(env as unknown as {DB:D1Database}).DB;
+ for (const provider of ['aws','cloudflare']) {
+  await db.prepare('UPDATE pa_intake_renewal SET enabled=1,last_slot=-1,lease_until=0,approved_until=?').bind(now+day).run();
+  await db.prepare('UPDATE pa_intake_control SET '+Object.keys(policy.limits).map(k=>k+'=?').join(',')+
+   ',enabled=1,reviewed_at=?,valid_until=?,forecast_yen=8610').bind(...Object.values(policy.limits),now-1000,now+day/12).run();
+  const calls:string[]=[], waits:number[]=[];
+  const fetcher:CostFetch=async input=>{
+   const name=String(input).includes('amazonaws.com')?'aws':'cloudflare';
+   calls.push(name);
+   return name===provider?new Response(null,{status}):Response.json({ResultsByTime:periods()});
+  };
+  expect(await renewIntake(db,()=>now,record=>collectCosts(config,()=>now,fetcher,record,async ms=>{waits.push(ms);}))).toBe('closed');
+  expect(calls).toEqual(provider==='aws'?['aws']:['aws','cloudflare']);
+  expect(waits).toEqual([]);
+  expect(await db.prepare('SELECT enabled,valid_until FROM pa_intake_control').first()).toEqual({enabled:0,valid_until:now-1000});
+  expect(await db.prepare('SELECT result,provider,http_status FROM pa_intake_cost_history WHERE slot=?')
+   .bind(Math.floor(now/policy.intervalMs)).first()).toEqual({result:'credentials',provider,http_status:status});
+ }
 });
 
 it('emits one fixed diagnostic without changing failures or exposing provider data', async () => {

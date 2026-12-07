@@ -1,9 +1,10 @@
 import { ServiceError } from '../src/contracts';
 import { env } from 'cloudflare:workers';
-import { beforeEach, expect, it } from 'vitest';
+import { beforeEach, expect, it, onTestFinished } from 'vitest';
 import { renewIntake } from '../src/intake-renewal';
 import { renewalPolicy as p, forecastYen, measuredCostYen, type CostObservation } from '../src/intake-renewal-policy';
 import worker from '../src/intake-renewal-worker';
+import { notifyIntakeState } from '../src/intake-notifications';
 import { IntakeControl } from '../src/intake-control';
 const db = (env as unknown as { DB: D1Database }).DB;
 const base = Date.parse('2026-11-04T06:00:00Z');
@@ -112,6 +113,48 @@ it('includes the full polling ceiling only in the stop forecast',async()=>{
 });
 
 const offline = async () => { throw new ServiceError('COST_FETCH_INTERRUPTED',503); };
+it('keeps the last forecast and sends one warning across a held slot and recovery', async () => {
+  const sent:string[]=[];
+  for (const [index,result] of ['renewed','held','renewed'].entries()) {
+    const at=base+index*p.intervalMs;
+    expect(await renewIntake(db,()=>at,result==='held'?offline:async()=>({...evidence(at),awsMonthlyUsd:14}))).toBe(result);
+    expect(await db.prepare('SELECT warning,forecast_yen FROM pa_intake_renewal').first())
+      .toEqual({warning:1,forecast_yen:forecastYen({...evidence(at),awsMonthlyUsd:14},at)});
+    await notifyIntakeState({DB:db,GROUP_REPORT_EMAIL_ENABLED:'YES'},at,async(_,kind)=>{sent.push(kind);},()=>{});
+  }
+  expect(sent).toEqual(['warning']);
+});
+
+// Fail the final history write after the close, rolling back the entire D1 batch.
+async function breakFinalBatch() {
+  await db.prepare(`CREATE TRIGGER fail_final BEFORE UPDATE ON pa_intake_cost_history
+    BEGIN SELECT RAISE(ABORT,'final history unavailable'); END`).run();
+  onTestFinished(async () => {
+    await db.batch([db.prepare('DROP TRIGGER fail_final'),db.prepare('DROP TRIGGER IF EXISTS fail_close')]);
+  });
+}
+it.each(['budget','evidence-rejected','credentials'])('closes independently after a rolled-back %s decision', async reason => {
+  await breakFinalBatch();
+  expect(await renewIntake(db,()=>base,async()=>{
+    if (reason==='credentials') throw new ServiceError('COST_CREDENTIAL_REJECTED',503);
+    return reason==='budget'?{...evidence(),awsMonthlyUsd:100}:evidence(base-60000);
+  })).toBe('closed');
+  expect(await state()).toMatchObject({enabled:0,valid_until:base-1000,monthly_attempts:3,monthly_bytes:123});
+});
+it('propagates a standalone close failure to the scheduler', async () => {
+  await breakFinalBatch();
+  await db.prepare(`CREATE TRIGGER fail_close BEFORE UPDATE OF enabled ON pa_intake_control
+    WHEN NEW.enabled=0 BEGIN SELECT RAISE(ABORT,'close unavailable'); END`).run();
+  await expect(renewIntake(db,()=>base,async()=>({...evidence(),awsMonthlyUsd:100}))).rejects.toThrow(/close unavailable/);
+});
+it('a failed batch cannot close a receipt issued during collection', async () => {
+  await breakFinalBatch();
+  await expect(renewIntake(db,()=>base,async()=>{
+    await db.prepare('UPDATE pa_intake_control SET reviewed_at=?,valid_until=?').bind(base,base+p.lifetimeMs).run();
+    return {...evidence(),awsMonthlyUsd:100};
+  })).rejects.toThrow();
+  expect(await state()).toMatchObject({enabled:1,reviewed_at:base,valid_until:base+p.lifetimeMs});
+});
 it('retains only the previous receipt, admits until its exact expiry, and closes after two unavailable slots', async () => {
   const previous = base - p.intervalMs, expiry = previous + p.lifetimeMs;
   await renewIntake(db,()=>previous,async()=>evidence(previous));
