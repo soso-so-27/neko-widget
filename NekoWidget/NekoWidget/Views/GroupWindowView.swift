@@ -4097,6 +4097,7 @@ private struct WindowCardComposer: View {
     @State private var working = false
     @State private var delivered: [String: String] = [:]
     @State private var retries: [String: GroupWindowScreenModel.PreparedPhoto] = [:]
+    @State private var uncheckedRetries: Set<String> = []
     // An empty result shows the ordinary success screen. After a partial
     // delivery, name only the rooms that actually received the photo.
     @State private var resultNames: [String]?
@@ -4154,7 +4155,7 @@ private struct WindowCardComposer: View {
             } else {
                 GroupCatPhotoPickerSheet(photos: catPhotos, pickedItem: $pickedItem, recent: recentCatPhotos,
                                          dismissOnSystemPick: false) { identifier in
-                    Task { await prepare { await model.prepare(localIdentifier: identifier, forCard: true) } }
+                    prepare { await model.prepare(localIdentifier: identifier, forCard: true) }
                 }
             }
         }
@@ -4208,7 +4209,7 @@ private struct WindowCardComposer: View {
             if phase == .active && ready { reloadID += 1 }
         }
         .onChange(of: pickedItem) { _, item in
-            if let item { Task { await prepare { await model.prepare(item, forCard: true) } } }
+            if let item { prepare { await model.prepare(item, forCard: true) } }
         }
         .alert(blocked ?? "", isPresented: Binding(get: { blocked != nil }, set: { if !$0 { blocked = nil } })) {
             Button("設定を開く") {
@@ -4250,17 +4251,20 @@ private struct WindowCardComposer: View {
         closesAfterCamera = image == nil
         showsCamera = false
         guard let image else { return }
-        Task { await prepare { await model.prepare(capture: image, forCard: true) } }
+        prepare { await model.prepare(capture: image, forCard: true) }
     }
 
-    @MainActor private func prepare(_ read: () async -> GroupWindowScreenModel.PreparedPhoto?) async {
+    @MainActor private func prepare(_ read: @escaping @MainActor () async -> GroupWindowScreenModel.PreparedPhoto?) {
         guard !working else { return }
+        // Mark the selection before yielding, including when the camera cover closes.
         working = true
-        defer { working = false }
-        guard var photo = await read() else { problem = model.message ?? "届けられません"; return }
-        photo.source = action.camera ? .camera : .library
-        prepared = photo
-        recipients.removeUnavailable(in: eligibleIDs)
+        Task {
+            defer { working = false }
+            guard var photo = await read() else { problem = model.message ?? "届けられません"; return }
+            photo.source = action.camera ? .camera : .library
+            prepared = photo
+            recipients.removeUnavailable(in: eligibleIDs)
+        }
     }
 
     private var recentCatPhotos: [PhotoPresentation] {
@@ -4283,7 +4287,11 @@ private struct WindowCardComposer: View {
                     Section("届け先") {
                         ForEach(eligibleRooms) { room in
                             let checked = recipients.selected.contains(room.id)
-                            Button { recipients.toggle(room.id) } label: {
+                            Button {
+                                recipients.toggle(room.id)
+                                if recipients.selected.contains(room.id) { uncheckedRetries.remove(room.id) }
+                                else if retries[room.id] != nil { uncheckedRetries.insert(room.id) }
+                            } label: {
                                 HStack {
                                     Text(room.name).foregroundStyle(.primary)
                                     Spacer()
@@ -4349,10 +4357,12 @@ private struct WindowCardComposer: View {
         guard !targets.isEmpty, targets.count == recipients.selected.count else { return }
         // Discard only this composition's abandoned operations, including a
         // pending sealed copy. Other failed photos in the room belong to their owner.
-        for (id, retry) in retries where !recipients.selected.contains(id) {
+        for id in uncheckedRetries {
+            guard let retry = retries[id] else { continue }
             await model.discardCardRetry(retry)
             retries[id] = nil
         }
+        uncheckedRetries.removeAll()
         for room in targets where delivered[room.id] == nil {
             guard eligibleIDs.contains(room.id) else { continue }
             let destination = room.id == action.room.id ? model : GroupWindowScreenModel(client: model.client, windowID: room.id)
