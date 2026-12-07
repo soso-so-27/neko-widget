@@ -40,6 +40,17 @@ final class GroupTodayRowTests: XCTestCase {
         XCTAssertEqual(recipients.selected, ["first"])
     }
 
+    func testPausedDestinationDropsWithoutRedirectingThePhoto() {
+        var recipients = WindowCardRecipients(target: "home")
+        recipients.toggle("family")
+        recipients.removeUnavailable(in: ["family", "friend"])
+        XCTAssertEqual(recipients.selected, ["family"])
+        recipients.removeUnavailable(in: ["friend"])
+        XCTAssertTrue(recipients.selected.isEmpty)
+        recipients.toggle("friend")
+        XCTAssertEqual(recipients.selected, ["friend"])
+    }
+
     func testMidnightResetsTheRowWhileItIsStillMorningInLosAngeles() {
         let zone = NSTimeZone.default
         NSTimeZone.default = TimeZone(identifier: "America/Los_Angeles")!

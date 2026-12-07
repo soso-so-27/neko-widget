@@ -37,7 +37,7 @@ concurrency:
 
 jobs:
   card-unit-tests:
-    if: inputs.only == 'windowCards'
+    if: inputs.only == 'windowCards' || inputs.only == 'test44WindowCardReview'
     runs-on: macos-15
     timeout-minutes: 30
     env:

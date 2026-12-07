@@ -26,6 +26,12 @@ selection=("-only-testing:$class/$REVIEW_ONLY")
 if [[ "$REVIEW_ONLY" == windowCards ]]; then
   selection=("-only-testing:$class/test42WindowCardLists" "-only-testing:$class/test43WindowCardScenes" "-only-testing:$class/test44WindowCardDelivery")
 fi
+if [[ "$REVIEW_ONLY" == test44WindowCardReview ]]; then
+  selection=()
+  for method in StoppedConfirmation RemainingRecipient SendingSeats PartialCancelAndReselect; do
+    selection+=("-only-testing:$class/test44WindowCard$method")
+  done
+fi
 if [[ "$REVIEW_ONLY" == test31WindowDelivery ]]; then
   selection+=("-only-testing:$class/testHostedShareOneWindow" "-only-testing:$class/testHostedShareTwoWindows")
 fi
