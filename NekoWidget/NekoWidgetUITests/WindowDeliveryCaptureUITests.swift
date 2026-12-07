@@ -263,6 +263,26 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
     }
 
     func test43WindowCardScenes() {
+        // Enter the photo-free fixture independently of the card cover study.
+        // If the tab shows the list, open this window before inspecting its feed.
+        let empty = launch(base + ["--today-scene=waiting", "--window-camera-fixture"])
+        XCTAssertTrue(tapTab(empty, "main-tab-photos", "写真"))
+        XCTAssertTrue(tapTab(empty, "main-tab-windows", "まど"))
+        let title = empty.navigationBars[roomNames[0]]
+        if !title.waitForExistence(timeout: 5) {
+            let room = studyCard(roomNames[0], empty)
+            XCTAssertTrue(room.waitForExistence(timeout: 10), empty.debugDescription)
+            reveal(room, in: empty, offset: CGVector(dx: 0.18, dy: 0.44)).tap()
+        }
+        XCTAssertTrue(title.waitForExistence(timeout: 10), empty.debugDescription)
+        checkDetailActions(empty)
+        let emptyMessage = empty.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "まだ写真はありません")).firstMatch
+        let emptyLoaded = emptyMessage.waitForExistence(timeout: 15)
+        shot("detail_empty", empty)
+        XCTAssertTrue(emptyLoaded, empty.debugDescription)
+        XCTAssertFalse(empty.buttons["group-photo-tile-photo"].firstMatch.exists)
+        empty.terminate()
+
         let mixed = cardApp(count: 3, large: true, scene: "mixed")
         let long = studyCard("春夏秋冬ずっと一緒に暮らす猫たちの家の窓", mixed)
         XCTAssertTrue(long.waitForExistence(timeout: 15), mixed.debugDescription)
@@ -300,11 +320,6 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
         XCTAssertTrue(many.buttons["group-window-send-photo"].isHittable)
         many.terminate()
 
-        let empty = cardApp(count: 1, extra: ["--today-scene=waiting"])
-        XCTAssertTrue(empty.staticTexts["まだ写真はありません"].waitForExistence(timeout: 15))
-        checkDetailActions(empty)
-        shot("detail_empty", empty)
-        empty.terminate()
     }
 
     func test44WindowCardDelivery() {
