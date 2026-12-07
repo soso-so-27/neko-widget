@@ -468,24 +468,38 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
         let library = app.buttons["group-window-send-photo-library"]
         if !library.exists { app.buttons["ほかの写真"].tap() }
         library.tap()
-        // The disposable Photos library contains exactly one imported cat picture.
-        let asset = app.descendants(matching: .any).matching(NSPredicate(
-            format: "identifier == %@ OR ((elementType == %d OR elementType == %d OR elementType == %d) AND (label BEGINSWITH %@ OR label BEGINSWITH[c] %@))",
-            "PXGGridLayout-Info", XCUIElement.ElementType.image.rawValue, XCUIElement.ElementType.cell.rawValue,
-            XCUIElement.ElementType.button.rawValue, "写真、", "Photo,")).firstMatch
-        let cells = app.collectionViews.cells
-        let gridReady = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            asset.exists || cells.count == 1
-        }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [gridReady], timeout: 15), .completed, app.debugDescription)
-        (asset.exists ? asset : cells.element(boundBy: 0)).tap()
+        // Photos exposes its thumbnails as information images. The enclosing grid
+        // handles taps. The imported cat is the only current-year photo on this simulator.
+        let tileID = "PXGGridLayout-Info"
+        let tile = app.images.matching(identifier: tileID).element(boundBy: 0)
+        let frame: CGRect
+        if tile.waitForExistence(timeout: 15), tile.label.hasPrefix("写真, "), !tile.label.contains("年"), !tile.frame.isEmpty {
+            frame = tile.frame
+        } else {
+            // On iOS 26 some picker images appear only in the full remote hierarchy.
+            let hierarchy = app.debugDescription
+            guard let row = hierarchy.components(separatedBy: "\n").first(where: {
+                $0.contains("identifier: '\(tileID)', label: '写真, ") && !$0.contains("年")
+            }), let start = row.range(of: "{{"), let end = row.range(of: "}}") else {
+                XCTFail("Imported photo missing from the system picker: " + hierarchy)
+                return
+            }
+            frame = NSCoder.cgRect(for: String(row[start.lowerBound..<end.upperBound]))
+        }
+        let center = CGPoint(x: frame.midX, y: frame.midY)
+        guard !frame.isEmpty, app.frame.contains(center) else {
+            XCTFail("Imported photo is outside the picker: \(frame)")
+            return
+        }
+        app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: center.x - app.frame.minX, dy: center.y - app.frame.minY)).tap()
         let send = app.buttons["group-library-delivery-send"]
-        XCTAssertTrue(send.waitForExistence(timeout: 15), app.debugDescription)
-        XCTAssertTrue(send.isHittable && send.isEnabled)
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND enabled == true AND hittable == true"), object: send)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 15), .completed, app.debugDescription)
         XCTAssertEqual(app.buttons.matching(identifier: "group-library-delivery-send").count, 1)
         XCTAssertTrue(app.images["届ける写真"].exists)
         XCTAssertFalse(app.buttons["fixture-take-photo"].exists)
-        app.buttons["キャンセル"].tap()
+        app.navigationBars["まどに届ける"].buttons["キャンセル"].tap()
         XCTAssertTrue(app.buttons["card-photo-fixture-window"].waitForExistence(timeout: 10))
         XCTAssertTrue(send.waitForNonExistence(timeout: 5), app.debugDescription)
     }
