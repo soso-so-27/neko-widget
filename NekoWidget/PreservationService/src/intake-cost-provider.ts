@@ -10,19 +10,48 @@ export interface CostEnv {
 export type CostFetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 const day = 86400000;
 const unavailable = () => new ServiceError('COST_EVIDENCE_UNAVAILABLE', 503);
-async function json(fetcher: CostFetch, url: RequestInfo | URL, init: RequestInit, diagnostic: CostDiagnostic): Promise<any> {
-  const signal = AbortSignal.timeout(8000);
+const interrupted = () => new ServiceError('COST_FETCH_INTERRUPTED', 503);
+async function readJson(fetcher: CostFetch, url: RequestInfo | URL, init: RequestInit, diagnostic: CostDiagnostic): Promise<any> {
+  const signal = AbortSignal.timeout(7000);
   diagnostic.stage = 'fetch'; diagnostic.reason = 'transport'; diagnostic.httpStatus = null;
-  const response = await fetcher(url, { ...init, signal, redirect: 'manual' });
+  let response: Response;
+  try { response = await fetcher(url, { ...init, signal, redirect: 'manual' }); }
+  catch {
+    diagnostic.reason = signal.aborted ? 'timeout' : 'transport';
+    throw interrupted();
+  }
   diagnostic.httpStatus = response.status; diagnostic.reason = 'http';
   if (response.status === 401 || response.status === 403) throw new ServiceError('COST_CREDENTIAL_REJECTED', 503);
+  if (response.status === 0 || response.status === 408 || (response.status >= 500 && response.status <= 599)) {
+    void response.body?.cancel().catch(() => {});
+    throw interrupted();
+  }
   if (response.status !== 200 || !response.body) throw unavailable();
   diagnostic.stage = 'body'; diagnostic.reason = 'invalid_body';
-  const bytes = await readBoundedBody(response.body, 2 * 1024 * 1024, unavailable, signal);
+  const bytes = await readBoundedBody(response.body, 2 * 1024 * 1024, unavailable, signal,
+    unavailable, 4096, undefined, reason => {
+      diagnostic.reason = reason;
+      return interrupted();
+    });
   diagnostic.stage = 'json'; diagnostic.reason = 'invalid_json';
   const result = JSON.parse(new TextDecoder().decode(bytes));
   diagnostic.stage = 'integrity'; diagnostic.reason = 'invalid_evidence';
   return result;
+}
+// Two retry delays per provider, shared across pages. Never replay a completed page or provider.
+async function json(fetcher: CostFetch, url: RequestInfo | URL, init: RequestInit, diagnostic: CostDiagnostic,
+  retries: { used: number }, wait: (ms: number) => Promise<void>): Promise<any> {
+  for (;;) {
+    try { return await readJson(fetcher, url, init, diagnostic); }
+    catch (error) {
+      const delay = p.retryDelaysMs[retries.used];
+      if (!(error instanceof ServiceError) || error.code !== 'COST_FETCH_INTERRUPTED' || delay === undefined) throw error;
+      const { provider, stage, reason, httpStatus } = diagnostic;
+      diagnostic.lastRetry = { provider, stage, reason, httpStatus };
+      retries.used++;
+      await wait(delay);
+    }
+  }
 }
 function positive(value: unknown): number {
   if ((typeof value !== 'string' && typeof value !== 'number') || value === '') throw unavailable();
@@ -195,21 +224,24 @@ function cloudflareCosts(cf: any, account: string, started: number, diagnostic: 
 /** Full account totals are conservative: no unverified resource allocation,
  * credit, refund, free plan, or missing provider is treated as zero. */
 export async function collectCosts(env: CostEnv, now: () => number, fetcher: CostFetch = fetch,
-  log: (event: CostDiagnosticEvent) => void = () => {}): Promise<CostObservation> {
+  log: (event: CostDiagnosticEvent) => void = () => {},
+  wait: (ms: number) => Promise<void> = ms => new Promise(resolve => setTimeout(resolve, ms))): Promise<CostObservation> {
   const diagnostic = new CostDiagnostic();
   try {
-    const result = await collect(env, now, fetcher, diagnostic);
+    const result = await collect(env, now, fetcher, diagnostic, wait);
     diagnostic.succeeded = true;
     return result;
   } finally { diagnostic.emit(log); }
 }
-async function collect(env: CostEnv, now: () => number, fetcher: CostFetch, diagnostic: CostDiagnostic): Promise<CostObservation> {
+async function collect(env: CostEnv, now: () => number, fetcher: CostFetch, diagnostic: CostDiagnostic,
+  wait: (ms: number) => Promise<void>): Promise<CostObservation> {
   if (!/^\d{12}$/.test(env.COST_AWS_ACCOUNT_ID ?? '')
       || !/^[0-9a-f]{32}$/.test(env.COST_CLOUDFLARE_ACCOUNT_ID ?? '')
       || !env.COST_AWS_ACCESS_KEY_ID || !env.COST_AWS_SECRET_ACCESS_KEY || !env.COST_CLOUDFLARE_TOKEN) throw unavailable();
   const started = now(); const end = Math.floor(started / day) * day, start = end - 30 * day;
   const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
   let pageToken: string | undefined, pages = 0, aws = 0;
+  const awsRetries = { used: 0 };
   const seen = new Set<string>(); const dates = new Set<string>(); const tokens = new Set<string>();
   do {
     const body = JSON.stringify({ TimePeriod: { Start: iso(start), End: iso(end) }, Granularity: 'DAILY',
@@ -222,7 +254,7 @@ async function collect(env: CostEnv, now: () => number, fetcher: CostFetch, diag
       method: 'POST', body, accessKeyId: env.COST_AWS_ACCESS_KEY_ID, secretAccessKey: env.COST_AWS_SECRET_ACCESS_KEY,
       headers: { 'content-type': 'application/x-amz-json-1.1', 'x-amz-target': 'AWSInsightsIndexService.GetCostAndUsage' } }).sign();
     pages++; diagnostic.pages = pages;
-    const data = await json(fetcher, signed.url, { method: signed.method, headers: signed.headers, body: signed.body ?? null }, diagnostic);
+    const data = await json(fetcher, signed.url, { method: signed.method, headers: signed.headers, body: signed.body ?? null }, diagnostic, awsRetries, wait);
     if (!Array.isArray(data.ResultsByTime) || !data.ResultsByTime.length) throw unavailable();
     for (const period of data.ResultsByTime) {
       const from = time(period.TimePeriod?.Start), to = time(period.TimePeriod?.End);
@@ -249,7 +281,7 @@ async function collect(env: CostEnv, now: () => number, fetcher: CostFetch, diag
   // A calendar range without the subscription anchor can return an empty set.
   diagnostic.provider = 'cloudflare';
   const cf = await json(fetcher, `https://api.cloudflare.com/client/v4/accounts/${env.COST_CLOUDFLARE_ACCOUNT_ID}/billable-usage`,
-    { headers: { Authorization: `Bearer ${env.COST_CLOUDFLARE_TOKEN}` } }, diagnostic);
+    { headers: { Authorization: `Bearer ${env.COST_CLOUDFLARE_TOKEN}` } }, diagnostic, { used: 0 }, wait);
   const cloudflare = cloudflareCosts(cf, env.COST_CLOUDFLARE_ACCOUNT_ID!, started, diagnostic);
   diagnostic.awsMonthlyUsd = aws * 31 / 30; diagnostic.cloudflareMonthlyUsd = cloudflare.monthlyUsd;
   return { collectedAt: now(), awsMonthlyUsd: aws * 31 / 30, cloudflareMonthlyUsd: cloudflare.monthlyUsd,

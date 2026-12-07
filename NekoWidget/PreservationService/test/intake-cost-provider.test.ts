@@ -1,3 +1,5 @@
+import { env } from 'cloudflare:workers';
+import { renewIntake } from '../src/intake-renewal';
 import { expect, it } from 'vitest';
 import { collectCosts, type CostFetch } from '../src/intake-cost-provider';
 import type { CostDiagnosticEvent } from '../src/intake-cost-diagnostic';
@@ -42,10 +44,10 @@ it('two pages finish normally; a third page is rejected without fetching it',asy
  }
 });
 it('rejects unavailable, incomplete, duplicate, negative, and wrong-currency AWS evidence without retries',async()=>{
- for(const kind of ['http','incomplete','duplicate','negative','currency']){
+ for(const kind of ['client-error','incomplete','duplicate','negative','currency']){
   let calls=0;
   await expect(collectCosts(config,()=>now,async()=>{
-   calls++;if(kind==='http')return new Response(null,{status:503});
+   calls++;if(kind==='client-error')return new Response(null,{status:400});
    const rows=periods();if(kind==='incomplete')rows.pop();if(kind==='duplicate')rows.push(rows[0]!);
    if(kind==='negative')rows[0]!.Groups[0]!.Metrics.UnblendedCost.Amount='-1';
    if(kind==='currency')rows[0]!.Groups[0]!.Metrics.UnblendedCost.Unit='JPY';
@@ -161,7 +163,7 @@ it('emits one fixed diagnostic without changing failures or exposing provider da
    if (scenario==='cf-freshness') data.result[0]!.ChargePeriodEnd='2026-11-02T00:00:00Z';
    return Response.json(data);
   };
-  await expect(collectCosts(config,()=>now,fetcher,e=>events.push(e))).rejects.toThrow();
+  await expect(collectCosts(config,()=>now,fetcher,e=>events.push(e),async()=>{})).rejects.toThrow();
   expect(events).toHaveLength(1);
   expect(events[0].outcome).toBe('failure');
   expect(events[0].provider).toBe(scenario.startsWith('aws')?'aws':'cloudflare');
@@ -188,7 +190,7 @@ it('successful aggregates use fixed categories and logging cannot change the res
  expect(JSON.stringify(events)).not.toContain('private-service-name');
  expect(await collectCosts(config,()=>now,fetcher,()=>{throw Error('logger');})).toEqual(result);
  const original=new Error('private transport failure');
- await expect(collectCosts(config,()=>now,async()=>{throw original;},()=>{throw Error('logger');})).rejects.toBe(original);
+ await expect(collectCosts(config,()=>now,async()=>{throw original;},()=>{throw Error('logger');},async()=>{})).rejects.toMatchObject({code:'COST_FETCH_INTERRUPTED'});
 });
 
 // Same sparse-meter shape as the 1129b billing response, with synthetic IDs/costs.
@@ -266,4 +268,75 @@ it('includes period diagnostics on future-date rejection but never copies privat
  expect(events[0]).toMatchObject({stage:'period',reason:'invalid_period',
   cloudflareCoverage:{staleServices:['Other Cloudflare service']}});
  expect(JSON.stringify(events)).not.toMatch(/private|synthetic|123456789012|test-subscription|aaaaaa|ChargeDescription/);
+});
+
+
+it('recovers a missing response on the same page and bounds paid calls across both pages', async () => {
+  const pages:(string|undefined)[]=[], waits:number[]=[];
+  let cfCalls=0;
+  const events:CostDiagnosticEvent[]=[];
+  const result=await collectCosts(config,()=>now,async(input,init)=>{
+    if(String(input).includes('amazonaws.com')) {
+      const token=JSON.parse(String(init?.body)).NextPageToken;
+      pages.push(token);
+      if(pages.length===1) throw TypeError('synthetic no response');
+      if(pages.length===3) return new Response(null,{status:503});
+      return Response.json(token?{ResultsByTime:periods().slice(15)}:{ResultsByTime:periods().slice(0,15),NextPageToken:'second'});
+    }
+    cfCalls++;
+    if(cfCalls===1) return new Response(new ReadableStream({start(controller){controller.error(Error('lost body'));}}));
+    if(cfCalls===2) return new Response(null,{status:408});
+    return Response.json(cf());
+  },e=>events.push(e),async ms=>{waits.push(ms);});
+  expect(pages).toEqual([undefined,undefined,'second','second']);
+  expect(waits).toEqual([500,1500,500,1500]);
+  expect(cfCalls).toBe(3);
+  expect(result.awsPages).toBe(2);
+  expect(events[0]?.lastRetry).toEqual({provider:'cloudflare',stage:'fetch',reason:'http',httpStatus:408});
+});
+it('exhausts transient failures without exceeding the paid call ceiling',async()=>{
+  let calls=0;
+  const events:CostDiagnosticEvent[]=[];
+  await expect(collectCosts(config,()=>now,async()=>{
+    calls++;
+    if(calls===2) return Response.json({ResultsByTime:periods().slice(0,15),NextPageToken:'second'});
+    return new Response(null,{status:502});
+  },e=>events.push(e),async()=>{})).rejects.toMatchObject({code:'COST_FETCH_INTERRUPTED'});
+  expect(calls).toBe(4);
+  expect(events[0]).toMatchObject({provider:'aws',stage:'fetch',reason:'http',httpStatus:502});
+});
+
+it('records the recovered transport, subsequent exhausted fetch, and explicit coverage refusal in D1',async()=>{
+  const db=(env as unknown as {DB:D1Database}).DB;
+  await db.prepare('UPDATE pa_intake_renewal SET enabled=1,last_slot=-1,lease_until=0,approved_until=?').bind(now+3*day).run();
+  await db.prepare('UPDATE pa_intake_control SET '+Object.keys(policy.limits).map(k=>k+'=?').join(','))
+    .bind(...Object.values(policy.limits)).run();
+  let at=now,calls=0;
+  const fetcher:CostFetch=async(input)=>{
+    if(String(input).includes('amazonaws.com')){
+      calls++;
+      if(calls===1) throw Error('private-no-response');
+      return Response.json({ResultsByTime:periods(at)});
+    }
+    if(at===now+policy.intervalMs) return new Response('private outage',{status:503});
+    const data=cf();
+    if(at>now) data.result[0]!.ChargePeriodStart='2026-11-02T00:00:00Z';
+    return Response.json(data);
+  };
+  const run=()=>renewIntake(db,()=>at,record=>collectCosts(config,()=>at,fetcher,record,async()=>{}));
+  const history=()=>db.prepare('SELECT result,provider,stage,reason,http_status,forecast_yen FROM pa_intake_cost_history WHERE slot=?')
+    .bind(Math.floor(at/policy.intervalMs)).first();
+  expect(await run()).toBe('renewed');
+  expect(await history()).toMatchObject({result:'renewed',provider:'aws',stage:'fetch',reason:'transport',http_status:null,forecast_yen:8610});
+  at+=policy.intervalMs;
+  expect(await run()).toBe('held');
+  expect(await history()).toMatchObject({result:'cost-held',provider:'cloudflare',stage:'fetch',reason:'http',http_status:503,forecast_yen:null});
+  // Get a fresh approval so the rejection below happens while admission is still valid.
+  at+=policy.intervalMs;
+  const observations=await collectCosts(config,()=>now,withCloudflare(cf()));
+  await renewIntake(db,()=>at,async()=>({...observations,collectedAt:at,oldestCoveredAt:at-day}));
+  at+=policy.intervalMs;
+  expect(await run()).toBe('closed');
+  expect(await history()).toMatchObject({result:'evidence-rejected',provider:'cloudflare',stage:'coverage',reason:'missing_days_or_services',http_status:200});
+  expect(await db.prepare('SELECT enabled FROM pa_intake_control').first()).toEqual({enabled:0});
 });

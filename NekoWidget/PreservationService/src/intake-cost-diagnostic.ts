@@ -31,22 +31,25 @@ export interface CostDiagnosticEvent {
   outcome: 'success' | 'failure';
   provider: 'configuration' | 'aws' | 'cloudflare';
   stage: 'configuration' | 'sign' | 'fetch' | 'body' | 'json' | 'integrity' | 'pagination' | 'coverage' | 'period' | 'freshness';
-  reason: 'missing_configuration' | 'signing' | 'transport' | 'http' | 'invalid_body' | 'invalid_json'
+  reason: 'missing_configuration' | 'signing' | 'transport' | 'timeout' | 'http' | 'invalid_body' | 'invalid_json'
     | 'invalid_evidence' | 'invalid_page' | 'missing_days_or_services' | 'invalid_period'
     | 'duplicate_or_invalid_amount' | 'short_or_stale_period' | 'stale_account'
     | 'stale_material_service' | 'ok';
   httpStatus: number | null; awsPages: number; awsDays: number; awsPreviousDayPresent: boolean;
+  lastRetry?: CostCheckDetail;
   cloudflareCoverage?: { oldestUsageStart: number; oldestUsageEnd: number; latestUsageEnd: number;
     cycles: CloudflareCycleDiagnostic[]; cyclesTruncated: boolean; staleServices: string[] };
   costs?: { aws30DayUsd: Record<'kms' | 's3' | 'costExplorer' | 'other', number>;
     cloudflareCycleUsd: Record<'workers' | 'r2' | 'd1' | 'logs' | 'other', number>;
     awsMonthlyUsd: number; cloudflareMonthlyUsd: number };
 }
+export type CostCheckDetail = Pick<CostDiagnosticEvent, 'provider' | 'stage' | 'reason' | 'httpStatus'>;
 export class CostDiagnostic {
   provider: CostDiagnosticEvent['provider'] = 'configuration';
   stage: CostDiagnosticEvent['stage'] = 'configuration';
   reason: CostDiagnosticEvent['reason'] = 'missing_configuration';
   httpStatus: number | null = null;
+  lastRetry: CostCheckDetail | undefined;
   pages = 0; days = 0; previousDayPresent = false; succeeded = false;
   awsMonthlyUsd = 0; cloudflareMonthlyUsd = 0;
   private aws = { kms: 0, s3: 0, costExplorer: 0, other: 0 };
@@ -79,6 +82,7 @@ export class CostDiagnostic {
       log({ event: 'preservation_cost_check_v1', outcome: this.succeeded ? 'success' : 'failure',
         provider: this.provider, stage: this.stage, reason: this.succeeded ? 'ok' : this.reason,
         httpStatus: this.httpStatus, awsPages: this.pages, awsDays: this.days, awsPreviousDayPresent: this.previousDayPresent,
+        ...(this.lastRetry ? { lastRetry: this.lastRetry } : {}),
         ...(!this.succeeded && this.coverage ? { cloudflareCoverage: this.coverage } : {}),
         ...(this.succeeded ? { costs: { aws30DayUsd: this.aws, cloudflareCycleUsd: this.cloudflare,
           awsMonthlyUsd: this.awsMonthlyUsd, cloudflareMonthlyUsd: this.cloudflareMonthlyUsd } } : {}) });
