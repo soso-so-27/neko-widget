@@ -30,9 +30,12 @@ if [[ "$REVIEW_ONLY" == test44WindowCardReview ]]; then
   selection=()
 fi
 if [[ "$REVIEW_ONLY" == windowCards || "$REVIEW_ONLY" == test44WindowCardReview ]]; then
-  for method in StoppedConfirmation RemainingRecipient SendingSeats PartialCancelAndReselect; do
+  for method in StoppedConfirmation RemainingRecipient SendingSeats PartialCancelAndReselect ClosedDuringCamera SystemPhoto; do
     selection+=("-only-testing:$class/test44WindowCard$method")
   done
+fi
+if [[ "$REVIEW_ONLY" == windowCards || "$REVIEW_ONLY" == test44WindowCardReview || "$REVIEW_ONLY" == test44WindowCardSystemPhoto ]]; then
+  xcrun simctl addmedia "$REVIEW_DEVICE" ci/fixtures/cats/cat-orange-square.png
 fi
 if [[ "$REVIEW_ONLY" == test31WindowDelivery ]]; then
   selection+=("-only-testing:$class/testHostedShareOneWindow" "-only-testing:$class/testHostedShareTwoWindows")
@@ -47,6 +50,6 @@ python3 ci/collect-review-screenshots.py collect --set "$REVIEW_SET" --only "$RE
   --output "$work/shots" "$bundle"
 if grep -q '^MISSING' "$work/shots/index-$REVIEW_SET.txt"; then status=1; fi
 if [[ "$status" != 0 ]]; then
-  grep -E -A110 -m8 'error:|failed -|Failure:' "$work/test.log" | cut -c1-1000 > "$work/shots/diagnostic-$REVIEW_SET.txt" || true
+  grep -E -A110 'error:|failed -|Failure:|CARD FAILURE ' "$work/test.log" | cut -c1-1000 > "$work/shots/diagnostic-$REVIEW_SET.txt" || true
 fi
 exit "$status"

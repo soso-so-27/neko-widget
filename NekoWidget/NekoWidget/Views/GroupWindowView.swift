@@ -1898,7 +1898,7 @@ struct GroupWindowScreen: View {
 
     private var windowWithPhotoSheets: some View {
         windowFeed
-        .sheet(item: $cardAction) { action in
+        .windowCardPresentation($cardAction) { action in
             WindowCardComposer(action: action, rooms: nil, model: model, closesOnSend: true)
         }
         .modifier(GroupWindowSendingSheetFixture(model: model))
@@ -2081,6 +2081,7 @@ struct GroupWindowScreen: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("group-window-send-failed")
     }
 
@@ -4041,6 +4042,20 @@ private struct WindowCardAction: Identifiable {
     }
 }
 
+private extension View {
+    func windowCardPresentation<Composer: View>(_ action: Binding<WindowCardAction?>,
+                                                 @ViewBuilder content: @escaping (WindowCardAction) -> Composer) -> some View {
+        func route(camera: Bool) -> Binding<WindowCardAction?> {
+            Binding(get: { action.wrappedValue.flatMap { $0.camera == camera ? $0 : nil } },
+                    set: { value in
+                        if action.wrappedValue?.camera == camera { action.wrappedValue = value }
+                    })
+        }
+        return sheet(item: route(camera: false), content: content)
+            .fullScreenCover(item: route(camera: true), content: content)
+    }
+}
+
 struct WindowCardRecipients {
     private(set) var selected: Set<String>
     init(target: String) { selected = [target] }
@@ -4085,9 +4100,6 @@ private struct WindowCardComposer: View {
     @State private var detailRooms: [GroupWindow] = []
     @State private var rejectedRooms: Set<String> = []
     @State private var reloadID = 0
-    @State private var showsCamera = false
-    @State private var closesAfterCamera = false
-    @State private var capturedImage: UIImage?
     @State private var blocked: String?
     @State private var problem: String?
     @State private var pickedItem: PhotosPickerItem?
@@ -4139,14 +4151,18 @@ private struct WindowCardComposer: View {
                     VStack {
                         Label("届けました", systemImage: "checkmark.circle")
                             .accessibilityIdentifier("card-delivered")
-                        ForEach(resultNames.indices, id: \.self) { Text(resultNames[$0]) }
+                        ForEach(resultNames.indices, id: \.self) { index in
+                            Text(resultNames[index]).accessibilityIdentifier("card-delivered-room")
+                        }
                     }
                     .toolbar { Button("閉じる") { dismiss() } }
                 }
             } else if let prepared {
                 confirmation(prepared)
-            } else if working || !ready || blocked != nil || action.camera {
+            } else if working || !ready || blocked != nil || problem != nil {
                 ProgressView()
+            } else if action.camera {
+                cameraView
             } else if catPhotos.isEmpty {
                 NavigationStack {
                     PhotosPicker(selection: $pickedItem, matching: .images) { Image(systemName: "photo") }
@@ -4160,17 +4176,7 @@ private struct WindowCardComposer: View {
                 }
             }
         }
-        .interactiveDismissDisabled(working || (!delivered.isEmpty && resultNames == nil))
-        .fullScreenCover(isPresented: $showsCamera, onDismiss: {
-            if let image = capturedImage {
-                capturedImage = nil
-                prepare { await model.prepare(capture: image, forCard: true) }
-            } else if closesAfterCamera {
-                dismiss()
-            }
-        }) {
-            cameraView.interactiveDismissDisabled()
-        }
+        .interactiveDismissDisabled(working || (action.camera && prepared == nil) || (!delivered.isEmpty && resultNames == nil))
         .task(id: reloadID) {
             guard resultNames == nil else { return }
             if rooms == nil {
@@ -4205,7 +4211,6 @@ private struct WindowCardComposer: View {
             guard !Task.isCancelled else { return }
             guard targetAvailable else { dismiss(); return }
             ready = true
-            showsCamera = action.camera && blocked == nil
         }
         .onChange(of: eligibleIDs) { _, _ in reconcileRecipients() }
         .onReceive(NotificationCenter.default.publisher(for: .groupWindowListNeedsReload)) { _ in
@@ -4232,20 +4237,30 @@ private struct WindowCardComposer: View {
     private func reconcileRecipients() {
         guard ready, resultNames == nil else { return }
         recipients.removeUnavailable(in: eligibleIDs)
-        if prepared == nil && capturedImage == nil && !working && pickedItem == nil && !targetAvailable {
-            if showsCamera { closesAfterCamera = true; showsCamera = false }
-            else { dismiss() }
+        if prepared == nil && !working && pickedItem == nil && !targetAvailable {
+            dismiss()
         }
     }
 
     @ViewBuilder private var cameraView: some View {
 #if DEBUG && targetEnvironment(simulator)
-        if model.client is GroupWindowScreenFixture, CommandLine.arguments.contains("--window-camera-fixture") {
+        if let fixture = model.client as? GroupWindowScreenFixture, CommandLine.arguments.contains("--window-camera-fixture") {
             GeometryReader { geometry in
                 Button("カメラ") { capture(AppStoreScreenshotFixture.image(for: "app-store-screenshot-fixture-7")) }
                     .accessibilityIdentifier("fixture-take-photo")
                     .accessibilityValue(String(Int(geometry.size.height.rounded())))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+#if MADO_SHARE_CAPTURE
+                if WindowListStudy.variant == "pause-camera" {
+                    Button("まどを停止") {
+                        Task {
+                            await fixture.pauseWindow(action.room.id)
+                            NotificationCenter.default.post(name: .groupWindowListNeedsReload, object: nil)
+                        }
+                    }
+                    .position(x: geometry.size.width / 2, y: geometry.size.height * 0.7)
+                }
+#endif
             }.ignoresSafeArea()
         } else { PhotoOnlyCameraView(done: capture).ignoresSafeArea() }
 #else
@@ -4254,10 +4269,9 @@ private struct WindowCardComposer: View {
     }
 
     private func capture(_ image: UIImage?) {
-        // Keep the sheet's content stable until the fullscreen dismissal has finished.
-        capturedImage = image
-        closesAfterCamera = image == nil
-        showsCamera = false
+        guard !working, prepared == nil else { return }
+        guard let image, targetAvailable else { dismiss(); return }
+        prepare { await model.prepare(capture: image, forCard: true) }
     }
 
     @MainActor private func prepare(_ read: @escaping @MainActor () async -> GroupWindowScreenModel.PreparedPhoto?) {
@@ -4591,7 +4605,7 @@ struct GroupWindowListSection: View {
                 .accessibilityIdentifier("group-window-former-list")
             }
         }
-        .sheet(item: $cardAction) { action in
+        .windowCardPresentation($cardAction) { action in
             WindowListCardComposer(action: action, rooms: model.windows, client: model.client)
         }
         .toolbar {
@@ -5411,6 +5425,10 @@ actor GroupWindowScreenFixture: GroupWindowMediaClient {
 #if MADO_SHARE_CAPTURE && targetEnvironment(simulator)
     private var pausedRoom: String?
     private var failedCardSend: GroupPendingDelivery?
+
+    func pauseWindow(_ id: String) {
+        pausedRoom = id
+    }
 
     func pauseAfterConfirmation(_ id: String, count: Int) -> Bool {
         guard pausedRoom == nil,
