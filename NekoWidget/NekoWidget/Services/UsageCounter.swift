@@ -52,7 +52,7 @@ final class UsageCounter: @unchecked Sendable {
 
     private func pendingWindowPhotos() -> [String: [String]] {
         let stored = UserDefaults.standard.dictionary(forKey: Self.pendingPhotoSources) as? [String: [String]] ?? [:]
-        let cutoff = Date.now.addingTimeInterval(-7 * 86_400).timeIntervalSince1970
+        let cutoff = Date.now.addingTimeInterval(-ProductionGroupWindowClient.outboxRetention).timeIntervalSince1970
         return stored.filter { $0.value.count == 2 && (Double($0.value[1]) ?? 0) >= cutoff }
     }
 

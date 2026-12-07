@@ -23,9 +23,6 @@ plan=$(find "$work/DerivedData/Build/Products" -maxdepth 1 -name '*.xctestrun' -
 status=0
 class=NekoWidgetUITests/WindowDeliveryCaptureUITests
 selection=("-only-testing:$class/$REVIEW_ONLY")
-if [[ "$REVIEW_ONLY" == test39WindowCamera && "$REVIEW_SET" == light ]]; then
-  selection+=("-only-testing:NekoWidgetUITests/ReviewScreenshotUITests/test37WindowCreation")
-fi
 if [[ "$REVIEW_ONLY" == test31WindowDelivery ]]; then
   selection+=("-only-testing:$class/testHostedShareOneWindow" "-only-testing:$class/testHostedShareTwoWindows")
 fi

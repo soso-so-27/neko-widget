@@ -372,7 +372,8 @@ class DeadEnds1120Tests(unittest.TestCase):
         capture = read("NekoWidget/Views/VeterinaryCapture.swift")
         camera = section(capture, "static func cameraBlockedReason() async -> String? {", "\n    }\n")
         self.assertNotIn("PHPhotoLibrary", camera)
-        self.assertIn('"カメラを使うには、設定でカメラを許可してください。"', camera)
+        self.assertIn('static let cameraPermissionMessage = "カメラを使うには、設定でカメラを許可してください。"', capture)
+        self.assertEqual(camera.count("return cameraPermissionMessage"), 2)
         self.assertIn("if let camera = await cameraBlockedReason() { return camera }", capture)
 
     def test_11_12_15_spinners_end(self):

@@ -117,7 +117,16 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
         shot("camera_denied", denied)
         alert.buttons["キャンセル"].tap()
         denied.buttons["group-window-send-photo"].tap()
-        XCTAssertTrue(denied.buttons["ほかの写真"].waitForExistence(timeout: 15))
+        let choice = denied.buttons.matching(NSPredicate(
+            format: "identifier BEGINSWITH %@ OR identifier BEGINSWITH %@", "group-window-cat-photo-", "group-window-recent-"
+        )).firstMatch
+        XCTAssertTrue(choice.waitForExistence(timeout: 15), denied.debugDescription)
+        choice.tap()
+        let librarySend = denied.buttons["group-library-delivery-send"]
+        XCTAssertTrue(librarySend.waitForExistence(timeout: 15), denied.debugDescription)
+        librarySend.tap()
+        let libraryDone = denied.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "届けました")).firstMatch
+        XCTAssertTrue(libraryDone.waitForExistence(timeout: 15), denied.debugDescription)
         denied.terminate()
 
         let large = open(["--window-camera-fixture", "--ux-large-text", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])

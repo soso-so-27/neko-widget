@@ -766,12 +766,10 @@ final class GroupWindowScreenModel: ObservableObject {
                     UsageCounter.shared.forgetWindowPhoto(operation: prepared.operationID)
                     await client.discardPendingDelivery(operationID: prepared.operationID)
                 } else if !(error is GroupSubscriptionError) {
+                    var retry = prepared
                     if !keepsOperation {
                         // The old sealed copy can no longer be sent; the retry seals anew.
                         await client.discardPendingDelivery(operationID: prepared.operationID)
-                    }
-                    var retry = prepared
-                    if !keepsOperation {
                         retry.operationID = UUID()
                         retry.source = prepared.source ?? UsageCounter.shared.windowPhotoSource(operation: prepared.operationID)
                         UsageCounter.shared.forgetWindowPhoto(operation: prepared.operationID)
@@ -1415,7 +1413,7 @@ private struct GroupTodayCircle: View {
                 }
             }
         }
-        .frame(minWidth: 68)
+        .frame(minWidth: 68, maxWidth: canAdd ? nil : 68)
         .buttonStyle(.plain)
     }
 
