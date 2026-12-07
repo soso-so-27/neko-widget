@@ -28,6 +28,8 @@ if [[ "$REVIEW_ONLY" == windowCards ]]; then
 fi
 if [[ "$REVIEW_ONLY" == test44WindowCardReview ]]; then
   selection=()
+fi
+if [[ "$REVIEW_ONLY" == windowCards || "$REVIEW_ONLY" == test44WindowCardReview ]]; then
   for method in StoppedConfirmation RemainingRecipient SendingSeats PartialCancelAndReselect; do
     selection+=("-only-testing:$class/test44WindowCard$method")
   done

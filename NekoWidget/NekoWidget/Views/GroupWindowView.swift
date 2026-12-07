@@ -4087,6 +4087,7 @@ private struct WindowCardComposer: View {
     @State private var reloadID = 0
     @State private var showsCamera = false
     @State private var closesAfterCamera = false
+    @State private var capturedImage: UIImage?
     @State private var blocked: String?
     @State private var problem: String?
     @State private var pickedItem: PhotosPickerItem?
@@ -4132,7 +4133,7 @@ private struct WindowCardComposer: View {
     }
 
     var body: some View {
-        Group {
+        ZStack {
             if let resultNames {
                 NavigationStack {
                     VStack {
@@ -4161,7 +4162,12 @@ private struct WindowCardComposer: View {
         }
         .interactiveDismissDisabled(working || (!delivered.isEmpty && resultNames == nil))
         .fullScreenCover(isPresented: $showsCamera, onDismiss: {
-            if closesAfterCamera { dismiss() }
+            if let image = capturedImage {
+                capturedImage = nil
+                prepare { await model.prepare(capture: image, forCard: true) }
+            } else if closesAfterCamera {
+                dismiss()
+            }
         }) {
             cameraView.interactiveDismissDisabled()
         }
@@ -4226,7 +4232,7 @@ private struct WindowCardComposer: View {
     private func reconcileRecipients() {
         guard ready, resultNames == nil else { return }
         recipients.removeUnavailable(in: eligibleIDs)
-        if prepared == nil && !working && pickedItem == nil && !targetAvailable {
+        if prepared == nil && capturedImage == nil && !working && pickedItem == nil && !targetAvailable {
             if showsCamera { closesAfterCamera = true; showsCamera = false }
             else { dismiss() }
         }
@@ -4248,15 +4254,15 @@ private struct WindowCardComposer: View {
     }
 
     private func capture(_ image: UIImage?) {
+        // Keep the sheet's content stable until the fullscreen dismissal has finished.
+        capturedImage = image
         closesAfterCamera = image == nil
         showsCamera = false
-        guard let image else { return }
-        prepare { await model.prepare(capture: image, forCard: true) }
     }
 
     @MainActor private func prepare(_ read: @escaping @MainActor () async -> GroupWindowScreenModel.PreparedPhoto?) {
         guard !working else { return }
-        // Mark the selection before yielding, including when the camera cover closes.
+        // Mark the selection before yielding to the image read.
         working = true
         Task {
             defer { working = false }

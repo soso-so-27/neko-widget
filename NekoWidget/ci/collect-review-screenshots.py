@@ -236,13 +236,20 @@ def screens_by_method(source: str) -> dict[str, list[str]]:
 
 def expected_screens(review_set: str, only: str = "", source: str | None = None) -> tuple[str, ...]:
     """The set's screens; with `only` (comma-separated methods), just theirs."""
-    if only == "test44WindowCardReview":
-        return ("detail", "undeliverable") if review_set == "light" else ()
+    review_shots = {
+        "test44WindowCardStoppedConfirmation": ("confirm_undeliverable",),
+        "test44WindowCardSendingSeats": ("detail_sending",),
+        "test44WindowCardRemainingRecipient": (),
+        "test44WindowCardPartialCancelAndReselect": (),
+    }
+    if only.strip() == "test44WindowCardReview":
+        return tuple(name for names in review_shots.values() for name in names)
     card_sets = {
         "test42WindowCardLists": tuple(name + suffix for name in ("list_1", "list_3", "list_6", "list_6_scroll", "detail")
                                       for suffix in ("", "_ax5")),
         "test43WindowCardScenes": ("list_mixed", "list_contrast", "detail_many", "detail_empty"),
         "test44WindowCardDelivery": ("confirm_1", "confirm_3", "confirm_multi"),
+        **review_shots,
     }
     if only.strip() == "windowCards":
         return tuple(name for names in card_sets.values() for name in names)

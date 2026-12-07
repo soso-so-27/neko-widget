@@ -329,6 +329,7 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
         one.buttons["fixture-take-photo"].tap()
         let cameraSend = one.buttons["group-window-send-confirm"]
         XCTAssertTrue(cameraSend.waitForExistence(timeout: 15), one.debugDescription)
+        XCTAssertTrue(cameraSend.isHittable)
         XCTAssertFalse(one.staticTexts["届け先"].exists)
         XCTAssertEqual(one.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "card-destination-")).count, 0)
         shot("confirm_1", one)
@@ -349,6 +350,7 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
             choice.tap()
             let send = app.buttons["group-library-delivery-send"]
             XCTAssertTrue(send.waitForExistence(timeout: 15), app.debugDescription)
+            XCTAssertTrue(send.isHittable)
             for index in roomIDs.indices {
                 let row = app.buttons["card-destination-" + roomIDs[index]]
                 XCTAssertTrue(row.exists)
@@ -396,7 +398,8 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
         XCTAssertTrue(reason.label.contains("このまどは止まっています"))
         XCTAssertTrue(app.images["届ける写真"].exists)
         XCTAssertFalse(app.buttons["group-window-send-confirm"].isEnabled)
-        if ProcessInfo.processInfo.environment["REVIEW_SET"] == "light" { shot("undeliverable", app) }
+        XCTAssertTrue(reason.isHittable)
+        shot("confirm_undeliverable", app)
         app.buttons["キャンセル"].tap()
         XCTAssertTrue(app.navigationBars[roomNames[0]].waitForExistence(timeout: 10))
     }
@@ -441,7 +444,8 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
             XCTAssertFalse(button.isEnabled)
             XCTAssertEqual(button.frame, frame)
         }
-        if ProcessInfo.processInfo.environment["REVIEW_SET"] == "light" { shot("detail", app) }
+        XCTAssertTrue(progress.isHittable)
+        shot("detail_sending", app)
     }
 
     func test44WindowCardPartialCancelAndReselect() {
@@ -471,7 +475,7 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
                 send.tap()
             }
             XCTAssertTrue(app.descendants(matching: .any)["card-delivered"].firstMatch.waitForExistence(timeout: 20))
-            if cancel { XCTAssertTrue(app.staticTexts[roomNames[0]].exists) }
+            if cancel { XCTAssertTrue(app.staticTexts[roomNames[0]].isHittable) }
             app.buttons["閉じる"].tap()
             let card = studyCard(roomNames[1], app)
             reveal(card, in: app, offset: CGVector(dx: 0.18, dy: 0.44)).tap()
