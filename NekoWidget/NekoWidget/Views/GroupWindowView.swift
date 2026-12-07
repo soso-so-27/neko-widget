@@ -227,6 +227,12 @@ final class GroupWindowScreenModel: ObservableObject {
         return candidate.state == .active && !GroupWindowPresentation.isPaused(candidate) && !candidate.hasUnknownDelivery
     }
 
+    var eligibleCameraParticipant: String? {
+        guard let window = shownWindow, acceptsPhoto(window),
+              window.activeMembers.contains(where: { $0.id == window.myParticipantID }) else { return nil }
+        return window.myParticipantID
+    }
+
     var canChoosePhoto: Bool { acceptsPhoto(shownWindow) && !isSending && !isPreparing }
     var canSend: Bool { acceptsPhoto(window) && !isSending && !isPreparing }
 
@@ -491,8 +497,7 @@ final class GroupWindowScreenModel: ObservableObject {
                     GroupDeliverySuggestions.rememberDelivery(to: windowID, at: sent.createdAt)
                     GroupDeliverySuggestions.donate(latest)
                 }
-                sendCompleted = true
-                UsageCounter.shared.windowPhotoDelivered(operation: pending.photo.operationID)
+                completeDelivery(operationID: pending.photo.operationID)
             }
         } catch GroupClientError.notMember {
             window = nil; failedDelivery = nil; message = nil; isGone = true; morePhotosComing = false
@@ -688,6 +693,12 @@ final class GroupWindowScreenModel: ObservableObject {
         return PreparedPhoto(jpeg: picked.jpeg, source: source)
     }
 
+    private func completeDelivery(operationID: UUID) {
+        GroupFirstPhotoMemory.forget(windowID: windowID)
+        sendCompleted = true
+        UsageCounter.shared.windowPhotoDelivered(operation: operationID)
+    }
+
     /// Sends the confirmed photo with its ひとこと (encrypted with the window's
     /// key). Sending never writes the photo's own memo: the memo is this
     /// iPhone's alone, the ひとこと is the まど's (11/9, one-way).
@@ -720,9 +731,8 @@ final class GroupWindowScreenModel: ObservableObject {
                                                       windowID: windowID, operationID: operationID)
                 GroupDeliverySuggestions.rememberDelivery(to: windowID, at: sent.createdAt)
                 await receive(sent, me: me, outgoingOperationID: operationID)
-                sendCompleted = true
+                completeDelivery(operationID: operationID)
                 isSending = false
-                UsageCounter.shared.windowPhotoDelivered(operation: operationID)
                 message = nil
                 await sync()
                 if let window, !isGone { GroupDeliverySuggestions.donate(window) }
@@ -1511,6 +1521,30 @@ private struct GroupSharePreviewTile: View {
     }
 }
 
+struct GroupWindowPhotoSelection {
+    var showsSystemPicker = false
+    var showsCatPicker = false
+    var requestingCamera = false
+    var showsCamera = false
+    var cameraParticipant: String?
+    var cameraImage: UIImage?
+
+    mutating func updateCameraAccess(participant: String?) {
+        guard cameraParticipant != participant else { return }
+        showsCamera = false
+        cameraImage = nil
+        cameraParticipant = nil
+    }
+
+    func takeFirstPhotoForOffer(windowID: String) -> String? {
+        guard !requestingCamera, !showsCamera, cameraParticipant == nil,
+              !showsCatPicker, !showsSystemPicker,
+              let chosen = GroupFirstPhotoMemory.chosen(windowID: windowID) else { return nil }
+        GroupFirstPhotoMemory.forget(windowID: windowID)
+        return chosen
+    }
+}
+
 struct GroupWindowScreen: View {
     @State private var sharePreview: GroupSharePreviewImage?
 
@@ -1535,15 +1569,10 @@ struct GroupWindowScreen: View {
     }
     @StateObject private var model: GroupWindowScreenModel
     @Environment(\.groupWindowCatPhotos) private var catPhotos
-    @State private var showsSystemPicker = false
-    @State private var showsCamera = false
-    @State private var requestingCamera = false
+    @State private var selection = GroupWindowPhotoSelection()
     @State private var cameraBlocked: String?
-    @State private var cameraImage: UIImage?
-    @State private var cameraParticipant: String?
     @Environment(\.openURL) private var openURL
     @State private var chosenCatID: String?
-    @State private var showsCatPicker = false
     @State private var libraryDelivery: GroupLibraryDeliveryRequest?
     @State private var pickedItem: PhotosPickerItem?
     @State private var prepared: GroupWindowScreenModel.PreparedPhoto?
@@ -1784,12 +1813,12 @@ struct GroupWindowScreen: View {
     }
 
     private func takePhoto() {
-        guard model.canChoosePhoto, !requestingCamera, !showsCamera, let participant = model.shownWindow?.myParticipantID else { return }
+        guard model.canChoosePhoto, !selection.requestingCamera, selection.cameraParticipant == nil,
+              let participant = model.eligibleCameraParticipant else { return }
         UsageCounter.shared.count(.madoCameraTapped)
-        cameraParticipant = participant
-        requestingCamera = true
+        selection.requestingCamera = true
         Task {
-            defer { requestingCamera = false }
+            defer { selection.requestingCamera = false }
             let reason: String?
 #if DEBUG && targetEnvironment(simulator)
             if model.client is GroupWindowScreenFixture, CommandLine.arguments.contains("--window-camera-fixture") {
@@ -1798,9 +1827,12 @@ struct GroupWindowScreen: View {
 #else
             reason = await VeterinaryCapture.cameraBlockedReason()
 #endif
-            guard model.canChoosePhoto, model.shownWindow?.myParticipantID == participant else { return }
+            guard model.canChoosePhoto, model.eligibleCameraParticipant == participant else { return }
             cameraBlocked = reason
-            if reason == nil { showsCamera = true }
+            if reason == nil {
+                selection.cameraParticipant = participant
+                selection.showsCamera = true
+            }
         }
     }
 
@@ -1808,8 +1840,8 @@ struct GroupWindowScreen: View {
 #if DEBUG && targetEnvironment(simulator)
         if model.client is GroupWindowScreenFixture, CommandLine.arguments.contains("--window-camera-fixture") {
             Button("カメラ") {
-                cameraImage = AppStoreScreenshotFixture.image(for: "app-store-screenshot-fixture-7")
-                showsCamera = false
+                selection.cameraImage = AppStoreScreenshotFixture.image(for: "app-store-screenshot-fixture-7")
+                selection.showsCamera = false
             }
             .accessibilityIdentifier("fixture-take-photo")
         } else { systemCamera }
@@ -1820,23 +1852,31 @@ struct GroupWindowScreen: View {
 
     private var systemCamera: some View {
         PhotoOnlyCameraView { image in
-            cameraImage = image
-            showsCamera = false
+            selection.cameraImage = image
+            selection.showsCamera = false
         }.ignoresSafeArea()
     }
 
     private func finishCapture() {
-        guard let image = cameraImage else { return }
-        cameraImage = nil
-        guard cameraParticipant == model.shownWindow?.myParticipantID else { return }
-        Task { prepared = await model.prepare(capture: image) }
+        let image = selection.cameraImage
+        selection.cameraImage = nil
+        guard let participant = selection.cameraParticipant, let image else {
+            selection.cameraParticipant = nil
+            return
+        }
+        // Keep the selection busy until the confirmation is ready.
+        Task {
+            defer { selection.cameraParticipant = nil }
+            guard model.canChoosePhoto, model.eligibleCameraParticipant == participant else { return }
+            prepared = await model.prepare(capture: image)
+        }
     }
 
     private func choosePhoto() {
         guard model.canChoosePhoto else { return }
         UsageCounter.shared.count(.madoLibraryTapped)
-        if catPhotos.isEmpty { showsSystemPicker = true }
-        else { showsCatPicker = true }
+        if catPhotos.isEmpty { selection.showsSystemPicker = true }
+        else { selection.showsCatPicker = true }
     }
 
     var body: some View {
@@ -1914,7 +1954,10 @@ struct GroupWindowScreen: View {
             }
         }
         .sensoryFeedback(.success, trigger: model.sendCompleted) { old, new in !old && new }
-        .fullScreenCover(isPresented: $showsCamera, onDismiss: finishCapture) { captureView }
+        .onChange(of: model.eligibleCameraParticipant) { _, participant in
+            selection.updateCameraAccess(participant: participant)
+        }
+        .fullScreenCover(isPresented: $selection.showsCamera, onDismiss: finishCapture) { captureView }
         .alert(cameraBlocked ?? "", isPresented: Binding(
             get: { cameraBlocked != nil }, set: { if !$0 { cameraBlocked = nil } })) {
             Button("設定を開く") {
@@ -1922,8 +1965,8 @@ struct GroupWindowScreen: View {
             }
             Button("キャンセル", role: .cancel) {}
         }
-        .photosPicker(isPresented: $showsSystemPicker, selection: $pickedItem, matching: .images)
-        .sheet(isPresented: $showsCatPicker, onDismiss: {
+        .photosPicker(isPresented: $selection.showsSystemPicker, selection: $pickedItem, matching: .images)
+        .sheet(isPresented: $selection.showsCatPicker, onDismiss: {
             if let chosenCatID {
                 libraryDelivery = GroupLibraryDeliveryRequest(localIdentifier: chosenCatID, source: .library)
                 self.chosenCatID = nil
@@ -1931,7 +1974,7 @@ struct GroupWindowScreen: View {
         }) {
             GroupCatPhotoPickerSheet(photos: catPhotos, pickedItem: $pickedItem, recent: recentCatPhotos) { identifier in
                 chosenCatID = identifier
-                showsCatPicker = false
+                selection.showsCatPicker = false
             }
         }
         .modifier(GroupWindowSendingSheetFixture(model: model))
@@ -2042,9 +2085,9 @@ struct GroupWindowScreen: View {
     /// 11/23: the photo chosen while waiting for approval, offered once with
     /// the usual confirmation when this まど can take photos.
     private func offerFirstPhoto() {
-        guard libraryDelivery == nil, prepared == nil, model.canSend,
-              let chosen = GroupFirstPhotoMemory.chosen(windowID: model.windowID) else { return }
-        GroupFirstPhotoMemory.forget(windowID: model.windowID)
+        guard libraryDelivery == nil, prepared == nil, pickedItem == nil, chosenCatID == nil,
+              cameraBlocked == nil, model.canSend,
+              let chosen = selection.takeFirstPhotoForOffer(windowID: model.windowID) else { return }
         libraryDelivery = GroupLibraryDeliveryRequest(localIdentifier: chosen)
     }
 

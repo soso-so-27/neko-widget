@@ -167,6 +167,57 @@ final class GroupTodayRowTests: XCTestCase {
 
 #if DEBUG
     @MainActor
+    func testOpenCameraClosesWhenWindowReadReturnsNotMember() async throws {
+        // A list snapshot can open the camera before the window read returns.
+        let listed = room(["me"])
+        let navigation = GroupWindowListNavigation.shared
+        let previous = navigation.lastListed
+        defer { navigation.rememberListed(previous) }
+        navigation.rememberListed([listed])
+        let model = GroupWindowScreenModel(client: GroupWindowScreenFixture(), windowID: listed.id)
+        let participant = try XCTUnwrap(model.eligibleCameraParticipant)
+        var selection = GroupWindowPhotoSelection(showsCamera: true, cameraParticipant: participant, cameraImage: UIImage())
+        selection.updateCameraAccess(participant: participant)
+        XCTAssertTrue(selection.showsCamera)
+
+        let loaded = await model.loadWindow()
+        XCTAssertFalse(loaded)
+        XCTAssertTrue(model.isGone)
+        selection.updateCameraAccess(participant: model.eligibleCameraParticipant)
+        XCTAssertFalse(selection.showsCamera)
+        XCTAssertNil(selection.cameraImage)
+        XCTAssertNil(selection.cameraParticipant)
+    }
+
+    @MainActor
+    func testFirstPhotoWaitsForSelectionAndIsClearedByDelivery() async throws {
+        let client = GroupWindowScreenFixture()
+        let windows = try await client.windows()
+        let id = try XCTUnwrap(windows.first).id
+        defer { GroupFirstPhotoMemory.forget(windowID: id) }
+        GroupFirstPhotoMemory.choose("waiting-photo", windowID: id)
+        for selection in [GroupWindowPhotoSelection(requestingCamera: true),
+                          GroupWindowPhotoSelection(showsCamera: true, cameraParticipant: "me"),
+                          GroupWindowPhotoSelection(showsCatPicker: true),
+                          GroupWindowPhotoSelection(showsSystemPicker: true)] {
+            XCTAssertNil(selection.takeFirstPhotoForOffer(windowID: id))
+            XCTAssertEqual(GroupFirstPhotoMemory.chosen(windowID: id), "waiting-photo")
+        }
+        let reopened = GroupWindowPhotoSelection()
+        XCTAssertEqual(reopened.takeFirstPhotoForOffer(windowID: id), "waiting-photo")
+        XCTAssertNil(reopened.takeFirstPhotoForOffer(windowID: id))
+
+        let model = GroupWindowScreenModel(client: client, windowID: id, moderation: GroupWindowFixtureModeration())
+        _ = await model.loadWindow()
+        for source in [WindowPhotoSource.camera, .library] {
+            GroupFirstPhotoMemory.choose("waiting-photo", windowID: id)
+            await model.deliver(.init(jpeg: Data([1]), source: source), memo: "")
+            XCTAssertTrue(model.sendCompleted)
+            XCTAssertNil(reopened.takeFirstPhotoForOffer(windowID: id))
+        }
+    }
+
+    @MainActor
     func testCameraChecksAnUprightCanonicalPhotoBeforeConfirmation() async throws {
         struct Reject: MomentModerating {
             func requireSafeImage(at url: URL) async throws { throw MomentSharingError.sensitiveContent }
