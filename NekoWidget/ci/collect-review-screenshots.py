@@ -236,6 +236,11 @@ def screens_by_method(source: str) -> dict[str, list[str]]:
 
 def expected_screens(review_set: str, only: str = "", source: str | None = None) -> tuple[str, ...]:
     """The set's screens; with `only` (comma-separated methods), just theirs."""
+    if only.strip() == "test40WindowList":
+        matrix = tuple(f"{variant}_{count}{size}" for variant in ("now", "A", "B")
+                       for count in (1, 3, 6) for size in ("", "_ax5"))
+        return matrix + ("now_6_scroll", "A_6_scroll", "B_6_scroll", "A_detail_keep", "A_detail_remove",
+                         "B_menu", "B_destinations", "B_previous", "B_multiple")
     if only.strip() == "test39WindowCamera":
         return ("camera_entry", "camera_entry_photos_only", "camera_entry_empty",
                 "camera_confirm", "camera_denied", "camera_entry_ax5")
