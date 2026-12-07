@@ -1405,6 +1405,7 @@ private struct GroupTodayCircle: View {
                         .frame(width: 48, height: 48)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(spoken)
+                        .accessibilityIdentifier("group-today-seat-" + member.id)
                 }
             }
             .frame(width: 68, height: 50)
@@ -1449,7 +1450,6 @@ private struct WindowPhotoButtons: View {
             if Self.hasCamera(client) { button(camera: true) }
             button(camera: false)
         }
-        .padding(Self.inset)
     }
 
     private func button(camera: Bool) -> some View {
@@ -1512,14 +1512,12 @@ private extension GroupShareDeliveryPreview {
 
 private struct GroupSharePreviewTile: View {
     let preview: GroupSharePreviewImage
-    var actions: WindowPhotoButtons?
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Image(uiImage: preview.image).resizable().scaledToFit()
                 .clipShape(RoundedRectangle(cornerRadius: 12))
                 .accessibilityLabel("あなた")
                 .accessibilityIdentifier("group-share-preview-photo")
-                .overlay(alignment: .bottomTrailing) { actions }
             if let status = preview.record.statusLabel {
                 HStack {
                     if preview.record.phase == .sending { ProgressView() }
@@ -1662,28 +1660,34 @@ struct GroupWindowScreen: View {
         .padding(.horizontal, 16)
     }
 
-    private func feed(_ scroll: ScrollViewProxy) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                if !model.isFormer, model.shownWindow != nil || visiblePreview != nil {
-                    TimelineView(.periodic(from: GroupDeliveryDay.calendar.startOfDay(for: .now), by: 86_400)) { context in
-                        let members = todayMembers(at: context.date)
-                        VStack(alignment: .leading, spacing: 12) {
-                            ScrollView(.horizontal) {
-                                HStack(alignment: .top, spacing: 4) {
-                                    ForEach(members) { member in
-                                        GroupTodayCircle(model: model, member: member,
-                                            preview: member.photo?.id == visiblePreview?.record.displayEntry.id ? visiblePreview : nil) { photoID in
-                                            scroll.scrollTo(photoID, anchor: .top)
-                                        }
-                                    }
-                                }
-                                .padding(.horizontal, 8)
+    private func todayRow(_ scroll: ScrollViewProxy) -> some View {
+        TimelineView(.periodic(from: GroupDeliveryDay.calendar.startOfDay(for: .now), by: 86_400)) { context in
+            HStack(alignment: .top, spacing: 0) {
+                ScrollView(.horizontal) {
+                    HStack(alignment: .top, spacing: 4) {
+                        ForEach(todayMembers(at: context.date)) { member in
+                            GroupTodayCircle(model: model, member: member,
+                                preview: member.photo?.id == visiblePreview?.record.displayEntry.id ? visiblePreview : nil) { photoID in
+                                scroll.scrollTo(photoID, anchor: .top)
                             }
-                            .scrollIndicators(.hidden)
                         }
                     }
+                    .padding(.horizontal, 8)
                 }
+                .scrollIndicators(.hidden)
+                if let detailActions {
+                    detailActions
+                        .fixedSize()
+                        .frame(height: 50)
+                        .padding(.trailing, WindowPhotoButtons.inset)
+                }
+            }
+        }
+    }
+
+    private var feed: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
                 // One name for a window this iPhone is no longer in: 「前のまど」,
                 // as in the list (11/7).
                 if model.isFormer {
@@ -1734,11 +1738,10 @@ struct GroupWindowScreen: View {
                 // Photos already here stay as they are while new ones are checked
                 // quietly; new photos simply appear. Only a window never read on
                 // this iPhone shows a small spinner (11/7: a blank page for 3 s).
-                if displayedEntries.isEmpty, let detailActions {
-                    WindowCardEmptyCover(aboveActions: true)
+                if displayedEntries.isEmpty, detailActions != nil {
+                    WindowCardEmptyCover()
                         .frame(height: 128)
                         .clipShape(RoundedRectangle(cornerRadius: 14))
-                        .overlay(alignment: .bottomTrailing) { detailActions }
                         .padding(.horizontal, 12)
                 }
                 if displayedEntries.isEmpty && (!model.finishedFirstRead || model.morePhotosComing) && !model.isFormer {
@@ -1766,9 +1769,9 @@ struct GroupWindowScreen: View {
                     LazyVStack(spacing: 14) {
                         ForEach(displayedEntries) { entry in
                             if let preview = visiblePreview, entry.id == preview.record.displayEntry.id {
-                                GroupSharePreviewTile(preview: preview, actions: entry.id == displayedEntries.first?.id ? detailActions : nil).id(entry.id)
+                                GroupSharePreviewTile(preview: preview).id(entry.id)
                             } else {
-                                GroupPhotoTile(model: model, entry: entry, actions: entry.id == displayedEntries.first?.id ? detailActions : nil) { openedEntry = entry }
+                                GroupPhotoTile(model: model, entry: entry) { openedEntry = entry }
                                     .id(entry.id)
                             }
                         }
@@ -1802,7 +1805,16 @@ struct GroupWindowScreen: View {
     }
 
     private var windowFeed: some View {
-        ScrollViewReader { scroll in feed(scroll) }
+        ScrollViewReader { scroll in
+            VStack(spacing: 0) {
+                if !model.isFormer, model.shownWindow != nil || visiblePreview != nil {
+                    todayRow(scroll)
+                        .padding(.top, 12)
+                        .padding(.bottom, 4)
+                }
+                feed
+            }
+        }
         .modifier(GroupSharePreviewReader(windowID: model.windowID, participantID: model.shownWindow?.myParticipantID,
                                          preview: $sharePreview))
         .background(Color(uiColor: .systemGroupedBackground))
@@ -2315,7 +2327,6 @@ struct GroupSenderRow<Trailing: View>: View {
 private struct GroupPhotoTile: View {
     @ObservedObject var model: GroupWindowScreenModel
     let entry: GroupWindowLocalPhotoStore.Entry
-    let actions: WindowPhotoButtons?
     let open: () -> Void
     @State private var image: UIImage?
     @ObservedObject private var safety = GroupSafety.shared
@@ -2375,7 +2386,6 @@ private struct GroupPhotoTile: View {
                 .accessibilityHint("大きく表示します")
                 .accessibilityAction(.default) { open() }
                 .accessibilityIdentifier("group-photo-tile-photo")
-                .overlay(alignment: .bottomTrailing) { actions }
             // 11/12 (review 12): who sent it is the gift, so the name is a
             // size up and the circle carries its first letter; the day reads
             // as 「3日前」 for the first week. 11/24: the same row as on the
@@ -4348,6 +4358,7 @@ struct GroupWindowListSection: View {
                         WindowPhotoButtons(client: model.client, roomID: window.id) { camera in
                             cardAction = WindowCardAction(room: window, camera: camera)
                         }
+                        .padding(WindowPhotoButtons.inset)
                     }
                 }
             }

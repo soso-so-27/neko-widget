@@ -239,7 +239,7 @@ def expected_screens(review_set: str, only: str = "", source: str | None = None)
     card_sets = {
         "test42WindowCardLists": tuple(name + suffix for name in ("list_1", "list_3", "list_6", "list_6_scroll", "detail")
                                       for suffix in ("", "_ax5")),
-        "test43WindowCardScenes": ("list_mixed", "list_contrast"),
+        "test43WindowCardScenes": ("list_mixed", "list_contrast", "detail_many", "detail_empty"),
         "test44WindowCardDelivery": ("confirm_1", "confirm_3", "confirm_multi"),
     }
     if only.strip() == "windowCards":
