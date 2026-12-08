@@ -5803,6 +5803,35 @@ class AlbumPurposeTests(unittest.TestCase):
 
 
 class GroupSendConfirmTests(unittest.TestCase):
+    def test_card_advances_after_delivery_while_the_window_refreshes(self) -> None:
+        screen = source("NekoWidget/Views/GroupWindowView.swift")
+        success = section(screen, "completeDelivery(operationID: operationID)", "catch let pending as GroupDeliveryConfirmationPending")
+        self.assertIn("if waitForRefresh {", success)
+        after_send = success.split("} else {", 1)[1]
+        self.assertIn("Task { await self.refreshAfterDelivery() }", after_send)
+        self.assertNotIn("await sync()", after_send)
+        self.assertIn("return .delivered", after_send)
+        send = section(screen, "@MainActor private func send(_ photo:", "struct GroupWindowListSection:")
+        self.assertIn("switch await destination.deliver(copy, memo: memo, waitForRefresh: false)", send)
+        self.assertIn("delivered[room.id] = room.name", section(send, "case .delivered:", "case .dailyLimit:"))
+
+    def test_detail_can_pick_offline_and_rechecks_membership_before_retry(self) -> None:
+        screen = source("NekoWidget/Views/GroupWindowView.swift")
+        card = section(screen, "private struct WindowCardComposer: View {", "struct GroupWindowListSection:")
+        self.assertIn("rooms ?? detailRooms ?? [action.room]", card)
+        load = section(card, "if rooms == nil {", "if action.camera {")
+        fallback = section(load, "} catch {", "let loaded = await model.loadWindow()")
+        self.assertNotIn("problem =", fallback)
+        self.assertIn("detailRooms = detailRooms?.filter { $0.id == action.room.id }", fallback)
+        self.assertIn("if detailRooms == nil {", load)
+        self.assertIn("guard loaded || rooms == nil, targetAvailable else", load)
+        guarded = section(card, "guard loaded, eligibleIDs.contains(room.id), destination.canSend else", "switch await destination.deliver")
+        self.assertIn("!loaded, rooms == nil, room.id == action.room.id, targetAvailable", guarded)
+        self.assertIn("keepCardPhotoUntilConnected(copy, memo: memo, participant: room.myParticipantID)", guarded)
+        self.assertIn("return", guarded)
+        retry = section(screen, "func retryFailedDelivery()", "func keepCardPhotoUntilConnected")
+        self.assertLess(retry.index("guard await loadWindow(), eligibleCameraParticipant == participant"), retry.index("await deliver(failed.photo"))
+
     def test_group_send_confirms_keeps_memo_local_and_shows_progress(self) -> None:
         screen = source("NekoWidget/Views/GroupWindowView.swift")
         # Picking only prepares; sending waits for 「届ける」 on the confirmation screen.
@@ -5817,7 +5846,7 @@ class GroupSendConfirmTests(unittest.TestCase):
         confirm = section(composer, "private func confirmation(", "@MainActor private func send(")
         self.assertIn("Button { Task { await send(photo) } }", confirm)
         self.assertIn('"group-window-send-confirm"', confirm)
-        self.assertIn("await destination.deliver(copy, memo: memo)", composer)
+        self.assertIn("await destination.deliver(copy, memo: memo,", composer)
         # 11/9: one-way. Sending never writes the photo's own memo on this iPhone.
         deliver = section(screen, "func deliver(", "func toggleHeart(")
         self.assertIn("client.sendPhoto(", deliver)
@@ -8058,7 +8087,7 @@ class MemoCaptionOneWayTests(unittest.TestCase):
         self.assertIn("validationMessage(for: draft) != nil", draft)
 
     def test_sending_never_writes_the_memo(self) -> None:
-        deliver = section(self.screen, "    func deliver(_ prepared: PreparedPhoto, memo: String) async {",
+        deliver = section(self.screen, "    func deliver(_ prepared: PreparedPhoto, memo: String,",
                           "/// After a failed send:")
         self.assertIn("client.sendPhoto(normalizedJPEG: prepared.jpeg, caption: memo,", deliver)
         self.assertNotIn("PhotoMemoryNoteStore", deliver)
@@ -9682,7 +9711,7 @@ class MadoBugFixes1120Tests(unittest.TestCase):
         self.assertIn("reportGate: false", self.reporting)
         safety = source("NekoWidget/Services/GroupReporting.swift")
         self.assertIn("await service.sendPendingBlocks(windowID: windowID)", section(safety, "func load(windowID: String) async {", "func loadRecords("))
-        deliver = section(self.window, "func deliver(_ prepared: PreparedPhoto, memo: String) async {", "static func deliveryMessage(")
+        deliver = section(self.window, "func deliver(_ prepared: PreparedPhoto, memo: String,", "static func deliveryMessage(")
         self.assertLess(deliver.index("sendPendingBlocks(windowID: windowID)"), deliver.index("client.sendPhoto("))
         kept = source("NekoWidget/Services/GroupWindowStorage.swift")
         self.assertIn('choicesAccountPrefix + "blocks:" + windowID', kept)
@@ -9701,7 +9730,7 @@ class MadoBugFixes1120Tests(unittest.TestCase):
         # and a missing reservation only before any commit was sent.
         self.assertIn("if !commitAttempted, error as? GroupClientError == .notMember", send)
         self.assertIn('case "reservation_expired": throw GroupClientError.reservationExpired', source("NekoWidget/Services/GroupWindowTransport.swift"))
-        model = section(self.window, "func deliver(_ prepared: PreparedPhoto, memo: String) async {", "func retryFailedDelivery()")
+        model = section(self.window, "func deliver(_ prepared: PreparedPhoto, memo: String,", "func retryFailedDelivery()")
         self.assertIn(".some(.staleRevision), .some(.reservationExpired): keepsOperation = false", model)
         pending = section(self.client, "func pendingDelivery(windowID: String, now: Date)", "func discardPendingDelivery(")
         self.assertIn("pending(prepared.reservation, intent:", pending)

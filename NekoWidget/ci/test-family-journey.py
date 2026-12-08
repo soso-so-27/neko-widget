@@ -509,7 +509,7 @@ class DefaultAutomatic1115sTests(unittest.TestCase):
             "farewell consent": section(NOTEBOOK, "private func consent(_ preview: FamilyFarewellPreview) async {", "private func revoke()"),
             "farewell revoke": section(NOTEBOOK, "    private func revoke() async {", "\n    }\n"),
             "まど open/pull": section(WINDOW_VIEW, "    func sync() async {", "\n"),
-            "deliver": section(WINDOW_VIEW, "    func deliver(_ prepared: PreparedPhoto, memo: String) async {", "\n    }\n"),
+            "deliver": section(WINDOW_VIEW, "    func deliver(_ prepared: PreparedPhoto, memo: String,", "\n    }\n"),
             "retry delivery": section(WINDOW_VIEW, "    func retryFailedDelivery() async {", "\n    }\n"),
             "favorites": section(WINDOW_VIEW, "    func addToFavorites(", "\n    }\n"),
             "remove": section(WINDOW_VIEW, "    func remove(_ entry: GroupWindowLocalPhotoStore.Entry) async {", "\n    }\n"),

@@ -60,13 +60,23 @@ class DailyLimitIsANotice(unittest.TestCase):
                       WINDOW)
 
     def test_the_photo_is_not_kept_to_resend(self):
-        deliver = section(WINDOW, "func deliver(_ prepared: PreparedPhoto, memo: String) async {",
+        deliver = section(WINDOW, "func deliver(_ prepared: PreparedPhoto, memo: String,",
                           "static func deliveryMessage(")
         limit = section(deliver, "if error as? GroupClientError == .dailyLimit {", "} else if !(error is GroupSubscriptionError) {")
         self.assertIn("await client.discardPendingDelivery(operationID: prepared.operationID)", limit)
         self.assertNotIn("failedDelivery = FailedDelivery", limit)
         # The server's limit stays; no counter on screen.
         self.assertIn('static let dailyPhotoLimitMessage = "きょうはここまでです。あした、また届けられます。"', SETUP)
+
+    def test_card_drops_only_the_limited_rooms_retry(self):
+        send = section(WINDOW, "@MainActor private func send(_ photo:", "struct GroupWindowListSection:")
+        limit = section(send, "case .dailyLimit:", "case .failed:")
+        self.assertIn("retries[room.id] = nil", limit)
+        self.assertIn("problem = GroupWindowPresentation.dailyPhotoLimitMessage", limit)
+        self.assertNotIn("delivered[", limit)
+        self.assertNotIn("retries.removeAll", limit)
+        self.assertIn("let copy = retries[room.id] ?? GroupWindowScreenModel.PreparedPhoto(", send)
+        self.assertIn("retry?.id == copy.id ? retry : copy", send.split("case .failed:", 1)[1])
 
 
 class SensitivePhoto(unittest.TestCase):

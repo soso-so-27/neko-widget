@@ -263,6 +263,7 @@ final class GroupWindowScreenModel: ObservableObject {
         let photo: PreparedPhoto
         let memo: String
         var confirmationPhotoID: String? = nil
+        var retryParticipantID: String? = nil
     }
 
     func imageURL(for entry: GroupWindowLocalPhotoStore.Entry) async -> URL? {
@@ -699,10 +700,20 @@ final class GroupWindowScreenModel: ObservableObject {
         UsageCounter.shared.windowPhotoDelivered(operation: operationID)
     }
 
+    enum DeliveryResult {
+        case delivered, dailyLimit, failed
+    }
+
+    private func refreshAfterDelivery() async {
+        await sync()
+        if let window, !isGone { GroupDeliverySuggestions.donate(window) }
+    }
+
     /// Sends the confirmed photo with its ひとこと (encrypted with the window's
     /// key). Sending never writes the photo's own memo: the memo is this
     /// iPhone's alone, the ひとこと is the まど's (11/9, one-way).
-    func deliver(_ prepared: PreparedPhoto, memo: String) async {
+    @discardableResult
+    func deliver(_ prepared: PreparedPhoto, memo: String, waitForRefresh: Bool = true) async -> DeliveryResult {
         // 1115s: the person's own action, outside the automatic budget.
         await SharingPersonAction.run {
             guard canSend, let me = window?.myParticipantID else {
@@ -710,7 +721,7 @@ final class GroupWindowScreenModel: ObservableObject {
                 // was open: its state is said, never nothing. A window that
                 // only waits (paused, key renewal) keeps the photo to resend.
                 if !isSending && !isPreparing { holdUndeliverable(prepared, memo: memo) }
-                return
+                return .failed
             }
             isSending = true
             sendCompleted = false
@@ -734,14 +745,19 @@ final class GroupWindowScreenModel: ObservableObject {
                 completeDelivery(operationID: operationID)
                 isSending = false
                 message = nil
-                await sync()
-                if let window, !isGone { GroupDeliverySuggestions.donate(window) }
+                if waitForRefresh {
+                    await refreshAfterDelivery()
+                } else {
+                    Task { await self.refreshAfterDelivery() }
+                }
+                return .delivered
             } catch let pending as GroupDeliveryConfirmationPending {
                 // 11/25: never 「届けています…」 and a sentence at once.
                 isSending = false
                 failedDelivery = FailedDelivery(photo: prepared, memo: memo, confirmationPhotoID: pending.photoID)
                 message = "届いたか確かめています。"
                 await sync()
+                return sendCompleted ? .delivered : .failed
             } catch {
                 // The same operation resends safely, unless the window's key changed.
                 let keepsOperation: Bool
@@ -762,9 +778,9 @@ final class GroupWindowScreenModel: ObservableObject {
                     resentAfterLeaving.insert(prepared.operationID)
                     await SendAfterLeaving.untilActive()
                     isSending = false
-                    await deliver(prepared, memo: memo)
+                    let result = await deliver(prepared, memo: memo, waitForRefresh: waitForRefresh)
                     resentAfterLeaving.remove(prepared.operationID)
-                    return
+                    return result
                 }
                 // 11/25: the spinner ends before the sentence shows.
                 isSending = false
@@ -790,6 +806,7 @@ final class GroupWindowScreenModel: ObservableObject {
                 await sync()
                 // A sync that works must not erase why this photo was not sent.
                 if message == nil, !isGone { message = reason }
+                return error as? GroupClientError == .dailyLimit ? .dailyLimit : .failed
             }
         }
     }
@@ -850,8 +867,18 @@ final class GroupWindowScreenModel: ObservableObject {
         // 1115s: the person's own action, outside the automatic budget.
         await SharingPersonAction.run {
             guard let failed = failedDelivery else { return }
+            if let participant = failed.retryParticipantID {
+                guard await loadWindow(), eligibleCameraParticipant == participant,
+                      failedDelivery?.photo.operationID == failed.photo.operationID else { return }
+            }
             await deliver(failed.photo, memo: failed.memo)
         }
+    }
+
+    func keepCardPhotoUntilConnected(_ photo: PreparedPhoto, memo: String, participant: String) {
+        guard failedDelivery == nil, eligibleCameraParticipant == participant else { return }
+        sendCompleted = false
+        failedDelivery = FailedDelivery(photo: photo, memo: memo, retryParticipantID: participant)
     }
 
     func discardFailedDelivery() {
@@ -2076,7 +2103,7 @@ struct GroupWindowScreen: View {
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(!model.canSend)
+                .disabled(failed.retryParticipantID == nil ? !model.canSend : !model.canChoosePhoto)
                 .accessibilityIdentifier("group-window-send-retry")
             }
         }
@@ -4097,7 +4124,7 @@ private struct WindowCardComposer: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @State private var ready = false
-    @State private var detailRooms: [GroupWindow] = []
+    @State private var detailRooms: [GroupWindow]?
     @State private var rejectedRooms: Set<String> = []
     @State private var reloadID = 0
     @State private var blocked: String?
@@ -4125,7 +4152,7 @@ private struct WindowCardComposer: View {
         _recipients = State(initialValue: WindowCardRecipients(target: action.room.id))
     }
 
-    private var listed: [GroupWindow] { rooms ?? detailRooms }
+    private var listed: [GroupWindow] { rooms ?? detailRooms ?? [action.room] }
 
     private var eligibleRooms: [GroupWindow] {
         listed.filter {
@@ -4183,13 +4210,14 @@ private struct WindowCardComposer: View {
                 do {
                     let latest = try await model.client.windows()
                     guard !Task.isCancelled else { return }
-                    if !ready {
+                    if detailRooms == nil {
                         for room in latest where room.id != action.room.id { originalMembers[room.id] = room.myParticipantID }
                     }
                     detailRooms = latest.sorted { $0.id == action.room.id && $1.id != action.room.id }
                 } catch {
-                    if !Task.isCancelled { problem = GroupWindowPresentation.message(for: error) }
-                    return
+                    guard !Task.isCancelled else { return }
+                    // Keep only the room being viewed. A previous list may already have removed it.
+                    detailRooms = detailRooms?.filter { $0.id == action.room.id }
                 }
             }
             let loaded = await model.loadWindow()
@@ -4198,7 +4226,7 @@ private struct WindowCardComposer: View {
                 reconcileRecipients()
                 return
             }
-            guard loaded, targetAvailable else { problem = model.message ?? unavailableMessage; return }
+            guard loaded || rooms == nil, targetAvailable else { problem = model.message ?? unavailableMessage; return }
             if action.camera {
 #if DEBUG && targetEnvironment(simulator)
                 if model.client is GroupWindowScreenFixture, CommandLine.arguments.contains("--window-camera-fixture") {
@@ -4392,20 +4420,29 @@ private struct WindowCardComposer: View {
                 reconcileRecipients()
                 continue
             }
+            // Each recipient keeps its own idempotency key across partial success and retry.
+            let copy = retries[room.id] ?? GroupWindowScreenModel.PreparedPhoto(jpeg: photo.jpeg, source: photo.source)
             guard loaded, eligibleIDs.contains(room.id), destination.canSend else {
+                if !loaded, rooms == nil, room.id == action.room.id, targetAvailable {
+                    destination.keepCardPhotoUntilConnected(copy, memo: memo, participant: room.myParticipantID)
+                    retries[room.id] = copy
+                }
                 problem = destination.message ?? "届けられません"
                 return
             }
-            // Each recipient keeps its own idempotency key across partial success and retry.
-            let copy = retries[room.id] ?? GroupWindowScreenModel.PreparedPhoto(jpeg: photo.jpeg, source: photo.source)
-            await destination.deliver(copy, memo: memo)
-            guard destination.sendCompleted else {
+            switch await destination.deliver(copy, memo: memo, waitForRefresh: false) {
+            case .delivered:
+                delivered[room.id] = room.name
+            case .dailyLimit:
+                retries[room.id] = nil
+                problem = GroupWindowPresentation.dailyPhotoLimitMessage
+                return
+            case .failed:
                 let retry = destination.failedDelivery?.photo
                 retries[room.id] = retry?.id == copy.id ? retry : copy
                 problem = destination.message ?? "届けられません"
                 return
             }
-            delivered[room.id] = room.name
         }
         guard !delivered.isEmpty else { return }
         if targets.contains(where: { delivered[$0.id] == nil }) {
