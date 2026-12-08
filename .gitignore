@@ -59,3 +59,4 @@ NekoWidget/docs/app-store/local-only-contact-approval.json
 # LP: the App Store screenshots show the owner's real cat photos.
 # Keep them out of this public repository; they are deployed from outside it.
 lp/images/store/
+docs/app/images/store/
