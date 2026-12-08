@@ -148,6 +148,8 @@ IN_BETWEEN_SCREENS = (
 ENTRY_CARDS = ("entry_photo", "entry_plain", "entry_photo_ax5", "entry_plain_ax5")
 ENTRY_SCREENS = ENTRY_CARDS + ("entry_create_member", "entry_create_free", "entry_plus", "entry_plus_ax5")
 SE_DARK_ENTRY_CARDS = tuple(name + "_dark" for name in ENTRY_CARDS)
+REMOVAL_SCREENS = ("vaccine_proof_full", "vaccine_proof_menu", "detached_vaccine_full",
+                   "detached_vaccine_menu", "detached_vet_full", "detached_vet_menu")
 
 # Every screen ReviewScreenshotUITests captures, in review order.
 FULL_SCREENS = (
@@ -170,14 +172,14 @@ FULL_SCREENS = (
     "90_error_vet_field_page", "90_error_vet_row", "91_error_plus_product_unavailable",
 ) + STRESS_SCREENS + FAMILY_LINK_SCREENS + RECOVERY_SCREENS + FAMILY_REPORT_SCREENS + SETTINGS_TREE_SCREENS \
     + MADO_SCREENS + AUTOSAVE_FLOW_SCREENS + SETTINGS_PLUS_SCREENS + IAP_REVIEW_SCREENS     + WINDOW_SENDING_SCREENS \
-    + IN_BETWEEN_SCREENS + ENTRY_SCREENS
+    + IN_BETWEEN_SCREENS + ENTRY_SCREENS + REMOVAL_SCREENS
 SE_SCREENS = (
     "10_cat_home", "10b_cat_home_second_cat", "10c_cat_home_no_cat", "10d_cat_home_no_photo",
     "11_cat_care_top", "12_vet_bottom", "14_lost_bottom", "lost_save_error", "16_care_bottom",
     "purchase_expired",
     "23_plus_offer_top", "23_plus_offer_bottom", "24_settings_top", "28_onboarding_1",
     "plus_features",
-) + STRESS_SCREENS + ENTRY_SCREENS + SE_DARK_ENTRY_CARDS
+) + STRESS_SCREENS + ENTRY_SCREENS + SE_DARK_ENTRY_CARDS + REMOVAL_SCREENS
 EXPECTED = {"light": FULL_SCREENS, "dark": FULL_SCREENS, "se": SE_SCREENS}
 MARKER = re.compile(r"review-(shot|missing|debug)__([A-Za-z0-9_]+?)__end")
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"

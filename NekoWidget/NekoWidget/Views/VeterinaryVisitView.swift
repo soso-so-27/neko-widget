@@ -133,7 +133,7 @@ struct VeterinaryVisitsView: View {
                         onFinished: {
                             let cat = PhotoMemoryNoteCat(id: current.catID, name: current.catName)
                             Task { await reload(); await open(cat); announceNewMemo() }
-                        }, detachedPhotos: detachedPhotos.filter { $0.catID == current.catID },
+                        }, allDetachedPhotos: $detachedPhotos,
                         removeDetachedPhoto: removeDetachedPhoto)
                         .id(current.id)
                 }
@@ -313,15 +313,29 @@ struct VeterinaryVisitsView: View {
     }
 
     private var detachedPhotoRows: some View {
-        ForEach(detachedPhotos) { photo in
-            DetachedToolPhotoRow(title: "写真", load: { try await store.image(for: photo) }, remove: { removeDetachedPhoto(photo) })
-        }
+        VeterinaryDetachedPhotoRows(photos: $detachedPhotos, store: store, remove: removeDetachedPhoto)
     }
 
     private func removeDetachedPhoto(_ photo: VeterinaryDetachedPhoto) {
         Task {
             do { try await store.removeDetachedPhoto(photo); await reload() }
             catch { self.error = veterinaryErrorMessage(error) }
+        }
+    }
+}
+
+/// Read the binding in the visible list, including while the history page is pushed.
+private struct VeterinaryDetachedPhotoRows: View {
+    @Binding var photos: [VeterinaryDetachedPhoto]
+    var catID: UUID? = nil
+    let store: VeterinaryVisitStore
+    let remove: (VeterinaryDetachedPhoto) -> Void
+
+    var body: some View {
+        ForEach(photos.filter { catID == nil || $0.catID == catID }) { photo in
+            DetachedToolPhotoRow(title: "写真", showsRemovalInPreview: true, load: { try await store.image(for: photo) },
+                                 remove: { remove(photo) })
+                .accessibilityIdentifier("vet-detached-photo-\(photo.id.uuidString)")
         }
     }
 }
@@ -343,7 +357,10 @@ private struct VeterinaryConsultationView: View {
     var onDeleted: (() -> Void)? = nil
     /// After 「新しい診察メモを始める」 on the tool's page: open the next memo.
     var onFinished: (() -> Void)? = nil
-    var detachedPhotos: [VeterinaryDetachedPhoto] = []
+    @Binding var allDetachedPhotos: [VeterinaryDetachedPhoto]
+    private var detachedPhotos: [VeterinaryDetachedPhoto] {
+        allDetachedPhotos.filter { $0.catID == initialVisit.catID }
+    }
     var removeDetachedPhoto: ((VeterinaryDetachedPhoto) -> Void)? = nil
     private var isPage: Bool { pastClosed != nil }
     @Environment(\.dismiss) private var dismiss
@@ -823,16 +840,15 @@ private struct VeterinaryConsultationView: View {
         pushed("これまでの診察メモ") { _ in
             Section {
                 ForEach(pastVisits) { past in pastVisitRow(past) }
-                ForEach(detachedPhotos) { photo in
-                    DetachedToolPhotoRow(title: "写真", load: { try await store.image(for: photo) },
-                                         remove: { removeDetachedPhoto?(photo) })
+                VeterinaryDetachedPhotoRows(photos: $allDetachedPhotos, catID: initialVisit.catID, store: store) { photo in
+                    removeDetachedPhoto?(photo)
                 }
             }
         }
         .sheet(item: $pastOpened, onDismiss: { pastClosed?() }) { past in
             NavigationStack {
                 VeterinaryConsultationView(initialVisit: past, photos: photos, noteStore: noteStore,
-                    store: store, profiles: profiles)
+                    store: store, profiles: profiles, allDetachedPhotos: .constant([]))
             }
             .environment(\.dynamicTypeSize, typeSize)
         }

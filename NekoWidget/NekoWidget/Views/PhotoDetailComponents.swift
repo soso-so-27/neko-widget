@@ -288,6 +288,7 @@ private final class MomentLocalImageCache {
 /// One thumbnail row for a private attachment whose shared record isn't here.
 struct DetachedToolPhotoRow: View {
     let title: String
+    var showsRemovalInPreview = false
     let load: () async throws -> Data?
     let remove: () -> Void
     @State private var thumbnail: UIImage?
@@ -314,6 +315,7 @@ struct DetachedToolPhotoRow: View {
         .contextMenu { Button("写真を外す", role: .destructive) { confirmsRemoval = true } }
         .confirmationDialog("写真を外しますか？", isPresented: $confirmsRemoval, titleVisibility: .visible) {
             Button("写真を外す", role: .destructive, action: remove)
+                .accessibilityIdentifier("tool-photo-confirm-removal")
             Button("キャンセル", role: .cancel) { }
         } message: {
             // The record kept its own copy; removing it cannot be undone (11/14).
@@ -324,11 +326,38 @@ struct DetachedToolPhotoRow: View {
                 thumbnail = await Task.detached(priority: .utility) { ToolPhotoThumbnail.decode(data, maxPixel: 160) }.value
             }
         }
-        .fullScreenCover(isPresented: $expanded) { ToolRecordFullPhoto(load: load) }
+        .modifier(ToolPhotoCover(expanded: $expanded, confirmsRemoval: $confirmsRemoval,
+                                 showsRemovalInPreview: showsRemovalInPreview, load: load))
+    }
+}
+
+/// Finish dismissing the viewer before presenting the row's existing confirmation.
+struct ToolPhotoCover: ViewModifier {
+    @Binding var expanded: Bool
+    @Binding var confirmsRemoval: Bool
+    var showsRemovalInPreview = true
+    let load: () async throws -> Data?
+    @State private var requestedRemoval = false
+
+    func body(content: Content) -> some View {
+        content.fullScreenCover(isPresented: $expanded, onDismiss: {
+            if requestedRemoval {
+                requestedRemoval = false
+                confirmsRemoval = true
+            }
+        }) {
+            ToolRecordFullPhoto(requestRemoval: showsRemovalInPreview ? requestRemoval : nil, load: load)
+        }
+    }
+
+    private func requestRemoval() {
+        requestedRemoval = true
+        expanded = false
     }
 }
 
 struct ToolRecordFullPhoto: View {
+    var requestRemoval: (() -> Void)? = nil
     let load: () async throws -> Data?
     @Environment(\.dismiss) private var dismiss
     @State private var image: UIImage?
@@ -348,8 +377,24 @@ struct ToolRecordFullPhoto: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(.black)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("閉じる") { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("閉じる") { dismiss() } }
+                if let requestRemoval {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu {
+                            Button("写真を外す", role: .destructive, action: requestRemoval)
+                        } label: {
+                            Label("写真メニュー", systemImage: "ellipsis")
+                                .labelStyle(.iconOnly)
+                        }
+                        .accessibilityLabel("写真のその他の操作")
+                        .accessibilityIdentifier("tool-record-photo-menu")
+                    }
+                }
+            }
         }
+        // The viewer is always black: keep the status bar and menu readable in light mode too.
+        .preferredColorScheme(.dark)
         .task {
             guard let bytes = try? await load() else { failed = true; return }
             let full = await Task.detached(priority: .userInitiated) { ToolPhotoThumbnail.decode(bytes, maxPixel: 4096) }.value

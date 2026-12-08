@@ -85,6 +85,14 @@ struct CloudyWindowMilestone: Codable, Equatable, Sendable {
 /// never a cut word. Nothing on other days, nor on a monthly work's day.
 enum CloudyWindowDayText {
     static let maximumNameLength = 20
+    private static let catDay = "猫の日"
+
+    private static func showsCatDay(_ selection: CloudyWindowSelection) -> Bool {
+        guard selection.albumPeriod == nil,
+              milestoneOf(selection)?.kind != CloudyWindowMilestoneKind.birthday.rawValue else { return false }
+        let local = CloudyWindowStore.calendar.dateComponents([.month, .day], from: selection.day)
+        return local.month == 2 && local.day == 22
+    }
 
     private static func names(_ cats: [CloudyWindowMilestone.Cat]) -> [String] {
         cats.map { String($0.name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(maximumNameLength)) }
@@ -100,6 +108,7 @@ enum CloudyWindowDayText {
     /// the longest that fits (11/15): 「きょうは むぎの誕生日」, 「むぎの誕生日」,
     /// 「きょうは 誕生日」, 「誕生日」; 「むぎが来て 4年」, 「うちに来て 4年」, 「うちに来た日」.
     static func tag(_ selection: CloudyWindowSelection) -> [String]? {
+        if showsCatDay(selection) { return [catDay] }
         guard let milestone = milestoneOf(selection) else { return nil }
         let catNames = names(milestone.cats)
         if milestone.kind == CloudyWindowMilestoneKind.birthday.rawValue {
@@ -129,9 +138,10 @@ enum CloudyWindowDayText {
     static let tapSymbol = "hand.tap.fill"
 
     /// 11/22: the SF Symbol before the tag's words, filled like the hand:
-    /// a cake on a birthday, a house on the day a cat came home, a closed
+    /// a paw on 猫の日 (2/22), a cake on a birthday, a house on the day a cat came home, a closed
     /// book on a monthly work's day, else the hand.
     static func tagSymbol(_ selection: CloudyWindowSelection) -> String {
+        if showsCatDay(selection) { return "pawprint.fill" }
         if let milestone = milestoneOf(selection) {
             return milestone.kind == CloudyWindowMilestoneKind.birthday.rawValue ? "birthday.cake.fill" : "house.fill"
         }
@@ -143,6 +153,7 @@ enum CloudyWindowDayText {
     /// a 節目 day, for the cats in the photo.
     static func revealedLine(_ selection: CloudyWindowSelection) -> [String]? {
         guard selection.revealedAt != nil, selection.albumPeriod == nil else { return nil }
+        if showsCatDay(selection) { return [catDay] }
         if selection.kind == .date, let years = selection.dateYearsAgo, years >= 1 {
             return ["\(years)年前の" + (selection.dateSameDay == true ? "きょう" : "今ごろ")]
         }

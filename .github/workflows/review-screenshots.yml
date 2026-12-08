@@ -199,7 +199,8 @@ jobs:
           class=NekoWidgetUITests/ReviewScreenshotUITests
           if [[ "$REVIEW_SET" == se ]]; then
             methods=(test04ToolsCatCareAndVet test05ToolsLostAndCare test34LostDraftSaveFailure test08PlusOffer test33RecordedExpiredPurchase test09Settings test12Onboarding
-                     test14CatHomeStress test35PlusFeatureRows test36WindowEntry test37WindowCreation test38WindowPlusLargestText)
+                     test14CatHomeStress test35PlusFeatureRows test36WindowEntry test37WindowCreation test38WindowPlusLargestText
+                     test40VaccinePhotoRemoval test41VetPhotoRemoval)
           else
             methods=(test01Photos test02Windows test03Albums test04ToolsCatCareAndVet test05ToolsLostAndCare test34LostDraftSaveFailure
                      test06ToolsEvacuationAndShowcase test07LostFlyer test08PlusOffer test33RecordedExpiredPurchase test09Settings
@@ -208,7 +209,8 @@ jobs:
                      test17RecoveryScreens test18CatOrderEntry test19FamilyRepresentativePhoto
                      test20FamilyReportReplies test21SettingsTree test22MadoScreens test23AutoSaveFlow
                      test24SettingsPlusSection test25PlusPurchaseReview test26WindowSendWhileSending
-                     test27InBetweenWriting test28InBetweenMado test29InBetweenFamily test30InBetweenWaiting test35PlusFeatureRows test36WindowEntry test37WindowCreation test38WindowPlusLargestText)
+                     test27InBetweenWriting test28InBetweenMado test29InBetweenFamily test30InBetweenWaiting test35PlusFeatureRows test36WindowEntry test37WindowCreation test38WindowPlusLargestText
+                     test40VaccinePhotoRemoval test41VetPhotoRemoval)
           fi
           # `only`: just the named methods (each must be one of this class's).
           if [[ -n "${REVIEW_ONLY// /}" ]]; then
@@ -260,7 +262,7 @@ jobs:
             run_tests 2 "${retry[@]}"
             for method in "${retry[@]}"; do
               case "$method" in
-                test33RecordedExpiredPurchase|test34LostDraftSaveFailure|test35PlusFeatureRows|test36WindowEntry|test37WindowCreation|test38WindowPlusLargestText)
+                test33RecordedExpiredPurchase|test34LostDraftSaveFailure|test35PlusFeatureRows|test36WindowEntry|test37WindowCreation|test38WindowPlusLargestText|test40VaccinePhotoRemoval|test41VetPhotoRemoval)
                   grep -Fq "ReviewScreenshotUITests $method]' passed" "$WORK/test-2.log" || exit 1 ;;
               esac
             done
