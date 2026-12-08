@@ -220,7 +220,7 @@ final class LoopbackTransport: GroupHTTPTransport, @unchecked Sendable {
         }
         if takeDrop(device: device, method: method, path: path) {
             record(.init(device: device, method: method, path: path, status: -2))
-            throw GroupClientError.offline
+            throw URLError(.networkConnectionLost)
         }
         let data: Data, response: URLResponse
         do { (data, response) = try await session.data(for: outgoing) }

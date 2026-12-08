@@ -9,8 +9,10 @@ export interface BodyReadPolicy {
 // Bound bytes, empty chunks and wall time; don't trust a provider to close its body.
 export async function readBoundedBody(body: ReadableStream<Uint8Array> | null, maximum: number,
   error: () => ServiceError, signal?: AbortSignal, tooLarge = error,
-  maximumChunks = 4096, policy?: BodyReadPolicy): Promise<Uint8Array> {
-  if (!body || !Number.isSafeInteger(maximum) || maximum < 1 || signal?.aborted
+  maximumChunks = 4096, policy?: BodyReadPolicy,
+  interrupted: (reason: 'timeout' | 'transport') => ServiceError = error): Promise<Uint8Array> {
+  if (signal?.aborted) throw interrupted('timeout');
+  if (!body || !Number.isSafeInteger(maximum) || maximum < 1
     || !Number.isSafeInteger(maximumChunks) || maximumChunks < 1 || maximumChunks > 16_384
     || (policy && (!Number.isSafeInteger(policy.totalMilliseconds) || policy.totalMilliseconds < 1
       || policy.totalMilliseconds > 60_000 || !Number.isSafeInteger(policy.idleMilliseconds)
@@ -26,14 +28,14 @@ export async function readBoundedBody(body: ReadableStream<Uint8Array> | null, m
     timer = setTimeout(() => abort?.(), Math.max(0, Math.min(until, idleUntil) - performance.now()));
   };
   const expired = new Promise<never>((_, reject) => {
-    abort = () => { void reader.cancel().catch(() => {}); reject(error()); };
+    abort = () => { reject(interrupted('timeout')); void reader.cancel().catch(() => {}); };
     arm(); signal?.addEventListener('abort', abort, { once: true });
   });
   try {
     while (true) {
-      if (signal?.aborted || performance.now() >= Math.min(until, idleUntil)) throw error();
+      if (signal?.aborted || performance.now() >= Math.min(until, idleUntil)) throw interrupted('timeout');
       const { value, done } = await Promise.race([reader.read(), expired]);
-      if (signal?.aborted || performance.now() >= Math.min(until, idleUntil)) throw error();
+      if (signal?.aborted || performance.now() >= Math.min(until, idleUntil)) throw interrupted('timeout');
       if (done) break;
       if (!(value instanceof Uint8Array)) throw error();
       // Transport fragmentation is not a size limit. Permit additional pieces
@@ -47,10 +49,10 @@ export async function readBoundedBody(body: ReadableStream<Uint8Array> | null, m
       }
       if (count % 64 === 0) await Promise.race([new Promise(resolve => setTimeout(resolve, 0)), expired]);
     }
-    if (signal?.aborted || performance.now() >= Math.min(until, idleUntil)) throw error();
+    if (signal?.aborted || performance.now() >= Math.min(until, idleUntil)) throw interrupted('timeout');
     const result = new Uint8Array(size); let offset = 0;
     for (const chunk of chunks) { result.set(chunk, offset); offset += chunk.length; }
     return result;
-  } catch (reason) { void reader.cancel().catch(() => {}); throw reason instanceof ServiceError ? reason : error(); }
+  } catch (reason) { void reader.cancel().catch(() => {}); throw reason instanceof ServiceError ? reason : interrupted('transport'); }
   finally { clearTimeout(timer); if (abort) signal?.removeEventListener('abort', abort); reader.releaseLock(); }
 }

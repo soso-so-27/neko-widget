@@ -68,6 +68,7 @@ it('closure mail explains the recorded reason, preservation and next action with
  const mail={...config,GROUP_REPORT_EMAIL_TO:'owner@example.invalid',GROUP_REPORT_EMAIL_FROM:'notices@example.invalid',
   GROUP_REPORT_EMAIL:{send:async(x:any)=>{messages.push(x);}} as unknown as SendEmail};
  for(const [result,phrase] of [['cost-unavailable','費用を安全に確認できなかった'],['budget','費用の見込みが停止額に達した'],
+  ['fetch-failed','分類：費用の取得失敗'],['evidence-rejected','分類：費用明細による拒否'],
   ['limits','上限設定が承認済みの設定と一致しなかった'],['closed','詳しい理由を特定できません']]){
   await DB.prepare("UPDATE pa_intake_notification SET observed_kind='normal',delivered_kind='normal',next_attempt=0").run();
   await DB.prepare('UPDATE pa_intake_renewal SET last_result=?').bind(result).run();
@@ -75,14 +76,22 @@ it('closure mail explains the recorded reason, preservation and next action with
   await notifyIntakeState(mail,now,sendOperatorMail,()=>{});
   const message=messages.at(-1);
   expect(message.subject).toBe('新しい保存の受付を閉じました');
-  expect(message.text.split('\n')).toHaveLength(3);
+  expect(message.text.split('\n')).toHaveLength(['budget','fetch-failed','evidence-rejected'].includes(result!)?4:3);
   expect(message.text).toContain(phrase);
   expect(message.text).toContain('保存済みの記録は消えず、戻せます');
   expect(message.text).toContain('持ち主の承認後');
   expect(message.text).toContain('続けない場合は、そのままで構いません');
   expect(await DB.prepare('SELECT * FROM pa_intake_control').first()).toEqual(before);
  }
- expect(messages).toHaveLength(4);
+ expect(messages).toHaveLength(6);
  await expect(sendOperatorMail(mail,'closed','secret account id' as any)).rejects.toThrow('invalid_reason');
- expect(messages).toHaveLength(4);
+ expect(messages).toHaveLength(6);
+});
+
+it('sends no mail for an unavailable slot while the prior approval is valid',async()=>{
+  await DB.prepare("UPDATE pa_intake_renewal SET enabled=1,last_result='cost-held',approved_until=?").bind(now+86400000).run();
+  await DB.prepare("UPDATE pa_intake_control SET enabled=1,valid_until=?").bind(now+3600000).run();
+  let sent=0;
+  await notifyIntakeState(config,now,async()=>{sent++;},()=>{});
+  expect(sent).toBe(0);
 });

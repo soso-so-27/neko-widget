@@ -34,6 +34,8 @@ export type OperatorMailKind = keyof typeof operatorMailTexts;
 // provider responses, account identifiers or database values into mail.
 export const intakeClosureReasons = Object.freeze({
   'cost-unavailable': '費用を安全に確認できなかったため、保存の受付を閉じました。',
+  'fetch-failed': '費用を取得できず、有効な承認がないため、保存の受付を閉じました。',
+  'evidence-rejected': '取得した明細が安全確認の条件を満たさなかったため、保存の受付を閉じました。',
   budget: '費用の見込みが停止額に達したため、保存の受付を閉じました。',
   limits: '保存の上限設定が承認済みの設定と一致しなかったため、受付を閉じました。',
   expired: '保存の受付・更新許可・安全確認のいずれかの期限が切れたため、受付を閉じました。',
@@ -69,6 +71,8 @@ export async function sendOperatorMail(
   }
   const text = closure ? [
     `理由：${intakeClosureReasons[selectedReason]}`,
+    ...(selectedReason === 'fetch-failed' || selectedReason === 'credentials' ? ['分類：費用の取得失敗'] :
+      selectedReason === 'evidence-rejected' || selectedReason === 'budget' ? ['分類：費用明細による拒否'] : []),
     '現在：新しい保存は受け付けません。保存済みの記録は消えず、戻せます。',
     '対応：続けて試す場合は、原因を確認し、持ち主の承認後に受付を開け直してください。続けない場合は、そのままで構いません。',
   ].join('\n') : subject;

@@ -357,6 +357,7 @@
 		AB2610200000000000000066 /* GroupWindowWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB2610200000000000000065 /* GroupWindowWire.swift */; };
 		AB2610200000000000000068 /* GroupWindowStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB2610200000000000000067 /* GroupWindowStorage.swift */; };
 		AB261020000000000000006A /* GroupWindowTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB2610200000000000000069 /* GroupWindowTransport.swift */; };
+		A1207F000000000000000002 /* GroupDeliveryFailureLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1207F000000000000000001 /* GroupDeliveryFailureLog.swift */; };
 		AB261020000000000000006C /* GroupWindowAPIModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB261020000000000000006B /* GroupWindowAPIModels.swift */; };
 		AB261020000000000000006E /* ProductionGroupWindowClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB261020000000000000006D /* ProductionGroupWindowClient.swift */; };
 		AB2610200000000000000070 /* GroupWindowPhotoValidation.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB261020000000000000006F /* GroupWindowPhotoValidation.swift */; };
@@ -388,6 +389,7 @@
 		BCD6C70CED95CE3D9B211B31 /* GroupWindowStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB2610200000000000000067 /* GroupWindowStorage.swift */; };
 		7B8E97005DE157EFE24A2C50 /* GroupWindowOperationStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB2610200000000000000071 /* GroupWindowOperationStore.swift */; };
 		9E92CAECFDCEAD39FFD29E6C /* GroupWindowTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB2610200000000000000069 /* GroupWindowTransport.swift */; };
+		A1207F000000000000000003 /* GroupDeliveryFailureLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1207F000000000000000001 /* GroupDeliveryFailureLog.swift */; };
 		B4F5ABD0794967C9550A3285 /* GroupWindowAPIModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB261020000000000000006B /* GroupWindowAPIModels.swift */; };
 		F0572E0C5EDFCF2F47158A94 /* GroupWindowPhotoValidation.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB261020000000000000006F /* GroupWindowPhotoValidation.swift */; };
 		B92DA9FBA54722ACD00E9483 /* ProductionGroupWindowClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB261020000000000000006D /* ProductionGroupWindowClient.swift */; };
@@ -695,6 +697,7 @@
 		AB2610200000000000000065 /* GroupWindowWire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupWindowWire.swift; sourceTree = "<group>"; };
 		AB2610200000000000000067 /* GroupWindowStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupWindowStorage.swift; sourceTree = "<group>"; };
 		AB2610200000000000000069 /* GroupWindowTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupWindowTransport.swift; sourceTree = "<group>"; };
+		A1207F000000000000000001 /* GroupDeliveryFailureLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupDeliveryFailureLog.swift; sourceTree = "<group>"; };
 		AB261020000000000000006B /* GroupWindowAPIModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupWindowAPIModels.swift; sourceTree = "<group>"; };
 		AB261020000000000000006D /* ProductionGroupWindowClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProductionGroupWindowClient.swift; sourceTree = "<group>"; };
 		AB261020000000000000006F /* GroupWindowPhotoValidation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupWindowPhotoValidation.swift; sourceTree = "<group>"; };
@@ -1016,6 +1019,7 @@
 				AB261020000000000000006D /* ProductionGroupWindowClient.swift */,
 				AB261020000000000000006B /* GroupWindowAPIModels.swift */,
 				AB2610200000000000000069 /* GroupWindowTransport.swift */,
+				A1207F000000000000000001 /* GroupDeliveryFailureLog.swift */,
 				AB2610200000000000000067 /* GroupWindowStorage.swift */,
 				B1115E000000000000000002 /* RootSyncStore.swift */,
 				B11600000000000000000001 /* GroupRecoveryClient.swift */,
@@ -1530,6 +1534,7 @@
 				AB261020000000000000006E /* ProductionGroupWindowClient.swift in Sources */,
 				AB261020000000000000006C /* GroupWindowAPIModels.swift in Sources */,
 				AB261020000000000000006A /* GroupWindowTransport.swift in Sources */,
+				A1207F000000000000000002 /* GroupDeliveryFailureLog.swift in Sources */,
 				AB2610200000000000000068 /* GroupWindowStorage.swift in Sources */,
 				AB2610200000000000000066 /* GroupWindowWire.swift in Sources */,
 				CC2610200000000000000004 /* GroupInvitationLink.swift in Sources */,
@@ -1673,6 +1678,7 @@
 				F0572E0C5EDFCF2F47158A94 /* GroupWindowPhotoValidation.swift in Sources */,
 				B4F5ABD0794967C9550A3285 /* GroupWindowAPIModels.swift in Sources */,
 				9E92CAECFDCEAD39FFD29E6C /* GroupWindowTransport.swift in Sources */,
+				A1207F000000000000000003 /* GroupDeliveryFailureLog.swift in Sources */,
 				7B8E97005DE157EFE24A2C50 /* GroupWindowOperationStore.swift in Sources */,
 				BCD6C70CED95CE3D9B211B31 /* GroupWindowStorage.swift in Sources */,
 				8AF4DA3A1CFDFB2E5E5A43AF /* GroupInvitationLink.swift in Sources */,

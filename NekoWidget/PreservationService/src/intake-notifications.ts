@@ -13,7 +13,7 @@ export async function notifyIntakeState(env: NotificationEnv, now = Date.now(),
   const kind: Kind = row.last_result === 'credentials' ? 'credentials' :
     row.last_result === 'expired' || (row.approved_until > 0 && row.approved_until <= now) ||
     (row.enabled === 1 && row.valid_until <= now) ? 'expired' :
-    ['closed', 'cost-unavailable', 'limits', 'budget'].includes(row.last_result) || (row.enabled === 0 && row.approved_until > 0) ? 'closed' :
+    ['closed', 'cost-unavailable', 'fetch-failed', 'evidence-rejected', 'limits', 'budget'].includes(row.last_result) || (row.enabled === 0 && row.approved_until > 0) ? 'closed' :
     row.warning === 1 ? 'warning' : 'normal';
   const changed = await env.DB.prepare(`UPDATE pa_intake_notification SET observed_kind=?
     WHERE singleton=1 AND observed_kind<>? RETURNING singleton`).bind(kind,kind).first();
@@ -30,7 +30,9 @@ export async function notifyIntakeState(env: NotificationEnv, now = Date.now(),
     .bind(token,now+60000,now+21600000,kind,kind,now,now).first();
   if (!claimed) return;
   try {
-    const reason: IntakeClosureReason = row.last_result === 'cost-unavailable' ? 'cost-unavailable' :
+    const reason: IntakeClosureReason = row.last_result === 'fetch-failed' ? 'fetch-failed' :
+      row.last_result === 'evidence-rejected' ? 'evidence-rejected' :
+      row.last_result === 'cost-unavailable' ? 'cost-unavailable' :
       row.last_result === 'limits' ? 'limits' : row.last_result === 'budget' ? 'budget' :
       row.last_result === 'closed' ? 'unknown' : 'stopped';
     await send(env,kind,reason);
