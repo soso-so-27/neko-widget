@@ -2133,6 +2133,7 @@ struct CatCareListEntrySheet: View {
                         .contextMenu { Button("写真を外す", role: .destructive) { removesProof = true } }
                         .confirmationDialog("写真を外しますか？", isPresented: $removesProof) {
                             Button("写真を外す", role: .destructive) { replaceProof(nil) }
+                                .accessibilityIdentifier("tool-photo-confirm-removal")
                             Button("キャンセル", role: .cancel) { }
                         }
                         .modifier(ToolPhotoCover(expanded: $opensProof, confirmsRemoval: $removesProof) {

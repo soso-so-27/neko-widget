@@ -55,8 +55,17 @@ final class ReviewScreenshotUITests: XCTestCase {
         openToolPhotoMenu(app)
         shot("detached_vaccine_menu", app) { nil }
         chooseRemovalFromMenu(app)
-        XCTAssertTrue(app.staticTexts["元に戻せません。"].waitForExistence(timeout: 5))
-        app.buttons["キャンセル"].tap()
+        let warning = app.staticTexts["元に戻せません。"]
+        XCTAssertTrue(warning.waitForExistence(timeout: 5))
+        let cancel = app.buttons["キャンセル"].firstMatch
+        if cancel.exists && cancel.isHittable {
+            cancel.tap()
+        } else {
+            let outside = app.otherElements["PopoverDismissRegion"]
+            XCTAssertTrue(outside.waitForExistence(timeout: 5))
+            outside.tap()
+        }
+        XCTAssertTrue(warning.waitForNonExistence(timeout: 5))
         XCTAssertTrue(detached.isHittable)
 
         // Reconnect the same proof and open it in the actual vaccination editor.
@@ -71,7 +80,7 @@ final class ReviewScreenshotUITests: XCTestCase {
         openToolPhotoMenu(app)
         shot("vaccine_proof_menu", app) { nil }
         chooseRemovalFromMenu(app)
-        app.buttons["写真を外す"].tap()
+        confirmPhotoRemoval(app)
         XCTAssertTrue(proof.waitForNonExistence(timeout: 5))
         app.navigationBars.buttons["保存"].tap()
         XCTAssertTrue(app.navigationBars["ワクチン"].waitForExistence(timeout: 10))
@@ -85,7 +94,7 @@ final class ReviewScreenshotUITests: XCTestCase {
         restored.press(forDuration: 1)
         fresh.buttons["写真を外す"].tap()
         XCTAssertTrue(fresh.staticTexts["元に戻せません。"].waitForExistence(timeout: 5))
-        fresh.buttons["写真を外す"].tap()
+        confirmPhotoRemoval(fresh)
         XCTAssertTrue(restored.waitForNonExistence(timeout: 10))
     }
 
@@ -100,15 +109,30 @@ final class ReviewScreenshotUITests: XCTestCase {
         let past = app.buttons["vet-row-past"]
         XCTAssertTrue(reveal(past, app))
         past.tap()
-        let row = app.buttons["写真"]
+        let history = app.navigationBars["これまでの診察メモ"]
+        XCTAssertTrue(history.waitForExistence(timeout: 5))
+        // The fixture has one detached attachment and no past visits.
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "vet-detached-photo-")).element
         openToolPhoto(row, app)
         shot("detached_vet_full", app) { nil }
         openToolPhotoMenu(app)
         shot("detached_vet_menu", app) { nil }
         chooseRemovalFromMenu(app)
         XCTAssertTrue(app.staticTexts["元に戻せません。"].waitForExistence(timeout: 5))
-        app.buttons["写真を外す"].tap()
-        XCTAssertTrue(row.waitForNonExistence(timeout: 10))
+        confirmPhotoRemoval(app)
+        XCTAssertTrue(row.waitForNonExistence(timeout: 10), "取り外した写真が診察履歴に残っています")
+
+        // Reopening the tool reads the same store into a new view.
+        if history.exists { history.buttons.element(boundBy: 0).tap() }
+        let close = app.navigationBars["病院で見せる"].buttons["閉じる"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        close.tap()
+        XCTAssertTrue(vet.waitForExistence(timeout: 5))
+        vet.tap()
+        let newMemo = app.buttons["vet-finish"]
+        XCTAssertTrue(app.buttons["vet-show"].waitForExistence(timeout: 10))
+        XCTAssertTrue(reveal(newMemo, app))
+        XCTAssertFalse(past.exists, "開き直すと、外した写真だけの履歴が再び表示されました")
     }
 
     @MainActor
@@ -133,7 +157,16 @@ final class ReviewScreenshotUITests: XCTestCase {
     private func chooseRemovalFromMenu(_ app: XCUIApplication) {
         app.buttons["写真を外す"].tap()
         XCTAssertTrue(app.buttons["tool-record-photo-menu"].waitForNonExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["写真を外す"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    private func confirmPhotoRemoval(_ app: XCUIApplication) {
+        let confirm = app.buttons.matching(identifier: "tool-photo-confirm-removal").firstMatch
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND hittable == true"),
+                                              object: confirm)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 5), .completed, "写真を外す確認を押せませんでした")
+        confirm.tap()
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: 5), "写真を外す確認が閉じませんでした")
     }
 
     @MainActor

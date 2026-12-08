@@ -315,6 +315,7 @@ struct DetachedToolPhotoRow: View {
         .contextMenu { Button("写真を外す", role: .destructive) { confirmsRemoval = true } }
         .confirmationDialog("写真を外しますか？", isPresented: $confirmsRemoval, titleVisibility: .visible) {
             Button("写真を外す", role: .destructive, action: remove)
+                .accessibilityIdentifier("tool-photo-confirm-removal")
             Button("キャンセル", role: .cancel) { }
         } message: {
             // The record kept its own copy; removing it cannot be undone (11/14).
