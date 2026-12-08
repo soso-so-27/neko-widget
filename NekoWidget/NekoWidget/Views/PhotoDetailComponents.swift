@@ -393,6 +393,8 @@ struct ToolRecordFullPhoto: View {
                 }
             }
         }
+        // The viewer is always black: keep the status bar and menu readable in light mode too.
+        .preferredColorScheme(.dark)
         .task {
             guard let bytes = try? await load() else { failed = true; return }
             let full = await Task.detached(priority: .userInitiated) { ToolPhotoThumbnail.decode(bytes, maxPixel: 4096) }.value
