@@ -85,9 +85,16 @@ class FirstInviteTests(unittest.TestCase):
         self.assertLess(steps.index("await revokeInvitation()"), steps.index("await createInvitation()"))
         self.assertIn("guard canInvite else { return nil }", steps)
         self.assertIn("GroupInvitationShareSheet(", first)
-        self.assertIn("onCompleted: onDone", first)
         self.assertIn(".onDisappear { if sharing == nil { onLeave() } }", first)
         self.assertNotIn("placeOnHomeScreenAction", first)
+
+    def test_completed_invitation_leaves_only_after_sheet_dismissal(self):
+        first = section(WINDOW, "struct GroupWindowFirstInviteScreen: View {", "// MARK: - People blocked")
+        self.assertIn("@State private var sent = false", first)
+        sheet = section(first, ".sheet(item: $sharing, onDismiss: { if sent { onDone() } })", ".presentationDetents")
+        self.assertIn("onFinish: { sharing = nil }", sheet)
+        self.assertIn("onCompleted: { sent = true }", sheet)
+        self.assertNotIn("onCompleted: onDone", sheet)
 
     def test_share_sheet_reports_a_completed_share(self):
         sheet = section(WINDOW, "struct GroupInvitationShareSheet: UIViewControllerRepresentable {", "struct WorkingLabel: View {")

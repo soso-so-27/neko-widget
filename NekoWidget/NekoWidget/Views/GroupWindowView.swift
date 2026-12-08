@@ -4540,6 +4540,7 @@ struct GroupWindowFirstInviteScreen: View {
     private let onLeave: () -> Void
     private let onDone: () -> Void
     @State private var sharing: GroupInvitation?
+    @State private var sent = false
     @State private var preparing = false
 
     init(client: any GroupWindowClient, windowID: String, onLeave: @escaping () -> Void,
@@ -4629,12 +4630,12 @@ struct GroupWindowFirstInviteScreen: View {
         .announcesWhenShown(problem)
         .task { await model.load() }
         .onDisappear { if sharing == nil { onLeave() } }
-        .sheet(item: $sharing) { invitation in
+        .sheet(item: $sharing, onDismiss: { if sent { onDone() } }) { invitation in
             GroupInvitationShareSheet(
                 item: invitation.shareText,
                 message: GroupWindowPresentation.inviteMessage(windowName: name),
                 onFinish: { sharing = nil },
-                onCompleted: onDone
+                onCompleted: { sent = true }
             )
             .presentationDetents([.medium, .large])
             .ignoresSafeArea()
