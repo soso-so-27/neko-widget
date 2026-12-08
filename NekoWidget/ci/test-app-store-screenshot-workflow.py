@@ -594,11 +594,19 @@ class ReviewScreenshotWorkflowTests(unittest.TestCase):
         # variantShot("<name>", large, ...): the standard size and `<name>_ax5`.
         for base in re.findall(r'variantShot\("([A-Za-z0-9_]+)"', self.ui_test):
             captured |= {base, base + "_ax5"}
+        # The empty-window walk composes these names from photo access and text size.
+        cards = {base + size for base in ("entry_photo", "entry_plain") for size in ("", "_ax5")}
+        entry = cards | {"entry_create_member", "entry_create_free", "entry_plus", "entry_plus_ax5"}
+        small_dark = {name + "_dark" for name in cards}
+        methods = "test36WindowEntry,test37WindowCreation,test38WindowPlusLargestText"
+        self.assertEqual(set(self.collector.expected_screens("light", methods, self.ui_test)), entry)
+        self.assertEqual(set(self.collector.expected_screens("se", methods, self.ui_test)), entry | small_dark)
+        captured |= entry
         self.assertEqual(captured, set(self.collector.FULL_SCREENS))
         self.assertEqual(len(self.collector.FULL_SCREENS), len(set(self.collector.FULL_SCREENS)))
         se_block = self.ui_test.split("static let seScreens: Set<String> = [", 1)[1].split("]", 1)[0]
         self.assertEqual(set(re.findall(r'"([A-Za-z0-9_]+)"', se_block)), set(self.collector.SE_SCREENS))
-        self.assertTrue(set(self.collector.SE_SCREENS) <= captured)
+        self.assertTrue(set(self.collector.SE_SCREENS) <= captured | small_dark)
         methods = re.findall(r"\bfunc\s+(test\w+)\s*\(", self.ui_test)
         self.assertEqual(len(methods), len(set(methods)))
         full_run = self.workflow.split("else\n            methods=(", 1)[1].split(")", 1)[0].split()

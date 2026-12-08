@@ -62,8 +62,8 @@ class FirstInviteTests(unittest.TestCase):
     def test_create_opens_the_invitation_then_the_window(self):
         create = section(WINDOW, "struct GroupWindowCreateScreen: View {", "struct GroupWindowStandardsAgreement: View {")
         body = section(create, "    var body: some View {", "    private var form: some View {")
-        self.assertLess(body.index("GroupWindowScreen(client: model.client, windowID: createdWindowID)"),
-                        body.index("GroupWindowFirstInviteScreen(client: model.client, windowID: createdWindowID)"))
+        self.assertLess(body.index("GroupWindowScreen(client: model.client, windowID: createdWindowID,"),
+                        body.index("GroupWindowFirstInviteScreen(client: model.client, windowID: createdWindowID,"))
         self.assertIn("invitedOrLater = true", body)
         self.assertNotIn("GroupWindowMembersScreen(", body)
 
@@ -85,9 +85,16 @@ class FirstInviteTests(unittest.TestCase):
         self.assertLess(steps.index("await revokeInvitation()"), steps.index("await createInvitation()"))
         self.assertIn("guard canInvite else { return nil }", steps)
         self.assertIn("GroupInvitationShareSheet(", first)
-        self.assertIn("onCompleted: { sent = true }", first)
-        self.assertIn(".sheet(item: $sharing, onDismiss: { if sent { onDone() } })", first)
+        self.assertIn(".onDisappear { if sharing == nil { onLeave() } }", first)
         self.assertNotIn("placeOnHomeScreenAction", first)
+
+    def test_completed_invitation_leaves_only_after_sheet_dismissal(self):
+        first = section(WINDOW, "struct GroupWindowFirstInviteScreen: View {", "// MARK: - People blocked")
+        self.assertIn("@State private var sent = false", first)
+        sheet = section(first, ".sheet(item: $sharing, onDismiss: { if sent { onDone() } })", ".presentationDetents")
+        self.assertIn("onFinish: { sharing = nil }", sheet)
+        self.assertIn("onCompleted: { sent = true }", sheet)
+        self.assertNotIn("onCompleted: onDone", sheet)
 
     def test_share_sheet_reports_a_completed_share(self):
         sheet = section(WINDOW, "struct GroupInvitationShareSheet: UIViewControllerRepresentable {", "struct WorkingLabel: View {")
@@ -100,11 +107,18 @@ class FirstInviteTests(unittest.TestCase):
         self.assertIn("offersWidgetPlacement: true", members)
         self.assertEqual(SETUP.count('"group-window-place-widget"'), 1)
 
-    def test_orphan_message_is_gone_and_permission_timing_kept(self):
+    def test_notification_permission_follows_the_first_invite(self):
         self.assertNotIn("招待リンクは、まどの「メンバー」から作れます。", WINDOW)
         create = section(WINDOW, "    func create(name: String, ownerName: String) async -> GroupWindow? {", "struct GroupWindowCreateScreen: View {")
         self.assertIn("_ = try? await client.createInvitation(windowID: window.id", create)
-        self.assertIn("Task { await GroupAdmissionService.shared.refresh(requestPermission: true) }", create)
+        model = create.split("extension EnvironmentValues", 1)[0]
+        self.assertNotIn("requestPermission: true", model)
+        form = section(WINDOW, "struct GroupWindowCreateScreen: View {", "private var form: some View {")
+        detail = section(form, "if invitedOrLater {", "} else {")
+        self.assertIn("GroupWindowScreen(client:", detail)
+        self.assertIn(".onAppear(perform: requestNotificationsOnce)", detail)
+        self.assertIn("onLeave: requestNotificationsOnce", form)
+        self.assertLess(form.index("requestedPermission = true"), form.index("requestNotifications()"))
 
 
 if __name__ == "__main__":

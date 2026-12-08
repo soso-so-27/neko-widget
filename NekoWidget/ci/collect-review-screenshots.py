@@ -144,6 +144,11 @@ IN_BETWEEN_SCREENS = (
     "98l_scan_1s",
     "98m_scan_3s",
 )
+# Empty-window card configurations. The SE also exercises dark appearance on the same device.
+ENTRY_CARDS = ("entry_photo", "entry_plain", "entry_photo_ax5", "entry_plain_ax5")
+ENTRY_SCREENS = ENTRY_CARDS + ("entry_create_member", "entry_create_free", "entry_plus", "entry_plus_ax5")
+SE_DARK_ENTRY_CARDS = tuple(name + "_dark" for name in ENTRY_CARDS)
+
 # Every screen ReviewScreenshotUITests captures, in review order.
 FULL_SCREENS = (
     "01_photos_top", "01_photos_scrolled", "02_photo_detail", "03_memo_editor",
@@ -165,14 +170,14 @@ FULL_SCREENS = (
     "90_error_vet_field_page", "90_error_vet_row", "91_error_plus_product_unavailable",
 ) + STRESS_SCREENS + FAMILY_LINK_SCREENS + RECOVERY_SCREENS + FAMILY_REPORT_SCREENS + SETTINGS_TREE_SCREENS \
     + MADO_SCREENS + AUTOSAVE_FLOW_SCREENS + SETTINGS_PLUS_SCREENS + IAP_REVIEW_SCREENS     + WINDOW_SENDING_SCREENS \
-    + IN_BETWEEN_SCREENS
+    + IN_BETWEEN_SCREENS + ENTRY_SCREENS
 SE_SCREENS = (
     "10_cat_home", "10b_cat_home_second_cat", "10c_cat_home_no_cat", "10d_cat_home_no_photo",
     "11_cat_care_top", "12_vet_bottom", "14_lost_bottom", "lost_save_error", "16_care_bottom",
     "purchase_expired",
     "23_plus_offer_top", "23_plus_offer_bottom", "24_settings_top", "28_onboarding_1",
     "plus_features",
-) + STRESS_SCREENS
+) + STRESS_SCREENS + ENTRY_SCREENS + SE_DARK_ENTRY_CARDS
 EXPECTED = {"light": FULL_SCREENS, "dark": FULL_SCREENS, "se": SE_SCREENS}
 MARKER = re.compile(r"review-(shot|missing|debug)__([A-Za-z0-9_]+?)__end")
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
@@ -221,6 +226,10 @@ def screens_by_method(source: str) -> dict[str, list[str]]:
         # variantShot("<name>", large, ...) captures <name> and <name>_ax5.
         for base in re.findall(r'variantShot\("([A-Za-z0-9_]+)"', body):
             names += [base, base + "_ax5"]
+        if method == "test36WindowEntry":
+            names = list(ENTRY_CARDS + SE_DARK_ENTRY_CARDS)
+        if method == "test37WindowCreation":
+            names = ["entry_create_member", "entry_create_free", "entry_plus"]
         result[method] = names
     return result
 

@@ -3534,7 +3534,7 @@ class GroupWindowScreenTests(unittest.TestCase):
 
         tab = source("NekoWidget/Views/MainTabView.swift")
         self.assertIn("if let client = GroupWindowClientProvider.ui {", tab)
-        self.assertIn("GroupWindowListSection(client: client, compactHeader: Version1.isOn, tabVisit: tabVisit)", tab)
+        self.assertIn("GroupWindowListSection(client: client, compactHeader: Version1.isOn, tabVisit: tabVisit,", tab)
         project = source("NekoWidget.xcodeproj/project.pbxproj")
         self.assertIn("GroupWindowView.swift in Sources", project)
         self.assertIn("GroupWindowLocalPhotoStore.swift in Sources", project)
@@ -5395,8 +5395,8 @@ class WindowCreationEntryTests(unittest.TestCase):
         self.assertNotIn("グループのまど", window)
         create = section(window, "struct GroupWindowCreateScreen: View {", "struct GroupWindowListSection: View {")
         # 11/22 (A5): the new window first offers its invitation, then opens.
-        self.assertIn("GroupWindowFirstInviteScreen(client: model.client, windowID: createdWindowID)", create)
-        self.assertIn("GroupWindowScreen(client: model.client, windowID: createdWindowID)", create)
+        self.assertIn("GroupWindowFirstInviteScreen(client: model.client, windowID: createdWindowID,", create)
+        self.assertIn("GroupWindowScreen(client: model.client, windowID: createdWindowID, reopeningWindow: false)", create)
 
     def test_create_says_it_is_making_and_puts_the_keyboard_away(self) -> None:
         window = source("NekoWidget/Views/GroupWindowView.swift")
@@ -5476,7 +5476,9 @@ class WorkingFeedbackTests(unittest.TestCase):
         self.assertNotIn("isLoading", window)
         # 1115s: 「もう一度」 is the person's own read.
         # 11/22: only the nothing-to-show state keeps its retry (the line under kept cards is gone).
-        self.assertEqual(window.count("reloading = true; Task { defer { reloading = false }; await SharingPersonAction.run { await model.load() } }"), 1)
+        retry = section(window, "                            reloading = true", "WorkingLabel(title:")
+        self.assertIn("defer { reloading = false }", retry)
+        self.assertLess(retry.index("await SharingPersonAction.run { await model.load() }"), retry.index("await loadFormerWindows()"))
         favorite = section(window, "func addToFavorites(", "func remove(")
         self.assertIn("addingFavoriteID = entry.id\n            defer { addingFavoriteID = nil }", favorite)
         setup = source("NekoWidget/Views/GroupWindowSetupView.swift")
@@ -5818,8 +5820,8 @@ class GroupSendConfirmTests(unittest.TestCase):
         self.assertIn('"group-window-send-progress"', screen)
         # Making a window asks for Plus first, and again if the relay says so.
         create = section(screen, "struct GroupWindowCreateScreen: View {", "struct GroupWindowListSection: View {")
-        self.assertIn("PlusOfferPrompt(context: .createWindow", create)
-        self.assertIn("MembershipOfferSheet(model: .live(), context: .createWindow)", create)
+        self.assertIn("model.needsPlus = true", create)
+        self.assertIn("MembershipOfferSheet(model: createOfferModel(), context: .createWindow)", create)
         self.assertIn("(error as? GroupSubscriptionError) == .ownerPlusRequired", screen)
         # One way to make a window: the list links to the same screen.
         listing = section(screen, "struct GroupWindowListSection: View {", "private func row(")
@@ -8236,7 +8238,7 @@ class PresubmitFixes1110Tests(unittest.TestCase):
         self.assertNotIn("trialPeriod:", no_trial)
         self.assertIn("trialPeriod: trialPeriod)", monthly)
         offer = source("NekoWidget/Views/MembershipOfferView.swift")
-        self.assertIn("if let reason = reasonOverride ?? context.reason {", offer)
+        self.assertIn("if context != .createWindow, let reason = reasonOverride ?? context.reason {", offer)
         self.assertNotIn("trialPeriod", section(offer, "    private var photoHeader: some View {", "    private static func photoBox"))
         note = source("NekoWidget/Views/PhotoMemoryNoteView.swift")
         self.assertNotIn("メモを書くのはPlusの機能です", note)
@@ -8564,7 +8566,7 @@ class PlusMomentOfBuying1112Tests(unittest.TestCase):
         reasons = section(self.model, "    var reason: String? {", "func hasPendingAction(")
         for line in ('"\\(month)月の作品ができています。Plusで開けます。"',
                      '"季節のムービーができています。Plusで見られます。"',
-                     '"まどを作ると、家族のホーム画面に写真を届けられます。Plusがいるのは作る人だけです。"',
+                     'case .createWindow: Self.windowHeading.joined() + Self.windowSubtitle.joined()',
                      '"お世話の記録を、家族で一緒に書けます。Plusがいるのは作る人だけです。"'):
             self.assertIn(line, reasons)
         # 11/24: 自動保存's sheet has no line above the heading; its value row says it.

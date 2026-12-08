@@ -15,6 +15,7 @@ private struct UsageReportVerifier {
             "app_opened", "onboarding_completed", "photo_access_granted", "cats_found", "widget_guide_opened",
             "album_work_opened", "seasonal_movie_opened", "nine_exported", "showcase_opened",
             "photo_favorited", "photo_memo_written", "related_photos_opened",
+            "mado_tab_empty", "mado_tab_populated", "mado_create_opened", "mado_create_submitted", "nowa_opened",
             "mado_opened", "mado_photo_sent", "mado_heart", "official_window_started", "mado_cloudy_cleared",
             "cat_care_edited", "tool_care_handoff", "tool_vet_visit", "tool_lost_cat", "tool_evacuation",
             "mado_created", "mado_invite_shared", "mado_joined",
@@ -26,8 +27,12 @@ private struct UsageReportVerifier {
                        "continue-window", "create-family", "continue-family", "preservation", "settings"]
         require(Set(UsagePlusEntry.allCases.map(\.rawValue)) == Set(entries), "Plus entry names")
         let expected = fixed.union(entries.map { "plus_offer_shown." + $0 }).union(entries.map { "plus_purchased." + $0 })
-        require(UsageEvent.allNames == expected, "Event names must be exactly the spec's list")
-        require(UsageEvent.all.count == expected.count, "Every event has its own name")
+        let purchaseNames = entries.flatMap { entry in
+            ["tapped", "completed", "cancelled", "pending", "failed"].map { "plus_purchase_" + $0 + "." + entry }
+        }
+        require(expected.union(purchaseNames).count <= 100, "A complete day fits the original ingestion limit")
+        require(UsageEvent.allNames == expected.union(purchaseNames), "Event names must be exactly the spec's list")
+        require(UsageEvent.all.count == expected.union(purchaseNames).count, "Every event has its own name")
         for name in UsageEvent.allNames {
             require(name.allSatisfy { $0.isASCII && ($0.isLowercase || $0.isNumber || $0 == "_" || $0 == "-" || $0 == ".") },
                     "Short ASCII names only: \(name)")

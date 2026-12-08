@@ -35,9 +35,9 @@ SERVICE = source("NekoWidget/Services/MomentBackgroundRefreshService.swift")
 
 class FirstOfferRowOrderTests(unittest.TestCase):
     def test_same_rows_works_last_without_a_work(self):
-        self.assertIn("static func values(worksFirst: Bool) -> [(String, String)] {", OFFER_VIEW)
+        self.assertIn("static func values(worksFirst: Bool, context: PlusOfferContext = .onboarding) -> [(String, String)] {", OFFER_VIEW)
         self.assertIn("worksFirst ? values : Array(values.dropFirst()) + values.prefix(1)", OFFER_VIEW)
-        self.assertIn("ForEach(Self.values(worksFirst: worksFirst), id: \\.0)", OFFER_VIEW)
+        self.assertIn("ForEach(Self.values(worksFirst: worksFirst, context: context), id: \\.0)", OFFER_VIEW)
         self.assertNotIn("ForEach(Self.values, id:", OFFER_VIEW)
         # The works' row is still the first of the decided rows.
         values = section(OFFER_VIEW, "static let values = [", "    ]\n")

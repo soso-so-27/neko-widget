@@ -210,12 +210,13 @@ struct OfficialWindowEntryCard: View {
     let previewFeed: () async throws -> OfficialWindowPreview
     let relatedWindows: [PublicWindowPresentationSource]
     let refreshFailed: Bool
-    /// 11/7: a row's own button (「受け取る」) sits beside the link, not over it.
+    /// The row keeps its receive button separate from the navigation link.
     let rowAccessory: AnyView?
     /// 11/7: the same 「新着」 mark as a family window card.
     let showsNewMark: Bool
     @StateObject private var preview: OfficialWindowPreviewModel
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// The pale cream behind のわ on the cat page.
     private static let rowTileCream = Color(red: 0.96, green: 0.94, blue: 0.90)
 
@@ -254,11 +255,16 @@ struct OfficialWindowEntryCard: View {
     @ViewBuilder
     private func entry(at now: Date) -> some View {
         if presentation == .row {
-            // 11/7: the row's button sits at the trailing edge, beside the
-            // link (not over its chevron), and the row keeps one background.
-            HStack(spacing: 10) {
+            let stacked = typeSize.isAccessibilitySize
+            let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+                                 : AnyLayout(HStackLayout(spacing: 10))
+            layout {
                 link(at: now)
-                if let rowAccessory { rowAccessory.padding(.trailing, 14) }
+                if let rowAccessory {
+                    rowAccessory
+                        .padding(stacked ? .horizontal : .trailing, 14)
+                        .padding(.bottom, stacked ? 12 : 0)
+                }
             }
             .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
         } else {
@@ -330,6 +336,7 @@ struct OfficialWindowEntryCard: View {
                         }
                     VStack(alignment: .leading, spacing: 3) {
                         Text(store.displayName).font(.headline)
+                            .lineLimit(typeSize.isAccessibilitySize ? 2 : nil)
                         Text(store.definition.subtitle).font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 0)
@@ -340,7 +347,7 @@ struct OfficialWindowEntryCard: View {
                 }
                 .padding(.vertical, 12)
                 .padding(.leading, 14)
-                .padding(.trailing, rowAccessory == nil ? 14 : 0)
+                .padding(.trailing, rowAccessory == nil || typeSize.isAccessibilitySize ? 14 : 0)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(RoundedRectangle(cornerRadius: 16))
             } else {
@@ -480,6 +487,7 @@ struct OfficialWindowView: View {
     @State private var confirmsStop = false
     @State private var stoppedHere = false
     @State private var offersWidgetSetup = false
+    @State private var countedOpen = false
     @State private var showsOverview = false
     @State private var hasCheckedFeed = false
     @State private var displayDate = Date()
@@ -549,6 +557,11 @@ struct OfficialWindowView: View {
             } else {
                 overview
             }
+        }
+        .onAppear {
+            guard store.windowID == "black-cats", !countedOpen else { return }
+            countedOpen = true
+            UsageCounter.shared.count(.nowaOpened)
         }
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }

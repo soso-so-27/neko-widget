@@ -4,6 +4,11 @@ import {Miniflare,convertV4MiniflareOptions} from '../NekoWidget/SharingService/
 import worker,{validate,digest,store} from './worker.mjs';
 const now=Date.now(),day=new Date(now-86400000).toISOString().slice(0,10);
 const sample=()=>({schema:1,day,batch:crypto.randomUUID(),app:'1.0 (343)',os:'18',state:{plus:true,widget:false,cats:'2',windows:'1-2',family:true,photoAccess:'limited'},counts:{mado_opened:3,mado_cloudy_cleared:2,'plus_offer_shown.create-family':1,'plus_purchased.settings':1,unknown_private_text:900}});
+test('window creation counters accept only fixed entries and outcomes',()=>{
+ const counts={mado_opened:3,mado_tab_empty:1,mado_tab_populated:2,mado_create_opened:1,mado_create_submitted:1,nowa_opened:2};
+ for (const action of ['tapped','completed','cancelled','pending','failed']) counts['plus_purchase_'+action+'.create-window']=1;
+ assert.deepEqual(validate({...sample(),counts:{...counts,'plus_purchase_failed.private':2}}).counts,counts);
+});
 test('input bounds, daily keyed HMAC, no payload identifiers retained',async()=>{
  const r=validate(sample());assert(!('os' in r));assert(!('unknown_private_text' in r.counts));
  assert.equal(r.counts.mado_cloudy_cleared,2);

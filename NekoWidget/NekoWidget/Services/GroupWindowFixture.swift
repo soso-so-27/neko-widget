@@ -5,9 +5,10 @@ import Foundation
 // Compile alongside GroupWindowContract_1020.swift. Never select this client from Release config.
 // Supply a fixed Date from a preview/test to make expiry deterministic.
 actor GroupWindowFixture: GroupWindowClient {
-    enum Scenario: Equatable, Sendable { case normal, sixPeople, threeDevices, offline, conflict, expiredInvitation, rotationPending }
+    enum Scenario: Equatable, Sendable { case normal, empty, sixPeople, threeDevices, offline, conflict, expiredInvitation, rotationPending }
     private let scenario: Scenario
     private let now: Date
+    private var emptyEntry: Bool
     private var room: GroupWindow
     private var invitations: [String: GroupInvitation] = [:]
     private var requests: [String: GroupJoinRequest] = [:]
@@ -17,6 +18,7 @@ actor GroupWindowFixture: GroupWindowClient {
     init(scenario: Scenario = .normal,
          now: Date = Date(timeIntervalSince1970: 1_792_454_400), windowID: String = "fixture-window") {
         self.scenario = scenario
+        self.emptyEntry = scenario == .empty
         self.now = now
         let owner = GroupMember(id: "fixture-owner", personID: "fixture-person-a", displayName: CommandLine.arguments.contains("--owner-store-capture") ? "ママ" : "自分",
             role: .owner, state: .active,
@@ -94,7 +96,7 @@ actor GroupWindowFixture: GroupWindowClient {
         return value
     }
 
-    func windows() async throws -> [GroupWindow] { try online(); return [room] }
+    func windows() async throws -> [GroupWindow] { try online(); return emptyEntry ? [] : [room] }
     func window(id: String) async throws -> GroupWindow { try validate(id); return room }
     func createWindow(name: String, operationID: UUID) async throws -> GroupWindow {
         try online()
@@ -102,9 +104,24 @@ actor GroupWindowFixture: GroupWindowClient {
         throw GroupClientError.ownedWindowLimit
     }
     func createWindow(name: String, ownerDisplayName: String, operationID: UUID) async throws -> GroupWindow {
+        if emptyEntry {
+            emptyEntry = false
+            room.name = name
+            room.members = [GroupMember(id: room.myParticipantID, personID: "fixture-person-a",
+                displayName: ownerDisplayName, role: .owner, state: .active, devices: [])]
+            requests = [:]
+            invitations = [:]
+            pictures = []
+            return room
+        }
         // Keep the fixture's existing occupied-window scenario. No supplied
         // display name is silently stored as a successful creation.
-        try await createWindow(name: name, operationID: operationID)
+        return try await createWindow(name: name, operationID: operationID)
+    }
+    func reusableInvitation(windowID: String) async throws -> GroupInvitation? {
+        try validate(windowID)
+        guard scenario == .empty else { return nil }
+        return invitations.values.first { $0.windowID == windowID && !$0.revoked && $0.expiresAt > now }
     }
     func createInvitation(windowID: String, operation: GroupOperation) async throws -> GroupInvitation {
         try validate(windowID)

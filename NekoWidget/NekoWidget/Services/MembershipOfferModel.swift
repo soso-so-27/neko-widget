@@ -49,6 +49,9 @@ enum PlusOfferContext: Equatable, Sendable {
         }
     }
 
+    static let windowHeading = ["まどを作ると、", "家族の", "ホーム画面に", "写真を", "届けられます。"]
+    static let windowSubtitle = ["Plusがいるのは", "作る人だけです。"]
+
     /// One line above the heading: what the person gets here, not a rule
     /// (11/12, review 5). The free days are the button's own words, so no
     /// line repeats them. Saving names records only, never photos (review 9).
@@ -61,7 +64,7 @@ enum PlusOfferContext: Equatable, Sendable {
         case let .monthlySummary(month?) where (1...12).contains(month): "\(month)月の作品ができています。Plusで開けます。"
         case .monthlySummary: SeasonalMovieRelease.isAvailable
             ? "季節のムービーができています。Plusで見られます。" : "作品ができています。Plusで開けます。"
-        case .createWindow: "まどを作ると、家族のホーム画面に写真を届けられます。Plusがいるのは作る人だけです。"
+        case .createWindow: Self.windowHeading.joined() + Self.windowSubtitle.joined()
         case .continueWindow: "このまどは、作った人のPlusで続きます。"
         case .createFamily: "お世話の記録を、家族で一緒に書けます。Plusがいるのは作る人だけです。"
         case .continueFamily: "家族の手帳は、家族の誰か1人のPlusで続きます。"
@@ -227,6 +230,15 @@ enum MembershipRestoreFailure: Equatable {
 enum MembershipOfferActionResult: Equatable {
     case completed, cancelled, waiting, denied, nothingToRestore, unavailable, failed, offerChanged
     case restoreFailed(MembershipRestoreFailure)
+
+    var usageOutcome: UsagePurchaseOutcome {
+        switch self {
+        case .completed: .completed
+        case .cancelled: .cancelled
+        case .waiting: .pending
+        case .denied, .nothingToRestore, .unavailable, .failed, .offerChanged, .restoreFailed: .failed
+        }
+    }
 }
 
 /// Ephemeral presentation state only. It never grants an entitlement, writes
@@ -1213,8 +1225,11 @@ struct MembershipOfferSheet: View {
     }
 
     private func purchase() {
+        let entry = UsagePlusEntry(context)
+        if !model.isPreview { UsageCounter.shared.count(.plusPurchaseTapped(entry)) }
         Task {
             let result = await model.purchase()
+            if !model.isPreview { UsageCounter.shared.count(.plusPurchaseResult(entry, result.usageOutcome)) }
             guard result == .completed else {
                 awaitsConfirmation = result == .waiting && !model.isMember
                 if model.isPreview && result == .cancelled { onFinish(result) }

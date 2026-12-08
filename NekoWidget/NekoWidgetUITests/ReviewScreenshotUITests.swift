@@ -17,6 +17,8 @@ final class ReviewScreenshotUITests: XCTestCase {
         "lost_save_error",
         "11_cat_care_top", "12_vet_bottom", "14_lost_bottom", "16_care_bottom",
         "plus_features",
+        "entry_photo", "entry_plain", "entry_photo_ax5", "entry_plain_ax5", "entry_create_member", "entry_create_free", "entry_plus", "entry_plus_ax5",
+        "entry_photo_dark", "entry_plain_dark", "entry_photo_ax5_dark", "entry_plain_ax5_dark",
         "23_plus_offer_top", "23_plus_offer_bottom", "24_settings_top", "28_onboarding_1",
         // この子 under stress: every capture on iPhone SE too.
         "40_home_name_1", "40_home_name_2", "40_home_name_4", "40_home_name_6",
@@ -139,6 +141,152 @@ final class ReviewScreenshotUITests: XCTestCase {
         if let left = starts.min(), let right = starts.max() {
             XCTAssertLessThanOrEqual(right - left, 3, "Feature text starts in points: \(starts)")
         }
+    }
+
+    @MainActor
+    func test36WindowEntry() {
+        continueAfterFailure = false
+        let base = windowEntryArguments
+        let photoID = "window-entry-photo"
+        let entryID = "group-window-empty-create"
+        for smallDark in (reviewSet == "se" ? [false, true] : [false]) {
+            for large in [false, true] {
+                for hasPhoto in [true, false] {
+                    var args = base + (large ? ["--ux-large-text"] : [])
+                    if smallDark { args.append("--tools-hub-dark") }
+                    if !hasPhoto { args.append("--window-entry-no-photos") }
+                    let app = launch(args, environment: ["NEKO_UX_RECOVERY_CASE": "cats"])
+                    XCTAssertTrue(tapTab(app, "main-tab-windows", "まど"))
+                    let photo = app.descendants(matching: .any)[photoID].firstMatch
+                    let entry = app.buttons[entryID].firstMatch
+                    XCTAssertTrue(entry.waitForExistence(timeout: 20), app.debugDescription)
+                    XCTAssertEqual(photo.exists, hasPhoto)
+                    let name = (hasPhoto ? "entry_photo" : "entry_plain") + (large ? "_ax5" : "") + (smallDark ? "_dark" : "")
+                    shot(name, app) { nil }
+                    XCTAssertTrue(reveal(entry, app))
+                    app.terminate()
+                }
+            }
+        }
+    }
+
+    private var windowEntryArguments: [String] {
+        fixture + ["--group-window-screens-fixture", "--empty-window-fixture", "--app-store-screenshot-nowa", "--seasonal-movie-hidden"]
+    }
+
+    @MainActor
+    func test37WindowCreation() {
+        continueAfterFailure = false
+        enum Path { case later, copy, backButton, backGesture }
+        for path in [Path.later, .copy, .backButton, .backGesture] {
+            let member = path != .later
+            let app = launch(windowEntryArguments + (member ? ["--window-entry-member"] : []))
+            XCTAssertTrue(tapTab(app, "main-tab-windows", "まど"))
+            let entry = app.buttons["group-window-empty-create"].firstMatch
+            XCTAssertTrue(entry.waitForExistence(timeout: 20), app.debugDescription)
+            XCTAssertEqual(entry.label, member ? "まどを作る" : "まどを作る、Plus")
+            XCTAssertTrue(reveal(entry, app))
+            entry.tap()
+            let submit = app.buttons["group-window-create-confirm"]
+            XCTAssertTrue(submit.waitForExistence(timeout: 10), app.debugDescription)
+            XCTAssertEqual(submit.label, "作る")
+            XCTAssertFalse(submit.isEnabled)
+            if path == .copy || path == .later {
+                shot(member ? "entry_create_member" : "entry_create_free", app) { nil }
+            }
+            let name = app.textFields["group-window-create-name"]
+            let owner = app.textFields["group-window-create-owner-name"]
+            XCTAssertTrue(reveal(name, app))
+            name.tap()
+            name.typeText("Mado\n")
+            if owner.value as? String == owner.placeholderValue {
+                XCTAssertFalse(submit.isEnabled)
+                XCTAssertTrue(reveal(owner, app))
+                owner.tap()
+                owner.typeText("Sora\n")
+            }
+            XCTAssertTrue(reveal(submit, app))
+            XCTAssertTrue(submit.isEnabled)
+            submit.tap()
+            if !member {
+                let heading = app.staticTexts["membership-offer-heading"]
+                XCTAssertTrue(heading.waitForExistence(timeout: 10))
+                XCTAssertEqual(heading.label, "まどを作ると、家族のホーム画面に写真を届けられます。")
+                let subtitle = app.staticTexts["membership-offer-reason"]
+                XCTAssertEqual(subtitle.label, "Plusがいるのは作る人だけです。")
+                shot("entry_plus", app) { nil }
+                let purchase = app.buttons["membership-offer-purchase"]
+                let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND enabled == true"), object: purchase)
+                XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed)
+                purchase.tap()
+            }
+            let later = app.buttons["group-window-first-invite-later"]
+            XCTAssertTrue(later.waitForExistence(timeout: 15), app.debugDescription)
+            let permission = app.staticTexts["fixture-window-permission-request"]
+            XCTAssertFalse(permission.exists)
+            switch path {
+            case .copy:
+                let invite = app.buttons["group-window-first-invite-send"]
+                XCTAssertTrue(reveal(invite, app))
+                invite.tap()
+                let copyAction = NSPredicate(format: "identifier == %@ OR label == %@ OR label == %@",
+                    "com.apple.UIKit.activity.CopyToPasteboard", "コピー", "Copy")
+                let inApp = app.descendants(matching: .any).matching(copyAction).firstMatch
+                let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+                let copy = inApp.waitForExistence(timeout: 8) ? inApp : springboard.descendants(matching: .any).matching(copyAction).firstMatch
+                guard copy.waitForExistence(timeout: 4) else {
+                    let missing = "entry_share_action"
+                    shot(missing, app) { app.debugDescription }
+                    return XCTFail("System copy activity was unavailable")
+                }
+                XCTAssertFalse(permission.exists)
+                copy.tap()
+            case .later:
+                XCTAssertTrue(reveal(later, app))
+                later.tap()
+            case .backButton:
+                back(app)
+            case .backGesture:
+                let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.004, dy: 0.5))
+                edge.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
+            }
+            XCTAssertTrue(permission.waitForExistence(timeout: 10), "\(path)\n\(app.debugDescription)")
+            XCTAssertEqual(permission.label, "1", "\(path)")
+            XCTAssertFalse(later.exists, "\(path)")
+            if path == .copy || path == .later {
+                XCTAssertTrue(app.buttons["group-window-open-members"].waitForExistence(timeout: 10), app.debugDescription)
+                back(app)
+            }
+            XCTAssertTrue(app.descendants(matching: .any)["group-window-list"].firstMatch.waitForExistence(timeout: 10), app.debugDescription)
+            XCTAssertEqual(permission.label, "1", "\(path) returned to the list")
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func test38WindowPlusLargestText() {
+        continueAfterFailure = false
+        let app = launch(["--membership-offer-ui-fixture", "--seasonal-movie-hidden"] + textSize(true))
+        let open = app.buttons["membership-preview-open-create-window"]
+        XCTAssertTrue(reveal(open, app))
+        open.tap()
+        let heading = app.staticTexts["membership-offer-heading"]
+        XCTAssertTrue(heading.waitForExistence(timeout: 10))
+        XCTAssertEqual(heading.label, "まどを作ると、家族のホーム画面に写真を届けられます。")
+        let subtitle = app.staticTexts["membership-offer-reason"]
+        XCTAssertEqual(subtitle.label, "Plusがいるのは作る人だけです。")
+        // At accessibility sizes the purchase bar scrolls with the content.
+        XCTAssertFalse(app.descendants(matching: .any)["membership-offer-purchase-bar"].firstMatch.exists)
+        XCTAssertGreaterThan(heading.frame.height, 120)
+        // Frame both sentences by scrolling past the photo, without changing the layout.
+        let navBottom = app.navigationBars.firstMatch.frame.maxY
+        let distance = max(0, heading.frame.minY - navBottom - 14)
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.78))
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)),
+                    withVelocity: .slow, thenHoldForDuration: 0.4)
+        shot("entry_plus_ax5", app) { nil }
+        XCTAssertGreaterThanOrEqual(heading.frame.minY, navBottom - 2)
+        XCTAssertLessThanOrEqual(subtitle.frame.maxY, app.frame.maxY)
     }
 
     // MARK: - 写真
