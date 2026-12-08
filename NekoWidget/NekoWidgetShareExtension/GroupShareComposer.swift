@@ -165,6 +165,7 @@ final class GroupShareComposerModel: ObservableObject {
 
 #if os(iOS)
 struct GroupShareComposer: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var model: GroupShareComposerModel
     let cancel: () -> Void
     let finish: () -> Void
@@ -187,9 +188,14 @@ struct GroupShareComposer: View {
         NavigationStack {
             Group {
                 if model.delivered {
-                    Text("届けました").accessibilityIdentifier("group-share-delivered")
+                    Label("届けました", systemImage: "checkmark.circle.fill")
+                        .font(.title2.weight(.semibold))
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("届けました")
+                        .accessibilityIdentifier("group-share-delivered")
                         .task {
-                            try? await Task.sleep(for: .milliseconds(900))
+                            announce("届けました")
+                            do { try await Task.sleep(for: .milliseconds(700)) } catch { return }
                             finish()
                         }
                 } else if model.loading {
@@ -208,20 +214,42 @@ struct GroupShareComposer: View {
                         .accessibilityIdentifier("group-share-destination")
                         if let image = UIImage(data: model.jpeg) {
                             Image(uiImage: image).resizable().scaledToFit()
+                                .opacity(model.sending ? 0.5 : 1)
                                 .accessibilityLabel("選んだ写真")
                         }
                         TextField("ひとこと", text: $model.caption, axis: .vertical)
                             .lineLimit(1...3).disabled(!model.canEdit)
+                            .foregroundStyle(model.canEdit ? Color.primary : Color.secondary)
                             .accessibilityIdentifier("group-share-caption")
                         // Who sees it, right at the field, as in the app (11/9).
                         Text(GroupPhotoCaption.visibilityFooter)
                             .font(.footnote).foregroundStyle(.secondary)
                             .accessibilityIdentifier("group-share-caption-footer")
                         if let error = model.captionError { Text(error).foregroundStyle(.secondary) }
-                        if let message = model.message { Text(message).foregroundStyle(.secondary) }
-                        Button(model.sending ? "届けています" : "届ける") { Task { await model.send() } }
-                            .disabled(model.sending || model.captionError != nil)
-                            .accessibilityIdentifier("group-share-send")
+                        if let message = model.message {
+                            Text(message).foregroundStyle(.primary)
+                                .accessibilityIdentifier("group-share-failure")
+                                .onAppear { announce(message) }
+                        }
+                        if model.sending {
+                            HStack {
+                                if reduceMotion {
+                                    Image(systemName: "hourglass").accessibilityHidden(true)
+                                } else {
+                                    ProgressView().accessibilityHidden(true)
+                                }
+                                Text("届けています")
+                            }
+                            .font(.headline)
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("group-share-sending")
+                            .onAppear { announce("届けています") }
+                        } else {
+                            Button("届ける") { Task { await model.send() } }
+                                .buttonStyle(.borderedProminent)
+                                .disabled(model.captionError != nil)
+                                .accessibilityIdentifier("group-share-send")
+                        }
                     }
                     .toolbar {
                         ToolbarItem(placement: .topBarLeading) {
@@ -264,6 +292,12 @@ struct GroupShareComposer: View {
         }
     }
 
+    private func announce(_ text: String) {
+        if UIAccessibility.isVoiceOverRunning {
+            UIAccessibility.post(notification: .announcement, argument: text)
+        }
+    }
+
     @ViewBuilder private func thumbnail(_ windowID: String) -> some View {
         if let entry = GroupWidgetCache.entry(windowID: windowID),
            let url = GroupWidgetCache.imageURL(for: entry),
@@ -287,17 +321,35 @@ struct GroupShareComposer: View {
 #if NEKO_HOST_APP && DEBUG && MADO_SHARE_CAPTURE && targetEnvironment(simulator)
 /// The real share view and its initial-selection logic, hosted on a disposable simulator.
 struct GroupShareComposerCapture: View {
-    private struct FixtureService: GroupShareServing {
+    private actor FixtureService: GroupShareServing {
+        private var firstAttempt = true
+        private var waiting: CheckedContinuation<Void, Never>?
+        private var interrupted = false
+
+        func interrupt() {
+            interrupted = true
+            waiting?.resume()
+            waiting = nil
+        }
+
         func destinations() async throws -> [GroupWindow] {
             try await GroupWindowScreenFixture.shared.windows()
         }
 
         func send(jpeg: Data, caption: String?, windowID: String, operationID: UUID) async throws {
+            if CommandLine.arguments.contains("--capture-share-retry") {
+                if !firstAttempt { return }
+                firstAttempt = false
+                if !interrupted {
+                    await withCheckedContinuation { waiting = $0 }
+                }
+            }
             throw GroupClientError.offline
         }
     }
 
     @StateObject private var model: GroupShareComposerModel
+    @State private var service: FixtureService
 
     init() {
         if CommandLine.arguments.contains("--two-windows") {
@@ -307,11 +359,19 @@ struct GroupShareComposerCapture: View {
             GroupDeliverySuggestions.left("fixture-friends")
         }
         let jpeg = AppStoreScreenshotFixture.image(for: "app-store-screenshot-fixture-7")?.jpegData(compressionQuality: 0.9)
-        _model = StateObject(wrappedValue: GroupShareComposerModel(jpeg: jpeg ?? Data(), service: FixtureService()))
+        let service = FixtureService()
+        _service = State(initialValue: service)
+        _model = StateObject(wrappedValue: GroupShareComposerModel(jpeg: jpeg ?? Data(), service: service))
     }
 
     var body: some View {
         GroupShareComposer(model: model, cancel: {}, finish: {})
+            // Only the capture host has this gesture. XCTest releases the pending
+            // fixture response once it has observed and photographed the real view.
+            .simultaneousGesture(LongPressGesture(minimumDuration: 0.4).onEnded { _ in
+                guard model.sending else { return }
+                Task { await service.interrupt() }
+            })
     }
 }
 #endif

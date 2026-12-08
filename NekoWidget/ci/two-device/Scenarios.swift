@@ -212,8 +212,21 @@ struct Family {
         try expect(current.state == .active && current.deliveryStatus == .active, "the Share Extension can write to the destination")
         try GroupJPEG.validate(jpeg)
         let previews = GroupSharePreviewStore(root: a.support.appendingPathComponent("shared-previews"))
-        let sent = try await GroupShareClientFactory.deliver(jpeg: jpeg, caption: nil, window: current,
-            operationID: UUID(), client: share, previews: previews)
+        let aDevice = try required(try await a.client.existingDeviceID(), "share sender")
+        relay.transport.dropNext(device: aDevice, method: "PUT", suffix: "/ciphertext")
+        relay.transport.dropNext(device: aDevice, method: "PUT", suffix: "/caption-ciphertext")
+        let operation = UUID()
+        let mark = relay.transport.log.count
+        let sent = try await GroupShareClientFactory.deliver(jpeg: jpeg, caption: "合成のひとこと", window: current,
+            operationID: operation, client: share, previews: previews)
+        let calls = relay.transport.log.dropFirst(mark).filter { $0.device == aDevice }
+        try expect(calls.filter { $0.path.hasSuffix("/reserve") }.count == 1, "one reservation")
+        for suffix in ["/ciphertext", "/caption-ciphertext"] {
+            let puts = calls.filter { $0.method == "PUT" && $0.path.hasSuffix(suffix) }
+            try expect(puts.count == 2 && Set(puts.map(\.path)).count == 1 &&
+                puts.first?.status == -2 && (200...299).contains(puts.last?.status ?? 0), "only the failed PUT was repeated")
+        }
+        try expect(calls.filter { $0.path.hasSuffix("/commit") }.count == 1, "committed exactly once")
         let received = try await b.syncWindow(window.id)
         try expect(received.shown == [sent.id], "B sees the committed photo from the Share Extension")
         let kept = await a.windowPhotos.entries(windowID: window.id)
@@ -1483,7 +1496,7 @@ extension Scenarios {
 
         Log.step("A sends a photo; the connection drops at its upload, after the reservation")
         let jpeg = try windowJPEG(), operation = UUID()
-        relay.transport.dropNext(device: aDevice, method: "PUT", suffix: "/ciphertext")
+        for _ in 0..<2 { relay.transport.dropNext(device: aDevice, method: "PUT", suffix: "/ciphertext") }
         var mark = relay.transport.log.count
         do {
             _ = try await a.client.sendPhoto(normalizedJPEG: jpeg, caption: nil, windowID: window.id, operationID: operation)

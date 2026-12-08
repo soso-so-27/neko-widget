@@ -51,6 +51,26 @@ actor ShareStub: GroupShareServing {
     func attempts() -> [(String, UUID, String?)] { calls }
 }
 
+/// A lost PUT response after the fixture has already stored the bytes.
+private actor InterruptedUpload: GroupShareServing {
+    let window: GroupWindow
+    var failuresLeft: Int
+    var writes: [UUID: Data] = [:]
+    var attempts = 0
+    init(_ window: GroupWindow, failures: Int) { self.window = window; failuresLeft = failures }
+    func destinations() async throws -> [GroupWindow] { [window] }
+    func send(jpeg: Data, caption: String?, windowID: String, operationID: UUID) async throws {
+        try await GroupDeliveryFailure.perform(.photoPUT) {
+            attempts += 1
+            writes[operationID] = jpeg
+            if failuresLeft > 0 {
+                failuresLeft -= 1
+                throw URLError(.timedOut, userInfo: [NSURLErrorFailingURLStringErrorKey: "https://private.invalid/photo"])
+            }
+        }
+    }
+}
+
 /// 11/21m: answers each send with the next result (nil: delivered).
 actor ScriptedShareStub: GroupShareServing {
     let values: [GroupWindow]
@@ -130,6 +150,21 @@ actor ScriptedShareStub: GroupShareServing {
         closed.state = .closed
         precondition(GroupDeliverySuggestions.obsoleteIDs(known: known, windows: [closed, second], unreadable: []) == [active.id])
         precondition(GroupDeliverySuggestions.obsoleteIDs(known: known, windows: [second], unreadable: [active.id]).isEmpty)
+        for failures in [1, 2] {
+            let upload = InterruptedUpload(active, failures: failures)
+            let model = GroupShareComposerModel(jpeg: Data([37]), service: upload)
+            await model.load()
+            await model.send()
+            let writes = await upload.writes, attempts = await upload.attempts
+            precondition(attempts == 2 && writes.count == 1 && writes.values.first == Data([37]))
+            precondition(model.delivered == (failures == 1))
+            if failures == 2 {
+                precondition(!model.sending && model.message == GroupShareComposerModel.message(for: GroupClientError.offline))
+                await model.send()
+                let after = await upload.writes
+                precondition(model.delivered && after == writes)
+            }
+        }
         let service = ShareStub([active], failOnce: true)
         let ready = GroupShareComposerModel(jpeg: Data([1]), service: service)
         await ready.load()

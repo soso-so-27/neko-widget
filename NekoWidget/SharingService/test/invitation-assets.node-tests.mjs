@@ -1,14 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, readdir } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { prepareInvitationAssets, applicationIdentifier, policyPaths, policyFile } from '../scripts/invitation-assets.mjs';
+import { dirname, join } from 'node:path';
+import { preparePublicDocuments, prepareInvitationAssets, applicationIdentifier, policyPaths, policyFile } from '../scripts/invitation-assets.mjs';
 
 test('packs both exact invitation paths from docs with hash-scoped active content and unchanged AASA', async () => {
   const parent = await mkdtemp(join(tmpdir(), 'neko-invitation-'));
   const out=join(parent,'assets');
-  await prepareInvitationAssets(out);
+  await preparePublicDocuments(out);
   assert.deepEqual((await readdir(out)).sort(), ['.well-known','_headers','_redirects','assets','community','family-join','guide','index.html','join','privacy','support','tokushoho']);
   for (const path of policyPaths) {
     const file = policyFile(path);
@@ -42,5 +42,52 @@ test('packs both exact invitation paths from docs with hash-scoped active conten
   assert.match(h, /default-src 'none'/u);
   assert.match(h, /script-src 'sha256-/u);
   assert.match(h, /style-src 'self' 'sha256-/u);
-  await assert.rejects(prepareInvitationAssets(out), {code:'EEXIST'});
+  await assert.rejects(preparePublicDocuments(out), {code:'EEXIST'});
+});
+
+test('packages exactly the landing page resources, and requires its private exports', async t => {
+  const parent = await mkdtemp(join(tmpdir(), 'neko-lp-'));
+  t.after(() => rm(parent, {recursive: true, force: true}));
+  const out = join(parent, 'assets');
+  const store = join(parent, 'store');
+  const source = new URL('../../../docs/app/', import.meta.url);
+  const html = (await readFile(new URL('index.html', source), 'utf8')).replace(/\r\n/g, '\n');
+  const styles = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m => m[1]);
+  const css = await Promise.all(styles.map(file => readFile(new URL(file, source), 'utf8')));
+  const references = new Set([
+    ...styles,
+    ...[...html.matchAll(/(?:src|href)="(images\/[^"]+)"/g)].map(m => m[1]),
+    ...css.flatMap(text => [...text.matchAll(/url\("\.\.\/(images\/[^"]+)"\)/g)].map(m => m[1])),
+  ]);
+  const og = html.match(/property="og:image" content="https:\/\/nekonomado\.com\/app\/(images\/[^"]+)"/);
+  assert.ok(og);
+  references.add(og[1]);
+  assert.match(html, /name="robots" content="noindex, nofollow"/);
+  assert.doesNotMatch(html, /http-equiv=["']refresh|<form\b|<iframe\b|location\s*[.=(]|fetch\(|sendBeacon|<script\s+src=/i);
+  assert.ok(Buffer.byteLength(html) <= 256 * 1024);
+  // CI uses labelled bytes. Real photos stay outside the repository.
+  for (const file of references) {
+    if (!file.startsWith('images/store/')) continue;
+    const dest = join(store, file.slice('images/store/'.length));
+    await mkdir(dirname(dest), {recursive: true});
+    await writeFile(dest, file);
+  }
+  await writeFile(join(store, 'unused.webp'), 'private');
+  await prepareInvitationAssets(out, store);
+  assert.equal(await readFile(join(out, 'app/index.html'), 'utf8'), html);
+  for (const file of references) {
+    const expected = file.startsWith('images/store/') ? Buffer.from(file) : await readFile(new URL(file, source));
+    assert.deepEqual(await readFile(join(out, 'app', file)), expected);
+  }
+  await assert.rejects(access(join(out, 'app/images/store/unused.webp')), {code: 'ENOENT'});
+  assert.match(await readFile(join(out, '_redirects'), 'utf8'), /^\/app\/ \/app\/index\.html 200$/m);
+  const headers = await readFile(join(out, '_headers'), 'utf8');
+  for (const path of ['/app/', '/app/index.html']) {
+    const section = headers.split('\n' + path + '\n')[1].split(/\n(?=\S)/)[0];
+    assert.match(section, /Cache-Control: public, max-age=0, must-revalidate, no-transform/);
+  }
+  await rm(join(store, 'og.png'));
+  const incomplete = join(parent, 'incomplete');
+  await assert.rejects(prepareInvitationAssets(incomplete, store), {code: 'ENOENT'});
+  await assert.rejects(access(incomplete), {code: 'ENOENT'});
 });

@@ -10,6 +10,82 @@ struct GroupHTTPReply: Sendable {
     var serverDate: Date? = nil
 }
 
+/// Only these values can cross the boundary into the local diagnostic file.
+struct GroupDeliveryFailure: Codable, Equatable, Sendable {
+    enum Stage: String, Codable, Sendable { case reserve, photoPUT, captionPUT, commit }
+    enum Reason: Codable, Equatable, Sendable {
+        case url(Int), http(Int), html, invalidResponse, unavailable
+
+        var description: String {
+            switch self {
+            case .url(let code): return "URL \(code)"
+            case .http(let status): return "HTTP \(status)"
+            case .html: return "html"
+            case .invalidResponse: return "invalid-response"
+            case .unavailable: return "unavailable"
+            }
+        }
+    }
+    let stage: Stage
+    let reason: Reason
+
+    // Keep detailed transport errors within a delivery stage. Every other
+    // caller, including the UI, continues to receive its existing domain error.
+    @TaskLocal static var collecting = false
+    struct Classified: Error {
+        let reason: Reason
+        let underlying: Error
+    }
+
+    static func classify(_ error: Error, as reason: Reason) -> Error {
+        collecting ? Classified(reason: reason, underlying: error) : error
+    }
+
+    static func isConnectionFailure(_ code: Int) -> Bool {
+        [URLError.Code.notConnectedToInternet, .networkConnectionLost, .timedOut, .cannotConnectToHost,
+         .cannotFindHost, .dnsLookupFailed].contains { $0.rawValue == code }
+    }
+
+    static func perform<T>(_ stage: Stage, record: (Self) -> Void = persist,
+                           _ operation: () async throws -> T) async throws -> T {
+        var mayRetry = stage == .photoPUT || stage == .captionPUT
+        while true {
+            try Task.checkCancellation()
+            do {
+                return try await $collecting.withValue(true, operation: operation)
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                let reason: Reason
+                let underlying: Error
+                if let detail = error as? Classified {
+                    reason = detail.reason
+                    underlying = detail.underlying
+                } else if let url = error as? URLError {
+                    if url.code == .cancelled { throw CancellationError() }
+                    reason = .url(url.code.rawValue)
+                    underlying = isConnectionFailure(url.code.rawValue) ? GroupClientError.offline : GroupClientError.unavailable
+                } else {
+                    reason = error is DecodingError || error as? GroupClientError == .invalidResponse
+                        ? .invalidResponse : .unavailable
+                    underlying = error
+                }
+                record(Self(stage: stage, reason: reason))
+                guard mayRetry, case .url(let code) = reason,
+                      isConnectionFailure(code) else { throw underlying }
+                mayRetry = false
+                try await Task.sleep(for: .milliseconds(400))
+            }
+        }
+    }
+
+    private static func persist(_ entry: Self) {
+#if os(iOS)
+        GroupDeliveryFailureLog.append(entry)
+#endif
+    }
+}
+
 /// 11/20: the relay refuses a request whose signed time is more than 300 s
 /// from its own (group-auth.ts). It says so (`stale_request`, reason
 /// `clock_skew`) for a correctly signed request of an active device; an
@@ -419,14 +495,17 @@ final class GroupURLSessionTransport: GroupHTTPTransport, Sendable {
                   response.expectedContentLength <= Int64(maximumBytes) else { throw GroupClientError.invalidResponse }
             // A captive Wi-Fi portal answers any request with its own HTML
             // page and a success status. That is no connection, not bad data.
-            if (200...299).contains(http.statusCode), http.mimeType?.lowercased() == "text/html" { throw GroupClientError.offline }
+            if (200...299).contains(http.statusCode), http.mimeType?.lowercased() == "text/html" {
+                throw GroupDeliveryFailure.classify(GroupClientError.offline, as: .html)
+            }
             var data = Data()
             for try await byte in bytes {
                 guard data.count < maximumBytes else { throw GroupClientError.invalidResponse }
                 data.append(byte)
             }
             replied(http.statusCode, http.value(forHTTPHeaderField: "Retry-After"))
-            try ClientUpgradeRequirement.shared.checkResponse(status: http.statusCode, data: data)
+            do { try ClientUpgradeRequirement.shared.checkResponse(status: http.statusCode, data: data) }
+            catch { throw GroupDeliveryFailure.classify(error, as: .http(http.statusCode)) }
             let reply = GroupHTTPReply(status: http.statusCode, data: data,
                                        serverDate: GroupClockSkew.date(http.value(forHTTPHeaderField: "Date")))
             GroupClockSkew.note(reply)
@@ -434,10 +513,8 @@ final class GroupURLSessionTransport: GroupHTTPTransport, Sendable {
         } catch let error as URLError {
             // A request the app itself cancelled (a screen closed) is not an outage.
             if error.code == .cancelled { throw CancellationError() }
-            if [.notConnectedToInternet, .networkConnectionLost, .timedOut, .cannotConnectToHost, .cannotFindHost].contains(error.code) {
-                throw GroupClientError.offline
-            }
-            throw GroupClientError.unavailable
+            let mapped: GroupClientError = GroupDeliveryFailure.isConnectionFailure(error.code.rawValue) ? .offline : .unavailable
+            throw GroupDeliveryFailure.classify(mapped, as: .url(error.code.rawValue))
         }
     }
 }
@@ -477,6 +554,11 @@ enum GroupHTTPRequest {
         let error: Detail
     }
     static func check(_ reply: GroupHTTPReply) throws -> Data {
+        do { return try checkedBody(reply) }
+        catch { throw GroupDeliveryFailure.classify(error, as: .http(reply.status)) }
+    }
+
+    private static func checkedBody(_ reply: GroupHTTPReply) throws -> Data {
         guard (200...299).contains(reply.status) else {
             guard let error = try? GroupWire.decode(ErrorBody.self, reply.data).error else { throw GroupClientError.unavailable }
             // 11/20: the relay names a correctly signed request from this

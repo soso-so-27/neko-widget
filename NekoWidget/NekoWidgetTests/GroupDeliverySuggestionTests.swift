@@ -3,6 +3,41 @@ import XCTest
 @testable import NekoWidget
 
 final class GroupDeliverySuggestionTests: XCTestCase {
+    func testFailureLogKeepsOnlyStageAndReasonForLatestTwentyAttempts() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("failures.json")
+        let entry = GroupDeliveryFailure(stage: .commit, reason: .invalidResponse)
+        for number in 400...420 {
+            GroupDeliveryFailureLog.append(.init(stage: .reserve, reason: .http(number)), to: file)
+        }
+        let privateValues = ["synthetic-caption", "synthetic-photo", UUID().uuidString, "https://private.invalid/photo"]
+        var attempts = 0
+        do {
+            let _: Void = try await GroupDeliveryFailure.perform(.captionPUT, record: { GroupDeliveryFailureLog.append($0, to: file) }) {
+                attempts += 1
+                throw URLError(.networkConnectionLost, userInfo: [NSLocalizedDescriptionKey: privateValues.joined()])
+            }
+            XCTFail("Both uploads failed")
+        } catch {
+            XCTAssertEqual(error as? GroupClientError, .offline)
+        }
+        GroupDeliveryFailureLog.append(entry, to: file)
+        let saved = GroupDeliveryFailureLog.read(from: file)
+        XCTAssertEqual(attempts, 2)
+        XCTAssertEqual(saved.count, 20)
+        XCTAssertEqual(saved.first, .init(stage: .reserve, reason: .http(404)))
+        XCTAssertEqual(Array(saved.suffix(3)), [
+            .init(stage: .captionPUT, reason: .url(URLError.Code.networkConnectionLost.rawValue)),
+            .init(stage: .captionPUT, reason: .url(URLError.Code.networkConnectionLost.rawValue)), entry
+        ])
+        let data = try Data(contentsOf: file)
+        let records = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [[String: Any]])
+        XCTAssertTrue(records.allSatisfy { Set($0.keys) == ["stage", "reason"] })
+        let contents = String(decoding: data, as: UTF8.self)
+        XCTAssertTrue(privateValues.allSatisfy { !contents.contains($0) })
+    }
+
     @MainActor func testLeftAndPausedConversationsAreDeleted() async throws {
         for leaves in [true, false] {
             let id = UUID().uuidString

@@ -239,6 +239,8 @@ def expected_screens(review_set: str, only: str = "", source: str | None = None)
     if only.strip() == "test39WindowCamera":
         return ("camera_entry", "camera_entry_photos_only", "camera_entry_empty",
                 "camera_confirm", "camera_denied", "camera_entry_ax5")
+    if only.strip() == "test33ShareDeliveryStates":
+        return ("share_sending", "share_failed", "share_delivered")
     if only.strip() == "test32TodayWindow":
         return ("01_waiting", "02_mother", "03_self", "04_eight", "05_paused", "06_picker")
     if only.strip() == "test31WindowDelivery":

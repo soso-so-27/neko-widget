@@ -2084,13 +2084,17 @@ extension ProductionGroupWindowClient {
            Date().timeIntervalSince(stored.createdAt) >= 172_800 { throw GroupReservationEnded() }
         let reservation: GroupAPIModel.PhotoReservation
         do {
-            reservation = try GroupWire.decode(GroupAPIModel.PhotoReservation.self, await mutation(operationID: prepared.reservation,
-                intent: reserveIntent, path: root + "/reserve", body: GroupWire.encode(reserve)))
+            reservation = try await GroupDeliveryFailure.perform(.reserve) {
+                let data = try await self.mutation(operationID: prepared.reservation, intent: reserveIntent,
+                    path: root + "/reserve", body: GroupWire.encode(reserve))
+                let value = try GroupWire.decode(GroupAPIModel.PhotoReservation.self, data)
+                guard GroupCanonical.validID(value.momentID) else { throw GroupClientError.invalidResponse }
+                return value
+            }
         } catch let error as GroupClientError where [.staleEpoch, .reservationExpired].contains(error) || Self.isStaleRevision(error) {
             // Refused before anything was reserved.
             throw GroupReservationEnded()
         }
-        guard GroupCanonical.validID(reservation.momentID) else { throw GroupClientError.invalidResponse }
         onReservation?(reservation.momentID)
         let commitIntent = "commit:\(windowID):\(reservation.momentID)"
         // Once commit was attempted, both uploads already succeeded. Retry only
@@ -2098,14 +2102,10 @@ extension ProductionGroupWindowClient {
         let commitAttempted = try pending(prepared.commitOperationID, intent: commitIntent) != nil
         if !commitAttempted {
             do {
-                var upload = try GroupHTTPRequest.make(endpoint: endpoint, path: root + "/\(reservation.momentID)/ciphertext", body: prepared.photo.ciphertext, identity: identity, method: "PUT")
-                upload.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
-                _ = try GroupHTTPRequest.check(await transport.send(upload, maximumBytes: 4096))
+                let moment = root + "/\(reservation.momentID)"
+                try await putCiphertext(prepared.photo.ciphertext, path: moment + "/ciphertext", identity: identity, stage: .photoPUT)
                 if let encrypted = prepared.caption {
-                    var request = try GroupHTTPRequest.make(endpoint: endpoint, path: root + "/\(reservation.momentID)/caption-ciphertext",
-                        body: encrypted.ciphertext, identity: identity, method: "PUT")
-                    request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
-                    _ = try GroupHTTPRequest.check(await transport.send(request, maximumBytes: 4096))
+                    try await putCiphertext(encrypted.ciphertext, path: moment + "/caption-ciphertext", identity: identity, stage: .captionPUT)
                 }
             } catch let error as GroupClientError {
                 // No commit was ever sent for this reservation, so nothing was delivered.
@@ -2117,17 +2117,16 @@ extension ProductionGroupWindowClient {
             keyEpoch: prepared.keyEpoch, ciphertextSHA256: hash)
         let receipt: GroupPhotoCommitReceipt
         do {
-            let response = try await mutation(operationID: prepared.commitOperationID, intent: commitIntent,
-                path: root + "/\(reservation.momentID)/commit", body: GroupWire.encode(commit), validateResponse: { data in
-                    try GroupWire.decode(GroupPhotoCommitReceipt.self, data).validate(
-                        operationID: prepared.commitOperationID, windowID: windowID, photoID: reservation.momentID,
-                        participantID: current.myParticipantID, deviceID: prepared.photo.senderDeviceID,
-                        revision: prepared.rosterRevision, epoch: prepared.keyEpoch)
-                })
-            receipt = try GroupWire.decode(GroupPhotoCommitReceipt.self, response)
-            try receipt.validate(operationID: prepared.commitOperationID, windowID: windowID,
-                photoID: reservation.momentID, participantID: current.myParticipantID,
-                deviceID: prepared.photo.senderDeviceID, revision: prepared.rosterRevision, epoch: prepared.keyEpoch)
+            receipt = try await GroupDeliveryFailure.perform(.commit) {
+                let response = try await self.mutation(operationID: prepared.commitOperationID, intent: commitIntent,
+                    path: root + "/\(reservation.momentID)/commit", body: GroupWire.encode(commit), validateResponse: { data in
+                        try GroupWire.decode(GroupPhotoCommitReceipt.self, data).validate(
+                            operationID: prepared.commitOperationID, windowID: windowID, photoID: reservation.momentID,
+                            participantID: current.myParticipantID, deviceID: prepared.photo.senderDeviceID,
+                            revision: prepared.rosterRevision, epoch: prepared.keyEpoch)
+                    })
+                return try GroupWire.decode(GroupPhotoCommitReceipt.self, response)
+            }
         } catch {
             // 11/20: the relay answers these only for a photo it did not commit
             // (a committed one is answered as committed), so it is sealed again.
@@ -2153,6 +2152,17 @@ extension ProductionGroupWindowClient {
             createdAt: Date(timeIntervalSince1970: TimeInterval(receipt.createdAt)),
             fixtureAssetName: nil, hearts: [], caption: caption)
     }
+
+    private func putCiphertext(_ bytes: Data, path: String, identity: GroupDeviceIdentity,
+                               stage: GroupDeliveryFailure.Stage) async throws {
+        try await GroupDeliveryFailure.perform(stage) {
+            // Sign each attempt with a fresh nonce. The reservation and sealed body stay identical.
+            var request = try GroupHTTPRequest.make(endpoint: endpoint, path: path, body: bytes, identity: identity, method: "PUT")
+            request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
+            _ = try GroupHTTPRequest.check(await transport.send(request, maximumBytes: 4096))
+        }
+    }
+
 }
 
 @available(iOS 17.0, macOS 14.0, *)

@@ -4,7 +4,7 @@ export const renewalPolicy = Object.freeze({
   warningYen: 5000, stopYen: 10000, preservationReserveYen: 3000,
   modelFloorYen: 5610, yenPerUsd: 160, taxMultiplier: 1.1,
   intervalMs: 6 * 60 * 60 * 1000, lifetimeMs: 8 * 60 * 60 * 1000,
-  leaseMs: 60000, maxCostPages: 2,
+  leaseMs: 60000, maxCostPages: 2, retryDelaysMs: Object.freeze([500, 1500]),
   limits: Object.freeze({
     maximum_owners: 100, daily_registration_limit: 10,
     daily_attempt_limit: 200, monthly_attempt_limit: 6200, monthly_bytes_limit: 3100000000,
@@ -36,5 +36,7 @@ export function measuredCostYen(o: CostObservation, now: number): number {
   return measured;
 }
 export function forecastYen(o: CostObservation, now: number): number {
-  return Math.ceil(Math.max(renewalPolicy.modelFloorYen, measuredCostYen(o, now) + 2.48 * renewalPolicy.yenPerUsd * renewalPolicy.taxMultiplier) + renewalPolicy.preservationReserveYen);
+  const monthlyPollingUsd = 31 * (86400000 / renewalPolicy.intervalMs)
+    * (renewalPolicy.maxCostPages + renewalPolicy.retryDelaysMs.length) * 0.01;
+  return Math.ceil(Math.max(renewalPolicy.modelFloorYen, measuredCostYen(o, now) + monthlyPollingUsd * renewalPolicy.yenPerUsd * renewalPolicy.taxMultiplier) + renewalPolicy.preservationReserveYen);
 }
