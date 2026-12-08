@@ -19,6 +19,38 @@ final class GroupTodayRowTests: XCTestCase {
         .init(id: id, senderParticipantID: who, senderDisplayName: who, createdAt: date, isHidden: false, isOwn: who == "me")
     }
 
+    func testCardUsesTheWindowAndCurrentMembershipForEligibility() {
+        var legacy = room(["me"])
+        XCTAssertNil(legacy.deliveryStatus)
+        XCTAssertTrue(GroupWindowPhotoSelection.canDeliver(legacy))
+        XCTAssertFalse(GroupWindowPhotoSelection.canDeliver(room(["other"])))
+        legacy.deliveryStatus = .paused
+        XCTAssertFalse(GroupWindowPhotoSelection.canDeliver(legacy))
+        legacy.deliveryStatus = .unknown
+        XCTAssertFalse(GroupWindowPhotoSelection.canDeliver(legacy))
+    }
+
+    func testCardKeepsTheLastSelectedRecipient() {
+        var recipients = WindowCardRecipients(target: "second")
+        recipients.toggle("second")
+        XCTAssertEqual(recipients.selected, ["second"])
+        recipients.toggle("first")
+        XCTAssertEqual(recipients.selected, ["second", "first"])
+        recipients.toggle("second")
+        XCTAssertEqual(recipients.selected, ["first"])
+    }
+
+    func testPausedDestinationDropsWithoutRedirectingThePhoto() {
+        var recipients = WindowCardRecipients(target: "home")
+        recipients.toggle("family")
+        recipients.removeUnavailable(in: ["family", "friend"])
+        XCTAssertEqual(recipients.selected, ["family"])
+        recipients.removeUnavailable(in: ["friend"])
+        XCTAssertTrue(recipients.selected.isEmpty)
+        recipients.toggle("friend")
+        XCTAssertEqual(recipients.selected, ["friend"])
+    }
+
     func testMidnightResetsTheRowWhileItIsStillMorningInLosAngeles() {
         let zone = NSTimeZone.default
         NSTimeZone.default = TimeZone(identifier: "America/Los_Angeles")!
@@ -169,24 +201,20 @@ final class GroupTodayRowTests: XCTestCase {
     @MainActor
     func testOpenCameraClosesWhenWindowReadReturnsNotMember() async throws {
         // A list snapshot can open the camera before the window read returns.
-        let listed = room(["me"])
+        var listed = room(["me"])
+        listed.deliveryStatus = .active
         let navigation = GroupWindowListNavigation.shared
         let previous = navigation.lastListed
         defer { navigation.rememberListed(previous) }
         navigation.rememberListed([listed])
         let model = GroupWindowScreenModel(client: GroupWindowScreenFixture(), windowID: listed.id)
         let participant = try XCTUnwrap(model.eligibleCameraParticipant)
-        var selection = GroupWindowPhotoSelection(showsCamera: true, cameraParticipant: participant, cameraImage: UIImage())
-        selection.updateCameraAccess(participant: participant)
-        XCTAssertTrue(selection.showsCamera)
-
+        XCTAssertTrue(GroupWindowPhotoSelection.isAvailable(room: listed, listed: [listed], participant: participant))
         let loaded = await model.loadWindow()
         XCTAssertFalse(loaded)
         XCTAssertTrue(model.isGone)
-        selection.updateCameraAccess(participant: model.eligibleCameraParticipant)
-        XCTAssertFalse(selection.showsCamera)
-        XCTAssertNil(selection.cameraImage)
-        XCTAssertNil(selection.cameraParticipant)
+        XCTAssertFalse(GroupWindowPhotoSelection.isAvailable(room: listed, listed: [listed], participant: model.eligibleCameraParticipant))
+
     }
 
     @MainActor
@@ -196,16 +224,10 @@ final class GroupTodayRowTests: XCTestCase {
         let id = try XCTUnwrap(windows.first).id
         defer { GroupFirstPhotoMemory.forget(windowID: id) }
         GroupFirstPhotoMemory.choose("waiting-photo", windowID: id)
-        for selection in [GroupWindowPhotoSelection(requestingCamera: true),
-                          GroupWindowPhotoSelection(showsCamera: true, cameraParticipant: "me"),
-                          GroupWindowPhotoSelection(showsCatPicker: true),
-                          GroupWindowPhotoSelection(showsSystemPicker: true)] {
-            XCTAssertNil(selection.takeFirstPhotoForOffer(windowID: id))
-            XCTAssertEqual(GroupFirstPhotoMemory.chosen(windowID: id), "waiting-photo")
-        }
-        let reopened = GroupWindowPhotoSelection()
-        XCTAssertEqual(reopened.takeFirstPhotoForOffer(windowID: id), "waiting-photo")
-        XCTAssertNil(reopened.takeFirstPhotoForOffer(windowID: id))
+        XCTAssertNil(GroupWindowPhotoSelection.takeFirstPhotoForOffer(windowID: id, picking: true))
+        XCTAssertEqual(GroupFirstPhotoMemory.chosen(windowID: id), "waiting-photo")
+        XCTAssertEqual(GroupWindowPhotoSelection.takeFirstPhotoForOffer(windowID: id, picking: false), "waiting-photo")
+        XCTAssertNil(GroupWindowPhotoSelection.takeFirstPhotoForOffer(windowID: id, picking: false))
 
         let model = GroupWindowScreenModel(client: client, windowID: id, moderation: GroupWindowFixtureModeration())
         _ = await model.loadWindow()
@@ -213,7 +235,7 @@ final class GroupTodayRowTests: XCTestCase {
             GroupFirstPhotoMemory.choose("waiting-photo", windowID: id)
             await model.deliver(.init(jpeg: Data([1]), source: source), memo: "")
             XCTAssertTrue(model.sendCompleted)
-            XCTAssertNil(reopened.takeFirstPhotoForOffer(windowID: id))
+            XCTAssertNil(GroupWindowPhotoSelection.takeFirstPhotoForOffer(windowID: id, picking: false))
         }
     }
 

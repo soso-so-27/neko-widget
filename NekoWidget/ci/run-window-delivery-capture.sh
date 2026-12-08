@@ -23,6 +23,19 @@ plan=$(find "$work/DerivedData/Build/Products" -maxdepth 1 -name '*.xctestrun' -
 status=0
 class=NekoWidgetUITests/WindowDeliveryCaptureUITests
 selection=("-only-testing:$class/$REVIEW_ONLY")
+if [[ "$REVIEW_ONLY" == windowCards ]]; then
+  methods=(
+    test42WindowCardLists test43WindowCardScenes test44WindowCardDelivery
+    test44WindowCardStoppedConfirmation test44WindowCardRemainingRecipient
+    test44WindowCardSendingSeats test44WindowCardPartialCancelAndReselect
+    test44WindowCardClosedDuringCamera test44WindowCardSystemPhoto
+  )
+  selection=()
+  for method in "${methods[@]}"; do
+    selection+=("-only-testing:$class/$method")
+  done
+  xcrun simctl addmedia "$REVIEW_DEVICE" ci/fixtures/cats/cat-orange-square.png
+fi
 if [[ "$REVIEW_ONLY" == test31WindowDelivery ]]; then
   selection+=("-only-testing:$class/testHostedShareOneWindow" "-only-testing:$class/testHostedShareTwoWindows")
 fi

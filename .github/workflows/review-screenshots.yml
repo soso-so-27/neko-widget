@@ -14,7 +14,7 @@ on:
         default: all
         options: [all, both, light, dark, se]
       only:
-        description: "撮るテストだけ（カンマ区切りの ReviewScreenshotUITests のメソッド名、例 test04ToolsCatCareAndVet,test14CatHomeStress）。空欄は全部"
+        description: "撮るテストを指定（カード9件は windowCards、その他はテスト名）。空欄は通常セットの全画面"
         type: string
         default: ""
   # Also reachable as app-store-screenshots.yml with mode=review, which is
@@ -50,6 +50,7 @@ jobs:
       TEST_RUNNER_REVIEW_SET: ${{ matrix.set }}
       # Optional: only these test methods (comma-separated); empty runs all.
       REVIEW_ONLY: ${{ inputs.only }}
+      DELIVERY_CAPTURE: ${{ inputs.only == 'test31WindowDelivery' || inputs.only == 'test32TodayWindow' || inputs.only == 'test33ShareDeliveryStates' || inputs.only == 'test39WindowCamera' || inputs.only == 'windowCards' }}
     steps:
       - name: Check out repository
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -105,12 +106,12 @@ jobs:
             --batteryState charged || true
 
       - name: Exercise photo delivery in a disposable Photos library
-        if: (inputs.only == 'test31WindowDelivery' || inputs.only == 'test32TodayWindow' || inputs.only == 'test33ShareDeliveryStates' || inputs.only == 'test39WindowCamera')
+        if: env.DELIVERY_CAPTURE == 'true'
         working-directory: NekoWidget
         run: bash ci/run-window-delivery-capture.sh
 
       - name: Build the local-only capture app for testing
-        if: inputs.only != 'test31WindowDelivery' && inputs.only != 'test32TodayWindow' && inputs.only != 'test33ShareDeliveryStates' && inputs.only != 'test39WindowCamera'
+        if: env.DELIVERY_CAPTURE != 'true'
         timeout-minutes: 35
         working-directory: NekoWidget
         shell: bash
@@ -166,7 +167,7 @@ jobs:
           PY
 
       - name: Walk every screen (failed tests retried once)
-        if: inputs.only != 'test31WindowDelivery' && inputs.only != 'test32TodayWindow' && inputs.only != 'test33ShareDeliveryStates' && inputs.only != 'test39WindowCamera'
+        if: env.DELIVERY_CAPTURE != 'true'
         timeout-minutes: 75
         working-directory: NekoWidget
         shell: bash
@@ -266,7 +267,7 @@ jobs:
           fi
 
       - name: Keep only the named PNGs and the index
-        if: always() && inputs.only != 'test31WindowDelivery' && inputs.only != 'test32TodayWindow' && inputs.only != 'test33ShareDeliveryStates' && inputs.only != 'test39WindowCamera'
+        if: always() && env.DELIVERY_CAPTURE != 'true'
         working-directory: NekoWidget
         shell: bash
         run: |

@@ -95,7 +95,7 @@ class FirstPhotoWhileWaitingTests(unittest.TestCase):
         self.assertIn("GroupFirstPhotoChoiceRow(windowID: windowID)", pending)
         offer = section(WINDOW, "private func offerFirstPhoto() {", "private func pausedCard(")
         self.assertIn("model.canSend", offer)
-        self.assertIn("selection.takeFirstPhotoForOffer(windowID: model.windowID)", offer)
+        self.assertIn("GroupWindowPhotoSelection.takeFirstPhotoForOffer(windowID: model.windowID, picking: cardAction != nil)", offer)
         # Never sent by itself: the same confirmation sheet as a picked cat photo.
         self.assertIn("libraryDelivery = GroupLibraryDeliveryRequest(localIdentifier: chosen)", offer)
         self.assertNotIn("deliver(", offer)

@@ -493,7 +493,8 @@ class DefaultAutomatic1115sTests(unittest.TestCase):
         self.assertIn("guard requestPermission || force || SharingForegroundGap.allows(since: lastRefreshAt) else { return }", refresh)
         self.assertIn("SharingForegroundGap.allows(since: lastAnchorBackfillAt)", CLIENT)
         self.assertIn("let windows = try await recentOrFreshWindows()", CLIENT)
-        foreground = section(WINDOW_VIEW, ".onChange(of: scenePhase) { _, phase in", ".onReceive(")
+        listing = section(WINDOW_VIEW, "struct GroupWindowListSection: View {", "\n}\n")
+        foreground = section(listing, ".onChange(of: scenePhase) { _, phase in", ".onReceive(")
         self.assertIn("SharingForegroundGap.allows(since: lastForegroundLoad)", foreground)
         self.assertNotIn("SharingPersonAction", foreground)
         # A notification tap opens the window with the person's one read.

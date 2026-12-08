@@ -85,8 +85,8 @@ class SensitivePhoto(unittest.TestCase):
         load_window = section(WINDOW, "func loadWindow()", "\n    }")
         self.assertRegex(load_window, r"catch\s*\{\s*message = GroupWindowPresentation\.message\(for: error\)"
                                       r"\s+reloadMessage = message\s*\}")
-        for prepare_start in ("func prepare(_ item: PhotosPickerItem) async -> PreparedPhoto? {",
-                              "func prepare(localIdentifier: String) async -> PreparedPhoto? {"):
+        for prepare_start in ("func prepare(_ item: PhotosPickerItem,",
+                              "func prepare(localIdentifier: String,"):
             prepare = section(WINDOW, prepare_start, "return PreparedPhoto(")
             self.assertNotIn("reloadMessage", prepare)
             self.assertNotIn("failedDelivery", prepare)
