@@ -493,7 +493,8 @@ class DefaultAutomatic1115sTests(unittest.TestCase):
         self.assertIn("guard requestPermission || force || SharingForegroundGap.allows(since: lastRefreshAt) else { return }", refresh)
         self.assertIn("SharingForegroundGap.allows(since: lastAnchorBackfillAt)", CLIENT)
         self.assertIn("let windows = try await recentOrFreshWindows()", CLIENT)
-        foreground = section(WINDOW_VIEW, ".onChange(of: scenePhase) { _, phase in", ".onReceive(")
+        listing = section(WINDOW_VIEW, "struct GroupWindowListSection: View {", "\n}\n")
+        foreground = section(listing, ".onChange(of: scenePhase) { _, phase in", ".onReceive(")
         self.assertIn("SharingForegroundGap.allows(since: lastForegroundLoad)", foreground)
         self.assertNotIn("SharingPersonAction", foreground)
         # A notification tap opens the window with the person's one read.
@@ -508,7 +509,7 @@ class DefaultAutomatic1115sTests(unittest.TestCase):
             "farewell consent": section(NOTEBOOK, "private func consent(_ preview: FamilyFarewellPreview) async {", "private func revoke()"),
             "farewell revoke": section(NOTEBOOK, "    private func revoke() async {", "\n    }\n"),
             "まど open/pull": section(WINDOW_VIEW, "    func sync() async {", "\n"),
-            "deliver": section(WINDOW_VIEW, "    func deliver(_ prepared: PreparedPhoto, memo: String) async {", "\n    }\n"),
+            "deliver": section(WINDOW_VIEW, "    func deliver(_ prepared: PreparedPhoto, memo: String,", "\n    }\n"),
             "retry delivery": section(WINDOW_VIEW, "    func retryFailedDelivery() async {", "\n    }\n"),
             "favorites": section(WINDOW_VIEW, "    func addToFavorites(", "\n    }\n"),
             "remove": section(WINDOW_VIEW, "    func remove(_ entry: GroupWindowLocalPhotoStore.Entry) async {", "\n    }\n"),

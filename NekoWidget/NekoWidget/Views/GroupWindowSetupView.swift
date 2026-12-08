@@ -2032,7 +2032,7 @@ private struct GroupJoinCloseButton: View {
 /// Launch-argument entry for building these screens before the relay exists.
 /// `--group-window-ui-fixture` shows the member/invitation screen; add
 /// `--group-window-join` for the applicant's screen, and
-/// `--group-window-scenario=<normal|sixPeople|threeDevices|offline|conflict|expiredInvitation|rotationPending>`
+/// `--group-window-scenario=<normal|fivePeople|sixPeople|threeDevices|offline|conflict|expiredInvitation|rotationPending>`
 /// to pick the fixture state. Nothing here reaches a server or stored keys.
 enum GroupWindowUIFixture {
     static var isRequested: Bool {
@@ -2098,6 +2098,7 @@ enum GroupWindowUIFixture {
             .first { $0.hasPrefix(prefix) }
             .map { String($0.dropFirst(prefix.count)) }
         switch raw {
+        case "fivePeople": return .fivePeople
         case "sixPeople": return .sixPeople
         case "threeDevices": return .threeDevices
         case "offline": return .offline

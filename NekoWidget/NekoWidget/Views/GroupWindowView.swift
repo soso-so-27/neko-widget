@@ -76,6 +76,14 @@ extension ProductionGroupWindowClient: GroupWindowMediaClient {
 private struct PickedGroupPhoto: Transferable {
     let jpeg: Data
 
+    static func captured(_ image: UIImage) throws -> Self {
+        guard let data = image.jpegData(compressionQuality: 0.95) else { throw GroupClientError.invalidResponse }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
+        defer { try? FileManager.default.removeItem(at: file) }
+        try data.write(to: file, options: [.atomic, .completeFileProtection])
+        return try Self(jpeg: MomentShareIngressService().prepare(fromFileURL: file).canonicalJPEG)
+    }
+
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(importedContentType: .image) { received in
             Self(jpeg: try MomentShareIngressService().prepare(fromFileURL: received.file).canonicalJPEG)
@@ -216,7 +224,13 @@ final class GroupWindowScreenModel: ObservableObject {
 
     private func acceptsPhoto(_ candidate: GroupWindow?) -> Bool {
         guard !isFormer, !isGone, let candidate else { return false }
-        return candidate.state == .active && !GroupWindowPresentation.isPaused(candidate) && !candidate.hasUnknownDelivery
+        return GroupWindowPhotoSelection.acceptsPhoto(candidate)
+    }
+
+    var eligibleCameraParticipant: String? {
+        guard let window = shownWindow, acceptsPhoto(window),
+              window.activeMembers.contains(where: { $0.id == window.myParticipantID }) else { return nil }
+        return window.myParticipantID
     }
 
     var canChoosePhoto: Bool { acceptsPhoto(shownWindow) && !isSending && !isPreparing }
@@ -241,6 +255,7 @@ final class GroupWindowScreenModel: ObservableObject {
         let jpeg: Data
         /// Kept for a retry, so a photo the relay already took is not sent twice.
         var operationID = UUID()
+        var source: WindowPhotoSource? = nil
     }
 
     /// A photo not delivered yet, with its ひとこと for 「もう一度届ける」.
@@ -248,6 +263,7 @@ final class GroupWindowScreenModel: ObservableObject {
         let photo: PreparedPhoto
         let memo: String
         var confirmationPhotoID: String? = nil
+        var retryParticipantID: String? = nil
     }
 
     func imageURL(for entry: GroupWindowLocalPhotoStore.Entry) async -> URL? {
@@ -482,8 +498,7 @@ final class GroupWindowScreenModel: ObservableObject {
                     GroupDeliverySuggestions.rememberDelivery(to: windowID, at: sent.createdAt)
                     GroupDeliverySuggestions.donate(latest)
                 }
-                sendCompleted = true
-                UsageCounter.shared.count(.madoPhotoSent)  // Usage (11/7): confirmed after "確かめています"
+                completeDelivery(operationID: pending.photo.operationID)
             }
         } catch GroupClientError.notMember {
             window = nil; failedDelivery = nil; message = nil; isGone = true; morePhotosComing = false
@@ -648,14 +663,24 @@ final class GroupWindowScreenModel: ObservableObject {
 
     /// Reads and checks a picked photo, before the confirmation screen.
     /// Nothing is sent here.
-    func prepare(_ item: PhotosPickerItem) async -> PreparedPhoto? {
-        guard canChoosePhoto else { return nil }
+    func prepare(_ item: PhotosPickerItem, forCard: Bool = false) async -> PreparedPhoto? {
+        await prepare(source: .library, forCard: forCard) { try await item.loadTransferable(type: PickedGroupPhoto.self) }
+    }
+
+    func prepare(capture: UIImage, forCard: Bool = false) async -> PreparedPhoto? {
+        await prepare(source: .camera, forCard: forCard) {
+            try await Task.detached(priority: .userInitiated) { try PickedGroupPhoto.captured(capture) }.value
+        }
+    }
+
+    private func prepare(source: WindowPhotoSource, forCard: Bool, load: () async throws -> PickedGroupPhoto?) async -> PreparedPhoto? {
+        guard forCard || canChoosePhoto else { return nil }
         let participant = shownWindow?.myParticipantID
         isPreparing = true
         sendCompleted = false
         defer { isPreparing = false }
-        guard await waitForDeliveryWindow(), window?.myParticipantID == participant else { return nil }
-        guard let picked = try? await item.loadTransferable(type: PickedGroupPhoto.self) else {
+        if !forCard { guard await waitForDeliveryWindow(), window?.myParticipantID == participant else { return nil } }
+        guard let picked = try? await load() else {
             message = "写真を読み込めませんでした。別の写真でお試しください。"
             return nil
         }
@@ -664,15 +689,31 @@ final class GroupWindowScreenModel: ObservableObject {
             message = reason
             return nil
         }
-        guard !Task.isCancelled, acceptsPhoto(window), window?.myParticipantID == participant else { return nil }
+        guard !Task.isCancelled, forCard || (acceptsPhoto(window) && window?.myParticipantID == participant) else { return nil }
         message = nil
-        return PreparedPhoto(jpeg: picked.jpeg)
+        return PreparedPhoto(jpeg: picked.jpeg, source: source)
+    }
+
+    private func completeDelivery(operationID: UUID) {
+        GroupFirstPhotoMemory.forget(windowID: windowID)
+        sendCompleted = true
+        UsageCounter.shared.windowPhotoDelivered(operation: operationID)
+    }
+
+    enum DeliveryResult {
+        case delivered, dailyLimit, failed
+    }
+
+    private func refreshAfterDelivery() async {
+        await sync()
+        if let window, !isGone { GroupDeliverySuggestions.donate(window) }
     }
 
     /// Sends the confirmed photo with its ひとこと (encrypted with the window's
     /// key). Sending never writes the photo's own memo: the memo is this
     /// iPhone's alone, the ひとこと is the まど's (11/9, one-way).
-    func deliver(_ prepared: PreparedPhoto, memo: String) async {
+    @discardableResult
+    func deliver(_ prepared: PreparedPhoto, memo: String, waitForRefresh: Bool = true) async -> DeliveryResult {
         // 1115s: the person's own action, outside the automatic budget.
         await SharingPersonAction.run {
             guard canSend, let me = window?.myParticipantID else {
@@ -680,7 +721,7 @@ final class GroupWindowScreenModel: ObservableObject {
                 // was open: its state is said, never nothing. A window that
                 // only waits (paused, key renewal) keeps the photo to resend.
                 if !isSending && !isPreparing { holdUndeliverable(prepared, memo: memo) }
-                return
+                return .failed
             }
             isSending = true
             sendCompleted = false
@@ -696,22 +737,27 @@ final class GroupWindowScreenModel: ObservableObject {
             await GroupSafety.shared.sendPendingBlocks(windowID: windowID)
             do {
                 let operationID = prepared.operationID
+                UsageCounter.shared.rememberWindowPhoto(prepared.source, operation: operationID)
                 let sent = try await client.sendPhoto(normalizedJPEG: prepared.jpeg, caption: memo,
                                                       windowID: windowID, operationID: operationID)
                 GroupDeliverySuggestions.rememberDelivery(to: windowID, at: sent.createdAt)
                 await receive(sent, me: me, outgoingOperationID: operationID)
-                sendCompleted = true
+                completeDelivery(operationID: operationID)
                 isSending = false
-                UsageCounter.shared.count(.madoPhotoSent)  // Usage (11/7)
                 message = nil
-                await sync()
-                if let window, !isGone { GroupDeliverySuggestions.donate(window) }
+                if waitForRefresh {
+                    await refreshAfterDelivery()
+                } else {
+                    Task { await self.refreshAfterDelivery() }
+                }
+                return .delivered
             } catch let pending as GroupDeliveryConfirmationPending {
                 // 11/25: never 「届けています…」 and a sentence at once.
                 isSending = false
                 failedDelivery = FailedDelivery(photo: prepared, memo: memo, confirmationPhotoID: pending.photoID)
                 message = "届いたか確かめています。"
                 await sync()
+                return sendCompleted ? .delivered : .failed
             } catch {
                 // The same operation resends safely, unless the window's key changed.
                 let keepsOperation: Bool
@@ -732,9 +778,9 @@ final class GroupWindowScreenModel: ObservableObject {
                     resentAfterLeaving.insert(prepared.operationID)
                     await SendAfterLeaving.untilActive()
                     isSending = false
-                    await deliver(prepared, memo: memo)
+                    let result = await deliver(prepared, memo: memo, waitForRefresh: waitForRefresh)
                     resentAfterLeaving.remove(prepared.operationID)
-                    return
+                    return result
                 }
                 // 11/25: the spinner ends before the sentence shows.
                 isSending = false
@@ -743,20 +789,24 @@ final class GroupWindowScreenModel: ObservableObject {
                     // 11/22 (1122n): today's limit is not a failure. Nothing was
                     // delivered and 「もう一度届ける」 could not work until tomorrow,
                     // so the photo is not kept to resend: it is chosen again then.
+                    UsageCounter.shared.forgetWindowPhoto(operation: prepared.operationID)
                     await client.discardPendingDelivery(operationID: prepared.operationID)
                 } else if !(error is GroupSubscriptionError) {
+                    var retry = prepared
                     if !keepsOperation {
                         // The old sealed copy can no longer be sent; the retry seals anew.
                         await client.discardPendingDelivery(operationID: prepared.operationID)
+                        retry.operationID = UUID()
+                        retry.source = prepared.source ?? UsageCounter.shared.windowPhotoSource(operation: prepared.operationID)
+                        UsageCounter.shared.forgetWindowPhoto(operation: prepared.operationID)
                     }
-                    let retry = keepsOperation
-                        ? prepared : PreparedPhoto(jpeg: prepared.jpeg)
                     failedDelivery = FailedDelivery(photo: retry, memo: memo)
                 }
                 let reason = message
                 await sync()
                 // A sync that works must not erase why this photo was not sent.
                 if message == nil, !isGone { message = reason }
+                return error as? GroupClientError == .dailyLimit ? .dailyLimit : .failed
             }
         }
     }
@@ -765,18 +815,18 @@ final class GroupWindowScreenModel: ObservableObject {
     private func holdUndeliverable(_ prepared: PreparedPhoto, memo: String) {
         // A window this iPhone is no longer in already says so on its page.
         if isFormer || isGone { return }
-        if window?.state == .closed {
-            message = GroupWindowPresentation.message(for: GroupWindowManagementError.closed)
-            return
-        }
-        if isPaused {
-            message = GroupWindowPresentation.message(for: GroupSubscriptionError.windowPaused)
-        } else if window?.state == .rotationRequired {
-            message = GroupWindowPresentation.message(for: GroupClientError.rotationPending)
-        } else {
-            message = "このまどには、いま写真を届けられません。"
-        }
+        message = Self.undeliverableMessage(for: window)
+        if window?.state == .closed { return }
         failedDelivery = FailedDelivery(photo: prepared, memo: memo)
+    }
+
+    static func undeliverableMessage(for room: GroupWindow?) -> String {
+        if room?.state == .closed { return GroupWindowPresentation.message(for: GroupWindowManagementError.closed) }
+        if let room, GroupWindowPresentation.isPaused(room) {
+            return GroupWindowPresentation.message(for: GroupSubscriptionError.windowPaused)
+        }
+        if room?.state == .rotationRequired { return GroupWindowPresentation.message(for: GroupClientError.rotationPending) }
+        return "このまどには、いま写真を届けられません。"
     }
 
     /// After a failed send: what happened to that photo, and what to do next.
@@ -817,16 +867,36 @@ final class GroupWindowScreenModel: ObservableObject {
         // 1115s: the person's own action, outside the automatic budget.
         await SharingPersonAction.run {
             guard let failed = failedDelivery else { return }
+            if let participant = failed.retryParticipantID {
+                guard await loadWindow(), eligibleCameraParticipant == participant,
+                      failedDelivery?.photo.operationID == failed.photo.operationID else { return }
+            }
             await deliver(failed.photo, memo: failed.memo)
         }
     }
 
+    func keepCardPhotoUntilConnected(_ photo: PreparedPhoto, memo: String, participant: String) {
+        guard failedDelivery == nil, eligibleCameraParticipant == participant else { return }
+        sendCompleted = false
+        failedDelivery = FailedDelivery(photo: photo, memo: memo, retryParticipantID: participant)
+    }
+
     func discardFailedDelivery() {
         if let operationID = failedDelivery?.photo.operationID {
+            UsageCounter.shared.forgetWindowPhoto(operation: operationID)
             Task { await client.discardPendingDelivery(operationID: operationID) }
         }
         failedDelivery = nil
         message = nil
+    }
+
+    func discardCardRetry(_ photo: PreparedPhoto) async {
+        if failedDelivery?.photo.operationID == photo.operationID {
+            failedDelivery = nil
+            message = nil
+        }
+        UsageCounter.shared.forgetWindowPhoto(operation: photo.operationID)
+        await client.discardPendingDelivery(operationID: photo.operationID)
     }
 
 #if DEBUG
@@ -985,13 +1055,13 @@ final class GroupWindowScreenModel: ObservableObject {
     }
 
     /// The same checks as a picked photo, for a photo opened in the 写真 tab or an album.
-    func prepare(localIdentifier: String) async -> PreparedPhoto? {
-        guard canChoosePhoto else { return nil }
+    func prepare(localIdentifier: String, forCard: Bool = false) async -> PreparedPhoto? {
+        guard forCard || canChoosePhoto else { return nil }
         let participant = shownWindow?.myParticipantID
         isPreparing = true
         sendCompleted = false
         defer { isPreparing = false }
-        guard await waitForDeliveryWindow(), window?.myParticipantID == participant else { return nil }
+        if !forCard { guard await waitForDeliveryWindow(), window?.myParticipantID == participant else { return nil } }
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
         defer { try? FileManager.default.removeItem(at: file) }
         let jpeg: Data
@@ -1023,7 +1093,7 @@ final class GroupWindowScreenModel: ObservableObject {
             message = reason
             return nil
         }
-        guard !Task.isCancelled, acceptsPhoto(window), window?.myParticipantID == participant else { return nil }
+        guard !Task.isCancelled, forCard || (acceptsPhoto(window) && window?.myParticipantID == participant) else { return nil }
         message = nil
         return PreparedPhoto(jpeg: jpeg)
     }
@@ -1119,6 +1189,7 @@ private struct GroupCatPhotoPickerSheet: View {
     let photos: [PhotoPresentation]
     @Binding var pickedItem: PhotosPickerItem?
     var recent: [PhotoPresentation] = []
+    var dismissOnSystemPick = true
     let choose: (String) -> Void
     @Environment(\.dismiss) private var dismiss
 
@@ -1184,13 +1255,14 @@ private struct GroupCatPhotoPickerSheet: View {
                 .accessibilityIdentifier("group-window-send-photo-library")
             }
             .onChange(of: pickedItem) { _, item in
-                if item != nil { dismiss() }
+                if item != nil && dismissOnSystemPick { dismiss() }
             }
     }
 }
 
 private struct GroupLibraryDeliveryRequest: Identifiable {
     let localIdentifier: String
+    var source: WindowPhotoSource? = nil
     var id: String { localIdentifier }
 }
 
@@ -1337,7 +1409,6 @@ private struct GroupTodayCircle: View {
     @ObservedObject var model: GroupWindowScreenModel
     let member: GroupTodayMember
     var preview: GroupSharePreviewImage?
-    let choose: () -> Void
     let showPhoto: (String) -> Void
 
     private var name: String { member.isMe ? "あなた" : GroupDisplayName.plain(member.displayName) }
@@ -1363,15 +1434,6 @@ private struct GroupTodayCircle: View {
                     .accessibilityLabel(spoken)
                     .accessibilityHint("一覧の写真に移動します")
                     .accessibilityIdentifier("group-today-photo-" + member.id)
-                } else if canAdd {
-                    Button(action: choose) {
-                        Circle().strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
-                            .overlay { Image(systemName: "plus").font(.title3.weight(.medium)) }
-                            .frame(width: 48, height: 48)
-                            .contentShape(Circle())
-                    }
-                    .accessibilityLabel("写真を届ける")
-                    .accessibilityIdentifier("group-window-send-photo")
                 } else {
                     Circle().strokeBorder(Color.secondary.opacity(0.38), lineWidth: 1)
                         .overlay {
@@ -1383,35 +1445,70 @@ private struct GroupTodayCircle: View {
                         .frame(width: 48, height: 48)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(spoken)
+                        .accessibilityIdentifier("group-today-seat-" + member.id)
                 }
             }
             .frame(width: 68, height: 50)
-            .overlay(alignment: .bottomTrailing) {
-                if member.photo != nil && canAdd {
-                    Button(action: choose) {
-                        Image(systemName: "plus.circle.fill")
-                            .font(.system(size: 21, weight: .bold))
-                            .symbolRenderingMode(.palette)
-                            .foregroundStyle(.white, Color.accentColor)
-                            .background(.background, in: Circle())
-                            .padding(.trailing, 1)
-                            .frame(width: 44, height: 44, alignment: .bottomTrailing)
-                            .contentShape(Circle().offset(x: 9, y: 9))
-                    }
-                    .accessibilityLabel("写真を届ける")
-                    .accessibilityIdentifier("group-window-send-photo")
-                }
-            }
             Text(name)
                 .font(.caption)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .foregroundStyle(member.photo == nil && !member.isMe ? Color.secondary : Color.primary)
                 .lineLimit(1)
                 .minimumScaleFactor(typeSize.isAccessibilitySize ? 0.75 : 1)
-                .accessibilityHidden(true)
+                .accessibilityHidden(!canAdd)
         }
         .frame(width: 68)
         .buttonStyle(.plain)
+    }
+}
+
+private extension View {
+    func groupWindowActionSurface(minHeight: CGFloat) -> some View {
+        padding(.horizontal, 14)
+            .frame(maxWidth: .infinity, minHeight: minHeight)
+            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+            .contentShape(RoundedRectangle(cornerRadius: 12))
+    }
+}
+
+private struct WindowPhotoButtons: View {
+    static let diameter: CGFloat = 44
+    static let spacing: CGFloat = 9
+    static let inset: CGFloat = 13
+
+    let client: any GroupWindowMediaClient
+    let card: GroupWindow?
+    let choose: (Bool) -> Void
+
+    static func hasCamera(_ client: any GroupWindowMediaClient) -> Bool {
+#if DEBUG && targetEnvironment(simulator)
+        if client is GroupWindowScreenFixture, CommandLine.arguments.contains("--window-camera-fixture") { return true }
+#endif
+        return VeterinaryCapture.cameraAvailable
+    }
+
+    var body: some View {
+        HStack(spacing: Self.spacing) {
+            if Self.hasCamera(client) { button(camera: true) }
+            button(camera: false)
+        }
+    }
+
+    private func button(camera: Bool) -> some View {
+        Button { choose(camera) } label: {
+            Image(systemName: camera ? "camera" : "photo")
+                .font(.system(size: 19, weight: .semibold))
+                .foregroundStyle(.primary)
+                .frame(width: Self.diameter, height: Self.diameter)
+                .background(.regularMaterial, in: Circle())
+                .overlay { Circle().strokeBorder(.primary.opacity(0.16), lineWidth: 0.75) }
+                .shadow(color: .black.opacity(0.18), radius: 2, y: 1)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel((card.map { $0.name + "、" } ?? "") + (camera ? "カメラ" : "写真"))
+        .accessibilityIdentifier(card.map { (camera ? "card-camera-" : "card-photo-") + $0.id }
+                                 ?? (camera ? "group-window-camera" : "group-window-send-photo"))
     }
 }
 
@@ -1474,6 +1571,28 @@ private struct GroupSharePreviewTile: View {
     }
 }
 
+enum GroupWindowPhotoSelection {
+    static func acceptsPhoto(_ room: GroupWindow) -> Bool {
+        room.state == .active && !GroupWindowPresentation.isPaused(room) && !room.hasUnknownDelivery
+    }
+
+    static func canDeliver(_ room: GroupWindow) -> Bool {
+        acceptsPhoto(room) && room.activeMembers.contains { $0.id == room.myParticipantID }
+    }
+
+    static func isAvailable(room: GroupWindow, listed: [GroupWindow], participant: String?) -> Bool {
+        participant == room.myParticipantID && listed.contains {
+            $0.id == room.id && $0.myParticipantID == room.myParticipantID && GroupWindowPhotoSelection.canDeliver($0)
+        }
+    }
+
+    static func takeFirstPhotoForOffer(windowID: String, picking: Bool) -> String? {
+        guard !picking, let chosen = GroupFirstPhotoMemory.chosen(windowID: windowID) else { return nil }
+        GroupFirstPhotoMemory.forget(windowID: windowID)
+        return chosen
+    }
+}
+
 struct GroupWindowScreen: View {
     @State private var sharePreview: GroupSharePreviewImage?
 
@@ -1497,13 +1616,8 @@ struct GroupWindowScreen: View {
         return []
     }
     @StateObject private var model: GroupWindowScreenModel
-    @Environment(\.groupWindowCatPhotos) private var catPhotos
-    @State private var showsSystemPicker = false
-    @State private var chosenCatID: String?
-    @State private var showsCatPicker = false
+    @State private var cardAction: WindowCardAction?
     @State private var libraryDelivery: GroupLibraryDeliveryRequest?
-    @State private var pickedItem: PhotosPickerItem?
-    @State private var prepared: GroupWindowScreenModel.PreparedPhoto?
     @State private var openedEntry: GroupWindowLocalPhotoStore.Entry?
     @State private var showsForgetConfirmation = false
     /// A window this person left keeps its reports: their answers stay
@@ -1588,26 +1702,37 @@ struct GroupWindowScreen: View {
         .padding(.horizontal, 16)
     }
 
-    private func feed(_ scroll: ScrollViewProxy) -> some View {
+    private func todayRow(_ scroll: ScrollViewProxy) -> some View {
+        TimelineView(.periodic(from: GroupDeliveryDay.calendar.startOfDay(for: .now), by: 86_400)) { context in
+            HStack(alignment: .top, spacing: 8) {
+                ScrollView(.horizontal) {
+                    HStack(alignment: .top, spacing: 4) {
+                        ForEach(todayMembers(at: context.date)) { member in
+                            GroupTodayCircle(model: model, member: member,
+                                preview: member.photo?.id == visiblePreview?.record.displayEntry.id ? visiblePreview : nil) { photoID in
+                                scroll.scrollTo(photoID, anchor: .top)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 8)
+                }
+                .scrollIndicators(.hidden)
+                .clipped()
+                if let detailActions {
+                    detailActions
+                        .disabled(!model.canChoosePhoto)
+                        .opacity(model.canChoosePhoto ? 1 : 0.45)
+                        .fixedSize()
+                        .frame(height: 50)
+                        .padding(.trailing, WindowPhotoButtons.inset)
+                }
+            }
+        }
+    }
+
+    private var feed: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                if !model.isFormer, model.shownWindow != nil || visiblePreview != nil {
-                    TimelineView(.periodic(from: GroupDeliveryDay.calendar.startOfDay(for: .now), by: 86_400)) { context in
-                        ScrollView(.horizontal) {
-                            HStack(alignment: .top, spacing: 4) {
-                                ForEach(todayMembers(at: context.date)) { member in
-                                    GroupTodayCircle(model: model, member: member,
-                                        preview: member.photo?.id == visiblePreview?.record.displayEntry.id ? visiblePreview : nil,
-                                        choose: choosePhoto) { photoID in
-                                        scroll.scrollTo(photoID, anchor: .top)
-                                    }
-                                }
-                            }
-                            .padding(.horizontal, 8)
-                        }
-                        .scrollIndicators(.hidden)
-                    }
-                }
                 // One name for a window this iPhone is no longer in: 「前のまど」,
                 // as in the list (11/7).
                 if model.isFormer {
@@ -1658,6 +1783,12 @@ struct GroupWindowScreen: View {
                 // Photos already here stay as they are while new ones are checked
                 // quietly; new photos simply appear. Only a window never read on
                 // this iPhone shows a small spinner (11/7: a blank page for 3 s).
+                if displayedEntries.isEmpty, detailActions != nil {
+                    WindowCardEmptyCover()
+                        .frame(height: 128)
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                        .padding(.horizontal, 12)
+                }
                 if displayedEntries.isEmpty && (!model.finishedFirstRead || model.morePhotosComing) && !model.isFormer {
                     ProgressView()
                         .controlSize(.small)
@@ -1706,14 +1837,24 @@ struct GroupWindowScreen: View {
         }
     }
 
-    private func choosePhoto() {
-        guard model.canChoosePhoto else { return }
-        if catPhotos.isEmpty { showsSystemPicker = true }
-        else { showsCatPicker = true }
+    private var detailActions: WindowPhotoButtons? {
+        guard !model.isFormer, let room = model.shownWindow, GroupWindowPhotoSelection.canDeliver(room) else { return nil }
+        return WindowPhotoButtons(client: model.client, card: nil) { camera in
+            cardAction = WindowCardAction(room: room, camera: camera)
+        }
     }
 
-    var body: some View {
-        ScrollViewReader { scroll in feed(scroll) }
+    private var windowFeed: some View {
+        ScrollViewReader { scroll in
+            VStack(spacing: 0) {
+                if !model.isFormer, model.shownWindow != nil || visiblePreview != nil {
+                    todayRow(scroll)
+                        .padding(.top, 12)
+                        .padding(.bottom, 4)
+                }
+                feed
+            }
+        }
         .modifier(GroupSharePreviewReader(windowID: model.windowID, participantID: model.shownWindow?.myParticipantID,
                                          preview: $sharePreview))
         .background(Color(uiColor: .systemGroupedBackground))
@@ -1787,28 +1928,27 @@ struct GroupWindowScreen: View {
             }
         }
         .sensoryFeedback(.success, trigger: model.sendCompleted) { old, new in !old && new }
-        .photosPicker(isPresented: $showsSystemPicker, selection: $pickedItem, matching: .images)
-        .sheet(isPresented: $showsCatPicker, onDismiss: {
-            if let chosenCatID {
-                libraryDelivery = GroupLibraryDeliveryRequest(localIdentifier: chosenCatID)
-                self.chosenCatID = nil
-            }
-        }) {
-            GroupCatPhotoPickerSheet(photos: catPhotos, pickedItem: $pickedItem, recent: recentCatPhotos) { identifier in
-                chosenCatID = identifier
-                showsCatPicker = false
-            }
+    }
+
+    private var windowWithPhotoSheets: some View {
+        windowFeed
+        .windowCardPresentation($cardAction) { action in
+            WindowCardComposer(action: action, rooms: nil, model: model, closesOnSend: true)
         }
         .modifier(GroupWindowSendingSheetFixture(model: model))
         .sheet(item: $libraryDelivery) { request in
             NavigationStack {
-                GroupWindowCatPhotoDelivery(model: model, localIdentifier: request.localIdentifier) {
+                GroupWindowCatPhotoDelivery(model: model, localIdentifier: request.localIdentifier, source: request.source) {
                     libraryDelivery = nil
                 }
                 .navigationTitle("まどに届ける")
                 .navigationBarTitleDisplayMode(.inline)
             }
         }
+    }
+
+    var body: some View {
+        windowWithPhotoSheets
         // A report taken here takes the photo off the home screen at once.
         .onReceive(GroupSafety.shared.$records.dropFirst()) { _ in
             Task { await model.updateHomeScreenPhoto() }
@@ -1821,6 +1961,9 @@ struct GroupWindowScreen: View {
             await GroupSafety.shared.loadRecords(windowID: model.windowID)
             await model.showStored()
             await model.sync()
+            guard !Task.isCancelled else { return }
+            markSeen()
+            offerFirstPhoto()
             if firstOpen, !Task.isCancelled, let window = model.window {
                 GroupDeliverySuggestions.donate(window)
                 // The creator may have quit while the first invitation was showing.
@@ -1830,8 +1973,6 @@ struct GroupWindowScreen: View {
                     await GroupAdmissionService.shared.refresh(requestPermission: true)
                 }
             }
-            markSeen()
-            offerFirstPhoto()
 #if DEBUG
             if GroupWindowUIFixture.showsFailedDelivery { model.showFixtureFailedDelivery() }
 #endif
@@ -1855,19 +1996,6 @@ struct GroupWindowScreen: View {
         .modifier(GroupWindowContinueSheets(showsPlusOffer: $showsPlusOffer) {
             Task { await model.sync() }
         })
-        .task(id: pickedItem) {
-            guard let item = pickedItem else { return }
-            let photo = await model.prepare(item)
-            guard !Task.isCancelled else { return }
-            prepared = photo
-            pickedItem = nil
-        }
-        .sheet(item: $prepared) { photo in
-            GroupSendConfirmSheet(photo: photo, windowName: model.window?.name ?? "まど") { memo in
-                prepared = nil
-                Task { await model.deliver(photo, memo: memo) }
-            }
-        }
         .announcesWhenShown(model.message)
         .sheet(item: $openedEntry) { entry in
             GroupPhotoDetail(model: model, startID: entry.id)
@@ -1897,9 +2025,7 @@ struct GroupWindowScreen: View {
             }
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(Color.accentColor)
-            .padding(.horizontal, 14)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+            .groupWindowActionSurface(minHeight: 44)
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 12)
@@ -1908,9 +2034,8 @@ struct GroupWindowScreen: View {
     /// 11/23: the photo chosen while waiting for approval, offered once with
     /// the usual confirmation when this まど can take photos.
     private func offerFirstPhoto() {
-        guard libraryDelivery == nil, prepared == nil, model.canSend,
-              let chosen = GroupFirstPhotoMemory.chosen(windowID: model.windowID) else { return }
-        GroupFirstPhotoMemory.forget(windowID: model.windowID)
+        guard libraryDelivery == nil, model.canSend,
+              let chosen = GroupWindowPhotoSelection.takeFirstPhotoForOffer(windowID: model.windowID, picking: cardAction != nil) else { return }
         libraryDelivery = GroupLibraryDeliveryRequest(localIdentifier: chosen)
     }
 
@@ -1985,25 +2110,13 @@ struct GroupWindowScreen: View {
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(!model.canSend)
+                .disabled(failed.retryParticipantID == nil ? !model.canSend : !model.canChoosePhoto)
                 .accessibilityIdentifier("group-window-send-retry")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("group-window-send-failed")
-    }
-
-    private var recentCatPhotos: [PhotoPresentation] {
-        let keptDate = model.entries.lazy.filter(\.isOwn).map(\.createdAt).max()
-        let lastSent = [GroupDeliverySuggestions.lastDelivery(in: model.windowID), keptDate].compactMap { $0 }.max()
-        let now = Date()
-        let dated = catPhotos.compactMap { photo -> (PhotoPresentation, Date)? in
-            guard let date = photo.creationDate, date <= now else { return nil }
-            return (photo, date)
-        }
-        let newer = lastSent.map { last in dated.filter { $0.1 > last } } ?? []
-        let candidates = newer.isEmpty ? dated.filter { Calendar.current.isDate($0.1, inSameDayAs: now) } : newer
-        return candidates.sorted { $0.1 > $1.1 }.prefix(6).map { $0.0 }
     }
 
     private var deliveryStatus: some View {
@@ -2606,6 +2719,7 @@ struct GroupLibraryDeliverySheet: View {
 private struct GroupWindowCatPhotoDelivery: View {
     @ObservedObject var model: GroupWindowScreenModel
     let localIdentifier: String
+    let source: WindowPhotoSource?
     let close: () -> Void
     @State private var memo = ""
 
@@ -2613,9 +2727,9 @@ private struct GroupWindowCatPhotoDelivery: View {
         // The window's own send bar, under this sheet, gives the haptic.
         // 11/25: inside the まど the sheet closes on 「届ける」; the まど's
         // send bar shows 「届けています…」, 「届けました」 or 「もう一度届ける」,
-        // as for a photo from the Photos app (GroupSendConfirmSheet).
+        // using the same delivery model as a photo from the Photos app.
         GroupLibraryDeliveryStep(model: model, localIdentifier: localIdentifier, memo: $memo,
-                                 givesDeliveryHaptic: false, closesOnSend: true, close: close)
+                                 givesDeliveryHaptic: false, closesOnSend: true, source: source, close: close)
     }
 }
 
@@ -2670,6 +2784,7 @@ private struct GroupLibraryDeliveryStep: View {
     var givesDeliveryHaptic = true
     /// True inside a まど: 「届ける」 closes the sheet and the まど shows the send.
     var closesOnSend = false
+    var source: WindowPhotoSource? = nil
     let close: () -> Void
     /// DEBUG screen check: this photo instead of reading one from Photos.
     var fixturePhoto: GroupWindowScreenModel.PreparedPhoto? = nil
@@ -2844,6 +2959,7 @@ private struct GroupLibraryDeliveryStep: View {
                 _ = await model.loadWindow()
             }
             prepared = await model.prepare(localIdentifier: localIdentifier)
+            prepared?.source = source
             guard !Task.isCancelled else { return }
             if closesOnSend && prepared == nil && !model.canSend { close(); return }
             checked = true
@@ -2877,44 +2993,6 @@ private struct GroupLibraryDeliveryChosenWindow: View {
 
 /// Shown after a photo is picked: the photo, where it goes, and ひとこと for
 /// the window. Nothing is sent until 「届ける」.
-private struct GroupSendConfirmSheet: View {
-    let photo: GroupWindowScreenModel.PreparedPhoto
-    let windowName: String
-    let deliver: (String) -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var memo = ""
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    if let image = UIImage(data: photo.jpeg) {
-                        Image(uiImage: image).resizable().scaledToFit()
-                            .frame(maxWidth: .infinity, maxHeight: 320)
-                            .accessibilityLabel("届ける写真")
-                    }
-                }
-                GroupCaptionField(text: $memo)
-            }
-            .navigationTitle("「\(windowName)」に届ける")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("キャンセル") { dismiss() } }
-            }
-            .safeAreaInset(edge: .bottom) {
-                Button { deliver(memo) } label: {
-                    Label("届ける", systemImage: "paperplane").font(.headline)
-                        .frame(maxWidth: .infinity, minHeight: 50)
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(GroupPhotoCaption.validationMessage(for: memo) != nil)
-                .accessibilityIdentifier("group-window-send-confirm")
-                .padding().background(.regularMaterial)
-            }
-        }
-    }
-}
-
 /// ひとこと on the send confirmation: what the window will read. Empty sends
 /// the photo alone. Who sees it is said right at the field (11/9). The photo's
 /// own memo is separate: the ひとこと never comes from it or goes into it.
@@ -3971,7 +4049,417 @@ extension WindowEntryCard where Destination == EmptyView {
 }
 
 /// Shown in the まど tab only in builds with group windows turned on.
+
+#if DEBUG && MADO_SHARE_CAPTURE && targetEnvironment(simulator)
+private enum WindowListStudy {
+    static let arguments = CommandLine.arguments
+    static let variant = arguments.first { $0.hasPrefix("--list-study=") }?.components(separatedBy: "=").last
+    static let count = arguments.contains("--six-rooms") ? 6 : arguments.contains("--three-rooms") ? 3 : 1
+    static let names = ["実家のまど", "猫友のまど", "わが家のまど", "姉のまど", "祖父母のまど", "友だちのまど"]
+
+    static func coverNumber(for id: String) -> Int {
+        Int(id.components(separatedBy: "study-room-").last ?? "") ?? 1
+    }
+}
+
+#endif
+
+private struct WindowCardAction: Identifiable {
+    let id = UUID()
+    let room: GroupWindow
+    let camera: Bool
+
+    @MainActor init(room: GroupWindow, camera: Bool) {
+        self.room = room
+        self.camera = camera
+        UsageCounter.shared.count(camera ? .madoCameraTapped : .madoLibraryTapped)
+    }
+}
+
+private extension View {
+    func windowCardPresentation<Composer: View>(_ action: Binding<WindowCardAction?>,
+                                                 @ViewBuilder content: @escaping (WindowCardAction) -> Composer) -> some View {
+        func route(camera: Bool) -> Binding<WindowCardAction?> {
+            Binding(get: { action.wrappedValue.flatMap { $0.camera == camera ? $0 : nil } },
+                    set: { value in
+                        if action.wrappedValue?.camera == camera { action.wrappedValue = value }
+                    })
+        }
+        return sheet(item: route(camera: false), content: content)
+            .fullScreenCover(item: route(camera: true), content: content)
+    }
+}
+
+struct WindowCardRecipients {
+    private(set) var selected: Set<String>
+    init(target: String) { selected = [target] }
+
+    mutating func removeUnavailable(in eligible: Set<String>) {
+        selected.formIntersection(eligible)
+    }
+
+    mutating func toggle(_ id: String) {
+        if selected.contains(id) {
+            if selected.count > 1 { selected.remove(id) }
+        } else {
+            selected.insert(id)
+        }
+    }
+}
+
+private struct WindowListCardComposer: View {
+    let action: WindowCardAction
+    let rooms: [GroupWindow]
+    @StateObject private var model: GroupWindowScreenModel
+
+    init(action: WindowCardAction, rooms: [GroupWindow], client: any GroupWindowMediaClient) {
+        self.action = action
+        self.rooms = rooms
+        _model = StateObject(wrappedValue: GroupWindowScreenModel(client: client, windowID: action.room.id))
+    }
+
+    var body: some View { WindowCardComposer(action: action, rooms: rooms, model: model, closesOnSend: false) }
+}
+
+private struct WindowCardComposer: View {
+    let action: WindowCardAction
+    let rooms: [GroupWindow]?
+    @ObservedObject var model: GroupWindowScreenModel
+    let closesOnSend: Bool
+    @Environment(\.groupWindowCatPhotos) private var catPhotos
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var ready = false
+    @State private var detailRooms: [GroupWindow]?
+    @State private var rejectedRooms: Set<String> = []
+    @State private var reloadID = 0
+    @State private var blocked: String?
+    @State private var problem: String?
+    @State private var pickedItem: PhotosPickerItem?
+    @State private var prepared: GroupWindowScreenModel.PreparedPhoto?
+    @State private var originalMembers: [String: String]
+    @State private var recipients: WindowCardRecipients
+    @State private var memo = ""
+    @State private var working = false
+    @State private var delivered: [String: String] = [:]
+    @State private var retries: [String: GroupWindowScreenModel.PreparedPhoto] = [:]
+    @State private var uncheckedRetries: Set<String> = []
+    // An empty result shows the ordinary success screen. After a partial
+    // delivery, name only the rooms that actually received the photo.
+    @State private var resultNames: [String]?
+    @FocusState private var captionFocused: Bool
+
+    init(action: WindowCardAction, rooms: [GroupWindow]?, model: GroupWindowScreenModel, closesOnSend: Bool) {
+        self.action = action
+        self.rooms = rooms
+        self.model = model
+        self.closesOnSend = closesOnSend
+        _originalMembers = State(initialValue: Dictionary(uniqueKeysWithValues: (rooms ?? [action.room]).map { ($0.id, $0.myParticipantID) }))
+        _recipients = State(initialValue: WindowCardRecipients(target: action.room.id))
+    }
+
+    private var listed: [GroupWindow] { rooms ?? detailRooms ?? [action.room] }
+
+    private var eligibleRooms: [GroupWindow] {
+        listed.filter {
+            originalMembers[$0.id] == $0.myParticipantID && GroupWindowPhotoSelection.canDeliver($0)
+                && !rejectedRooms.contains($0.id) && ($0.id != action.room.id || targetAvailable)
+        }
+    }
+    private var targetAvailable: Bool {
+        GroupWindowPhotoSelection.isAvailable(room: action.room, listed: listed, participant: model.eligibleCameraParticipant)
+    }
+    private var eligibleIDs: Set<String> { Set(eligibleRooms.map(\.id)) }
+
+    private var unavailableMessage: String {
+        let listedTarget = listed.first { $0.id == action.room.id }
+        let stopped = [model.shownWindow, listedTarget].compactMap { $0 }.first { !GroupWindowPhotoSelection.canDeliver($0) }
+        return GroupWindowScreenModel.undeliverableMessage(for: stopped)
+    }
+
+    var body: some View {
+        ZStack {
+            if let resultNames {
+                NavigationStack {
+                    VStack {
+                        Label("届けました", systemImage: "checkmark.circle")
+                            .accessibilityIdentifier("card-delivered")
+                        ForEach(resultNames.indices, id: \.self) { index in
+                            Text(resultNames[index]).accessibilityIdentifier("card-delivered-room")
+                        }
+                    }
+                    .toolbar { Button("閉じる") { dismiss() } }
+                }
+            } else if let prepared {
+                confirmation(prepared)
+            } else if working || !ready || blocked != nil || problem != nil {
+                ProgressView()
+            } else if action.camera {
+                cameraView
+            } else if catPhotos.isEmpty {
+                NavigationStack {
+                    PhotosPicker(selection: $pickedItem, matching: .images) { Image(systemName: "photo") }
+                        .photosPickerStyle(.inline)
+                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("キャンセル") { dismiss() } } }
+                }
+            } else {
+                GroupCatPhotoPickerSheet(photos: catPhotos, pickedItem: $pickedItem, recent: recentCatPhotos,
+                                         dismissOnSystemPick: false) { identifier in
+                    prepare { await model.prepare(localIdentifier: identifier, forCard: true) }
+                }
+            }
+        }
+        .interactiveDismissDisabled(working || (action.camera && prepared == nil) || (!delivered.isEmpty && resultNames == nil))
+        .task(id: reloadID) {
+            guard resultNames == nil else { return }
+            if rooms == nil {
+                do {
+                    let latest = try await model.client.windows()
+                    guard !Task.isCancelled else { return }
+                    if detailRooms == nil {
+                        for room in latest where room.id != action.room.id { originalMembers[room.id] = room.myParticipantID }
+                    }
+                    detailRooms = latest.sorted { $0.id == action.room.id && $1.id != action.room.id }
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    // Keep only the room being viewed. A previous list may already have removed it.
+                    detailRooms = detailRooms?.filter { $0.id == action.room.id }
+                }
+            }
+            let loaded = await model.loadWindow()
+            guard !Task.isCancelled else { return }
+            if ready {
+                reconcileRecipients()
+                return
+            }
+            guard loaded || rooms == nil, targetAvailable else { problem = model.message ?? unavailableMessage; return }
+            if action.camera {
+#if DEBUG && targetEnvironment(simulator)
+                if model.client is GroupWindowScreenFixture, CommandLine.arguments.contains("--window-camera-fixture") {
+                    if CommandLine.arguments.contains("--window-camera-denied") { blocked = VeterinaryCapture.cameraPermissionMessage }
+                } else { blocked = await VeterinaryCapture.cameraBlockedReason() }
+#else
+                blocked = await VeterinaryCapture.cameraBlockedReason()
+#endif
+            }
+            guard !Task.isCancelled else { return }
+            guard targetAvailable else { dismiss(); return }
+            ready = true
+        }
+        .onChange(of: eligibleIDs) { _, _ in reconcileRecipients() }
+        .onReceive(NotificationCenter.default.publisher(for: .groupWindowListNeedsReload)) { _ in
+            if ready { reloadID += 1 }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active && ready { reloadID += 1 }
+        }
+        .onChange(of: pickedItem) { _, item in
+            if let item { prepare { await model.prepare(item, forCard: true) } }
+        }
+        .alert(blocked ?? "", isPresented: Binding(get: { blocked != nil }, set: { if !$0 { blocked = nil } })) {
+            Button("設定を開く") {
+                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                dismiss()
+            }
+            Button("キャンセル", role: .cancel) { dismiss() }
+        }
+        .alert(problem ?? "", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+            Button("閉じる") { if prepared == nil { dismiss() } }
+        }
+    }
+
+    private func reconcileRecipients() {
+        guard ready, resultNames == nil else { return }
+        recipients.removeUnavailable(in: eligibleIDs)
+        if prepared == nil && !working && pickedItem == nil && !targetAvailable {
+            dismiss()
+        }
+    }
+
+    @ViewBuilder private var cameraView: some View {
+#if DEBUG && targetEnvironment(simulator)
+        if let fixture = model.client as? GroupWindowScreenFixture, CommandLine.arguments.contains("--window-camera-fixture") {
+            GeometryReader { geometry in
+                Button("カメラ") { capture(AppStoreScreenshotFixture.image(for: "app-store-screenshot-fixture-7")) }
+                    .accessibilityIdentifier("fixture-take-photo")
+                    .accessibilityValue(String(Int(geometry.size.height.rounded())))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+#if MADO_SHARE_CAPTURE
+                if WindowListStudy.variant == "pause-camera" {
+                    Button("まどを停止") {
+                        Task {
+                            await fixture.pauseWindow(action.room.id)
+                            NotificationCenter.default.post(name: .groupWindowListNeedsReload, object: nil)
+                        }
+                    }
+                    .position(x: geometry.size.width / 2, y: geometry.size.height * 0.7)
+                }
+#endif
+            }.ignoresSafeArea()
+        } else { PhotoOnlyCameraView(done: capture).ignoresSafeArea() }
+#else
+        PhotoOnlyCameraView(done: capture).ignoresSafeArea()
+#endif
+    }
+
+    private func capture(_ image: UIImage?) {
+        guard !working, prepared == nil else { return }
+        guard let image, targetAvailable else { dismiss(); return }
+        prepare { await model.prepare(capture: image, forCard: true) }
+    }
+
+    @MainActor private func prepare(_ read: @escaping @MainActor () async -> GroupWindowScreenModel.PreparedPhoto?) {
+        guard !working else { return }
+        // Mark the selection before yielding to the image read.
+        working = true
+        Task {
+            defer { working = false }
+            guard var photo = await read() else { problem = model.message ?? "届けられません"; return }
+            photo.source = action.camera ? .camera : .library
+            prepared = photo
+            recipients.removeUnavailable(in: eligibleIDs)
+        }
+    }
+
+    private var recentCatPhotos: [PhotoPresentation] {
+        let keptDate = model.entries.lazy.filter(\.isOwn).map(\.createdAt).max()
+        let lastSent = [GroupDeliverySuggestions.lastDelivery(in: model.windowID), keptDate].compactMap { $0 }.max()
+        let now = Date()
+        let dated = catPhotos.compactMap { photo -> (PhotoPresentation, Date)? in
+            guard let date = photo.creationDate, date <= now else { return nil }
+            return (photo, date)
+        }
+        let newer = lastSent.map { last in dated.filter { $0.1 > last } } ?? []
+        let candidates = newer.isEmpty ? dated.filter { Calendar.current.isDate($0.1, inSameDayAs: now) } : newer
+        return candidates.sorted { $0.1 > $1.1 }.prefix(6).map { $0.0 }
+    }
+
+    private func confirmation(_ photo: GroupWindowScreenModel.PreparedPhoto) -> some View {
+        NavigationStack {
+            List {
+                if eligibleRooms.count > 1 || (!eligibleRooms.isEmpty && recipients.selected.isEmpty) {
+                    Section("届け先") {
+                        ForEach(eligibleRooms) { room in
+                            let checked = recipients.selected.contains(room.id)
+                            Button {
+                                recipients.toggle(room.id)
+                                if recipients.selected.contains(room.id) { uncheckedRetries.remove(room.id) }
+                                else if retries[room.id] != nil { uncheckedRetries.insert(room.id) }
+                            } label: {
+                                HStack {
+                                    Text(room.name).foregroundStyle(.primary)
+                                    Spacer()
+                                    Image(systemName: checked ? "checkmark.circle.fill" : "circle")
+                                        .foregroundStyle(checked ? Color.accentColor : .secondary)
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(checked ? .isSelected : [])
+                            .accessibilityIdentifier("card-destination-" + room.id)
+                            .disabled(working || delivered[room.id] != nil)
+                        }
+                    }
+                }
+                if recipients.selected.isEmpty && !targetAvailable {
+                    Text(unavailableMessage)
+                        .accessibilityIdentifier("card-undeliverable")
+                }
+                if let image = UIImage(data: photo.jpeg) {
+                    Image(uiImage: image).resizable().scaledToFit()
+                        .frame(maxWidth: .infinity, maxHeight: 220)
+                        .accessibilityLabel("届ける写真")
+                }
+                GroupCaptionField(text: $memo, locked: working || !retries.isEmpty, focus: $captionFocused)
+            }
+            .navigationTitle("まどに届ける")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("キャンセル") {
+                        if delivered.isEmpty { dismiss() } else { resultNames = delivered.values.sorted() }
+                    }.disabled(working)
+                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                Button { Task { await send(photo) } } label: {
+                    Label(working ? "届けています…" : "届ける", systemImage: "paperplane")
+                        .font(.headline).frame(maxWidth: .infinity, minHeight: 50)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(working || recipients.selected.isEmpty || GroupPhotoCaption.validationMessage(for: memo) != nil ||
+                          !recipients.selected.isSubset(of: eligibleIDs) || recipients.selected.isSubset(of: Set(delivered.keys)))
+                .accessibilityIdentifier(action.camera ? "group-window-send-confirm" : "group-library-delivery-send")
+                .padding().background(.regularMaterial)
+            }
+        }
+#if DEBUG && MADO_SHARE_CAPTURE && targetEnvironment(simulator)
+        .task(id: recipients.selected) {
+            guard let fixture = model.client as? GroupWindowScreenFixture else { return }
+            if await fixture.pauseAfterConfirmation(action.room.id, count: recipients.selected.count) {
+                NotificationCenter.default.post(name: .groupWindowListNeedsReload, object: nil)
+            }
+        }
+#endif
+    }
+
+    @MainActor private func send(_ photo: GroupWindowScreenModel.PreparedPhoto) async {
+        guard !working else { return }
+        working = true
+        defer { working = false }
+        let targets = eligibleRooms.filter { recipients.selected.contains($0.id) }
+        guard !targets.isEmpty, targets.count == recipients.selected.count else { return }
+        // Discard only this composition's abandoned operations, including a
+        // pending sealed copy. Other failed photos in the room belong to their owner.
+        for id in uncheckedRetries {
+            guard let retry = retries[id] else { continue }
+            await model.discardCardRetry(retry)
+            retries[id] = nil
+        }
+        uncheckedRetries.removeAll()
+        for room in targets where delivered[room.id] == nil {
+            guard eligibleIDs.contains(room.id) else { continue }
+            let destination = room.id == action.room.id ? model : GroupWindowScreenModel(client: model.client, windowID: room.id)
+            let loaded = await destination.loadWindow()
+            if destination.isGone || (loaded && destination.eligibleCameraParticipant != room.myParticipantID) {
+                rejectedRooms.insert(room.id)
+                reconcileRecipients()
+                continue
+            }
+            // Each recipient keeps its own idempotency key across partial success and retry.
+            let copy = retries[room.id] ?? GroupWindowScreenModel.PreparedPhoto(jpeg: photo.jpeg, source: photo.source)
+            guard loaded, eligibleIDs.contains(room.id), destination.canSend else {
+                if !loaded, rooms == nil, room.id == action.room.id, targetAvailable {
+                    destination.keepCardPhotoUntilConnected(copy, memo: memo, participant: room.myParticipantID)
+                    retries[room.id] = copy
+                }
+                problem = destination.message ?? "届けられません"
+                return
+            }
+            switch await destination.deliver(copy, memo: memo, waitForRefresh: false) {
+            case .delivered:
+                delivered[room.id] = room.name
+            case .dailyLimit:
+                retries[room.id] = nil
+                problem = GroupWindowPresentation.dailyPhotoLimitMessage
+                return
+            case .failed:
+                let retry = destination.failedDelivery?.photo
+                retries[room.id] = retry?.id == copy.id ? retry : copy
+                problem = destination.message ?? "届けられません"
+                return
+            }
+        }
+        guard !delivered.isEmpty else { return }
+        if targets.contains(where: { delivered[$0.id] == nil }) {
+            resultNames = delivered.values.sorted()
+        } else if closesOnSend && delivered[action.room.id] != nil { dismiss() } else { resultNames = [] }
+    }
+}
+
 struct GroupWindowListSection: View {
+    @State private var cardAction: WindowCardAction?
     @StateObject private var model: GroupWindowListModel
     /// 「もう一度」 was pressed and its load is running. Kept here, not on the
     /// model, so background loads do not redraw the list (11/6).
@@ -4031,12 +4519,22 @@ struct GroupWindowListSection: View {
             // The window page is pushed by the まど list itself (openedWindow),
             // so a window opened from anywhere has the list under it.
             ForEach(model.windows) { window in
-                Button {
-                    GroupWindowListNavigation.shared.openedWindow = GroupWindowRoute(windowID: window.id)
-                } label: {
-                    row(window)
+                let canDeliver = GroupWindowPhotoSelection.canDeliver(window)
+                ZStack(alignment: .bottomTrailing) {
+                    Button {
+                        GroupWindowListNavigation.shared.openedWindow = GroupWindowRoute(windowID: window.id)
+                    } label: {
+                        GroupWindowCard(window: window, reservesActions: canDeliver,
+                                        hasCamera: WindowPhotoButtons.hasCamera(model.client))
+                    }
+                    .buttonStyle(.plain)
+                    if canDeliver {
+                        WindowPhotoButtons(client: model.client, card: window) { camera in
+                            cardAction = WindowCardAction(room: window, camera: camera)
+                        }
+                        .padding(WindowPhotoButtons.inset)
+                    }
                 }
-                .buttonStyle(.plain)
             }
             if model.windows.isEmpty, !model.hasLoaded || model.message != nil {
                 // Names kept on this iPhone from the last visit: shown while the
@@ -4151,6 +4649,9 @@ struct GroupWindowListSection: View {
                 .accessibilityIdentifier("group-window-former-list")
             }
         }
+        .windowCardPresentation($cardAction) { action in
+            WindowListCardComposer(action: action, rooms: model.windows, client: model.client)
+        }
         .toolbar {
             if compactHeader {
                 // The title, with the 11/22 long press for the diagnosis.
@@ -4245,6 +4746,7 @@ struct GroupWindowListSection: View {
         .alert("このまどは終わりました", isPresented: $showsLeftWindowNotice) {
             Button("閉じる", role: .cancel) {}
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("group-window-list")
     }
 
@@ -4288,9 +4790,7 @@ struct GroupWindowListSection: View {
         .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
     }
 
-    private func row(_ window: GroupWindow) -> some View {
-        GroupWindowCard(window: window)
-    }
+
 }
 
 /// A window is its newest photo: the card shows it (the Widget's copy, or the
@@ -4298,6 +4798,9 @@ struct GroupWindowListSection: View {
 /// one, 11/22), the name over it, and who is in it.
 private struct GroupWindowCard: View {
     let window: GroupWindow
+    let reservesActions: Bool
+    let hasCamera: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var sharePreview: GroupSharePreviewImage?
     @State private var coverDate: Date?
     @State private var cover: UIImage?
@@ -4317,7 +4820,7 @@ private struct GroupWindowCard: View {
                     if let cover = shownCover {
                         Image(uiImage: cover).resizable().scaledToFill()
                     } else {
-                        WindowCardEmptyCover()
+                        WindowCardEmptyCover(aboveActions: reservesActions)
                     }
                 }
             .clipped()
@@ -4331,6 +4834,7 @@ private struct GroupWindowCard: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(window.name)
                         .font(.title3.bold())
+                        .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
                     Text(paused ? "止まっています" : "\(window.memberCount)人")
                         .font(.footnote)
                 }
@@ -4339,6 +4843,7 @@ private struct GroupWindowCard: View {
                 .shadow(color: shownCover != nil ? .black.opacity(0.5) : .clear, radius: 4, y: 1)
                 Spacer(minLength: 0)
             }
+            .padding(.trailing, reservesActions ? WindowPhotoButtons.diameter + (hasCamera ? WindowPhotoButtons.diameter + WindowPhotoButtons.spacing : 0) + 8 : 0)
             .padding(14)
         }
         .overlay(alignment: .topTrailing) {
@@ -4372,6 +4877,19 @@ private struct GroupWindowCard: View {
     }
 
     private func loadCover() async {
+#if DEBUG && MADO_SHARE_CAPTURE && targetEnvironment(simulator)
+        if WindowListStudy.variant != nil {
+            let number = WindowListStudy.coverNumber(for: window.id)
+            if WindowListStudy.variant == "mixed", number == 1 { cover = nil; return }
+            if WindowListStudy.variant == "contrast" {
+                let kind = number == 1 ? "bright" : "dark"
+                cover = AppStoreScreenshotFixture.image(for: AppStoreScreenshotFixture.CatHomeStress.photoPrefix + kind + "-1")
+                return
+            }
+            cover = AppStoreScreenshotFixture.image(for: "app-store-screenshot-fixture-\(WindowListStudy.coverNumber(for: window.id))")
+            return
+        }
+#endif
         let value = await windowCardCover(windowID: window.id, cached: GroupWidgetCache.entry(windowID: window.id))
         guard !Task.isCancelled else { return }
         cover = value.image
@@ -4410,6 +4928,7 @@ private func windowCardCover(windowID: String, cached: GroupWidgetCache.Entry?) 
 /// empty card. The cream keeps the black cat visible in dark mode, so the
 /// name over it is drawn in ink. Decorative.
 private struct WindowCardEmptyCover: View {
+    var aboveActions = false
     var body: some View {
         NekoPalette.cream
             .overlay(alignment: .bottomTrailing) {
@@ -4417,7 +4936,8 @@ private struct WindowCardEmptyCover: View {
                     .resizable()
                     .interpolation(.high)
                     .scaledToFit()
-                    .frame(height: 76)
+                    .frame(height: aboveActions ? 64 : 76)
+                    .padding(.bottom, aboveActions ? 60 : 0)
                     .padding(.trailing, 18)
             }
             .accessibilityHidden(true)
@@ -4537,6 +5057,35 @@ struct GroupSeatsInviteButton<Content: View>: View {
     }
 }
 
+private struct FirstInviteNavigationExit: UIViewControllerRepresentable {
+    let onPop: () -> Void
+
+    func makeUIViewController(context: Context) -> Observer { Observer() }
+    func updateUIViewController(_ controller: Observer, context: Context) { controller.onPop = onPop }
+
+    final class Observer: UIViewController {
+        var onPop: (() -> Void)?
+
+        override func viewWillDisappear(_ animated: Bool) {
+            super.viewWillDisappear(animated)
+            guard let navigation = navigationController else { return }
+            var host: UIViewController = self
+            while let parent = host.parent, parent !== navigation { host = parent }
+            guard host.parent === navigation, let onPop else { return }
+            let check = {
+                if !navigation.viewControllers.contains(where: { $0 === host }) { onPop() }
+            }
+            if let transition = navigation.transitionCoordinator {
+                transition.animate(alongsideTransition: nil) { context in
+                    if !context.isCancelled { check() }
+                }
+            } else {
+                DispatchQueue.main.async { check() }
+            }
+        }
+    }
+}
+
 /// 11/23 (猫友のまど): right after 「作る」, the seats of the new まど: who
 /// is in it, the open seats, and one 「招待する」. The link made with the
 /// まど is sent from here (or made first, when that failed), with the
@@ -4637,7 +5186,7 @@ struct GroupWindowFirstInviteScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .announcesWhenShown(problem)
         .task { await model.load() }
-        .onDisappear { if sharing == nil { onLeave() } }
+        .background(FirstInviteNavigationExit(onPop: onLeave))
         .sheet(item: $sharing, onDismiss: { if sent { onDone() } }) { invitation in
             GroupInvitationShareSheet(
                 item: invitation.shareText,
@@ -4921,6 +5470,29 @@ struct GroupIdentityDeletionView: View {
 actor GroupWindowScreenFixture: GroupWindowMediaClient {
     static let shared = GroupWindowScreenFixture()
 #if MADO_SHARE_CAPTURE && targetEnvironment(simulator)
+    private var pausedRoom: String?
+    private var failedCardSend: GroupPendingDelivery?
+
+    func pauseWindow(_ id: String) {
+        pausedRoom = id
+    }
+
+    func pauseAfterConfirmation(_ id: String, count: Int) -> Bool {
+        guard pausedRoom == nil,
+              WindowListStudy.variant == "pause-confirm" || (WindowListStudy.variant == "pause-multi" && count == 2)
+        else { return false }
+        pausedRoom = id
+        return true
+    }
+
+    func pendingDelivery(windowID: String) async -> GroupPendingDelivery? {
+        windowID == "study-room-2" ? failedCardSend : nil
+    }
+
+    func discardPendingDelivery(operationID: UUID) async {
+        if failedCardSend?.operationID == operationID { failedCardSend = nil }
+    }
+
     static let todayScene = CommandLine.arguments.first { $0.hasPrefix("--today-scene=") }
         .map { String($0.dropFirst("--today-scene=".count)) }
     private static let captureNow = Date()
@@ -5053,6 +5625,13 @@ actor GroupWindowScreenFixture: GroupWindowMediaClient {
 #endif
 #if MADO_SHARE_CAPTURE && targetEnvironment(simulator)
         if CommandLine.arguments.contains("--mado-delivery-capture") {
+            if WindowListStudy.variant != nil {
+                for offset in 1..<WindowListStudy.count {
+                    var extra = try await GroupWindowFixture(windowID: "study-room-\(offset + 1)").windows()
+                    extra[0].name = WindowListStudy.names[offset]
+                    rooms.append(extra[0])
+                }
+            }
             if CommandLine.arguments.contains("--two-windows") {
                 rooms += try await GroupWindowFixture(windowID: "fixture-friends").windows()
             }
@@ -5066,6 +5645,13 @@ actor GroupWindowScreenFixture: GroupWindowMediaClient {
                     }
                     if scene == "paused" { rooms[index].deliveryStatus = .paused }
                 }
+            }
+            if WindowListStudy.variant == "mixed", rooms.count == 3 {
+                rooms[0].name = "春夏秋冬ずっと一緒に暮らす猫たちの家の窓"
+                rooms[1].deliveryStatus = .paused
+            }
+            if let pausedRoom, let index = rooms.firstIndex(where: { $0.id == pausedRoom }) {
+                rooms[index].deliveryStatus = .paused
             }
             try GroupDeliverySuggestions.seedCapture(rooms)
         }
@@ -5164,6 +5750,13 @@ actor GroupWindowScreenFixture: GroupWindowMediaClient {
     func sendPhoto(normalizedJPEG: Data, caption: String?, windowID: String, operationID: UUID) async throws -> GroupPhoto {
         precondition(!CommandLine.arguments.contains("--delay-paused-window-reply"), "Unexpected photo submission to the paused fixture")
         let caption = try GroupPhotoCaption.normalized(caption)
+#if MADO_SHARE_CAPTURE && targetEnvironment(simulator)
+        if WindowListStudy.variant == "slow-send" { try await Task.sleep(for: .seconds(10)) }
+        if WindowListStudy.variant == "partial", windowID == "study-room-2" {
+            failedCardSend = GroupPendingDelivery(operationID: operationID, jpeg: normalizedJPEG, caption: caption)
+            throw GroupClientError.offline
+        }
+#endif
         let window = try await self.window(id: windowID)
         let photo = GroupPhoto(id: "fixture-sent-" + operationID.uuidString.lowercased(), windowID: windowID,
                                senderParticipantID: window.myParticipantID, senderDisplayName: "自分",

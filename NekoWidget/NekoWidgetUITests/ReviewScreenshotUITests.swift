@@ -242,6 +242,11 @@ final class ReviewScreenshotUITests: XCTestCase {
                 XCTAssertFalse(permission.exists)
                 copy.tap()
             case .later:
+                XCTAssertTrue(tapTab(app, "main-tab-photos", "写真"))
+                XCTAssertFalse(permission.exists)
+                XCTAssertTrue(tapTab(app, "main-tab-windows", "まど"))
+                XCTAssertTrue(later.waitForExistence(timeout: 10))
+                XCTAssertFalse(permission.exists)
                 XCTAssertTrue(reveal(later, app))
                 later.tap()
             case .backButton:

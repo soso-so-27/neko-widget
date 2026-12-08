@@ -126,7 +126,7 @@ class DraftBoundTests(unittest.TestCase):
 
 class DeliveryTests(unittest.TestCase):
     def test_send_after_stop_says_why(self):
-        deliver = section(WINDOW, "func deliver(_ prepared: PreparedPhoto, memo: String) async", "static func deliveryMessage(")
+        deliver = section(WINDOW, "func deliver(_ prepared: PreparedPhoto, memo: String,", "static func deliveryMessage(")
         self.assertIn("holdUndeliverable(prepared, memo: memo)", deliver)
         self.assertIn("GroupSubscriptionError.windowPaused", deliver)
         self.assertIn("GroupWindowManagementError.closed", deliver)

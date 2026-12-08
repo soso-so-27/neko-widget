@@ -22,6 +22,17 @@ enum UsagePlusEntry: String, CaseIterable, Sendable {
     case settings
 }
 
+enum WindowPhotoSource: String {
+    case camera, library
+
+    var deliveredEvent: UsageEvent {
+        switch self {
+        case .camera: .madoCameraDelivered
+        case .library: .madoLibraryDelivered
+        }
+    }
+}
+
 enum UsagePurchaseOutcome: String, CaseIterable, Sendable {
     case completed, cancelled, pending, failed
 }
@@ -37,6 +48,7 @@ enum UsageEvent: Hashable, Sendable {
     case photoFavorited, photoMemoWritten, relatedPhotosOpened
     // まど
     case madoTabEmpty, madoTabPopulated, madoCreateOpened, madoCreateSubmitted, nowaOpened
+    case madoCameraTapped, madoLibraryTapped, madoCameraDelivered, madoLibraryDelivered
     case madoOpened, madoPhotoSent, madoHeart, officialWindowStarted, madoCloudyCleared
     // 記録する
     case catCareEdited, toolCareHandoff, toolVetVisit, toolLostCat, toolEvacuation
@@ -69,6 +81,10 @@ enum UsageEvent: Hashable, Sendable {
         case .madoCreateOpened: "mado_create_opened"
         case .madoCreateSubmitted: "mado_create_submitted"
         case .nowaOpened: "nowa_opened"
+        case .madoCameraTapped: "mado_camera_tapped"
+        case .madoLibraryTapped: "mado_library_tapped"
+        case .madoCameraDelivered: "mado_camera_delivered"
+        case .madoLibraryDelivered: "mado_library_delivered"
         case .madoOpened: "mado_opened"
         case .madoPhotoSent: "mado_photo_sent"
         case .madoHeart: "mado_heart"
@@ -101,6 +117,7 @@ enum UsageEvent: Hashable, Sendable {
         .albumWorkOpened, .seasonalMovieOpened, .nineExported, .showcaseOpened,
         .photoFavorited, .photoMemoWritten, .relatedPhotosOpened,
         .madoTabEmpty, .madoTabPopulated, .madoCreateOpened, .madoCreateSubmitted, .nowaOpened,
+        .madoCameraTapped, .madoLibraryTapped, .madoCameraDelivered, .madoLibraryDelivered,
         .madoOpened, .madoPhotoSent, .madoHeart, .officialWindowStarted, .madoCloudyCleared,
         .catCareEdited, .toolCareHandoff, .toolVetVisit, .toolLostCat, .toolEvacuation,
         .madoCreated, .madoInviteShared, .madoJoined,

@@ -2194,7 +2194,7 @@ struct CatCareListEntrySheet: View {
                 Button("キャンセル", role: .cancel) {}
             } message: { Text("削除した記録は、ほかのツールにも載らなくなります。元に戻せません。") }
             .fullScreenCover(isPresented: $showsCamera) {
-                CatCareCameraView { image in
+                PhotoOnlyCameraView { image in
                     showsCamera = false
                     guard let image else { return }
                     // Re-encoding drops metadata. The shot stays in this app, not in Photos.
@@ -3070,7 +3070,7 @@ enum ToolPhotoLabel {
 }
 
 /// The system camera. Nothing is written to the Photos library.
-private struct CatCareCameraView: UIViewControllerRepresentable {
+struct PhotoOnlyCameraView: UIViewControllerRepresentable {
     let done: (UIImage?) -> Void
 
     func makeUIViewController(context: Context) -> UIImagePickerController {

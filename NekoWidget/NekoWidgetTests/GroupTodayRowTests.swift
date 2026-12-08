@@ -1,5 +1,6 @@
 #if targetEnvironment(simulator)
 import XCTest
+import UIKit
 @testable import NekoWidget
 
 final class GroupTodayRowTests: XCTestCase {
@@ -16,6 +17,38 @@ final class GroupTodayRowTests: XCTestCase {
 
     private func photo(_ id: String, _ who: String, _ date: Date) -> GroupWindowLocalPhotoStore.Entry {
         .init(id: id, senderParticipantID: who, senderDisplayName: who, createdAt: date, isHidden: false, isOwn: who == "me")
+    }
+
+    func testCardUsesTheWindowAndCurrentMembershipForEligibility() {
+        var legacy = room(["me"])
+        XCTAssertNil(legacy.deliveryStatus)
+        XCTAssertTrue(GroupWindowPhotoSelection.canDeliver(legacy))
+        XCTAssertFalse(GroupWindowPhotoSelection.canDeliver(room(["other"])))
+        legacy.deliveryStatus = .paused
+        XCTAssertFalse(GroupWindowPhotoSelection.canDeliver(legacy))
+        legacy.deliveryStatus = .unknown
+        XCTAssertFalse(GroupWindowPhotoSelection.canDeliver(legacy))
+    }
+
+    func testCardKeepsTheLastSelectedRecipient() {
+        var recipients = WindowCardRecipients(target: "second")
+        recipients.toggle("second")
+        XCTAssertEqual(recipients.selected, ["second"])
+        recipients.toggle("first")
+        XCTAssertEqual(recipients.selected, ["second", "first"])
+        recipients.toggle("second")
+        XCTAssertEqual(recipients.selected, ["first"])
+    }
+
+    func testPausedDestinationDropsWithoutRedirectingThePhoto() {
+        var recipients = WindowCardRecipients(target: "home")
+        recipients.toggle("family")
+        recipients.removeUnavailable(in: ["family", "friend"])
+        XCTAssertEqual(recipients.selected, ["family"])
+        recipients.removeUnavailable(in: ["friend"])
+        XCTAssertTrue(recipients.selected.isEmpty)
+        recipients.toggle("friend")
+        XCTAssertEqual(recipients.selected, ["friend"])
     }
 
     func testMidnightResetsTheRowWhileItIsStillMorningInLosAngeles() {
@@ -163,6 +196,80 @@ final class GroupTodayRowTests: XCTestCase {
         XCTAssertEqual(store.previews(windowID: "third", participantID: "me", now: now.addingTimeInterval(86_399)), [delivered])
         XCTAssertTrue(store.previews(windowID: "third", participantID: "me", now: now.addingTimeInterval(86_400)).isEmpty)
     }
+
+#if DEBUG
+    @MainActor
+    func testOpenCameraClosesWhenWindowReadReturnsNotMember() async throws {
+        // A list snapshot can open the camera before the window read returns.
+        var listed = room(["me"])
+        listed.deliveryStatus = .active
+        let navigation = GroupWindowListNavigation.shared
+        let previous = navigation.lastListed
+        defer { navigation.rememberListed(previous) }
+        navigation.rememberListed([listed])
+        let model = GroupWindowScreenModel(client: GroupWindowScreenFixture(), windowID: listed.id)
+        let participant = try XCTUnwrap(model.eligibleCameraParticipant)
+        XCTAssertTrue(GroupWindowPhotoSelection.isAvailable(room: listed, listed: [listed], participant: participant))
+        let loaded = await model.loadWindow()
+        XCTAssertFalse(loaded)
+        XCTAssertTrue(model.isGone)
+        XCTAssertFalse(GroupWindowPhotoSelection.isAvailable(room: listed, listed: [listed], participant: model.eligibleCameraParticipant))
+
+    }
+
+    @MainActor
+    func testFirstPhotoWaitsForSelectionAndIsClearedByDelivery() async throws {
+        let client = GroupWindowScreenFixture()
+        let windows = try await client.windows()
+        let id = try XCTUnwrap(windows.first).id
+        defer { GroupFirstPhotoMemory.forget(windowID: id) }
+        GroupFirstPhotoMemory.choose("waiting-photo", windowID: id)
+        XCTAssertNil(GroupWindowPhotoSelection.takeFirstPhotoForOffer(windowID: id, picking: true))
+        XCTAssertEqual(GroupFirstPhotoMemory.chosen(windowID: id), "waiting-photo")
+        XCTAssertEqual(GroupWindowPhotoSelection.takeFirstPhotoForOffer(windowID: id, picking: false), "waiting-photo")
+        XCTAssertNil(GroupWindowPhotoSelection.takeFirstPhotoForOffer(windowID: id, picking: false))
+
+        let model = GroupWindowScreenModel(client: client, windowID: id, moderation: GroupWindowFixtureModeration())
+        _ = await model.loadWindow()
+        for source in [WindowPhotoSource.camera, .library] {
+            GroupFirstPhotoMemory.choose("waiting-photo", windowID: id)
+            await model.deliver(.init(jpeg: Data([1]), source: source), memo: "")
+            XCTAssertTrue(model.sendCompleted)
+            XCTAssertNil(GroupWindowPhotoSelection.takeFirstPhotoForOffer(windowID: id, picking: false))
+        }
+    }
+
+    @MainActor
+    func testCameraChecksAnUprightCanonicalPhotoBeforeConfirmation() async throws {
+        struct Reject: MomentModerating {
+            func requireSafeImage(at url: URL) async throws { throw MomentSharingError.sensitiveContent }
+        }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let source = UIGraphicsImageRenderer(size: CGSize(width: 60, height: 40), format: format).image { ctx in
+            UIColor.orange.setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 60, height: 40))
+        }
+        let portrait = UIImage(cgImage: try XCTUnwrap(source.cgImage), scale: 1, orientation: .right)
+        let client = GroupWindowScreenFixture()
+        let windows = try await client.windows()
+        let window = try XCTUnwrap(windows.first)
+        let model = GroupWindowScreenModel(client: client, windowID: window.id, moderation: GroupWindowFixtureModeration())
+        let loaded = await model.loadWindow()
+        XCTAssertTrue(loaded)
+        let prepared = await model.prepare(capture: portrait)
+        let photo = try XCTUnwrap(prepared)
+        XCTAssertEqual(photo.source, .camera)
+        let image = try XCTUnwrap(UIImage(data: photo.jpeg))
+        XCTAssertEqual(image.size, CGSize(width: 40, height: 60))
+        XCTAssertFalse(model.sendCompleted)
+        let blocked = GroupWindowScreenModel(client: client, windowID: window.id, moderation: Reject())
+        _ = await blocked.loadWindow()
+        let rejected = await blocked.prepare(capture: portrait)
+        XCTAssertNil(rejected)
+        XCTAssertTrue(blocked.message?.contains("センシティブ") == true)
+    }
+#endif
 
     func testWidgetDatesStartAtTheSecondJapaneseMidnight() {
         let sent = midnight.addingTimeInterval(-1)
