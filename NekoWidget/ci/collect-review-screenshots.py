@@ -239,7 +239,7 @@ def expected_screens(review_set: str, only: str = "", source: str | None = None)
     if only.strip() == "windowCards":
         list_and_detail = ("list_1", "list_3", "list_6", "list_6_scroll", "detail")
         return tuple(name + suffix for name in list_and_detail for suffix in ("", "_ax5")) + (
-            "list_mixed", "list_contrast", "detail_many", "detail_empty",
+            "list_mixed", "list_contrast", "detail_many", "detail_5_seats", "detail_6_seats", "detail_empty",
             "confirm_1", "confirm_3", "confirm_multi", "confirm_undeliverable", "detail_sending",
         )
     if only.strip() == "test39WindowCamera":

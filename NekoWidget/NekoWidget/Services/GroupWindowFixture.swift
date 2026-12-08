@@ -5,7 +5,7 @@ import Foundation
 // Compile alongside GroupWindowContract_1020.swift. Never select this client from Release config.
 // Supply a fixed Date from a preview/test to make expiry deterministic.
 actor GroupWindowFixture: GroupWindowClient {
-    enum Scenario: Equatable, Sendable { case normal, empty, sixPeople, threeDevices, offline, conflict, expiredInvitation, rotationPending }
+    enum Scenario: Equatable, Sendable { case normal, empty, fivePeople, sixPeople, threeDevices, offline, conflict, expiredInvitation, rotationPending }
     private let scenario: Scenario
     private let now: Date
     private var emptyEntry: Bool
@@ -36,8 +36,9 @@ actor GroupWindowFixture: GroupWindowClient {
                 role: .member, state: .active,
                 devices: [.init(id: "fixture-g1", displayName: "iPhone", isThisDevice: false)]))
         }
-        if scenario == .sixPeople {
-            members += (3...6).map { i in
+        if scenario == .fivePeople || scenario == .sixPeople {
+            let count = scenario == .fivePeople ? 5 : 6
+            members += (3...count).map { i in
                 GroupMember(id: "fixture-member-\(i)", personID: "fixture-person-\(i)", displayName: "家族\(i)",
                     role: .member, state: .active,
                     devices: [.init(id: "fixture-device-\(i)", displayName: "iPhone", isThisDevice: false)])

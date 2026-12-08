@@ -1457,7 +1457,7 @@ private struct GroupTodayCircle: View {
                 .minimumScaleFactor(typeSize.isAccessibilitySize ? 0.75 : 1)
                 .accessibilityHidden(!canAdd)
         }
-        .frame(minWidth: 68, maxWidth: canAdd ? nil : 68)
+        .frame(width: 68)
         .buttonStyle(.plain)
     }
 }
@@ -1704,7 +1704,7 @@ struct GroupWindowScreen: View {
 
     private func todayRow(_ scroll: ScrollViewProxy) -> some View {
         TimelineView(.periodic(from: GroupDeliveryDay.calendar.startOfDay(for: .now), by: 86_400)) { context in
-            HStack(alignment: .top, spacing: 0) {
+            HStack(alignment: .top, spacing: 8) {
                 ScrollView(.horizontal) {
                     HStack(alignment: .top, spacing: 4) {
                         ForEach(todayMembers(at: context.date)) { member in
@@ -1717,6 +1717,7 @@ struct GroupWindowScreen: View {
                     .padding(.horizontal, 8)
                 }
                 .scrollIndicators(.hidden)
+                .clipped()
                 if let detailActions {
                     detailActions
                         .disabled(!model.canChoosePhoto)
