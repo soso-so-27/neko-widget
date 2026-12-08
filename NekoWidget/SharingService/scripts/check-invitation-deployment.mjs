@@ -1,11 +1,11 @@
 import {requireSingleHtmlCsp} from './public-policy-site-check-lib.mjs';
 import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';import {join} from 'node:path';
-import {prepareInvitationAssets,invitationPaths,policyPaths,policyFile} from './invitation-assets.mjs';
+import {preparePublicDocuments,invitationPaths,policyPaths,policyFile} from './invitation-assets.mjs';
 import {checkGithubPagesRedirects} from './github-pages-redirect-check.mjs';
 const root=await mkdtemp(join(tmpdir(),'neko-invitation-compare-'));
 try{
- const output=join(root,'assets');await prepareInvitationAssets(output);
+ const output=join(root,'assets');await preparePublicDocuments(output);
  for(const path of [...invitationPaths,'/.well-known/apple-app-site-association']){
   const expected=await readFile(join(output,path.slice(1)),'utf8');
   const response=await fetch('https://nekonomado.com'+path,{redirect:'manual',signal:AbortSignal.timeout(15000),headers:{'User-Agent':'neko-invitation-check/1.0'}});

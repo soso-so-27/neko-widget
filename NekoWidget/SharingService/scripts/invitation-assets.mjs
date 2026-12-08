@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { resolve, join } from 'node:path';
+import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repository = fileURLToPath(new URL('../../../', import.meta.url));
@@ -17,11 +17,8 @@ const baseHeaders = `/*
   Cache-Control: public, max-age=300
 `;
 
-// The Git-controlled docs are the only source. The deployment contains just
-// invitation paths, approved policy pages and AASA, without business bindings.
-// Inline CSS keeps every other public path unchanged. Only exact script/style
-// hashes are allowed; fragments stay in the browser and connect-src stays none.
-export async function prepareInvitationAssets(output) {
+// Also used by the public policy/invitation comparison in CI, which has no photos.
+export async function preparePublicDocuments(output) {
   const aasa = (await readFile(join(repository, 'docs/.well-known/apple-app-site-association'), 'utf8')).replace(/\r\n/g, '\n');
   const expected = {applinks:{details:[{appIDs:[applicationIdentifier],components:invitationPaths.map(path=>({'/':path}))}]}};
   if (JSON.stringify(JSON.parse(aasa)) !== JSON.stringify(expected)) throw Error('Unexpected invitation application or path');
@@ -66,8 +63,49 @@ export async function prepareInvitationAssets(output) {
   await writeFile(join(output, '_headers'), headers);
 }
 
+// Only these existing LP exports may leave the private photo directory.
+// It also contains unused images, so never copy that directory recursively.
+const storeImages = [
+  'NYXC6588.webp', 'IMG_7671.webp', 'IMG_7855.webp', 'IMG_9423.webp',
+  'flyer.webp', 'konoko_full.webp', 'og.png', 'months/m10.webp', 'months/p2.webp',
+  'nowa_peek_wink.png', 'nowa_loaf.webp', 'nowa_sit_up.webp',
+  'device/iphone16pro_black.webp', 'device/paper_tile.webp',
+  ...Array.from({length: 28}, (_, i) => 'wall/w' + String(i + 1).padStart(2, '0') + '.webp'),
+];
+
+export async function prepareInvitationAssets(output, storeDirectory = join(repository, 'lp/images/store')) {
+  const source = join(repository, 'docs/app');
+  const html = (await readFile(join(source, 'index.html'), 'utf8')).replace(/\r\n/g, '\n');
+  const [script] = html.matchAll(/<script>([\s\S]*?)<\/script>/g);
+  const scriptHash = createHash('sha256').update(script[1]).digest('base64');
+  const csp = "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; "
+    + "img-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; script-src 'sha256-" + scriptHash + "'";
+  const files = [
+    'assets/lp.css', 'assets/v32.css', 'assets/mock.css',
+    'images/app-icon-180.png', 'images/app-store-badge-black.svg',
+  ];
+  // Read every input before creating a package. A clean checkout requires the
+  // approved out-of-repository exports, even if only one photo is missing.
+  const assets = await Promise.all([
+    ...files.map(async file => [file, await readFile(join(source, file))]),
+    ...storeImages.map(async file => ['images/store/' + file, await readFile(join(storeDirectory, file))]),
+  ]);
+  await preparePublicDocuments(output);
+  for (const [file, content] of [['index.html', html], ...assets]) {
+    const target = join(output, 'app', file);
+    await mkdir(dirname(target), {recursive: true});
+    await writeFile(target, content);
+  }
+  await appendFile(join(output, '_redirects'), '/app/ /app/index.html 200\n/app /app/ 301\n');
+  for (const path of ['/app/', '/app/index.html']) {
+    await appendFile(join(output, '_headers'), path + "\n  Content-Type: text/html; charset=utf-8\n"
+      + "  Cache-Control: public, max-age=0, must-revalidate, no-transform\n"
+      + "  ! Content-Security-Policy\n  Content-Security-Policy: " + csp + "\n");
+  }
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  if (process.argv.length !== 3) throw Error('Usage: node scripts/invitation-assets.mjs NEW_OUTPUT_DIRECTORY');
-  await prepareInvitationAssets(resolve(process.argv[2]));
-  console.log('Prepared invitations, approved policy pages, shared CSS and AASA; no deployment performed.');
+  if (![3, 4].includes(process.argv.length)) throw Error('Usage: node scripts/invitation-assets.mjs NEW_OUTPUT_DIRECTORY [LP_STORE_IMAGES]');
+  await prepareInvitationAssets(resolve(process.argv[2]), process.argv[3]);
+  console.log('Prepared invitations, policy pages, AASA and the landing page.');
 }
