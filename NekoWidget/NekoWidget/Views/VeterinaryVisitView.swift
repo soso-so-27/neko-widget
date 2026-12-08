@@ -314,7 +314,8 @@ struct VeterinaryVisitsView: View {
 
     private var detachedPhotoRows: some View {
         ForEach(detachedPhotos) { photo in
-            DetachedToolPhotoRow(title: "写真", load: { try await store.image(for: photo) }, remove: { removeDetachedPhoto(photo) })
+            DetachedToolPhotoRow(title: "写真", showsRemovalInPreview: true, load: { try await store.image(for: photo) },
+                                 remove: { removeDetachedPhoto(photo) })
         }
     }
 
@@ -824,7 +825,7 @@ private struct VeterinaryConsultationView: View {
             Section {
                 ForEach(pastVisits) { past in pastVisitRow(past) }
                 ForEach(detachedPhotos) { photo in
-                    DetachedToolPhotoRow(title: "写真", load: { try await store.image(for: photo) },
+                    DetachedToolPhotoRow(title: "写真", showsRemovalInPreview: true, load: { try await store.image(for: photo) },
                                          remove: { removeDetachedPhoto?(photo) })
                 }
             }

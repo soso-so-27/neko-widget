@@ -269,7 +269,7 @@ private struct CatHomeCareRow: View {
 
 /// 体重 or ワクチン of 「この子のこと」, as its own list opens it there:
 /// a row opens the same form, and a change is saved the same way.
-private struct CatHomeCareListPage: View {
+struct CatHomeCareListPage: View {
     let kind: CatCareListEditor.Kind
     let catID: UUID
     @ObservedObject private var store = CatCareStore.shared

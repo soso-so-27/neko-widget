@@ -132,6 +132,7 @@ private enum CloudyWindowVerifier {
         try olderSavesRead()
         try dailyShooterSixtyDays()
         try milestoneDays()
+        try catDayWords()
         try dayWords()
         try departedCatsAndDateDays()
         try readFailureFailsClosed()
@@ -785,6 +786,61 @@ private enum CloudyWindowVerifier {
         let arrived = try work.store.timeline(scopeID: household, now: closing)[0]
         try check(arrived.selection.albumPeriod == "2026-10" && arrived.selection.kind != .milestone
                   && CloudyWindowDayText.tag(arrived.selection) == nil, "the monthly work comes before a 節目")
+    }
+
+    private static func catDayWords() throws {
+        let savedZone = CloudyWindowStore.timeZoneOverride
+        defer { CloudyWindowStore.timeZoneOverride = savedZone }
+        let iso = ISO8601DateFormatter()
+        for offset in [9, -10] {
+            CloudyWindowStore.timeZoneOverride = TimeZone(secondsFromGMT: offset * 3600)
+            let midnight = CloudyWindowStore.calendar.date(from: DateComponents(year: 2027, month: 2, day: 22))!
+            for (seconds, isCatDay) in [(-1, false), (0, true), (86_399, true), (86_400, false)] {
+                let instant = midnight.addingTimeInterval(Double(seconds))
+                var selection = CloudyWindowSelection(scopeID: CloudyWindowStore.personalScope,
+                    day: CloudyWindowStore.calendar.startOfDay(for: instant), photoID: "sample", profileID: nil,
+                    dayKind: "date", dateYearsAgo: 1, dateSameDay: true)
+                try check(CloudyWindowDayText.tag(selection) == (isCatDay ? ["猫の日"] : nil),
+                          "local Feb 21/22/23: \(iso.string(from: instant)), offset \(offset)")
+                try check(CloudyWindowDayText.tagSymbol(selection) == (isCatDay ? "birthday.cake.fill" : "hand.tap.fill")
+                          && CloudyWindowDayText.spokenTagPrefix(selection) == (isCatDay ? "猫の日。" : ""),
+                          "the cloudy tag and VoiceOver use the same date")
+                selection.revealedAt = instant
+                try check(CloudyWindowDayText.revealedLine(selection) == [isCatDay ? "猫の日" : "1年前のきょう"]
+                          && CloudyWindowDayText.spokenPhotoSuffix(selection) == (isCatDay ? "、猫の日" : "、1年前のきょう"),
+                          "one caption after reveal")
+            }
+            var birthday = CloudyWindowSelection(scopeID: CloudyWindowStore.personalScope, day: midnight,
+                photoID: "sample", profileID: "cat-0", dayKind: "milestone",
+                milestone: .init(kind: "birthday", cats: [.init(id: "cat-0", name: "猫0", years: 2, inPhoto: true)]))
+            try check(CloudyWindowDayText.revealForms(birthday).first == "きょうは 猫0の誕生日"
+                      && !CloudyWindowDayText.revealForms(birthday).contains("猫の日"), "Feb 22 birthday takes priority")
+            birthday.revealedAt = midnight
+            try check(CloudyWindowDayText.revealedLine(birthday) == ["猫0 2歳", "2歳の誕生日"], "birthday after reveal")
+            birthday.albumPeriod = "2027-01"
+            try check(CloudyWindowDayText.tag(birthday) == nil && CloudyWindowDayText.revealedLine(birthday) == nil,
+                      "a monthly work keeps its own presentation")
+        }
+
+        CloudyWindowStore.timeZoneOverride = savedZone
+        let feb21 = CloudyWindowStore.calendar.date(from: DateComponents(year: 2027, month: 2, day: 21))!
+        let feb22 = CloudyWindowStore.nextDay(after: feb21)
+        let fixture = try Fixture(count: 6, cats: 2)
+        defer { fixture.cleanup() }
+        let mark = CloudyWindowMilestoneDay(day: feb22, kind: "birthday", years: 2)
+        try fixture.store.synchronize(metadata: fixture.metadata, profiles: fixture.profiles,
+                                      milestones: ["cat-0": [mark]], now: feb21)
+        let home = try fixture.store.timeline(scopeID: CloudyWindowStore.personalScope, now: feb21)
+        let other = try fixture.store.timeline(scopeID: CloudyWindowStore.profilePrefix + "cat-1", now: feb21)
+        try check(home.count == 2 && other.count == 2, "today and midnight entries")
+        try check(CloudyWindowDayText.tag(home[1].selection)?.first == "きょうは 猫0の誕生日",
+                  "the household's planned Feb 22 entry keeps its birthday")
+        try check(CloudyWindowDayText.tag(other[0].selection) == nil
+                  && other[1].date == feb22 && CloudyWindowDayText.tag(other[1].selection) == ["猫の日"],
+                  "the other cat gets the tag at midnight even when planned on Feb 21")
+        let next = try fixture.store.timeline(scopeID: other[1].selection.scopeID, now: feb22)
+        try check(next.count == 2 && CloudyWindowDayText.tag(next[1].selection) == nil,
+                  "the next midnight entry drops the tag")
     }
 
     /// 11/15: the words of a date day and a 節目 day, and what VoiceOver adds.

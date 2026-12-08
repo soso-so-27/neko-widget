@@ -1901,7 +1901,7 @@ struct CatCareListView: View {
                 }
                 ForEach(record?.unmatchedVaccinationProofs ?? [], id: \.displayKey) { photo in
                     if let proof = photo.proof {
-                        DetachedToolPhotoRow(title: "証明の写真", load: {
+                        DetachedToolPhotoRow(title: "証明の写真", showsRemovalInPreview: true, load: {
                             guard let url = store.photoURL(proof) else { return nil }
                             return try Data(contentsOf: url)
                         }, remove: {
@@ -1985,14 +1985,13 @@ struct CatCareFamilyProofRestoreFixture: View {
     private let cat = UUID()
     private let vaccination = UUID()
     private let link = String(repeating: "3", count: 64)
-    @State private var editing: CatCareListEditor?
     @State private var ready = false
     @State private var failed = false
 
     var body: some View {
         NavigationStack {
             if ready {
-                CatCareListView(kind: .vaccination, catID: cat, editing: $editing)
+                CatHomeCareListPage(kind: .vaccination, catID: cat)
                     .toolbar { Button("試験の再招待", action: receiveAgain).accessibilityIdentifier("fixture-reinvite-proof") }
             } else if failed { Text("試験データを作れませんでした") }
             else { ProgressView() }
@@ -2010,11 +2009,10 @@ struct CatCareFamilyProofRestoreFixture: View {
             display.cats[0].vaccinations = [.init(id: vaccination, kind: "試験のワクチン", givenOn: day,
                                                 familyPhotoLink: link, editedAt: now, editedBy: "family:fixture")]
             let received = try FamilyNotebookRecordOrigin.recording(CatCareDecoding.encode(display), over: before, tool: "CatCare", family: true)
-            let jpeg = UIGraphicsImageRenderer(size: CGSize(width: 32, height: 32)).jpegData(withCompressionQuality: 0.8) { context in
-                context.cgContext.setFillColor(UIColor.systemTeal.cgColor)
-                context.cgContext.fill(CGRect(x: 0, y: 0, width: 32, height: 32))
-            }
-            guard let proof = CatCareStore.shared.savePhoto(jpeg, sourceAssetID: nil, origin: .camera) else { failed = true; return }
+            guard let image = AppStoreScreenshotFixture.image(for: "app-store-screenshot-fixture-1"),
+                  let jpeg = image.jpegData(compressionQuality: 0.8),
+                  let proof = CatCareStore.shared.savePhoto(jpeg, sourceAssetID: nil, origin: .camera)
+            else { failed = true; return }
             display.cats[0].vaccinations[0].proof = proof
             display.cats[0].vaccinations[0].editedBy = "fixture-original"
             let mixed = try FamilyNotebookRecordOrigin.recording(CatCareDecoding.encode(display), over: received, tool: "CatCare", family: false)
@@ -2137,12 +2135,10 @@ struct CatCareListEntrySheet: View {
                             Button("写真を外す", role: .destructive) { replaceProof(nil) }
                             Button("キャンセル", role: .cancel) { }
                         }
-                        .fullScreenCover(isPresented: $opensProof) {
-                            ToolRecordFullPhoto {
-                                guard let url = store.photoURL(current) else { return nil }
-                                return try Data(contentsOf: url)
-                            }
-                        }
+                        .modifier(ToolPhotoCover(expanded: $opensProof, confirmsRemoval: $removesProof) {
+                            guard let url = store.photoURL(current) else { return nil }
+                            return try Data(contentsOf: url)
+                        })
                     }
                 case .meal:
                     TextField("時間（例：朝7時）", text: $name)

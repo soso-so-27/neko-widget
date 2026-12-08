@@ -680,8 +680,31 @@ struct PhotoMemoryNotePhotoDestination<PhotoContent: View>: View {
 /// Uses the real album entry, library, editor and photo routes with an isolated
 /// temporary store. No live sharing, settings, or Photos writes are involved.
 struct PhotoMemoryNoteLibraryFixture: View {
-    private static let veterinaryStore = VeterinaryVisitStore(directory:
-        FileManager.default.temporaryDirectory.appendingPathComponent("VeterinaryUIFixture/\(UUID().uuidString)"))
+    private static let veterinaryDirectory = FileManager.default.temporaryDirectory
+        .appendingPathComponent("VeterinaryUIFixture/\(UUID().uuidString)")
+    private static let veterinaryStore = VeterinaryVisitStore(directory: veterinaryDirectory)
+    private static let detachedCatID = UUID()
+    private var usesDetachedPhoto: Bool { CommandLine.arguments.contains("--vet-detached-photo-fixture") }
+
+    private static func seedDetachedPhoto() async throws {
+        struct RestoredMemo: Encodable {
+            let schema = 2
+            let visits: [VeterinaryVisit] = []
+            let detachedPhotos: [VeterinaryDetachedPhoto]
+        }
+        let filename = UUID().uuidString + ".jpg"
+        guard let image = AppStoreScreenshotFixture.image(for: "app-store-screenshot-fixture-2"),
+              let jpeg = image.jpegData(compressionQuality: 0.8) else { throw VeterinaryVisitError.corrupted }
+        let entry = VeterinaryVisitEntry(id: UUID(), sourceNoteID: UUID(), sourceRevision: UUID().uuidString,
+            text: "", capturedAt: nil, writtenAt: nil, weight: nil, photoFile: filename)
+        let photo = VeterinaryDetachedPhoto(visitID: UUID(), catID: detachedCatID, entry: entry)
+        try FileManager.default.createDirectory(at: veterinaryDirectory, withIntermediateDirectories: true)
+        try jpeg.write(to: veterinaryDirectory.appendingPathComponent(filename))
+        try AppRecordJSON.write(JSONEncoder().encode(RestoredMemo(detachedPhotos: [photo])),
+                                to: veterinaryDirectory.appendingPathComponent("state.json"))
+        _ = try await veterinaryStore.current(catID: detachedCatID, catName: "猫0", create: { commit in try commit() })
+    }
+
     private static let store = PhotoMemoryNoteStore(fileURL:
         FileManager.default.temporaryDirectory
             .appendingPathComponent("PhotoMemoryLibraryUIFixture/\(UUID().uuidString)/state.json"))
@@ -756,7 +779,8 @@ struct PhotoMemoryNoteLibraryFixture: View {
         }
         .sheet(isPresented: $showsVeterinary) {
             NavigationStack {
-                VeterinaryVisitsView(photos: photos, noteStore: Self.store, store: Self.veterinaryStore)
+                VeterinaryVisitsView(photos: photos, noteStore: Self.store, store: Self.veterinaryStore,
+                                     fixedCatKey: usesDetachedPhoto ? Self.detachedCatID.uuidString : nil)
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("閉じる") { showsVeterinary = false } } }
             }
             .environment(\.dynamicTypeSize, CommandLine.arguments.contains("--photo-window-large") ? .accessibility5 : .large)
@@ -770,6 +794,7 @@ struct PhotoMemoryNoteLibraryFixture: View {
         .task {
             guard !ready else { return }
             do {
+                if usesDetachedPhoto { try await Self.seedDetachedPhoto() }
                 if !CommandLine.arguments.contains("--memory-library-empty"),
                    try await Self.store.records().isEmpty {
                     if CommandLine.arguments.contains("--memory-library-scroll") {
