@@ -138,10 +138,10 @@ enum CloudyWindowDayText {
     static let tapSymbol = "hand.tap.fill"
 
     /// 11/22: the SF Symbol before the tag's words, filled like the hand:
-    /// a cake on a birthday, a house on the day a cat came home, a closed
+    /// a paw on 猫の日 (2/22), a cake on a birthday, a house on the day a cat came home, a closed
     /// book on a monthly work's day, else the hand.
     static func tagSymbol(_ selection: CloudyWindowSelection) -> String {
-        if showsCatDay(selection) { return "birthday.cake.fill" }
+        if showsCatDay(selection) { return "pawprint.fill" }
         if let milestone = milestoneOf(selection) {
             return milestone.kind == CloudyWindowMilestoneKind.birthday.rawValue ? "birthday.cake.fill" : "house.fill"
         }

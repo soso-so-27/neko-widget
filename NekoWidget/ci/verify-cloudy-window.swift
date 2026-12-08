@@ -802,7 +802,7 @@ private enum CloudyWindowVerifier {
                     dayKind: "date", dateYearsAgo: 1, dateSameDay: true)
                 try check(CloudyWindowDayText.tag(selection) == (isCatDay ? ["猫の日"] : nil),
                           "local Feb 21/22/23: \(iso.string(from: instant)), offset \(offset)")
-                try check(CloudyWindowDayText.tagSymbol(selection) == (isCatDay ? "birthday.cake.fill" : "hand.tap.fill")
+                try check(CloudyWindowDayText.tagSymbol(selection) == (isCatDay ? "pawprint.fill" : "hand.tap.fill")
                           && CloudyWindowDayText.spokenTagPrefix(selection) == (isCatDay ? "猫の日。" : ""),
                           "the cloudy tag and VoiceOver use the same date")
                 selection.revealedAt = instant
