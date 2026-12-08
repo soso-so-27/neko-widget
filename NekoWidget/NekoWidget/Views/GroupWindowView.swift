@@ -1405,6 +1405,7 @@ struct GroupTodayMember: Identifiable {
 }
 
 private struct GroupTodayCircle: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ObservedObject var model: GroupWindowScreenModel
     let member: GroupTodayMember
     var preview: GroupSharePreviewImage?
@@ -1436,7 +1437,10 @@ private struct GroupTodayCircle: View {
                 } else {
                     Circle().strokeBorder(Color.secondary.opacity(0.38), lineWidth: 1)
                         .overlay {
-                            Text(String(name.prefix(1))).font(.headline).foregroundStyle(.secondary)
+                            Text(String(name.prefix(1)))
+                                .font(.headline)
+                                .dynamicTypeSize(.large)
+                                .foregroundStyle(.secondary)
                         }
                         .frame(width: 48, height: 48)
                         .accessibilityElement(children: .ignore)
@@ -1447,8 +1451,10 @@ private struct GroupTodayCircle: View {
             .frame(width: 68, height: 50)
             Text(name)
                 .font(.caption)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .foregroundStyle(member.photo == nil && !member.isMe ? Color.secondary : Color.primary)
                 .lineLimit(1)
+                .minimumScaleFactor(typeSize.isAccessibilitySize ? 0.75 : 1)
                 .accessibilityHidden(!canAdd)
         }
         .frame(minWidth: 68, maxWidth: canAdd ? nil : 68)
@@ -4831,6 +4837,7 @@ private struct GroupWindowCard: View {
                     Text(paused ? "止まっています" : "\(window.memberCount)人")
                         .font(.footnote)
                 }
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .foregroundStyle(shownCover != nil ? Color.white : paused ? Color.orange : NekoPalette.ink)
                 .shadow(color: shownCover != nil ? .black.opacity(0.5) : .clear, radius: 4, y: 1)
                 Spacer(minLength: 0)
@@ -4976,6 +4983,7 @@ private struct KnownWindowCard: View {
                 Text(entry.windowName).font(.title3.bold())
                 if !detail.isEmpty { Text(detail).font(.footnote) }
             }
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .foregroundStyle(shownCover != nil ? Color.white : entry.isPaused ? Color.orange : NekoPalette.ink)
             .shadow(color: shownCover != nil ? .black.opacity(0.5) : .clear, radius: 4, y: 1)
             .padding(14)
