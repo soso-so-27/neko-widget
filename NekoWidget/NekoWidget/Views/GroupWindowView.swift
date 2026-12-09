@@ -35,7 +35,6 @@ protocol GroupWindowMediaClient: GroupWindowClient {
     func sendStagedPhoto(_ preview: GroupShareDeliveryPreview, caption: String?,
                          reserved: @escaping @Sendable (String) -> Void) async throws -> GroupPhoto
     func stagedDeliveries(windowID: String) async -> [GroupPendingDelivery]
-    func noteStagedDailyLimit(operationID: UUID, at date: Date) async
     /// A photo sealed on this iPhone whose sending never finished (the app
     /// was closed mid-send). Nil when there is none.
     func pendingDelivery(windowID: String) async -> GroupPendingDelivery?
@@ -701,6 +700,11 @@ final class GroupWindowScreenModel: ObservableObject {
             for await syncing in $isSyncing.values { if !syncing { break } }
         }
         if !entries.contains(where: { $0.id == photoID }) { await sync() }
+    }
+
+    func showDailyPhotoLimit() {
+        reloadMessage = nil
+        message = GroupWindowPresentation.dailyPhotoLimitMessage
     }
 
     /// Reads and checks a picked photo, before the confirmation screen.
@@ -1878,13 +1882,11 @@ struct GroupWindowScreen: View {
             if let failure = item.failure {
                 if item.preview.record.phase != .unconfirmed { Text(failure).font(.footnote) }
                 HStack {
-                    if !item.limited {
-                        Button(item.preview.record.phase == .unconfirmed ? "届いたか確かめる" : "もう一度届ける") {
-                            if let room = model.window { queue.retry(id, window: room, client: model.client) }
-                        }
-                        .disabled(model.window.map(GroupWindowPhotoSelection.canDeliver) != true)
-                        .accessibilityIdentifier("group-window-send-retry")
+                    Button(item.preview.record.phase == .unconfirmed ? "届いたか確かめる" : "もう一度届ける") {
+                        if let room = model.window { queue.retry(id, window: room, client: model.client) }
                     }
+                    .disabled(model.window.map(GroupWindowPhotoSelection.canDeliver) != true)
+                    .accessibilityIdentifier("group-window-send-retry")
                     Button("やめる") { discardOperation = id }
                 }
                 .buttonStyle(.bordered)
@@ -4175,14 +4177,14 @@ private final class WindowDeliveryQueue: ObservableObject {
         var preview: GroupSharePreviewImage
         let memo: String
         var failure: String?
-        var dailyLimitAt: Date?
-        var limited: Bool { dailyLimitAt.map { GroupDeliveryDay.calendar.isDate($0, inSameDayAs: .now) } ?? false }
     }
     @Published private(set) var items: [UUID: Item] = [:]
     @Published private var limitedOn: [String: Date] = [:]
     weak var visibleScreen: GroupWindowScreenModel?
     // These sealed copies still belong to the confirmation sheet.
     private var awaitingDecision = Set<UUID>()
+    // An outbox read already in flight can still return a discarded operation.
+    private var discardedOperations = Set<UUID>()
 
     struct Batch {
         var staged: [(GroupWindow, Item)] = []
@@ -4218,8 +4220,6 @@ private final class WindowDeliveryQueue: ObservableObject {
     }
 
     func atLimit(_ window: GroupWindow) -> Bool {
-        if items.values.contains(where: { $0.limited && $0.preview.record.windowID == window.id
-            && $0.preview.record.participantID == window.myParticipantID }) { return true }
         guard let person = window.activeMembers.first(where: { $0.id == window.myParticipantID })?.personID,
               let date = limitedOn[person] else { return false }
         return GroupDeliveryDay.calendar.isDate(date, inSameDayAs: .now)
@@ -4234,14 +4234,13 @@ private final class WindowDeliveryQueue: ObservableObject {
 
     func restore(_ saved: GroupPendingDelivery, windowID: String, participantID: String) {
         guard saved.stagedParticipantID == participantID, !awaitingDecision.contains(saved.operationID),
-              items[saved.operationID] == nil, let image = UIImage(data: saved.jpeg) else { return }
+              !discardedOperations.contains(saved.operationID), items[saved.operationID] == nil,
+              let image = UIImage(data: saved.jpeg) else { return }
         let record = GroupShareDeliveryPreview(operationID: saved.operationID, windowID: windowID,
             participantID: participantID, jpeg: saved.jpeg, createdAt: saved.createdAt,
             phase: saved.confirmationPhotoID == nil ? .failed : .unconfirmed, photoID: saved.confirmationPhotoID)
-        var item = Item(preview: .init(record: record, image: image), memo: saved.caption ?? "",
-            failure: saved.confirmationPhotoID == nil ? Self.failureNotice : "届いたか確かめています。", dailyLimitAt: saved.dailyLimitAt)
-        if item.limited { item.failure = GroupWindowPresentation.dailyPhotoLimitMessage }
-        items[saved.operationID] = item
+        items[saved.operationID] = Item(preview: .init(record: record, image: image), memo: saved.caption ?? "",
+            failure: saved.confirmationPhotoID == nil ? Self.failureNotice : "届いたか確かめています。")
     }
 
     func enqueue(_ photo: GroupWindowScreenModel.PreparedPhoto, memo: String, windows: [GroupWindow],
@@ -4322,7 +4321,7 @@ private final class WindowDeliveryQueue: ObservableObject {
     }
 
     func retry(_ id: UUID, window: GroupWindow, client: any GroupWindowMediaClient) {
-        guard let item = items[id], item.failure != nil, !item.limited,
+        guard let item = items[id], item.failure != nil,
               window.id == item.preview.record.windowID, window.myParticipantID == item.preview.record.participantID,
               GroupWindowPhotoSelection.canDeliver(window) else { return }
         start(id, window: window, client: client)
@@ -4365,17 +4364,18 @@ private final class WindowDeliveryQueue: ObservableObject {
                         } else {
                             NotificationCenter.default.post(name: .groupWindowListNeedsReload, object: nil)
                         }
+                    } else if error as? GroupClientError == .dailyLimit {
+                        if let person = window.activeMembers.first(where: { $0.id == record.participantID })?.personID {
+                            limitedOn[person] = .now
+                        }
+                        if let model = visibleScreen, model.windowID == window.id,
+                           model.shownWindow?.myParticipantID == record.participantID {
+                            model.showDailyPhotoLimit()
+                        }
+                        await discardPhoto(id, client: client)
                     } else {
                         items[id]?.preview.record.phase = .failed
                         items[id]?.failure = GroupWindowScreenModel.deliveryMessage(for: error)
-                        if error as? GroupClientError == .dailyLimit {
-                            let now = Date()
-                            items[id]?.dailyLimitAt = now
-                            if let person = window.activeMembers.first(where: { $0.id == window.myParticipantID })?.personID {
-                                limitedOn[person] = .now
-                            }
-                            await client.noteStagedDailyLimit(operationID: id, at: now)
-                        }
                     }
                 }
             }
@@ -4384,6 +4384,11 @@ private final class WindowDeliveryQueue: ObservableObject {
 
     func discard(_ id: UUID, client: any GroupWindowMediaClient) async {
         guard items[id]?.failure != nil else { return }
+        await discardPhoto(id, client: client)
+    }
+
+    private func discardPhoto(_ id: UUID, client: any GroupWindowMediaClient) async {
+        discardedOperations.insert(id)
         items[id] = nil
         UsageCounter.shared.forgetWindowPhoto(operation: id)
         await client.discardPendingDelivery(operationID: id)
@@ -5821,7 +5826,6 @@ actor GroupWindowScreenFixture: GroupWindowMediaClient {
     func stagedDeliveries(windowID: String) async -> [GroupPendingDelivery] {
         staged.values.filter { $0.windowID == windowID }.map { $0.photo }
     }
-    func noteStagedDailyLimit(operationID: UUID, at date: Date) async {}
     func discardPendingDelivery(operationID: UUID) async { staged[operationID] = nil }
 
 
@@ -6112,6 +6116,10 @@ actor GroupWindowScreenFixture: GroupWindowMediaClient {
         precondition(!CommandLine.arguments.contains("--delay-paused-window-reply"), "Unexpected photo submission to the paused fixture")
         let caption = try GroupPhotoCaption.normalized(caption)
 #if MADO_SHARE_CAPTURE && targetEnvironment(simulator)
+        if WindowListStudy.variant == "daily-limit" {
+            try await Task.sleep(for: .seconds(5))
+            throw GroupClientError.dailyLimit
+        }
         if WindowListStudy.variant == "slow-send" || WindowListStudy.variant == "instant" { try await Task.sleep(for: .seconds(10)) }
         if WindowListStudy.variant == "partial", windowID == "study-room-2", failedCardSend == nil {
             failedCardSend = operationID

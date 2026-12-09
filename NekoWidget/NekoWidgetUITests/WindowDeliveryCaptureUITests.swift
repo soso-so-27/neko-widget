@@ -549,6 +549,41 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: delivered, object: own)], timeout: 15), .completed)
     }
 
+    func testDailyLimitPhotoIsNotKeptToResend() {
+        let app = cardApp(count: 3, scene: "daily-limit")
+        let card = studyCard(roomNames[0], app)
+        XCTAssertTrue(card.waitForExistence(timeout: 15))
+        reveal(card, in: app, offset: CGVector(dx: 0.18, dy: 0.44)).tap()
+        let library = app.buttons["group-window-send-photo"]
+        XCTAssertTrue(library.waitForExistence(timeout: 15))
+        library.tap()
+        let choice = app.buttons["group-window-cat-photo-app-store-screenshot-fixture-7"]
+        XCTAssertTrue(choice.waitForExistence(timeout: 10))
+        choice.tap()
+        let send = app.buttons["group-library-delivery-send"]
+        XCTAssertTrue(send.waitForExistence(timeout: 10))
+        send.tap()
+
+        let progress = app.staticTexts["届けています…"]
+        XCTAssertTrue(progress.waitForExistence(timeout: 5))
+        let notice = app.descendants(matching: .any).matching(identifier: "group-window-screen-message")
+        XCTAssertTrue(notice.firstMatch.waitForExistence(timeout: 15))
+        XCTAssertEqual(notice.count, 1)
+        XCTAssertEqual(notice.firstMatch.label, "きょうはここまでです。あした、また届けられます。")
+        XCTAssertFalse(progress.exists)
+        XCTAssertFalse(app.images["group-share-preview-photo"].exists)
+        XCTAssertFalse(app.buttons["group-window-send-retry"].exists)
+
+        app.navigationBars[roomNames[0]].buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        XCTAssertNotEqual(card.value as? String, "届けられなかった写真があります")
+        reveal(card, in: app, offset: CGVector(dx: 0.18, dy: 0.44)).tap()
+        XCTAssertTrue(library.waitForExistence(timeout: 10))
+        XCTAssertFalse(notice.firstMatch.exists)
+        XCTAssertFalse(app.images["group-share-preview-photo"].exists)
+        XCTAssertFalse(app.buttons["group-window-send-retry"].exists)
+    }
+
     func testPartialSealKeepsTheSheetAndOffersBothChoices() {
         for retryAll in [false, true] {
             let app = cardApp(count: 3, scene: "partial-seal")

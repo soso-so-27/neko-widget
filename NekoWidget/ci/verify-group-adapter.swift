@@ -1092,8 +1092,15 @@ private struct GroupAdapterChecks {
         let first = try Data(contentsOf: file)
         try await client.stagePhoto(normalizedJPEG: jpeg, caption: memo, windowID: room.id, participantID: room.myParticipantID, operationID: id)
         try check(try Data(contentsOf: file) == first, "same operation reuses the existing encrypted packet")
-        let refusedAt = Date(timeIntervalSince1970: 1_800_000_000)
-        await client.noteStagedDailyLimit(operationID: id, at: refusedAt)
+        // Simulate a sealed photo marked by the earlier queue on a previous day.
+        let refused = UUID()
+        try await client.stagePhoto(normalizedJPEG: jpeg, caption: memo, windowID: room.id, participantID: room.myParticipantID, operationID: refused)
+        let refusedFile = folder.appendingPathComponent(refused.uuidString.lowercased() + ".json")
+        guard var legacy = try JSONSerialization.jsonObject(with: Data(contentsOf: refusedFile)) as? [String: Any] else {
+            throw Failure.check("expected a sealed outbox record")
+        }
+        legacy["dailyLimitAt"] = Date().addingTimeInterval(-86400).timeIntervalSinceReferenceDate
+        try JSONSerialization.data(withJSONObject: legacy).write(to: refusedFile)
         do {
             _ = try await reopened.sendSharePhoto(normalizedJPEG: jpeg, caption: memo, windowID: room.id, operationID: id,
                                                   stagedParticipantID: room.myParticipantID, onReservation: nil)
@@ -1101,9 +1108,9 @@ private struct GroupAdapterChecks {
         } catch GroupClientError.offline { }
         let recovered = await reopened.stagedDeliveries(windowID: room.id)
         try check(recovered.count == 1 && recovered[0].operationID == id && recovered[0].jpeg == jpeg
-            && recovered[0].caption == memo && recovered[0].stagedParticipantID == room.myParticipantID
-            && recovered[0].dailyLimitAt == refusedAt,
+            && recovered[0].caption == memo && recovered[0].stagedParticipantID == room.myParticipantID,
             "a new client can recover the exact staged photo, caption and participant")
+        try check(!FileManager.default.fileExists(atPath: refusedFile.path), "a photo refused by the daily limit is discarded on restore")
         await client.discardPendingDelivery(operationID: id)
     }
 

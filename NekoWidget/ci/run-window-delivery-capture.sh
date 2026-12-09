@@ -44,6 +44,7 @@ fi
 if [[ "$REVIEW_ONLY" == test45InstantWindowActions ]]; then
   # The app-hosted XCTest job runs SendAfterLeavingTests in the unit-test scheme.
   selection+=("-only-testing:$class/test44WindowCardPartialRetry" "-only-testing:$class/testPartialSealKeepsTheSheetAndOffersBothChoices")
+  selection+=("-only-testing:$class/testDailyLimitPhotoIsNotKeptToResend")
 fi
 if [[ "$REVIEW_ONLY" == test31WindowDelivery ]]; then
   selection+=("-only-testing:$class/testHostedShareOneWindow" "-only-testing:$class/testHostedShareTwoWindows")

@@ -68,13 +68,16 @@ class DailyLimitIsANotice(unittest.TestCase):
         # The server's limit stays; no counter on screen.
         self.assertIn('static let dailyPhotoLimitMessage = "きょうはここまでです。あした、また届けられます。"', SETUP)
 
-    def test_limit_is_reported_on_that_photo_and_blocks_another_send(self):
+    def test_the_staged_photo_is_not_kept_to_resend(self):
         worker = section(WINDOW, "private func start(_ id: UUID", "func discard(_ id:")
-        limit = worker.split("if error as? GroupClientError == .dailyLimit {")[1]
-        self.assertIn("items[id]?.dailyLimitAt = now", limit)
-        self.assertIn("await client.noteStagedDailyLimit(operationID: id, at: now)", limit)
-        self.assertNotIn("discardPendingDelivery", limit)
-        self.assertIn("if !item.limited {", WINDOW)
+        limit = section(worker, "else if error as? GroupClientError == .dailyLimit {", "} else {")
+        self.assertIn("await discardPhoto(id, client: client)", limit)
+        self.assertNotIn(".failed", limit)
+        discard = section(WINDOW, "private func discardPhoto(", "\n    }")
+        self.assertIn("items[id] = nil", discard)
+        self.assertIn("UsageCounter.shared.forgetWindowPhoto(operation: id)", discard)
+        self.assertIn("await client.discardPendingDelivery(operationID: id)", discard)
+        self.assertIn("limitedOn[person] = .now", limit)
         self.assertIn("!recipients.selected.isSubset(of: eligibleIDs) || selectedAtLimit", WINDOW)
 
 
