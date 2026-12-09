@@ -5,6 +5,8 @@
 // Never fall back to staging when a production service is not yet available.
 #include "Config.xcconfig"
 
+META_APP_ID = 1832688151264848
+
 SHARING_RELEASE_MODE = production
 SHARING_FEATURE_ENABLED = YES
 SHARING_MEDIA_ENABLED = YES

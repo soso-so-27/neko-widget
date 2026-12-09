@@ -1,5 +1,6 @@
 import BackgroundTasks
 import Combine
+import FacebookCore
 import Foundation
 import UIKit
 import UserNotifications
@@ -181,6 +182,21 @@ final class NekoWidgetAppDelegate: NSObject, UIApplicationDelegate,
 #if DEBUG
         guard !Self.suppressesNormalServicesForDebugLaunch else { return true }
 #endif
+        if let appID = Bundle.main.object(forInfoDictionaryKey: "FacebookAppID") as? String,
+           !appID.isEmpty {
+            // Core 18.0.3 can enable these collectors from cached server settings.
+            // Disable them before the SDK installs observers for UI or app events.
+            let features = _FeatureManager.shared
+            features.disableFeature(.AAM)
+            features.disableFeature(.codelessEvents)
+            features.disableFeature(.suggestedEvents)
+            features.disableFeature(.instrument)
+            features.disableFeature(.appEventsCloudbridge)
+            Settings.shared.isAdvertiserTrackingEnabled = false
+            Settings.shared.isEventDataUsageLimited = true
+            // Launch options can contain a private invitation URL or push payload.
+            ApplicationDelegate.shared.application(application, didFinishLaunchingWithOptions: nil)
+        }
         UNUserNotificationCenter.current().delegate = self
         PersonalWidgetBackgroundRefresh.register()
         BGTaskScheduler.shared.register(

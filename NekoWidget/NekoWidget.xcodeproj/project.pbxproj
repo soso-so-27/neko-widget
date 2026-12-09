@@ -61,6 +61,7 @@
  productReference = C1108C000000000000000005; productType = "com.apple.product-type.bundle.unit-test"; };
 
 /* Begin PBXBuildFile section */
+		D1209A000000000000000003 /* FacebookCore in Frameworks */ = {isa = PBXBuildFile; productRef = D1209A000000000000000002 /* FacebookCore */; };
 		B1115E000000000000000001 /* RootSyncStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1115E000000000000000002 /* RootSyncStore.swift */; };
 		B11600000000000000000002 /* GroupRecoveryClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11600000000000000000001 /* GroupRecoveryClient.swift */; };
 		B11700000000000000000002 /* GroupRecoveryAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000001 /* GroupRecoveryAdapter.swift */; };
@@ -724,6 +725,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				D1209A000000000000000003 /* FacebookCore in Frameworks */,
 				400000000000000000000001 /* Photos.framework in Frameworks */,
 				400000000000000000000002 /* Vision.framework in Frameworks */,
 				400000000000000000000003 /* WidgetKit.framework in Frameworks */,
@@ -1213,6 +1215,9 @@
 				A00000000000000000000035 /* PBXTargetDependency */,
 			);
 			name = NekoWidget;
+			packageProductDependencies = (
+				D1209A000000000000000002 /* FacebookCore */,
+			);
 			productName = NekoWidget;
 			productReference = F00000000000000000000401 /* NekoWidget.app */;
 			productType = "com.apple.product-type.application";
@@ -1317,6 +1322,9 @@
 				ja,
 				en,
 				Base,
+			);
+			packageReferences = (
+				D1209A000000000000000001 /* facebook-ios-sdk */,
 			);
 			mainGroup = A00000000000000000000002;
 			productRefGroup = A00000000000000000000003 /* Products */;
@@ -1855,7 +1863,7 @@
 				CURRENT_PROJECT_VERSION = "$(inherited)";
 				DEVELOPMENT_ASSET_PATHS = "";
 				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = NekoWidget/Info.plist;
+				INFOPLIST_FILE = "$(NEKO_HOST_INFO_PLIST)";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -1886,7 +1894,7 @@
 				CURRENT_PROJECT_VERSION = "$(inherited)";
 				DEVELOPMENT_ASSET_PATHS = "";
 				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = NekoWidget/Info.plist;
+				INFOPLIST_FILE = "$(NEKO_HOST_INFO_PLIST)";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -2058,6 +2066,25 @@
 			name = Release;
 		};
 /* End XCBuildConfiguration section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		D1209A000000000000000001 /* facebook-ios-sdk */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/facebook/facebook-ios-sdk";
+			requirement = {
+				kind = exactVersion;
+				version = 18.0.3;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		D1209A000000000000000002 /* FacebookCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = D1209A000000000000000001 /* facebook-ios-sdk */;
+			productName = FacebookCore;
+		};
+/* End XCSwiftPackageProductDependency section */
 
 /* Begin XCConfigurationList section */
 		A00000000000000000000040 /* Build configuration list for PBXProject "NekoWidget" */ = {

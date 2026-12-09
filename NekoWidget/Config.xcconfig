@@ -7,6 +7,11 @@ WIDGET_BUNDLE_IDENTIFIER = jp.nekowidget.app.widget
 SHARE_EXTENSION_BUNDLE_IDENTIFIER = jp.nekowidget.app.share
 APP_GROUP_IDENTIFIER = group.jp.nekowidget.app
 
+// Only the public app profile enables Meta measurement.
+META_APP_ID =
+META_CLIENT_TOKEN = 37662c2445f134d41c1ea18bdd4d1f3e
+NEKO_HOST_INFO_PLIST = NekoWidget/Info.plist
+
 // Registered, opt-in internal archive pilot. Only explicit saves enroll records.
 // Host Debug and the explicit media-staging pilot may enable this independent gate.
 // A configured container alone must not activate CloudKit in local-only releases.
