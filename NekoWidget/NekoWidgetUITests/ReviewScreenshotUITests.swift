@@ -498,8 +498,8 @@ final class ReviewScreenshotUITests: XCTestCase {
             send.tap()
             declinePhotosPrompt(timeout: 5)
             let chooser = app.descendants(matching: .any).matching(NSPredicate(
-                format: "identifier BEGINSWITH %@ OR identifier BEGINSWITH %@ OR identifier == %@",
-                "group-window-cat-photo-", "group-window-recent-", "group-window-send-photo-library")).firstMatch
+                format: "identifier BEGINSWITH %@ OR identifier == %@",
+                "group-window-cat-photo-", "group-window-send-photo-library")).firstMatch
             guard chooser.waitForExistence(timeout: 15) else { return "photo chooser did not open" }
             _ = waitForAnyFixturePhoto(app, Array(1...8))
             settle(1.5)

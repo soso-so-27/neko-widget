@@ -95,21 +95,12 @@ class AutosaveOffTests(unittest.TestCase):
 
 
 class DeliveryTests(unittest.TestCase):
-    def test_done_closes_by_itself(self):
+    def test_library_closes_only_after_local_staging(self):
         step = section(WINDOW, "private struct GroupLibraryDeliveryStep: View {", "private struct GroupLibraryDeliveryChosenWindow: View {")
-        task = section(step, ".task(id: model.sendCompleted) {", "\n        }\n")
-        self.assertIn("guard model.sendCompleted, !UIAccessibility.isVoiceOverRunning else { return }", task)
-        self.assertIn("try? await Task.sleep(for: .milliseconds(1200))", task)
-        self.assertIn("close()", task)
-        # 11/26: one 「閉じる」, the toolbar's; the done page is 「届けました」
-        # with a green check, no second 「閉じる」 in its body.
-        self.assertNotIn('Button("閉じる", action: close).buttonStyle(.borderedProminent)', step)
-        self.assertIn('Button(model.sendCompleted ? "閉じる" : "キャンセル", action: close)', step)
-        self.assertIn("guard !closesOnSend else { return }", task)
-        done = section(step, "if model.sendCompleted && !closesOnSend {", '"group-library-delivery-done"')
-        self.assertIn('Text("届けました")', done)
-        self.assertIn('Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)', done)
-        self.assertNotIn("のメンバーに届きました", done)
+        submit = section(step, "guard !sealing, let room = model.window", "} label: {")
+        self.assertLess(submit.index("try await queue.enqueue"), submit.index("close()"))
+        self.assertIn("sealMessage = GroupWindowScreenModel.deliveryMessage(for: error)", submit)
+        self.assertNotIn("group-library-delivery-done", step)
 
     def test_the_caption_stays_above_the_send_button(self):
         step = section(WINDOW, "private struct GroupLibraryDeliveryStep: View {", "private struct GroupLibraryDeliveryChosenWindow: View {")

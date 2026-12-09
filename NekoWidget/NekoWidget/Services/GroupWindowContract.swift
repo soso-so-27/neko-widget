@@ -466,7 +466,10 @@ enum GroupWindowListOrder {
     }
 }
 
-struct GroupDeliveryConfirmationPending: Error { let photoID: String }
+struct GroupDeliveryConfirmationPending: Error {
+    let photoID: String
+    var connectionInterrupted = false
+}
 
 struct GroupPhotoCommitReceipt: Decodable {
     let operationID: String; let momentID: String; let windowID: String

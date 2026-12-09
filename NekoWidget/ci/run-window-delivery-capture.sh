@@ -3,6 +3,11 @@ set -euo pipefail
 work="$RUNNER_TEMP/review"
 bundle="$work/delivery.xcresult"
 mkdir -p "$work/shots"
+if [[ "$REVIEW_ONLY" == test45InstantWindowActions ]]; then
+  for check in test-family-window-widget-boundaries test-ux-stuck-1122n test-a11y-motion-feedback test-tidy-1123a; do
+    python3 "ci/$check.py"
+  done
+fi
 xcodebuild -project NekoWidget.xcodeproj -scheme NekoWidget -configuration Debug \
   -destination "platform=iOS Simulator,id=$REVIEW_DEVICE" -derivedDataPath "$work/DerivedData" \
   COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGN_IDENTITY=- AD_HOC_CODE_SIGNING_ALLOWED=YES ONLY_ACTIVE_ARCH=YES \
@@ -27,7 +32,7 @@ if [[ "$REVIEW_ONLY" == windowCards ]]; then
   methods=(
     test42WindowCardLists test43WindowCardScenes test44WindowCardDelivery
     test44WindowCardStoppedConfirmation test44WindowCardRemainingRecipient
-    test44WindowCardSendingSeats test44WindowCardPartialCancelAndReselect
+    test44WindowCardSendingSeats test44WindowCardPartialRetry
     test44WindowCardClosedDuringCamera test44WindowCardSystemPhoto
   )
   selection=()
@@ -35,6 +40,11 @@ if [[ "$REVIEW_ONLY" == windowCards ]]; then
     selection+=("-only-testing:$class/$method")
   done
   xcrun simctl addmedia "$REVIEW_DEVICE" ci/fixtures/cats/cat-orange-square.png
+fi
+if [[ "$REVIEW_ONLY" == test45InstantWindowActions ]]; then
+  # The app-hosted XCTest job runs SendAfterLeavingTests in the unit-test scheme.
+  selection+=("-only-testing:$class/test44WindowCardPartialRetry" "-only-testing:$class/testPartialSealKeepsTheSheetAndOffersBothChoices")
+  selection+=("-only-testing:$class/testDailyLimitPhotoIsNotKeptToResend")
 fi
 if [[ "$REVIEW_ONLY" == test31WindowDelivery ]]; then
   selection+=("-only-testing:$class/testHostedShareOneWindow" "-only-testing:$class/testHostedShareTwoWindows")

@@ -238,6 +238,8 @@ def screens_by_method(source: str) -> dict[str, list[str]]:
 
 def expected_screens(review_set: str, only: str = "", source: str | None = None) -> tuple[str, ...]:
     """The set's screens; with `only` (comma-separated methods), just theirs."""
+    if only.strip() == "test45InstantWindowActions":
+        return ("instant_list", "instant_grid", "instant_feed")
     if only.strip() == "windowCards":
         list_and_detail = ("list_1", "list_3", "list_6", "list_6_scroll", "detail")
         return tuple(name + suffix for name in list_and_detail for suffix in ("", "_ax5")) + (

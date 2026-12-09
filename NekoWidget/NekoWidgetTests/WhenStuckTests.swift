@@ -202,6 +202,48 @@ final class SendAfterLeavingTests: XCTestCase {
         XCTAssertFalse(SendAfterLeaving.resendsByItself(cut, leftDuringSend: false, alreadyResent: false))
     }
 
+    @MainActor
+    func testStagedSendWaitsAndReusesTheOperationOnce() async throws {
+        let counter = AppLeaveCounter(), operation = UUID()
+        var attempts: [UUID] = []
+        var waits = 0
+        let delivered = try await SendAfterLeaving.sendStaged(operation, since: counter.mark(), counter: counter,
+            waitForActive: {
+                XCTAssertEqual(attempts, [operation])
+                waits += 1
+            }) { id in
+                attempts.append(id)
+                if attempts.count == 1 {
+                    counter.noteLeft()
+                    throw GroupDeliveryConfirmationPending(photoID: "reserved", connectionInterrupted: true)
+                }
+                XCTAssertEqual(waits, 1)
+                return id
+            }
+        XCTAssertEqual(delivered, operation)
+        XCTAssertEqual(attempts, [operation, operation])
+    }
+
+    @MainActor
+    func testSecondCutOfStagedSendSurfacesTheFailure() async {
+        let counter = AppLeaveCounter(), operation = UUID()
+        var attempts: [UUID] = []
+        var waits = 0
+        do {
+            try await SendAfterLeaving.sendStaged(operation, since: counter.mark(), counter: counter,
+                waitForActive: { waits += 1 }) { id in
+                    attempts.append(id)
+                    counter.noteLeft()
+                    throw GroupClientError.offline
+                }
+            XCTFail("expected the second cut")
+        } catch {
+            XCTAssertEqual(error as? GroupClientError, .offline)
+        }
+        XCTAssertEqual(waits, 1)
+        XCTAssertEqual(attempts, [operation, operation])
+    }
+
     func testLeavingIsCountedFromTheMark() {
         let counter = AppLeaveCounter()
         let before = counter.mark()

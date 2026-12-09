@@ -575,28 +575,13 @@ actor ProductionGroupWindowClient: GroupWindowClient {
             var result: [GroupWindow] = []
             var unreadable = Set<String>()
             var reasons: [String: String] = [:]
-            for item in items {
-                if closedWindows.contains(item.windowID) { continue }
-                // 11/20: one window that cannot be verified (or a value only a
-                // newer relay sends) no longer hides the others. That window is
-                // left out, never shown unverified; a lost connection still
-                // fails the whole read.
-                do {
-                    if let cached = try cachedListWindow(item, identity: identity) {
-                        result.append(cached)
-                    } else {
-                        let fresh = try await window(id: item.windowID)
-                        guard fresh.revision >= (item.revision ?? 0), fresh.keyEpoch >= (item.keyEpoch ?? 0) else {
-                            throw GroupClientError.invalidResponse
-                        }
-                        result.append(fresh)
-                    }
-                } catch let error where Self.concernsOneWindow(error) {
-                    verifiedWindows.removeValue(forKey: item.windowID)
-                    verifiedListEntries.removeValue(forKey: item.windowID)
-                    // A window left on this iPhone is simply not listed again.
-                    let left = (try? load(GroupLocalWindow.self, "window:" + item.windowID))?.left == true
-                    if !left { unreadable.insert(item.windowID); reasons[item.windowID] = Self.reasonCode(error) }
+            try await withThrowingTaskGroup(of: (String, GroupWindow?, String?).self) { group in
+                for item in items where !closedWindows.contains(item.windowID) {
+                    group.addTask { try await self.readListedWindow(item, identity: identity) }
+                }
+                for try await (id, window, reason) in group {
+                    if let window { result.append(window) }
+                    if let reason { unreadable.insert(id); reasons[id] = reason }
                 }
             }
             unreadableWindows = unreadable
@@ -624,6 +609,27 @@ actor ProductionGroupWindowClient: GroupWindowClient {
             verifiedListEntries.removeAll()
             recentWindows = nil
             throw error
+        }
+    }
+
+    private func readListedWindow(_ item: GroupAPIModel.WindowItem, identity: GroupDeviceIdentity) async throws
+        -> (String, GroupWindow?, String?) {
+        let id = item.windowID
+        do {
+            if let cached = try cachedListWindow(item, identity: identity) {
+                verifiedWindows[id] = cached
+                return (id, cached, nil)
+            }
+            let fresh = try await window(id: id)
+            guard fresh.revision >= (item.revision ?? 0), fresh.keyEpoch >= (item.keyEpoch ?? 0) else {
+                throw GroupClientError.invalidResponse
+            }
+            return (id, fresh, nil)
+        } catch let error where Self.concernsOneWindow(error) {
+            verifiedWindows.removeValue(forKey: id)
+            verifiedListEntries.removeValue(forKey: id)
+            let left = (try? load(GroupLocalWindow.self, "window:" + id))?.left == true
+            return (id, nil, left ? nil : Self.reasonCode(error))
         }
     }
 
@@ -1679,6 +1685,7 @@ private struct GroupPreparedPhoto: Codable {
     /// 11/20: set when the photo was sealed again after the relay refused its
     /// reservation for good. `operationID` stays the person's one send (the
     /// file's name); the new reservation has its own operation.
+    var stagedParticipantID: String? = nil
     var reserveOperationID: UUID? = nil
     var reservation: UUID { reserveOperationID ?? operationID }
 }
@@ -1988,6 +1995,10 @@ extension ProductionGroupWindowClient {
               prepared.photo.senderDeviceID == (try identity.deviceID) else { throw GroupClientError.invalidResponse }
         let roster = try GroupRosterVerifier.restoreLocalCheckpoint(prepared.packet, anchor: record.anchor,
             pinnedRevision: prepared.rosterRevision, pinnedHash: prepared.rosterHash)
+        if let participant = prepared.stagedParticipantID,
+           roster.device(id: prepared.photo.senderDeviceID)?.member.participantID != participant {
+            throw GroupClientError.notMember
+        }
         let jpeg = try GroupPhotoCrypto.open(prepared.photo, roomKey: SymmetricKey(data: raw), roster: roster)
         guard GroupCanonical.hash(jpeg) == prepared.sourceHash else { throw GroupProtocolError.invalidPhoto }
         try GroupJPEG.validate(jpeg); return jpeg
@@ -2017,29 +2028,50 @@ extension ProductionGroupWindowClient {
     }
 
     func sendSharePhoto(normalizedJPEG: Data, caption: String?, windowID: String, operationID: UUID,
-                        onReservation: (@Sendable (String) -> Void)?) async throws -> GroupPhoto {
+                        stagedParticipantID: String? = nil, onReservation: (@Sendable (String) -> Void)?) async throws -> GroupPhoto {
         let caption = try GroupPhotoCaption.normalized(caption)
         try GroupJPEG.validate(normalizedJPEG)
         do {
-            return try await sendPhotoOnce(normalizedJPEG, caption: caption, windowID: windowID, operationID: operationID, reseal: false, onReservation: onReservation)
+            return try await sendPhotoOnce(normalizedJPEG, caption: caption, windowID: windowID, operationID: operationID, reseal: false, stagedParticipantID: stagedParticipantID, onReservation: onReservation)
         } catch is GroupReservationEnded {
             // 11/20: once per send. Still refused after that: said as an
             // ordinary failure, and 「もう一度届ける」 seals anew.
             do {
-                return try await sendPhotoOnce(normalizedJPEG, caption: caption, windowID: windowID, operationID: operationID, reseal: true, onReservation: onReservation)
+                return try await sendPhotoOnce(normalizedJPEG, caption: caption, windowID: windowID, operationID: operationID, reseal: true, stagedParticipantID: stagedParticipantID, onReservation: onReservation)
             } catch is GroupReservationEnded { throw GroupClientError.reservationExpired }
         }
     }
-    private func sendPhotoOnce(_ normalizedJPEG: Data, caption: String?, windowID: String, operationID: UUID,
-                               reseal: Bool, onReservation: (@Sendable (String) -> Void)?) async throws -> GroupPhoto {
-        let current = try await window(id: windowID), identity = try identity(), record = try local(windowID)
-        guard current.state == .active, let roster = try record.verified(), let rawKey = record.keys[String(current.keyEpoch)] else { throw GroupClientError.rotationPending }
+    /// Save a retryable envelope using the last verified membership, without a relay round trip.
+    func stagePhoto(normalizedJPEG: Data, caption: String?, windowID: String, participantID: String, operationID: UUID) throws {
+        guard let current = verifiedWindows[windowID], try !usualRevoked() else { throw GroupClientError.notMember }
+        try checkStagedDestination(current, participantID: participantID)
+        try GroupJPEG.validate(normalizedJPEG)
+        _ = try sealedPhoto(normalizedJPEG, caption: GroupPhotoCaption.normalized(caption), windowID: windowID,
+            operationID: operationID, current: current, identity: identity(), reseal: false, stagedParticipantID: participantID)
+    }
+
+    private func checkStagedDestination(_ current: GroupWindow, participantID: String) throws {
+        guard current.myParticipantID == participantID,
+              current.activeMembers.contains(where: { $0.id == participantID }) else { throw GroupClientError.notMember }
+        guard current.deliveryStatus != .paused else { throw GroupSubscriptionError.windowPaused }
+        guard current.state == .active, !current.hasUnknownDelivery else { throw GroupClientError.rotationPending }
+    }
+
+    private func sealedPhoto(_ normalizedJPEG: Data, caption: String?, windowID: String, operationID: UUID,
+                             current: GroupWindow, identity: GroupDeviceIdentity, reseal: Bool,
+                             stagedParticipantID: String?) throws -> GroupPreparedPhoto {
+        let record = try local(windowID)
+        guard current.state == .active, let roster = try record.verified(),
+              roster.roster.revision == current.revision, roster.roster.keyEpoch == current.keyEpoch,
+              roster.device(id: try identity.deviceID)?.member.participantID == current.myParticipantID,
+              let rawKey = record.keys[String(current.keyEpoch)] else { throw GroupClientError.rotationPending }
         let file = outboxDirectory.appendingPathComponent(operationID.uuidString.lowercased() + ".json")
         let prepared: GroupPreparedPhoto
         if !reseal, FileManager.default.fileExists(atPath: file.path) {
             prepared = try GroupWire.decode(GroupPreparedPhoto.self, Data(contentsOf: file))
             guard prepared.operationID == operationID, prepared.windowID == windowID,
-                  prepared.sourceHash == GroupCanonical.hash(normalizedJPEG) else { throw GroupClientError.idempotencyConflict }
+                  prepared.sourceHash == GroupCanonical.hash(normalizedJPEG),
+                  prepared.stagedParticipantID == stagedParticipantID else { throw GroupClientError.idempotencyConflict }
             let previousCaption: String?
             if let encrypted = prepared.caption {
                 guard let raw = record.keys[String(prepared.keyEpoch)] else { throw GroupClientError.authenticationRequired }
@@ -2063,7 +2095,7 @@ extension ProductionGroupWindowClient {
                 keyEpoch: current.keyEpoch, rosterRevision: current.revision, rosterHash: roster.hash,
                 packet: record.packet!, photo: photo,
                 caption: try GroupCaptionCrypto.seal(caption, photo: photo, roomKey: SymmetricKey(data: rawKey), signingKey: identity.signingKey, roster: roster),
-                reserveOperationID: reseal ? UUID() : nil)
+                stagedParticipantID: stagedParticipantID, reserveOperationID: reseal ? UUID() : nil)
             try FileManager.default.createDirectory(at: outboxDirectory, withIntermediateDirectories: true)
             // Atomic: the earlier sealed copy is replaced, never lost in between.
 #if os(iOS)
@@ -2072,6 +2104,21 @@ extension ProductionGroupWindowClient {
             try GroupWire.encode(prepared).write(to: file, options: .atomic)
 #endif
         }
+        return prepared
+    }
+
+    private func sendPhotoOnce(_ normalizedJPEG: Data, caption: String?, windowID: String, operationID: UUID,
+                               reseal: Bool, stagedParticipantID: String?, onReservation: (@Sendable (String) -> Void)?) async throws -> GroupPhoto {
+        let current = try await window(id: windowID), identity = try identity()
+        if let stagedParticipantID {
+            try checkStagedDestination(current, participantID: stagedParticipantID)
+            // An erased or discarded outbox must never be recreated by a late task.
+            guard FileManager.default.fileExists(atPath: outboxDirectory.appendingPathComponent(operationID.uuidString.lowercased() + ".json").path) else {
+                throw GroupClientError.unavailable
+            }
+        }
+        let prepared = try sealedPhoto(normalizedJPEG, caption: caption, windowID: windowID, operationID: operationID,
+            current: current, identity: identity, reseal: reseal, stagedParticipantID: stagedParticipantID)
         let root = "/v3/group-windows/\(windowID)/moments", hash = GroupCanonical.hash(prepared.photo.ciphertext)
         let reserve = GroupAPIModel.ReservePhoto(operationID: prepared.reservation.uuidString.lowercased(), clientMomentID: prepared.photo.clientMomentID,
             keyEpoch: prepared.keyEpoch, rosterRevision: prepared.rosterRevision, ciphertextSize: prepared.photo.ciphertext.count,
@@ -2140,7 +2187,8 @@ extension ProductionGroupWindowClient {
             if error is URLError || error is CancellationError
                 || error as? GroupClientError == .offline || error as? GroupClientError == .unavailable
                 || error as? GroupClientError == .invalidResponse || error is DecodingError {
-                throw GroupDeliveryConfirmationPending(photoID: reservation.momentID)
+                throw GroupDeliveryConfirmationPending(photoID: reservation.momentID,
+                    connectionInterrupted: SendAfterLeaving.isCutByLeaving(error, leftDuringSend: true))
             }
             throw error
         }
@@ -2477,6 +2525,23 @@ struct GroupPendingDelivery: Sendable, Equatable {
     let jpeg: Data
     let caption: String?
     var confirmationPhotoID: String? = nil
+    var stagedParticipantID: String? = nil
+    var createdAt: Date = .now
+}
+
+// Older staged files marked a daily-limit refusal for a next-day retry.
+// Read the old key only when reopening the outbox so those copies can be discarded.
+private struct RecoveredOutboxFile: Decodable {
+    let prepared: GroupPreparedPhoto
+    let refusedByDailyLimit: Bool
+
+    private enum LegacyKey: String, CodingKey { case refusedAt = "dailyLimitAt" }
+
+    init(from decoder: Decoder) throws {
+        prepared = try GroupPreparedPhoto(from: decoder)
+        let oldFields = try decoder.container(keyedBy: LegacyKey.self)
+        refusedByDailyLimit = try oldFields.decodeIfPresent(Date.self, forKey: .refusedAt) != nil
+    }
 }
 
 @available(iOS 17.0, macOS 14.0, *)
@@ -2492,10 +2557,18 @@ extension ProductionGroupWindowClient {
     }
 
     func pendingDelivery(windowID: String, now: Date) -> GroupPendingDelivery? {
+        pendingPhotos(windowID: windowID, now: now, staged: false).first
+    }
+
+    func stagedDeliveries(windowID: String) -> [GroupPendingDelivery] {
+        pendingPhotos(windowID: windowID, now: .now, staged: true)
+    }
+
+    private func pendingPhotos(windowID: String, now: Date, staged: Bool) -> [GroupPendingDelivery] {
         guard GroupCanonical.validID(windowID),
               let files = try? FileManager.default.contentsOfDirectory(
-                at: outboxDirectory, includingPropertiesForKeys: [.contentModificationDateKey]) else { return nil }
-        var oldest: (Date, GroupPendingDelivery)?
+                at: outboxDirectory, includingPropertiesForKeys: [.contentModificationDateKey]) else { return [] }
+        var recovered: [GroupPendingDelivery] = []
         for file in files where file.pathExtension == "json" {
             guard let id = UUID(uuidString: file.deletingPathExtension().lastPathComponent),
                   file.lastPathComponent == id.uuidString.lowercased() + ".json" else { continue }
@@ -2506,22 +2579,30 @@ extension ProductionGroupWindowClient {
                 continue
             }
             guard let data = try? Data(contentsOf: file),
-                  let prepared = try? GroupWire.decode(GroupPreparedPhoto.self, data),
-                  prepared.operationID == id, prepared.windowID == windowID else { continue }
+                  let saved = try? GroupWire.decode(RecoveredOutboxFile.self, data) else { continue }
+            let prepared = saved.prepared
+            guard prepared.operationID == id, prepared.windowID == windowID,
+                  (prepared.stagedParticipantID != nil) == staged else { continue }
+            if staged, saved.refusedByDailyLimit {
+                discardPendingDelivery(operationID: id)
+#if os(iOS) && !NEKO_SHARE_EXTENSION
+                UsageCounter.shared.forgetWindowPhoto(operation: id)
+#endif
+                continue
+            }
             if let committed = try? load(GroupPendingHTTP.self, "op:" + prepared.commitOperationID.uuidString.lowercased()),
                committed.response != nil { continue }
             guard let jpeg = try? recoverPendingPhoto(operationID: id) else { continue }
             let caption: String?
             do { caption = try recoverPendingCaption(operationID: id) } catch { continue }
-            if oldest.map({ modified < $0.0 }) ?? true {
-                let attempted = try? load(GroupPendingHTTP.self, "op:" + prepared.commitOperationID.uuidString.lowercased())
-                let reservation = try? pending(prepared.reservation, intent: "reserve:\(windowID):\(prepared.photo.clientMomentID)")
-                let photoID = reservation?.response.flatMap { try? GroupWire.decode(GroupAPIModel.PhotoReservation.self, $0).momentID }
-                oldest = (modified, GroupPendingDelivery(operationID: id, jpeg: jpeg, caption: caption,
-                    confirmationPhotoID: attempted == nil ? nil : photoID))
-            }
+            let attempted = try? load(GroupPendingHTTP.self, "op:" + prepared.commitOperationID.uuidString.lowercased())
+            let reservation = try? pending(prepared.reservation, intent: "reserve:\(windowID):\(prepared.photo.clientMomentID)")
+            let photoID = reservation?.response.flatMap { try? GroupWire.decode(GroupAPIModel.PhotoReservation.self, $0).momentID }
+            recovered.append(.init(operationID: id, jpeg: jpeg, caption: caption,
+                confirmationPhotoID: attempted == nil ? nil : photoID, stagedParticipantID: prepared.stagedParticipantID,
+                createdAt: modified))
         }
-        return oldest?.1
+        return recovered.sorted { $0.createdAt < $1.createdAt }
     }
 
     /// Removes only this iPhone's sealed copy. Nothing is sent to the relay.

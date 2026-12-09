@@ -18,6 +18,10 @@ private final class MemorySecrets: GroupSecretStore, @unchecked Sendable {
     func remove(_ account: String) throws { lock.lock(); defer { lock.unlock() }; values.removeValue(forKey: account) }
 }
 
+private struct DisconnectedTransport: GroupHTTPTransport {
+    func send(_ request: URLRequest, maximumBytes: Int) async throws -> GroupHTTPReply { throw GroupClientError.offline }
+}
+
 private struct SyntheticBillingSigner: GroupBillingSigner {
     var account = "11111111-1111-4111-8111-111111111111"
     static let keyID = GroupWire.base64(Data(repeating: 7, count: 16))
@@ -76,6 +80,8 @@ private actor EchoTransport: GroupHTTPTransport {
     private var signingKeys: [String: Data] = [:]
     private var nonceSet = Set<String>()
     private var creation: [String: Any]?
+    private var listCreations: [String: [String: Any]] = [:]
+    private var creationOrder: [String] = []
     private var dropped = false
     private var createBodies: [Data] = []
     private var publicRegistrations = 0
@@ -217,6 +223,12 @@ private actor EchoTransport: GroupHTTPTransport {
             return try reply(["operationId": try text("operationId"), "personId": try text("personId"), "state": "connected"])
         }
         if path == "/v3/group-windows/list" {
+            if listMode.hasPrefix("multi") {
+                let items = creationOrder.enumerated().reversed().map { index, id -> [String: Any] in
+                    ["windowId": id, "createdAt": 100 + index]
+                }
+                return try reply(["items": items, "next": NSNull()])
+            }
             if managementClosed { return try reply(["items": [], "next": NSNull()]) }
             if listMode == "denied" { return try reply(["error": ["code": "not_found"]], status: 404) }
             if listMode == "offline" { throw GroupClientError.offline }
@@ -246,12 +258,24 @@ private actor EchoTransport: GroupHTTPTransport {
         }
         if path == "/v3/group-windows" {
             createBodies.append(body)
-            if creation == nil { creation = object }
+            if listMode.hasPrefix("multi") {
+                let input = try GroupWire.decode(GroupAPIModel.CreateInput.self, body)
+                let id = input.packet.roster.windowID
+                if listCreations[id] == nil { creationOrder.append(id) }
+                listCreations[id] = object
+                creation = object
+            } else if creation == nil { creation = object }
             if !dropped { dropped = true; throw GroupClientError.offline }
             let packet = creation!["packet"] as! [String: Any], roster = packet["roster"] as! [String: Any]
             return try reply(["operationId": try text("operationId"), "windowId": roster["windowId"]!, "revision": 1, "keyEpoch": 1], status: 201)
         }
-        guard let creation, let packet = creation["packet"] as? [String: Any], let r = packet["roster"] as? [String: Any],
+        let requestedRoom = path.split(separator: "/").dropFirst(2).first.map(String.init)
+        let roomCreation = requestedRoom.flatMap { listCreations[$0] } ?? self.creation
+        if requestedRoom == creationOrder.last, path.hasSuffix("/members/list") {
+            if listMode == "multi-unreadable" { return try reply(["items": ["invalid member"]]) }
+            if listMode == "multi-offline" { throw GroupClientError.offline }
+        }
+        guard let creation = roomCreation, let packet = creation["packet"] as? [String: Any], let r = packet["roster"] as? [String: Any],
               let windowID = r["windowId"] as? String, let members = r["members"] as? [[String: Any]], let owner = members.first else { throw Failure.check("echo created window") }
         let root = "/v3/group-windows/" + windowID
         if path == root + "/recovery/pending" {
@@ -892,6 +916,7 @@ private struct GroupAdapterChecks {
         try check(parsed.privateKey == cap.privateKey && link.query == nil, "invitation secret stays in fragment")
         _ = try await client.stageInvitation(url: link)
         try rejects("invitation query is rejected") { _ = try GroupInvitationCapability(url: URL(string: link.absoluteString.replacingOccurrences(of: "/join#", with: "/join?tracking=1#"))!) }
+        try await verifySeveralWindows(endpoint: endpoint, folder: folder.appendingPathComponent("several-windows"))
         try await verifyListCache(memory: memory, relay: relay, folder: folder, endpoint: endpoint, room: room, identity: firstIdentity)
         // EchoTransport models exactly one created window. Give this separate
         // intent its own relay; otherwise it returns the earlier window/name.
@@ -1051,6 +1076,67 @@ private struct GroupAdapterChecks {
         catch GroupWindowManagementError.closed { }
     }
 
+    private static func verifyLocalStaging(client: ProductionGroupWindowClient, room: GroupWindow,
+                                           folder: URL, reopened: ProductionGroupWindowClient) async throws {
+        struct Vector: Decodable { let canonicalJPEGBase64: String }
+        let url = URL(fileURLWithPath: CommandLine.arguments[1]).deletingLastPathComponent().appendingPathComponent("group-report-v3.json")
+        let vector = try JSONDecoder().decode(Vector.self, from: Data(contentsOf: url))
+        guard let jpeg = Data(base64Encoded: vector.canonicalJPEGBase64) else { throw Failure.check("fixture JPEG") }
+        let id = UUID(), memo = "ひなた"
+        do {
+            try await client.stagePhoto(normalizedJPEG: jpeg, caption: memo, windowID: room.id, participantID: "other", operationID: id)
+            throw Failure.check("staged for a changed participant")
+        } catch GroupClientError.notMember {}
+        try await client.stagePhoto(normalizedJPEG: jpeg, caption: memo, windowID: room.id, participantID: room.myParticipantID, operationID: id)
+        let file = folder.appendingPathComponent(id.uuidString.lowercased() + ".json")
+        let first = try Data(contentsOf: file)
+        try await client.stagePhoto(normalizedJPEG: jpeg, caption: memo, windowID: room.id, participantID: room.myParticipantID, operationID: id)
+        try check(try Data(contentsOf: file) == first, "same operation reuses the existing encrypted packet")
+        // Simulate a sealed photo marked by the earlier queue on a previous day.
+        let refused = UUID()
+        try await client.stagePhoto(normalizedJPEG: jpeg, caption: memo, windowID: room.id, participantID: room.myParticipantID, operationID: refused)
+        let refusedFile = folder.appendingPathComponent(refused.uuidString.lowercased() + ".json")
+        guard var legacy = try JSONSerialization.jsonObject(with: Data(contentsOf: refusedFile)) as? [String: Any] else {
+            throw Failure.check("expected a sealed outbox record")
+        }
+        legacy["dailyLimitAt"] = Date().addingTimeInterval(-86400).timeIntervalSinceReferenceDate
+        try JSONSerialization.data(withJSONObject: legacy).write(to: refusedFile)
+        do {
+            _ = try await reopened.sendSharePhoto(normalizedJPEG: jpeg, caption: memo, windowID: room.id, operationID: id,
+                                                  stagedParticipantID: room.myParticipantID, onReservation: nil)
+            throw Failure.check("disconnected upload unexpectedly succeeded")
+        } catch GroupClientError.offline { }
+        let recovered = await reopened.stagedDeliveries(windowID: room.id)
+        try check(recovered.count == 1 && recovered[0].operationID == id && recovered[0].jpeg == jpeg
+            && recovered[0].caption == memo && recovered[0].stagedParticipantID == room.myParticipantID,
+            "a new client can recover the exact staged photo, caption and participant")
+        try check(!FileManager.default.fileExists(atPath: refusedFile.path), "a photo refused by the daily limit is discarded on restore")
+        await client.discardPendingDelivery(operationID: id)
+    }
+
+    private static func verifySeveralWindows(endpoint: URL, folder: URL) async throws {
+        let relay = EchoTransport(), memory = MemorySecrets()
+        let client = try ProductionGroupWindowClient(endpoint: endpoint, secrets: memory, transport: relay,
+            outboxDirectory: folder, billingSigner: SyntheticBillingSigner())
+        await relay.configureList("multi")
+        let operation = UUID()
+        do { _ = try await client.createWindow(name: "最初", operationID: operation) }
+        catch GroupClientError.offline { } // The fixture drops the first creation reply.
+        let first = try await client.createWindow(name: "最初", operationID: operation)
+        let second = try await client.createWindow(name: "次", operationID: UUID())
+        try check(first.id != second.id, "separate signed windows")
+        try check(try await client.windows().map(\.id) == [first.id, second.id],
+                  "parallel detail reads preserve creation order even when the list arrives reversed")
+        await relay.configureList("multi-unreadable")
+        try check(try await client.windows().map(\.id) == [first.id], "a malformed member excludes just its window")
+        try check(await client.unreadableWindowIDs() == [second.id], "only the malformed window is unreadable")
+        await relay.configureList("multi-offline")
+        do {
+            _ = try await client.windows()
+            throw Failure.check("a connection cut during a detail read must fail the entire list")
+        } catch GroupClientError.offline { }
+    }
+
     private static func verifyListCache(memory: MemorySecrets, relay: EchoTransport, folder: URL,
                                         endpoint: URL, room: GroupWindow, identity: GroupDeviceIdentity) async throws {
         let client = try ProductionGroupWindowClient(endpoint: endpoint, secrets: memory, transport: relay, outboxDirectory: folder)
@@ -1063,6 +1149,9 @@ private struct GroupAdapterChecks {
         try check(cold == [room] && coldPaths == full, "first list verifies detail and members: THREE requests")
         try check(coldTrace.snapshot().requests.map(\.kind) == ["一覧", "詳細", "メンバー"]
                   && coldTrace.snapshot().cache == ["不採用・検証済みデータなし"], "cold trace matches actual transport")
+        try await verifyLocalStaging(client: client, room: room, folder: folder,
+                                     reopened: ProductionGroupWindowClient(endpoint: endpoint, secrets: memory, transport: DisconnectedTransport(), outboxDirectory: folder))
+        try check(await relay.requestPaths() == full, "staging and recovering the envelope made no relay requests")
         await relay.configureList(delay: 30_000_000)
         let warmTrace = GroupListTrace()
         let warm = try await GroupListMeasurement.$current.withValue(warmTrace) { try await client.windows() }
