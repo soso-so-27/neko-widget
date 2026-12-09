@@ -50,7 +50,7 @@ jobs:
       TEST_RUNNER_REVIEW_SET: ${{ matrix.set }}
       # Optional: only these test methods (comma-separated); empty runs all.
       REVIEW_ONLY: ${{ inputs.only }}
-      DELIVERY_CAPTURE: ${{ inputs.only == 'test31WindowDelivery' || inputs.only == 'test32TodayWindow' || inputs.only == 'test33ShareDeliveryStates' || inputs.only == 'test39WindowCamera' || inputs.only == 'windowCards' }}
+      DELIVERY_CAPTURE: ${{ inputs.only == 'test31WindowDelivery' || inputs.only == 'test32TodayWindow' || inputs.only == 'test33ShareDeliveryStates' || inputs.only == 'test39WindowCamera' || inputs.only == 'windowCards' || inputs.only == 'test45InstantWindowActions' }}
     steps:
       - name: Check out repository
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0

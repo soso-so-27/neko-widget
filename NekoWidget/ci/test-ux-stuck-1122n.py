@@ -55,8 +55,8 @@ class DailyLimitIsANotice(unittest.TestCase):
         self.assertNotIn(".foregroundStyle(.red)", line)
         self.assertLess(line.index("if model.messageOffersReload {"), line.index('title: "もう一度"'))
         # The photo's own delivery sheet says the limit quietly too.
-        self.assertIn('Label(message, systemImage: model.messageIsNotice ? "clock" : "exclamationmark.triangle")\n'
-                      "                                .foregroundStyle(model.messageIsNotice ? Color.secondary : Color.red)",
+        self.assertIn('Label(message, systemImage: GroupWindowPresentation.isDailyLimitNotice(message) ? "clock" : "exclamationmark.triangle")\n'
+                      "                                .foregroundStyle(GroupWindowPresentation.isDailyLimitNotice(message) ? Color.secondary : Color.red)",
                       WINDOW)
 
     def test_the_photo_is_not_kept_to_resend(self):
@@ -68,15 +68,13 @@ class DailyLimitIsANotice(unittest.TestCase):
         # The server's limit stays; no counter on screen.
         self.assertIn('static let dailyPhotoLimitMessage = "きょうはここまでです。あした、また届けられます。"', SETUP)
 
-    def test_card_drops_only_the_limited_rooms_retry(self):
-        send = section(WINDOW, "@MainActor private func send(_ photo:", "struct GroupWindowListSection:")
-        limit = section(send, "case .dailyLimit:", "case .failed:")
-        self.assertIn("retries[room.id] = nil", limit)
-        self.assertIn("problem = GroupWindowPresentation.dailyPhotoLimitMessage", limit)
-        self.assertNotIn("delivered[", limit)
-        self.assertNotIn("retries.removeAll", limit)
-        self.assertIn("let copy = retries[room.id] ?? GroupWindowScreenModel.PreparedPhoto(", send)
-        self.assertIn("retry?.id == copy.id ? retry : copy", send.split("case .failed:", 1)[1])
+    def test_limit_is_reported_on_that_photo_and_blocks_another_send(self):
+        worker = section(WINDOW, "private func start(_ id: UUID", "func discard(_ id:")
+        limit = worker.split("if error as? GroupClientError == .dailyLimit {")[1]
+        self.assertIn("items[id]?.limited = true", limit)
+        self.assertIn("await client.discardPendingDelivery(operationID: id)", limit)
+        self.assertIn("if !item.limited, let room = model.window", WINDOW)
+        self.assertIn("!recipients.selected.isSubset(of: eligibleIDs) || selectedAtLimit", WINDOW)
 
 
 class SensitivePhoto(unittest.TestCase):

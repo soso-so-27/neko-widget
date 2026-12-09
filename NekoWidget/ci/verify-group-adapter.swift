@@ -1051,6 +1051,29 @@ private struct GroupAdapterChecks {
         catch GroupWindowManagementError.closed { }
     }
 
+    private static func verifyLocalStaging(client: ProductionGroupWindowClient, room: GroupWindow,
+                                           folder: URL, reopened: ProductionGroupWindowClient) async throws {
+        struct Vector: Decodable { let canonicalJPEGBase64: String }
+        let url = URL(fileURLWithPath: CommandLine.arguments[1]).deletingLastPathComponent().appendingPathComponent("group-report-v3.json")
+        let vector = try JSONDecoder().decode(Vector.self, from: Data(contentsOf: url))
+        guard let jpeg = Data(base64Encoded: vector.canonicalJPEGBase64) else { throw Failure.check("fixture JPEG") }
+        let id = UUID(), memo = "ひなた"
+        do {
+            try await client.stagePhoto(normalizedJPEG: jpeg, caption: memo, windowID: room.id, participantID: "other", operationID: id)
+            throw Failure.check("staged for a changed participant")
+        } catch GroupClientError.notMember {}
+        try await client.stagePhoto(normalizedJPEG: jpeg, caption: memo, windowID: room.id, participantID: room.myParticipantID, operationID: id)
+        let file = folder.appendingPathComponent(id.uuidString.lowercased() + ".json")
+        let first = try Data(contentsOf: file)
+        try await client.stagePhoto(normalizedJPEG: jpeg, caption: memo, windowID: room.id, participantID: room.myParticipantID, operationID: id)
+        try check(try Data(contentsOf: file) == first, "same operation reuses the existing encrypted packet")
+        let recovered = await reopened.stagedDeliveries(windowID: room.id)
+        try check(recovered.count == 1 && recovered[0].operationID == id && recovered[0].jpeg == jpeg
+            && recovered[0].caption == memo && recovered[0].stagedParticipantID == room.myParticipantID,
+            "a new client can recover the exact staged photo, caption and participant")
+        await client.discardPendingDelivery(operationID: id)
+    }
+
     private static func verifyListCache(memory: MemorySecrets, relay: EchoTransport, folder: URL,
                                         endpoint: URL, room: GroupWindow, identity: GroupDeviceIdentity) async throws {
         let client = try ProductionGroupWindowClient(endpoint: endpoint, secrets: memory, transport: relay, outboxDirectory: folder)
@@ -1063,6 +1086,9 @@ private struct GroupAdapterChecks {
         try check(cold == [room] && coldPaths == full, "first list verifies detail and members: THREE requests")
         try check(coldTrace.snapshot().requests.map(\.kind) == ["一覧", "詳細", "メンバー"]
                   && coldTrace.snapshot().cache == ["不採用・検証済みデータなし"], "cold trace matches actual transport")
+        try await verifyLocalStaging(client: client, room: room, folder: folder,
+                                     reopened: ProductionGroupWindowClient(endpoint: endpoint, secrets: memory, transport: relay, outboxDirectory: folder))
+        try check(await relay.requestPaths() == full, "staging and recovering the envelope made no relay requests")
         await relay.configureList(delay: 30_000_000)
         let warmTrace = GroupListTrace()
         let warm = try await GroupListMeasurement.$current.withValue(warmTrace) { try await client.windows() }

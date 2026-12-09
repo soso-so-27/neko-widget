@@ -128,12 +128,11 @@ class Haptics(unittest.TestCase):
         self.assertIn("plusCompletions &+= 1", complete)
         self.assertIn("if result == .completed {\n                        plusCompletions &+= 1", sheet)
 
-    def test_delivery_gives_one_success(self):
-        self.assertEqual(WINDOW.count(".sensoryFeedback(.success, trigger: model.sendCompleted)"), 2)
-        self.assertIn("{ old, new in givesDeliveryHaptic && !old && new }", WINDOW)
-        # Inside a まど the send bar under the sheet gives it, not the sheet as well.
-        inside = block(WINDOW, "private struct GroupWindowCatPhotoDelivery: View {")
-        self.assertIn("givesDeliveryHaptic: false, closesOnSend: true", inside)
+    def test_staging_does_not_announce_delivery_success(self):
+        step = block(WINDOW, "private struct GroupLibraryDeliveryStep: View {")
+        self.assertNotIn(".sensoryFeedback(.success", step)
+        self.assertIn("GroupSharePreviewTile(preview: item.preview)", WINDOW)
+        self.assertIn('case .sending: "届けています…"', WINDOW)
 
     def test_tile_heart_matches_the_page(self):
         tile = block(WINDOW, "private struct GroupPhotoTile: View {")
