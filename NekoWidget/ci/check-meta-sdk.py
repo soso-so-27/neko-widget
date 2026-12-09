@@ -11,8 +11,8 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT / "NekoWidget.xcodeproj"
 URL = "https://github.com/facebook/facebook-ios-sdk"
-VERSION = "19.0.1"
-REVISION = "7c3fb7856063fa1074d330616f4070f2ed10a49b"
+VERSION = "18.0.3"
+REVISION = "8c90832bf2302d9ecd0d23cb63b81f1fb9a36497"
 CORE_MANIFEST = "1da904af230ebf7253c2778dbed8077f9977556248f31055774ead4ed7a81022"
 EXTENSIONS = ("NekoWidgetWidget", "NekoWidgetShareExtension")
 DELEGATE = ROOT / "NekoWidget/Services/MomentBackgroundRefreshService.swift"

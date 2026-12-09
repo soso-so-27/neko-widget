@@ -184,7 +184,7 @@ final class NekoWidgetAppDelegate: NSObject, UIApplicationDelegate,
 #endif
         if let appID = Bundle.main.object(forInfoDictionaryKey: "FacebookAppID") as? String,
            !appID.isEmpty {
-            // Core 19.0.1 can enable these collectors from cached server settings.
+            // Core 18.0.3 can enable these collectors from cached server settings.
             // Disable them before the SDK installs observers for UI or app events.
             let features = _FeatureManager.shared
             features.disableFeature(.AAM)
