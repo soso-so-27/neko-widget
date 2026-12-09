@@ -404,6 +404,21 @@ enum SendAfterLeaving {
         !alreadyResent && isCutByLeaving(error, leftDuringSend: leftDuringSend)
     }
 
+    /// Keep the sealed operation in its sending state until the foreground retry finishes.
+    @MainActor static func sendStaged<Operation, T>(_ operation: Operation, since mark: Int, counter: AppLeaveCounter = .shared,
+        waitForActive: () async -> Void = { await untilActive() },
+        attempt: (Operation) async throws -> T) async throws -> T {
+        do { return try await attempt(operation) }
+        catch {
+            let cut: Error = (error as? GroupDeliveryConfirmationPending)?.connectionInterrupted == true
+                ? GroupClientError.offline : error
+            guard resendsByItself(cut, leftDuringSend: counter.left(since: mark), alreadyResent: false) else { throw error }
+            await waitForActive()
+            try Task.checkCancellation()
+            return try await attempt(operation)
+        }
+    }
+
     /// Waits until the app is on the screen again (at once when it is).
     @MainActor static func untilActive() async {
 #if os(iOS) && !NEKO_SHARE_EXTENSION

@@ -71,9 +71,10 @@ class DailyLimitIsANotice(unittest.TestCase):
     def test_limit_is_reported_on_that_photo_and_blocks_another_send(self):
         worker = section(WINDOW, "private func start(_ id: UUID", "func discard(_ id:")
         limit = worker.split("if error as? GroupClientError == .dailyLimit {")[1]
-        self.assertIn("items[id]?.limited = true", limit)
-        self.assertIn("await client.discardPendingDelivery(operationID: id)", limit)
-        self.assertIn("if !item.limited, let room = model.window", WINDOW)
+        self.assertIn("items[id]?.dailyLimitAt = now", limit)
+        self.assertIn("await client.noteStagedDailyLimit(operationID: id, at: now)", limit)
+        self.assertNotIn("discardPendingDelivery", limit)
+        self.assertIn("if !item.limited {", WINDOW)
         self.assertIn("!recipients.selected.isSubset(of: eligibleIDs) || selectedAtLimit", WINDOW)
 
 

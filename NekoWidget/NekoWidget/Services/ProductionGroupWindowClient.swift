@@ -1686,6 +1686,7 @@ private struct GroupPreparedPhoto: Codable {
     /// reservation for good. `operationID` stays the person's one send (the
     /// file's name); the new reservation has its own operation.
     var stagedParticipantID: String? = nil
+    var dailyLimitAt: Date? = nil
     var reserveOperationID: UUID? = nil
     var reservation: UUID { reserveOperationID ?? operationID }
 }
@@ -2187,7 +2188,8 @@ extension ProductionGroupWindowClient {
             if error is URLError || error is CancellationError
                 || error as? GroupClientError == .offline || error as? GroupClientError == .unavailable
                 || error as? GroupClientError == .invalidResponse || error is DecodingError {
-                throw GroupDeliveryConfirmationPending(photoID: reservation.momentID)
+                throw GroupDeliveryConfirmationPending(photoID: reservation.momentID,
+                    connectionInterrupted: SendAfterLeaving.isCutByLeaving(error, leftDuringSend: true))
             }
             throw error
         }
@@ -2526,6 +2528,7 @@ struct GroupPendingDelivery: Sendable, Equatable {
     var confirmationPhotoID: String? = nil
     var stagedParticipantID: String? = nil
     var createdAt: Date = .now
+    var dailyLimitAt: Date? = nil
 }
 
 @available(iOS 17.0, macOS 14.0, *)
@@ -2576,9 +2579,21 @@ extension ProductionGroupWindowClient {
             let photoID = reservation?.response.flatMap { try? GroupWire.decode(GroupAPIModel.PhotoReservation.self, $0).momentID }
             recovered.append(.init(operationID: id, jpeg: jpeg, caption: caption,
                 confirmationPhotoID: attempted == nil ? nil : photoID, stagedParticipantID: prepared.stagedParticipantID,
-                createdAt: modified))
+                createdAt: modified, dailyLimitAt: prepared.dailyLimitAt))
         }
         return recovered.sorted { $0.createdAt < $1.createdAt }
+    }
+
+    func noteStagedDailyLimit(operationID: UUID, at date: Date) {
+        let file = outboxDirectory.appendingPathComponent(operationID.uuidString.lowercased() + ".json")
+        guard let data = try? Data(contentsOf: file), var prepared = try? GroupWire.decode(GroupPreparedPhoto.self, data),
+              prepared.operationID == operationID, prepared.stagedParticipantID != nil else { return }
+        prepared.dailyLimitAt = date
+#if os(iOS)
+        try? GroupWire.encode(prepared).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+#else
+        try? GroupWire.encode(prepared).write(to: file, options: .atomic)
+#endif
     }
 
     /// Removes only this iPhone's sealed copy. Nothing is sent to the relay.

@@ -42,7 +42,8 @@ if [[ "$REVIEW_ONLY" == windowCards ]]; then
   xcrun simctl addmedia "$REVIEW_DEVICE" ci/fixtures/cats/cat-orange-square.png
 fi
 if [[ "$REVIEW_ONLY" == test45InstantWindowActions ]]; then
-  selection+=("-only-testing:$class/test44WindowCardPartialRetry")
+  selection+=("-only-testing:$class/test44WindowCardPartialRetry" "-only-testing:$class/testPartialSealKeepsTheSheetAndOffersBothChoices"
+              "-only-testing:NekoWidgetTests/SendAfterLeavingTests")
 fi
 if [[ "$REVIEW_ONLY" == test31WindowDelivery ]]; then
   selection+=("-only-testing:$class/testHostedShareOneWindow" "-only-testing:$class/testHostedShareTwoWindows")

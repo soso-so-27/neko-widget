@@ -35,6 +35,7 @@ protocol GroupWindowMediaClient: GroupWindowClient {
     func sendStagedPhoto(_ preview: GroupShareDeliveryPreview, caption: String?,
                          reserved: @escaping @Sendable (String) -> Void) async throws -> GroupPhoto
     func stagedDeliveries(windowID: String) async -> [GroupPendingDelivery]
+    func noteStagedDailyLimit(operationID: UUID, at date: Date) async
     /// A photo sealed on this iPhone whose sending never finished (the app
     /// was closed mid-send). Nil when there is none.
     func pendingDelivery(windowID: String) async -> GroupPendingDelivery?
@@ -53,7 +54,6 @@ protocol GroupWindowMediaClient: GroupWindowClient {
 
 extension GroupWindowMediaClient {
     func pendingDelivery(windowID: String) async -> GroupPendingDelivery? { nil }
-    func discardPendingDelivery(operationID: UUID) async {}
     func unreadableWindowIDs() async -> Set<String> { [] }
     func unreadableReasons() async -> [String: String] { [:] }
     func retryAcknowledgements(windowID: String, listed: Set<String>) async {}
@@ -292,6 +292,7 @@ final class GroupWindowScreenModel: ObservableObject {
     /// cut their send: only once, then 「もう一度届ける」 is the person's.
     private var resentAfterLeaving = Set<UUID>()
     private var me: String? { window?.myParticipantID ?? rememberedMe }
+    var outgoingParticipant: String? { shownWindow?.myParticipantID ?? rememberedMe }
 
     func myHeartIsActive(_ photoID: String) -> Bool {
         guard let me else { return false }
@@ -493,13 +494,21 @@ final class GroupWindowScreenModel: ObservableObject {
             isGone = false
             let outbox = WindowDeliveryQueue.shared
             for saved in await client.stagedDeliveries(windowID: windowID) where saved.stagedParticipantID == latest.myParticipantID {
-                if let id = saved.confirmationPhotoID, listed.contains(id),
-                   photos.contains(where: { $0.id == id && $0.senderParticipantID == latest.myParticipantID }),
+                outbox.restore(saved, windowID: windowID, participantID: latest.myParticipantID)
+                if let id = saved.confirmationPhotoID,
+                   let sent = photos.first(where: { $0.id == id && $0.senderParticipantID == latest.myParticipantID }),
+                   outbox.items[saved.operationID]?.preview.record.phase == .unconfirmed,
                    await store.contains(photoID: id, windowID: windowID) {
                     await client.discardPendingDelivery(operationID: saved.operationID)
-                    outbox.received(saved.operationID)
-                } else {
-                    outbox.restore(saved, window: latest)
+                    outbox.confirmed(saved.operationID, photo: sent, window: latest)
+                }
+            }
+            for (operation, item) in outbox.items where item.preview.record.phase == .delivered
+                && item.preview.record.windowID == windowID && item.preview.record.participantID == latest.myParticipantID {
+                if let sent = photos.first(where: { $0.id == item.preview.record.photoID && $0.senderParticipantID == latest.myParticipantID }),
+                   await store.contains(photoID: sent.id, windowID: windowID) {
+                    await client.discardPendingDelivery(operationID: operation)
+                    outbox.confirmed(operation, photo: sent, window: latest)
                 }
             }
             // A photo whose sending stopped when the app closed: offer it again.
@@ -681,15 +690,17 @@ final class GroupWindowScreenModel: ObservableObject {
         }
     }
 
-    fileprivate func showStagedReceipt(_ receipt: GroupWindowScreenModel) {
-        guard receipt.windowID == windowID, let owner = shownWindow?.myParticipantID,
-              owner == receipt.window?.myParticipantID else { return }
-        entries = receipt.entries
-    }
-
     func keepStagedReceipt(_ photo: GroupPhoto, participantID: String, operationID: UUID) async {
         await receive(photo, me: participantID, outgoingOperationID: operationID)
-        await sync()
+        entries = await store.entries(windowID: windowID)
+        NotificationCenter.default.post(name: .groupWindowNewPhotosDidChange, object: nil)
+    }
+
+    func checkStagedReceipt(photoID: String) async {
+        if isSyncing {
+            for await syncing in $isSyncing.values { if !syncing { break } }
+        }
+        if !entries.contains(where: { $0.id == photoID }) { await sync() }
     }
 
     /// Reads and checks a picked photo, before the confirmation screen.
@@ -1600,12 +1611,12 @@ struct GroupWindowScreen: View {
     @State private var discardOperation: UUID?
 
     private var outgoing: [WindowDeliveryQueue.Item] {
-        guard !model.isFormer, let room = model.shownWindow, room.state != .closed else { return [] }
-        guard !queue.items.isEmpty else { return [] }
-        let withdrawn = GroupWidgetCache.withdrawnPhotoIDs(windowID: room.id)
+        guard !model.isFormer, !model.isGone, model.shownWindow?.state != .closed,
+              let participant = model.outgoingParticipant, !queue.items.isEmpty else { return [] }
+        let withdrawn = GroupWidgetCache.withdrawnPhotoIDs(windowID: model.windowID)
         return queue.items.values.filter {
             let record = $0.preview.record
-            return record.windowID == room.id && record.participantID == room.myParticipantID
+            return record.windowID == model.windowID && record.participantID == participant
                 && !withdrawn.contains(record.photoID ?? "") && !model.entries.contains(where: { $0.id == record.photoID })
         }
     }
@@ -1867,11 +1878,11 @@ struct GroupWindowScreen: View {
             if let failure = item.failure {
                 if item.preview.record.phase != .unconfirmed { Text(failure).font(.footnote) }
                 HStack {
-                    if !item.limited, let room = model.window {
+                    if !item.limited {
                         Button(item.preview.record.phase == .unconfirmed ? "届いたか確かめる" : "もう一度届ける") {
-                            queue.retry(id, window: room, client: model.client)
+                            if let room = model.window { queue.retry(id, window: room, client: model.client) }
                         }
-                        .disabled(!GroupWindowPhotoSelection.canDeliver(room))
+                        .disabled(model.window.map(GroupWindowPhotoSelection.canDeliver) != true)
                         .accessibilityIdentifier("group-window-send-retry")
                     }
                     Button("やめる") { discardOperation = id }
@@ -2025,11 +2036,15 @@ struct GroupWindowScreen: View {
             if GroupWindowUIFixture.showsFailedDelivery { model.showFixtureFailedDelivery() }
 #endif
         }
+        .task(id: model.outgoingParticipant) {
+            if !model.isFormer, !model.isGone, let participant = model.outgoingParticipant {
+                await queue.restore(windowID: model.windowID, participantID: participant, client: model.client)
+            }
+        }
         .refreshable { await model.sync(); markSeen() }
         .onChange(of: model.entries) { _, entries in openStartPhoto(in: entries) }
-        .onReceive(NotificationCenter.default.publisher(for: .groupWindowNewPhotosDidChange)) { notification in
-            if let receipt = notification.object as? GroupWindowScreenModel { model.showStagedReceipt(receipt) }
-            else { Task { await model.reloadStored() } }
+        .onReceive(NotificationCenter.default.publisher(for: .groupWindowNewPhotosDidChange)) { _ in
+            Task { await model.reloadStored() }
         }
         .onChange(of: sharePreview?.record.operationID) { _, operation in
             if operation == nil { Task { await model.reloadStored() } }
@@ -2043,8 +2058,14 @@ struct GroupWindowScreen: View {
             guard !Task.isCancelled, !model.entries.contains(where: { $0.id == id }) else { return }
             await model.sync()
         }
-        .onAppear { Task { await model.reloadStored() } }
-        .onDisappear { markSeen() }
+        .onAppear {
+            queue.visibleScreen = model
+            Task { await model.reloadStored() }
+        }
+        .onDisappear {
+            if queue.visibleScreen === model { queue.visibleScreen = nil }
+            markSeen()
+        }
         .modifier(GroupWindowContinueSheets(showsPlusOffer: $showsPlusOffer) {
             Task { await model.sync() }
         })
@@ -2899,8 +2920,10 @@ private struct GroupLibraryDeliveryStep: View {
                         Task {
                             defer { sealing = false }
                             do {
-                                try await queue.enqueue(prepared, memo: memo, windows: [room], client: model.client)
+                                let batch = try await queue.enqueue(prepared, memo: memo, windows: [room], client: model.client)
                                 close()
+                                WindowDeliveryQueue.announceSending()
+                                queue.deliver(batch, client: model.client)
                             } catch {
                                 sealMessage = GroupWindowScreenModel.deliveryMessage(for: error)
                             }
@@ -4152,11 +4175,31 @@ private final class WindowDeliveryQueue: ObservableObject {
         var preview: GroupSharePreviewImage
         let memo: String
         var failure: String?
-        var needsSeal = false
-        var limited = false
+        var dailyLimitAt: Date?
+        var limited: Bool { dailyLimitAt.map { GroupDeliveryDay.calendar.isDate($0, inSameDayAs: .now) } ?? false }
     }
     @Published private(set) var items: [UUID: Item] = [:]
     @Published private var limitedOn: [String: Date] = [:]
+    weak var visibleScreen: GroupWindowScreenModel?
+    // These sealed copies still belong to the confirmation sheet.
+    private var awaitingDecision = Set<UUID>()
+
+    struct Batch {
+        var staged: [(GroupWindow, Item)] = []
+        var failures: [(window: GroupWindow, reason: String)] = []
+        var message: String {
+            failures.map { "「\($0.window.name)」は\($0.reason)" }.joined(separator: "、") + "。"
+        }
+    }
+
+    static let failureNotice = "届けられなかった写真があります"
+
+    func hasFailure(windowID: String, participantID: String?) -> Bool {
+        items.values.contains {
+            $0.preview.record.windowID == windowID && $0.preview.record.participantID == participantID
+                && $0.preview.record.phase == .failed
+        }
+    }
 
     // The relay allows five photos per person per JST day across their windows.
     // Count only this participant's verified receipts. Other devices may have used the remaining slots.
@@ -4175,52 +4218,101 @@ private final class WindowDeliveryQueue: ObservableObject {
     }
 
     func atLimit(_ window: GroupWindow) -> Bool {
+        if items.values.contains(where: { $0.limited && $0.preview.record.windowID == window.id
+            && $0.preview.record.participantID == window.myParticipantID }) { return true }
         guard let person = window.activeMembers.first(where: { $0.id == window.myParticipantID })?.personID,
               let date = limitedOn[person] else { return false }
         return GroupDeliveryDay.calendar.isDate(date, inSameDayAs: .now)
     }
 
-    func restore(_ saved: GroupPendingDelivery, window: GroupWindow) {
-        guard items[saved.operationID] == nil, let image = UIImage(data: saved.jpeg) else { return }
-        let record = GroupShareDeliveryPreview(operationID: saved.operationID, windowID: window.id,
-            participantID: window.myParticipantID, jpeg: saved.jpeg, createdAt: saved.createdAt,
-            phase: saved.confirmationPhotoID == nil ? .failed : .unconfirmed, photoID: saved.confirmationPhotoID)
-        items[saved.operationID] = Item(preview: .init(record: record, image: image), memo: saved.caption ?? "",
-            failure: saved.confirmationPhotoID == nil ? "届けられなかった写真があります" : "届いたか確かめています。")
+    func restore(windowID: String, participantID: String, client: any GroupWindowMediaClient) async {
+        for saved in await client.stagedDeliveries(windowID: windowID) {
+            guard !Task.isCancelled else { return }
+            restore(saved, windowID: windowID, participantID: participantID)
+        }
     }
 
-    func received(_ id: UUID) { items[id] = nil }
+    func restore(_ saved: GroupPendingDelivery, windowID: String, participantID: String) {
+        guard saved.stagedParticipantID == participantID, !awaitingDecision.contains(saved.operationID),
+              items[saved.operationID] == nil, let image = UIImage(data: saved.jpeg) else { return }
+        let record = GroupShareDeliveryPreview(operationID: saved.operationID, windowID: windowID,
+            participantID: participantID, jpeg: saved.jpeg, createdAt: saved.createdAt,
+            phase: saved.confirmationPhotoID == nil ? .failed : .unconfirmed, photoID: saved.confirmationPhotoID)
+        var item = Item(preview: .init(record: record, image: image), memo: saved.caption ?? "",
+            failure: saved.confirmationPhotoID == nil ? Self.failureNotice : "届いたか確かめています。", dailyLimitAt: saved.dailyLimitAt)
+        if item.limited { item.failure = GroupWindowPresentation.dailyPhotoLimitMessage }
+        items[saved.operationID] = item
+    }
 
     func enqueue(_ photo: GroupWindowScreenModel.PreparedPhoto, memo: String, windows: [GroupWindow],
-                 client: any GroupWindowMediaClient) async throws {
+                 client: any GroupWindowMediaClient, continuing previous: Batch = Batch()) async throws -> Batch {
         guard let image = UIImage(data: photo.jpeg), !windows.isEmpty else { throw GroupClientError.invalidResponse }
-        var staged: [(GroupWindow, Item)] = []
-        var unsaved: [Item] = []
+        var batch = Batch(staged: previous.staged)
         var firstError: Error?
         for window in windows {
             let record = GroupShareDeliveryPreview(operationID: UUID(), windowID: window.id,
                 participantID: window.myParticipantID, jpeg: photo.jpeg, createdAt: .now)
-            var item = Item(preview: .init(record: record, image: image), memo: memo)
+            let item = Item(preview: .init(record: record, image: image), memo: memo)
+            awaitingDecision.insert(record.operationID)
             do {
                 guard !atLimit(window) else { throw GroupClientError.dailyLimit }
                 try await seal(item, client: client)
                 UsageCounter.shared.rememberWindowPhoto(photo.source, operation: record.operationID)
-                staged.append((window, item))
+                batch.staged.append((window, item))
             } catch {
+                awaitingDecision.remove(record.operationID)
                 firstError = firstError ?? error
-                item.preview.record.phase = .failed
-                item.failure = GroupWindowScreenModel.deliveryMessage(for: error)
-                item.needsSeal = true
-                item.limited = error as? GroupClientError == .dailyLimit
-                unsaved.append(item)
+                let message = GroupWindowScreenModel.deliveryMessage(for: error)
+                let reason = message.split(separator: "。").first.map(String.init) ?? message
+                batch.failures.append((window, reason))
             }
         }
-        guard !staged.isEmpty else { throw firstError ?? GroupClientError.unavailable }
-        for item in unsaved { items[item.preview.record.operationID] = item }
-        for (window, item) in staged {
-            items[item.preview.record.operationID] = item
-            start(item.preview.record.operationID, window: window, client: client)
+        if windows.count == 1, batch.staged.isEmpty, let firstError { throw firstError }
+        return batch
+    }
+
+    func deliver(_ batch: Batch, client: any GroupWindowMediaClient) {
+        for (window, item) in batch.staged {
+            let id = item.preview.record.operationID
+            guard awaitingDecision.remove(id) != nil else { continue }
+            items[id] = item
+            start(id, window: window, client: client)
         }
+    }
+
+    func cancel(_ batch: Batch, client: any GroupWindowMediaClient) async {
+        for (_, item) in batch.staged {
+            let id = item.preview.record.operationID
+            guard awaitingDecision.contains(id) else { continue }
+            await client.discardPendingDelivery(operationID: id)
+            awaitingDecision.remove(id)
+            UsageCounter.shared.forgetWindowPhoto(operation: id)
+        }
+    }
+
+    static func announceSending() {
+        if UIAccessibility.isVoiceOverRunning { AccessibilityNotification.Announcement("届けています").post() }
+    }
+
+    private func delivered(_ id: UUID, photo: GroupPhoto, window: GroupWindow) {
+        guard let phase = items[id]?.preview.record.phase, phase != .delivered else { return }
+        items[id]?.preview.record.photoID = photo.id
+        items[id]?.preview.record.phase = .delivered
+        items[id]?.failure = nil
+        GroupDeliverySuggestions.rememberDelivery(to: window.id, at: photo.createdAt)
+        GroupDeliverySuggestions.donate(window)
+        GroupFirstPhotoMemory.forget(windowID: window.id)
+        UsageCounter.shared.windowPhotoDelivered(operation: id)
+        if UIApplication.shared.applicationState == .active {
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            if UIAccessibility.isVoiceOverRunning { AccessibilityNotification.Announcement("届けました").post() }
+        }
+    }
+
+    func confirmed(_ id: UUID, photo: GroupPhoto, window: GroupWindow) {
+        guard items[id]?.preview.record.phase != .sending else { return }
+        delivered(id, photo: photo, window: window)
+        items[id] = nil
     }
 
     private func seal(_ item: Item, client: any GroupWindowMediaClient) async throws {
@@ -4242,47 +4334,47 @@ private final class WindowDeliveryQueue: ObservableObject {
         item.preview.record.phase = .sending
         items[id] = item
         let record = item.preview.record
+        let leaveMark = AppLeaveCounter.shared.mark()
         Task {
             await SharingPersonAction.run {
                 do {
-                    if item.needsSeal {
-                        try await seal(item, client: client)
-                        items[id]?.needsSeal = false
-                    }
-                    await GroupSafety.shared.sendPendingBlocks(windowID: window.id)
-                    let sent = try await client.sendStagedPhoto(record, caption: item.memo) { photoID in
-                        Task { @MainActor in
-                            if self.items[id]?.preview.record.phase == .sending { self.items[id]?.preview.record.photoID = photoID }
+                    let sent = try await SendAfterLeaving.sendStaged(record, since: leaveMark) { record in
+                        await GroupSafety.shared.sendPendingBlocks(windowID: window.id)
+                        return try await client.sendStagedPhoto(record, caption: item.memo) { photoID in
+                            Task { @MainActor in
+                                if self.items[id]?.preview.record.phase == .sending { self.items[id]?.preview.record.photoID = photoID }
+                            }
                         }
                     }
-                    items[id]?.preview.record.photoID = sent.id
-                    items[id]?.preview.record.phase = .delivered
-                    GroupDeliverySuggestions.rememberDelivery(to: window.id, at: sent.createdAt)
-                    GroupDeliverySuggestions.donate(window)
-                    GroupFirstPhotoMemory.forget(windowID: window.id)
-                    UsageCounter.shared.windowPhotoDelivered(operation: id)
-                    let model = GroupWindowScreenModel(client: client, windowID: window.id)
-                    await model.keepStagedReceipt(sent, participantID: record.participantID, operationID: id)
-                    NotificationCenter.default.post(name: .groupWindowNewPhotosDidChange, object: model)
-                    if await GroupWindowLocalPhotoStore.shared.contains(photoID: sent.id, windowID: window.id) {
-                        received(id)
+                    delivered(id, photo: sent, window: window)
+                    if let model = visibleScreen, model.windowID == window.id,
+                       model.shownWindow?.myParticipantID == record.participantID {
+                        await model.keepStagedReceipt(sent, participantID: record.participantID, operationID: id)
+                        if model.entries.contains(where: { $0.id == sent.id }) { items[id] = nil }
+                    } else {
+                        NotificationCenter.default.post(name: .groupWindowListNeedsReload, object: nil)
                     }
                 } catch {
                     if let pending = error as? GroupDeliveryConfirmationPending {
                         items[id]?.preview.record.photoID = pending.photoID
                         items[id]?.preview.record.phase = .unconfirmed
                         items[id]?.failure = "届いたか確かめています。"
-                        await GroupWindowScreenModel(client: client, windowID: window.id).sync()
+                        if let model = visibleScreen, model.windowID == window.id,
+                           model.shownWindow?.myParticipantID == record.participantID {
+                            await model.checkStagedReceipt(photoID: pending.photoID)
+                        } else {
+                            NotificationCenter.default.post(name: .groupWindowListNeedsReload, object: nil)
+                        }
                     } else {
                         items[id]?.preview.record.phase = .failed
                         items[id]?.failure = GroupWindowScreenModel.deliveryMessage(for: error)
                         if error as? GroupClientError == .dailyLimit {
-                            items[id]?.limited = true
+                            let now = Date()
+                            items[id]?.dailyLimitAt = now
                             if let person = window.activeMembers.first(where: { $0.id == window.myParticipantID })?.personID {
                                 limitedOn[person] = .now
                             }
-                            await client.discardPendingDelivery(operationID: id)
-                            UsageCounter.shared.forgetWindowPhoto(operation: id)
+                            await client.noteStagedDailyLimit(operationID: id, at: now)
                         }
                     }
                 }
@@ -4332,6 +4424,7 @@ private struct WindowCardComposer: View {
     @State private var recipients: WindowCardRecipients
     @State private var memo = ""
     @State private var working = false
+    @State private var partial: WindowDeliveryQueue.Batch?
     @FocusState private var captionFocused: Bool
 
     init(action: WindowCardAction, rooms: [GroupWindow]?, model: GroupWindowScreenModel) {
@@ -4383,7 +4476,7 @@ private struct WindowCardComposer: View {
                 }
             }
         }
-        .interactiveDismissDisabled(working || (action.camera && prepared == nil))
+        .interactiveDismissDisabled(working || partial != nil || (action.camera && prepared == nil))
         .task(id: reloadID) {
             if rooms == nil {
                 do {
@@ -4516,7 +4609,7 @@ private struct WindowCardComposer: View {
                             .buttonStyle(.plain)
                             .accessibilityAddTraits(checked ? .isSelected : [])
                             .accessibilityIdentifier("card-destination-" + room.id)
-                            .disabled(working)
+                            .disabled(working || partial != nil)
                         }
                     }
                 }
@@ -4532,24 +4625,50 @@ private struct WindowCardComposer: View {
                         .frame(maxWidth: .infinity, maxHeight: 220)
                         .accessibilityLabel("届ける写真")
                 }
-                GroupCaptionField(text: $memo, locked: working, focus: $captionFocused)
+                GroupCaptionField(text: $memo, locked: working || partial != nil, focus: $captionFocused)
+                if let partial {
+                    Text(partial.message)
+                        .font(.footnote)
+                        .announcesWhenShown(partial.message)
+                }
             }
             .navigationTitle("まどに届ける")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("キャンセル") { dismiss() }.disabled(working)
+                    Button("キャンセル") {
+                        if let partial {
+                            working = true
+                            Task {
+                                await queue.cancel(partial, client: model.client)
+                                self.partial = nil
+                                dismiss()
+                            }
+                        } else { dismiss() }
+                    }.disabled(working)
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                Button { Task { await send(photo) } } label: {
-                    Label(working ? "届けています…" : "届ける", systemImage: "paperplane")
-                        .font(.headline).frame(maxWidth: .infinity, minHeight: 50)
+                VStack(spacing: 8) {
+                    if let partial {
+                        Button("もう一度") { Task { await send(photo) } }
+                            .buttonStyle(.borderedProminent)
+                        if !partial.staged.isEmpty {
+                            Button("封できたまどだけ届ける") { finish(partial) }
+                                .buttonStyle(.bordered)
+                        }
+                    } else {
+                        Button { Task { await send(photo) } } label: {
+                            Label(working ? "届けています…" : "届ける", systemImage: "paperplane")
+                                .font(.headline).frame(maxWidth: .infinity, minHeight: 50)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(recipients.selected.isEmpty || GroupPhotoCaption.validationMessage(for: memo) != nil ||
+                                  !recipients.selected.isSubset(of: eligibleIDs) || selectedAtLimit)
+                        .accessibilityIdentifier(action.camera ? "group-window-send-confirm" : "group-library-delivery-send")
+                    }
                 }
-                .buttonStyle(.borderedProminent)
-                .disabled(working || recipients.selected.isEmpty || GroupPhotoCaption.validationMessage(for: memo) != nil ||
-                          !recipients.selected.isSubset(of: eligibleIDs) || selectedAtLimit)
-                .accessibilityIdentifier(action.camera ? "group-window-send-confirm" : "group-library-delivery-send")
+                .disabled(working)
                 .padding().background(.regularMaterial)
             }
         }
@@ -4571,14 +4690,22 @@ private struct WindowCardComposer: View {
         guard !working else { return }
         working = true
         defer { working = false }
-        let targets = eligibleRooms.filter { recipients.selected.contains($0.id) }
-        guard !targets.isEmpty, targets.count == recipients.selected.count else { return }
+        let targets = partial?.failures.map(\.window) ?? eligibleRooms.filter { recipients.selected.contains($0.id) }
+        guard !targets.isEmpty, partial != nil || targets.count == recipients.selected.count else { return }
         do {
-            try await queue.enqueue(photo, memo: memo, windows: targets, client: model.client)
-            dismiss()
+            let batch = try await queue.enqueue(photo, memo: memo, windows: targets, client: model.client,
+                                                continuing: partial ?? .init())
+            if batch.failures.isEmpty { finish(batch) } else { partial = batch }
         } catch {
             problem = GroupWindowScreenModel.deliveryMessage(for: error)
         }
+    }
+
+    private func finish(_ batch: WindowDeliveryQueue.Batch) {
+        partial = nil
+        dismiss()
+        WindowDeliveryQueue.announceSending()
+        queue.deliver(batch, client: model.client)
     }
 }
 
@@ -4654,6 +4781,7 @@ struct GroupWindowListSection: View {
                                         hasCamera: WindowPhotoButtons.hasCamera(model.client))
                     }
                     .buttonStyle(.plain)
+                    .modifier(WindowFailureNotice(windowID: window.id, participantID: window.myParticipantID, client: model.client))
                     if canDeliver {
                         WindowPhotoButtons(client: model.client, cardID: window.id, cardName: window.name) { camera in
                             cardAction = WindowCardAction(room: window, camera: camera)
@@ -4675,6 +4803,7 @@ struct GroupWindowListSection: View {
                             KnownWindowCard(entry: entry, hasCamera: hasCamera)
                         }
                         .buttonStyle(.plain)
+                        .modifier(WindowFailureNotice(windowID: entry.windowID, participantID: nil, client: model.client))
                         if !entry.isPaused {
                             WindowPhotoButtons(client: model.client, cardID: entry.windowID, cardName: entry.windowName,
                                 waitingForCamera: pendingAction?.id == entry.windowID ? pendingAction?.camera : nil) { camera in
@@ -4968,6 +5097,37 @@ struct GroupWindowListSection: View {
 /// A window is its newest photo: the card shows it (the Widget's copy, or the
 /// newest photo kept on this iPhone; the list's own pass keeps the newest
 /// one, 11/22), the name over it, and who is in it.
+private struct WindowFailureNotice: ViewModifier {
+    let windowID: String
+    let participantID: String?
+    let client: any GroupWindowMediaClient
+    @ObservedObject private var queue = WindowDeliveryQueue.shared
+    @State private var rememberedParticipant: String?
+
+    func body(content: Content) -> some View {
+        let failed = queue.hasFailure(windowID: windowID, participantID: participantID ?? rememberedParticipant)
+        content
+            .overlay(alignment: .topLeading) {
+                if failed {
+                    Text(WindowDeliveryQueue.failureNotice)
+                        .font(.caption).padding(6)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8)).padding(8)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+            .accessibilityValue(failed ? WindowDeliveryQueue.failureNotice : "")
+            .task(id: participantID) {
+                var owner = participantID
+                if owner == nil {
+                    owner = await GroupWindowLocalPhotoStore.shared.myParticipantID(windowID: windowID)
+                    rememberedParticipant = owner
+                }
+                if let owner { await queue.restore(windowID: windowID, participantID: owner, client: client) }
+            }
+    }
+}
+
 private struct GroupWindowCard: View {
     let window: GroupWindow
     let reservesActions: Bool
@@ -5641,21 +5801,34 @@ struct GroupIdentityDeletionView: View {
 /// data with code-drawn cat pictures. No relay, key, or account is touched.
 actor GroupWindowScreenFixture: GroupWindowMediaClient {
     static let shared = GroupWindowScreenFixture()
-    private var staged: [UUID: GroupPendingDelivery] = [:]
+    private var staged: [UUID: (windowID: String, photo: GroupPendingDelivery)] = [:]
 
     func stagePhoto(normalizedJPEG: Data, caption: String?, windowID: String, participantID: String, operationID: UUID) async throws {
+#if MADO_SHARE_CAPTURE && targetEnvironment(simulator)
+        if WindowListStudy.variant == "partial-seal", windowID == "seal-room-2", !failedSeal {
+            failedSeal = true
+            throw GroupClientError.offline
+        }
+#endif
         let room = try await window(id: windowID)
         guard room.myParticipantID == participantID, room.state == .active, room.deliveryStatus != .paused else {
             throw GroupClientError.notMember
         }
-        staged[operationID] = .init(operationID: operationID, jpeg: normalizedJPEG, caption: caption, stagedParticipantID: participantID)
+        staged[operationID] = (windowID, .init(operationID: operationID, jpeg: normalizedJPEG, caption: caption,
+                                              stagedParticipantID: participantID))
     }
 
-    func stagedDeliveries(windowID: String) async -> [GroupPendingDelivery] { [] }
+    func stagedDeliveries(windowID: String) async -> [GroupPendingDelivery] {
+        staged.values.filter { $0.windowID == windowID }.map { $0.photo }
+    }
+    func noteStagedDailyLimit(operationID: UUID, at date: Date) async {}
+    func discardPendingDelivery(operationID: UUID) async { staged[operationID] = nil }
+
 
     func sendStagedPhoto(_ preview: GroupShareDeliveryPreview, caption: String?,
                          reserved: @escaping @Sendable (String) -> Void) async throws -> GroupPhoto {
-        guard staged[preview.operationID] != nil else { throw GroupClientError.unavailable }
+        guard let saved = staged[preview.operationID], saved.windowID == preview.windowID,
+              saved.photo.stagedParticipantID == preview.participantID else { throw GroupClientError.unavailable }
         if let existing = sent.first(where: { $0.id == "fixture-sent-" + preview.operationID.uuidString.lowercased() }) { return existing }
         let result = try await sendPhoto(normalizedJPEG: preview.jpeg, caption: caption, windowID: preview.windowID, operationID: preview.operationID)
         staged[preview.operationID] = nil
@@ -5665,6 +5838,7 @@ actor GroupWindowScreenFixture: GroupWindowMediaClient {
 #if MADO_SHARE_CAPTURE && targetEnvironment(simulator)
     private var pausedRoom: String?
     private var failedCardSend: UUID?
+    private var failedSeal = false
 
     func pauseWindow(_ id: String) {
         pausedRoom = id
@@ -5678,7 +5852,6 @@ actor GroupWindowScreenFixture: GroupWindowMediaClient {
         return true
     }
 
-    func discardPendingDelivery(operationID: UUID) async { staged[operationID] = nil }
 
     static let todayScene = CommandLine.arguments.first { $0.hasPrefix("--today-scene=") }
         .map { String($0.dropFirst("--today-scene=".count)) }
@@ -5814,7 +5987,8 @@ actor GroupWindowScreenFixture: GroupWindowMediaClient {
         if CommandLine.arguments.contains("--mado-delivery-capture") {
             if WindowListStudy.variant != nil {
                 for offset in 1..<WindowListStudy.count {
-                    var extra = try await GroupWindowFixture(windowID: "study-room-\(offset + 1)").windows()
+                    let prefix = WindowListStudy.variant == "partial-seal" ? "seal-room-" : "study-room-"
+                    var extra = try await GroupWindowFixture(windowID: prefix + String(offset + 1)).windows()
                     extra[0].name = WindowListStudy.names[offset]
                     rooms.append(extra[0])
                 }

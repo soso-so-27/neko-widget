@@ -5803,7 +5803,9 @@ class GroupSendConfirmTests(unittest.TestCase):
         self.assertLess(send.index("try await queue.enqueue("), send.index("dismiss()"))
         enqueue = section(screen, "func enqueue(_ photo:", "private func seal(_ item:")
         self.assertLess(enqueue.index("try await seal(item"), enqueue.index("staged.append("))
-        self.assertLess(enqueue.index("guard !staged.isEmpty"), enqueue.index("start(item.preview.record.operationID"))
+        self.assertNotIn("start(", enqueue.split("func deliver(_ batch:")[0])
+        self.assertIn("if batch.failures.isEmpty { finish(batch) } else { partial = batch }", send)
+        self.assertLess(enqueue.index("awaitingDecision.remove(id) != nil"), enqueue.index("start(id, window:"))
         worker = section(screen, "private func start(_ id: UUID", "func discard(_ id:")
         self.assertLess(worker.index("sendPendingBlocks("), worker.index("client.sendStagedPhoto("))
 
@@ -8040,7 +8042,7 @@ class MemoCaptionOneWayTests(unittest.TestCase):
         self.assertNotIn("PhotoMemoryNoteStore", field)
         self.assertNotIn("text = ", field)
         # 11/25: the library sheet's field also holds still while it sends.
-        self.assertEqual(self.screen.count("GroupCaptionField(text: $memo, locked: working, focus: $captionFocused)"), 1)
+        self.assertEqual(self.screen.count("GroupCaptionField(text: $memo, locked: working || partial != nil, focus: $captionFocused)"), 1)
         self.assertEqual(self.screen.count("GroupCaptionField(text: $memo, locked: sealing || model.locksCaption(for: prepared), focus: $captionFocused)"), 1)
         self.assertNotIn("GroupCaptionField(text: $memo, photoIdentifier:", self.screen)
         self.assertEqual(self.screen.count('@State private var memo = ""'), 3)

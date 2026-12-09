@@ -536,6 +536,8 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
         send.tap()
         XCTAssertTrue(send.waitForNonExistence(timeout: 5))
         let card = studyCard(roomNames[1], app)
+        let showsFailure = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "届けられなかった写真があります"), object: card)
+        XCTAssertEqual(XCTWaiter.wait(for: [showsFailure], timeout: 15), .completed)
         reveal(card, in: app, offset: CGVector(dx: 0.18, dy: 0.44)).tap()
         let retry = app.buttons["group-window-send-retry"]
         XCTAssertTrue(retry.waitForExistence(timeout: 15), app.debugDescription)
@@ -545,6 +547,41 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
         let own = app.buttons["group-today-photo-fixture-owner"]
         let delivered = NSPredicate(format: "label == %@", "あなた、きょう届けました")
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: delivered, object: own)], timeout: 15), .completed)
+    }
+
+    func testPartialSealKeepsTheSheetAndOffersBothChoices() {
+        for retryAll in [false, true] {
+            let app = cardApp(count: 3, scene: "partial-seal")
+            let library = app.buttons["card-photo-fixture-window"]
+            XCTAssertTrue(library.waitForExistence(timeout: 15))
+            library.tap()
+            let picked = app.buttons["group-window-cat-photo-app-store-screenshot-fixture-7"]
+            XCTAssertTrue(picked.waitForExistence(timeout: 15))
+            picked.tap()
+            let other = app.buttons["card-destination-seal-room-2"]
+            XCTAssertTrue(other.waitForExistence(timeout: 10))
+            other.tap()
+            app.buttons["group-library-delivery-send"].tap()
+            let onlySealed = app.buttons["封できたまどだけ届ける"]
+            XCTAssertTrue(onlySealed.waitForExistence(timeout: 10))
+            XCTAssertTrue(app.staticTexts["「猫友のまど」はインターネットにつながらず、届けられませんでした。"].exists)
+            let retry = app.buttons["もう一度"]
+            XCTAssertTrue(retry.exists)
+            (retryAll ? retry : onlySealed).tap()
+            XCTAssertTrue(onlySealed.waitForNonExistence(timeout: 5))
+            let card = studyCard(roomNames[1], app)
+            reveal(card, in: app, offset: CGVector(dx: 0.18, dy: 0.44)).tap()
+            let own = app.buttons["group-today-photo-fixture-owner"]
+            if retryAll {
+                let delivered = NSPredicate(format: "label == %@", "あなた、きょう届けました")
+                XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: delivered, object: own)], timeout: 15), .completed)
+            } else {
+                let emptySeat = app.descendants(matching: .any)["group-today-seat-fixture-owner"]
+                XCTAssertTrue(emptySeat.waitForExistence(timeout: 10))
+                XCTAssertFalse(own.exists)
+            }
+            app.terminate()
+        }
     }
 
     func test45InstantWindowActions() {

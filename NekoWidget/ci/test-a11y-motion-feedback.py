@@ -134,6 +134,19 @@ class Haptics(unittest.TestCase):
         self.assertIn("GroupSharePreviewTile(preview: item.preview)", WINDOW)
         self.assertIn('case .sending: "届けています…"', WINDOW)
 
+    def test_delivery_gives_one_success(self):
+        done = block(WINDOW, "private func delivered(_ id: UUID, photo:")
+        self.assertLess(done.index("phase != .delivered"), done.index("phase = .delivered"))
+        self.assertLess(done.index("phase = .delivered"), done.index("UIApplication.shared.applicationState == .active"))
+        self.assertLess(done.index("applicationState == .active"), done.index("notificationOccurred(.success)"))
+        self.assertEqual(WINDOW.count("notificationOccurred(.success)"), 1)
+        self.assertIn('if UIAccessibility.isVoiceOverRunning { AccessibilityNotification.Announcement("届けました")', done)
+        self.assertIn('AccessibilityNotification.Announcement("届けています")', block(WINDOW, "static func announceSending()"))
+        worker = block(WINDOW, "private func start(_ id: UUID")
+        self.assertLess(worker.index("SendAfterLeaving.sendStaged(record"), worker.index("delivered(id, photo: sent"))
+        self.assertLess(worker.index("delivered(id, photo: sent"), worker.index("} catch {"))
+        self.assertNotIn("GroupWindowScreenModel(client:", worker)
+
     def test_tile_heart_matches_the_page(self):
         tile = block(WINDOW, "private struct GroupPhotoTile: View {")
         self.assertIn(".sensoryFeedback(.impact(weight: .light), trigger: heartsSentHere)", tile)
