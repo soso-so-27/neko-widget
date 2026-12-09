@@ -225,11 +225,11 @@ App Store Connectのprivacy回答はPrivacy Manifestの存在だけでは完了�
 
 - `【Connect確認】` Cloudflareがtransport、security、abuse対策で処理するIPその他network情報を、
   Appleのどのdata typeとして申告するかを実構成と契約に基づき判断した。
-- `【Connect確認】` production archiveにanalytics、crash、広告、loginその他の第三者SDKが入っていない。
+- `【Connect確認】` 12月9日の持ち主の承認に基づき、広告効果測定用の直接依存は本体の FacebookCore だけとする。完成したアプリで SDK のプライバシー宣言を確認し、ウィジェット・共有拡張に SDK のリンクや同梱がないことを確認する。
 - `【Connect確認】` TestFlight feedbackや外部supportで得る情報をCustomer Supportとして追加申告する
   必要があるか、実際のproduction経路に基づき判断した。
 - `【Connect確認】` 限定betaでは通報理由、通報用写真copy、自由記述をアプリから収集しないことを最終buildで確認した。
-- `【Connect確認】` TrackingはNoで、広告、data broker、第三者広告測定へ共有しない。
+- `【Connect確認】` Meta への送信を含めて、ATT の許可要求、広告 ID の収集、自前のイベントが無効であることを確認する。Tracking の回答は、SDK の宣言と実際の送信・照合方法を確認して決める。
 - `【Connect確認】` App Privacyの全data typeを保存後、Product Page Previewを確認し、Publishした。
 - `【本人入力】` Privacy Policy URLを入力した。
 - `【本人入力】` User Privacy Choices URLを提供するか決めた。

@@ -358,6 +358,7 @@ python3 ci/production_candidate.py build --synthetic --contract "$RUNNER_TEMP/sy
   CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- AD_HOC_CODE_SIGNING_ALLOWED=YES build
 app="$RUNNER_TEMP/QuickBuild/Build/Products/Release-iphonesimulator/NekoWidget.app"
 python3 ci/production_candidate.py products --synthetic --contract "$RUNNER_TEMP/synthetic-production.json" --path "$app"
+python3 ci/check-meta-sdk.py --synthetic-app "$app"
 # Transfer only this validated synthetic Simulator build to the clean launch job.
 python3 - "$app" "$RUNNER_TEMP/quick-launch-app.tar.gz" <<'PYARCHIVE'
 import sys

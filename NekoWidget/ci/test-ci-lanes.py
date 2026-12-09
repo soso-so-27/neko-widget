@@ -1247,7 +1247,8 @@ final class UnrelatedUITests: XCTestCase {
             self.assertIn("    name: " + name + "\n", body)
             self.assertIn("    if: needs.ordinary-scope.outputs.mac == 'true'\n", body)
             self.assertIn("    needs: ordinary-scope\n", body)
-            self.assertIn("    runs-on: macos-15\n", body)
+            image = "macos-15" if identifier == "safety-check" else "xcode-27"
+            self.assertIn(f"    runs-on: {image}\n", body)
             self.assertIn("    timeout-minutes: " + str(timeout) + "\n", body)
             self.assertIn("bash NekoWidget/ci/" + runner + "\n", body)
             self.assertNotIn("continue-on-error", body)

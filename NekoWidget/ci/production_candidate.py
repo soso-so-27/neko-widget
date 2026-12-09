@@ -125,6 +125,9 @@ def settings(contract, *, synthetic=False, app_store_submission=False):
         if match:
             result[match[1]] = match[2].strip()
     result.update(values)
+    if synthetic:
+        result["META_APP_ID"] = "1"
+        result["META_CLIENT_TOKEN"] = "synthetic-client-token"
     result["USAGE_REPORT_URL"] = "" if synthetic else module("usage_report_config").PRODUCTION
     require(urlsplit(values["OFFICIAL_WINDOW_FEED_URL"]).path == "/catalog.json",
             "Official feed must use base /catalog.json; the app appends each channel path")
@@ -293,6 +296,23 @@ def run_build(contract, arguments, *, synthetic=False, app_store_submission=Fals
     expected = settings(contract, synthetic=synthetic, app_store_submission=app_store_submission)
     require(not synthetic or "iphonesimulator" in arguments, "Synthetic contract is Simulator-only")
     require(not any(arg in arguments for arg in ("-allowProvisioningUpdates", "-allowProvisioningDeviceRegistration", "-exportArchive")), "No remote signing mutation or upload")
+    if synthetic:
+        # Exercise normal SDK startup with Meta unavailable. An impossible TLS pin
+        # prevents Foundation from sending HTTP payloads to Meta, including subdomains.
+        with tempfile.TemporaryDirectory() as directory:
+            info = plistlib.loads((ROOT / "NekoWidget/Info.plist").read_bytes())
+            pin = {"SPKI-SHA256-BASE64": base64.b64encode(bytes(32)).decode()}
+            domains = info.setdefault("NSAppTransportSecurity", {}).setdefault("NSPinnedDomains", {})
+            for domain in ("facebook.com", "facebook.net", "fbcdn.net", "fb.gg"):
+                domains[domain] = {"NSIncludesSubdomains": True, "NSPinnedCAIdentities": [pin]}
+            path = Path(directory) / "Meta-unreachable-Info.plist"
+            path.write_bytes(plistlib.dumps(info))
+            run_xcodebuild(expected, [*arguments, f"NEKO_HOST_INFO_PLIST={path}"])
+    else:
+        run_xcodebuild(expected, arguments)
+
+
+def run_xcodebuild(expected, arguments):
     # No shell interpolation and no -xcconfig precedence surprises.
     command = ["xcodebuild", "-project", "NekoWidget.xcodeproj", "-scheme", "NekoWidget", "-configuration", "Release"]
     command += arguments + [f"{k}={v}" for k, v in expected.items()]

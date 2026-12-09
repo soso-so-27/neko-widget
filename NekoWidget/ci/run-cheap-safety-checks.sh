@@ -3,6 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+python3 ci/check-meta-sdk.py
+
 # Purchase-authority boundaries also run in ordinary PR CI, before compilation.
 python3 ci/test-plus-purchase-foundation.py
 python3 ci/test-billing-client-foundation.py
