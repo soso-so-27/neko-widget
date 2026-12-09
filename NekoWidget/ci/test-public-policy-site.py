@@ -174,7 +174,7 @@ class PublicPolicySiteTests(unittest.TestCase):
         visible_revision = f"最終更新日：{year}年{month}月{day}日"
         for page in PAGES[1:]:
             # 11/19: the privacy page describes the family notebook's representative photo.
-            pinned = {"privacy": "最終更新日：2026年11月23日", "support": "最終更新日：2026年11月22日", "guide": "最終更新日：2026年11月22日"}
+            pinned = {"privacy": "最終更新日：2026年12月9日", "support": "最終更新日：2026年11月22日", "guide": "最終更新日：2026年11月22日"}
             expected = pinned.get(page.parent.name, visible_revision)
             self.assertIn(expected, "".join(self.parsed(page).text), page)
 
