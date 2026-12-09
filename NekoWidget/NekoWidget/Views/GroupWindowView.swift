@@ -744,7 +744,7 @@ final class GroupWindowScreenModel: ObservableObject {
     /// key). Sending never writes the photo's own memo: the memo is this
     /// iPhone's alone, the ひとこと is the まど's (11/9, one-way).
     @discardableResult
-    func deliver(_ prepared: PreparedPhoto, memo: String) async -> DeliveryResult {
+    func deliver(_ prepared: PreparedPhoto, memo: String, waitForRefresh: Bool = true) async -> DeliveryResult {
         // 1115s: the person's own action, outside the automatic budget.
         await SharingPersonAction.run {
             guard canSend, let me = window?.myParticipantID else {
@@ -776,7 +776,11 @@ final class GroupWindowScreenModel: ObservableObject {
                 completeDelivery(operationID: operationID)
                 isSending = false
                 message = nil
-                await refreshAfterDelivery()
+                if waitForRefresh {
+                    await refreshAfterDelivery()
+                } else {
+                    Task { await self.refreshAfterDelivery() }
+                }
                 return .delivered
             } catch let pending as GroupDeliveryConfirmationPending {
                 // 11/25: never 「届けています…」 and a sentence at once.
@@ -805,7 +809,7 @@ final class GroupWindowScreenModel: ObservableObject {
                     resentAfterLeaving.insert(prepared.operationID)
                     await SendAfterLeaving.untilActive()
                     isSending = false
-                    let result = await deliver(prepared, memo: memo)
+                    let result = await deliver(prepared, memo: memo, waitForRefresh: waitForRefresh)
                     resentAfterLeaving.remove(prepared.operationID)
                     return result
                 }
