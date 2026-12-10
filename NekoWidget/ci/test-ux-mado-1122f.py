@@ -48,11 +48,12 @@ class ListCardCoverTests(unittest.TestCase):
         self.assertIn("coverRevision += 1", card)
         self.assertIn("await loadCover(); await loadNewMark()", card)
         cover = section(card, "private func windowCardCover(", "\n}\n")
-        self.assertIn("!$0.isHidden && !GroupSafety.shared.hasReported($0.id, in: windowID) && !withdrawn.contains($0.id)", cover)
+        self.assertIn("!$0.isHidden && !safety.hasReported($0.id, in: windowID) && !withdrawn.contains($0.id)", cover)
         self.assertIn("GroupWidgetCache.withdrawnPhotoIDs(windowID: windowID)", cover)
-        self.assertIn("return (nil, nil)", cover)
+        self.assertIn("return .empty", cover)
+        self.assertIn("return .unknown", cover)
         # Blocked and hidden people are left out by the store itself.
-        self.assertIn("await store.entries(windowID: windowID)", cover)
+        self.assertIn("await store.coverEntries(windowID: windowID)", cover)
         # The Widget copy the card reads first skips the same photos.
         home = section(WINDOW, "@MainActor static func refreshKept(", "/// Reconcile every existing placement")
         self.assertIn("!$0.isHidden && !safety.hasReported($0.id, in: windowID) && !withdrawn.contains($0.id)", home)

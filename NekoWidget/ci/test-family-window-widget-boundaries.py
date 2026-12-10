@@ -5567,7 +5567,7 @@ class WidgetHygieneTests(unittest.TestCase):
         self.assertNotIn("if !isFormer { await updateHomeScreenPhoto() }", window)
         self.assertIn(".onReceive(GroupSafety.shared.$records.dropFirst())", window)
         card = section(window, "private struct GroupWindowCard: View {", "private struct KnownWindowCard: View {")
-        self.assertIn("!GroupSafety.shared.hasReported($0.id, in: windowID)", card)
+        self.assertIn("!safety.hasReported($0.id, in: windowID)", card)
         load = section(window, "    func load() async {", "    func create(name: String, ownerName: String)")
         # 11/20: a window left out because it could not be verified keeps its copy.
         self.assertIn("GroupWidgetCache.keepOnly(windowIDs: Set(windows.map(\\.id)).union(unreadable))", load)

@@ -1352,8 +1352,21 @@ private struct GroupSharePreviewImage {
     var record: GroupShareDeliveryPreview
     let image: UIImage
 
-    func cover(after date: Date?) -> UIImage? {
-        record.createdAt >= (date ?? .distantPast) ? image : nil
+    private let version: UInt64
+
+    init(record: GroupShareDeliveryPreview, image: UIImage) {
+        self.record = record
+        self.image = image
+        version = GroupWidgetCache.visibilityVersion(windowID: record.windowID)
+    }
+
+    var isCurrent: Bool {
+        version == GroupWidgetCache.visibilityVersion(windowID: record.windowID) && Date() < record.nextChangeAt
+    }
+
+    func cover(after date: Date?, windowID: String, participantID: String? = nil) -> UIImage? {
+        guard isCurrent, record.windowID == windowID, participantID == nil || record.participantID == participantID else { return nil }
+        return record.createdAt >= (date ?? .distantPast) ? image : nil
     }
 }
 
@@ -1361,6 +1374,8 @@ private struct GroupSharePreviewReader: ViewModifier {
     let windowID: String
     let participantID: String?
     @Binding var preview: GroupSharePreviewImage?
+    var waitsForCardCover = false
+    var cardPhoto: WindowCardPhoto?
     @Environment(\.scenePhase) private var scenePhase
     @ObservedObject private var changes = GroupSharePreviewChanges.shared
     @State private var photosChanged = 0
@@ -1368,28 +1383,49 @@ private struct GroupSharePreviewReader: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onReceive(NotificationCenter.default.publisher(for: .groupWindowNewPhotosDidChange)) { _ in photosChanged += 1 }
-            .task(id: "\(windowID)/\(participantID ?? "")/\(scenePhase)/\(changes.revision)/\(photosChanged)") {
+            .onReceive(NotificationCenter.default.publisher(for: GroupWidgetCache.visibilityChanged)) { note in
+                if note.object as? String == windowID { photosChanged += 1 }
+            }
+            .task(id: "\(windowID)/\(participantID ?? "")/\(scenePhase)/\(changes.revision)/\(photosChanged)/\(cardPhoto?.photoID ?? "")") {
                 guard scenePhase == .active else { return }
                 guard let store = GroupSharePreviewStore.forHost(windowID: windowID) else { preview = nil; return }
+                let safety = GroupSafety.shared
+                await safety.loadRecords(windowID: windowID)
+                let version = GroupWidgetCache.visibilityVersion(windowID: windowID)
+                let local = GroupWindowLocalPhotoStore.shared
+                let remembered = await local.myParticipantID(windowID: windowID)
+                guard let owner = participantID ?? remembered else { preview = nil; return }
                 let withdrawn = GroupWidgetCache.withdrawnPhotoIDs(windowID: windowID)
-                let result = await GroupWindowLocalPhotoStore.shared.sharePreview(
-                    in: store, windowID: windowID, participantID: participantID, excluding: withdrawn)
-                guard !Task.isCancelled else { return }
-                guard let result else { preview = nil; return }
-                // Reservation and phase changes keep the same checked JPEG.
-                if let existing = preview, existing.record.operationID == result.operationID,
-                   existing.record.windowID == result.windowID, existing.record.participantID == result.participantID {
-                    preview = GroupSharePreviewImage(record: result, image: existing.image)
+                let result = await local.sharePreview(in: store, windowID: windowID, participantID: owner, excluding: withdrawn)
+                guard !Task.isCancelled, version == GroupWidgetCache.visibilityVersion(windowID: windowID) else { return }
+                let expiration: Date
+                if let result, !safety.hasReported(result.displayEntry.id, in: windowID) {
+                    if let existing = preview, existing.record.operationID == result.operationID,
+                       existing.record.windowID == windowID, existing.record.participantID == owner {
+                        preview = GroupSharePreviewImage(record: result, image: existing.image)
+                    } else {
+                        let image = await Task.detached(priority: .userInitiated) {
+                            GroupPhotoDecoder.image(data: result.jpeg, maxPixel: 900)
+                        }.value
+                        guard !Task.isCancelled, let image, version == GroupWidgetCache.visibilityVersion(windowID: windowID)
+                        else { return }
+                        preview = GroupSharePreviewImage(record: result, image: image)
+                    }
+                    expiration = result.nextChangeAt
                 } else {
-                    preview = nil
-                    let image = await Task.detached(priority: .userInitiated) {
-                        GroupPhotoDecoder.image(data: result.jpeg, maxPixel: 900)
-                    }.value
-                    guard !Task.isCancelled, let image else { return }
-                    preview = GroupSharePreviewImage(record: result, image: image)
+                    // A verified receipt deletes the share file before the card
+                    // finishes decoding. Bridge only that specific, visible receipt.
+                    guard waitsForCardCover, let old = preview, old.isCurrent,
+                          old.record.windowID == windowID, old.record.participantID == owner,
+                          let id = old.record.photoID, !withdrawn.contains(id), !safety.hasReported(id, in: windowID),
+                          let kept = await local.entry(photoID: id, windowID: windowID),
+                          old.record.needsPreview(whileLoading: kept, cardPhoto: cardPhoto) else {
+                        if !Task.isCancelled { preview = nil }
+                        return
+                    }
+                    expiration = old.record.nextChangeAt
                 }
-                // Expire the visible copy even when the screen stays open.
-                try? await Task.sleep(for: .seconds(max(0, result.nextChangeAt.timeIntervalSinceNow)))
+                try? await Task.sleep(for: .seconds(max(0, expiration.timeIntervalSinceNow)))
                 guard !Task.isCancelled else { return }
                 photosChanged += 1
             }
@@ -1639,7 +1675,7 @@ struct GroupWindowScreen: View {
 
     private var visiblePreview: GroupSharePreviewImage? {
         guard !model.isFormer, !model.isGone, model.shownWindow?.state != .closed,
-              let sharePreview, !model.entries.contains(where: { $0.id == sharePreview.record.photoID }) else { return nil }
+              let sharePreview, sharePreview.isCurrent, !model.entries.contains(where: { $0.id == sharePreview.record.photoID }) else { return nil }
         return sharePreview
     }
 
@@ -5163,14 +5199,24 @@ private struct GroupWindowCard: View {
     let hasCamera: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var sharePreview: GroupSharePreviewImage?
-    @State private var coverDate: Date?
-    @State private var cover: UIImage?
+    @ObservedObject private var covers = WindowCardCovers.shared
+    #if DEBUG && MADO_SHARE_CAPTURE && targetEnvironment(simulator)
+    @State private var studyCover: UIImage?
+    #endif
     @State private var coverRevision = 0
     /// 11/7 (W1): photos kept here that came after this window was last open.
     @State private var hasNew = false
 
     var body: some View {
-        let shownCover = sharePreview?.cover(after: coverDate) ?? cover
+        let photo = covers.photo(in: window.id)
+        let checkedCover = sharePreview?.cover(after: photo?.date, windowID: window.id, participantID: window.myParticipantID) ?? photo?.image
+        #if DEBUG && MADO_SHARE_CAPTURE && targetEnvironment(simulator)
+        let shownCover = studyCover ?? checkedCover
+        let showsEmpty = covers.isEmpty(window.id) || WindowListStudy.variant == "mixed"
+        #else
+        let shownCover = checkedCover
+        let showsEmpty = covers.isEmpty(window.id)
+        #endif
         let paused = GroupWindowPresentation.isPaused(window)
         ZStack(alignment: .bottomLeading) {
             // The card's height comes from the 16:10 box, never from the photo's pixels.
@@ -5180,7 +5226,7 @@ private struct GroupWindowCard: View {
                 .overlay {
                     if let cover = shownCover {
                         Image(uiImage: cover).resizable().scaledToFill()
-                    } else {
+                    } else if showsEmpty {
                         WindowCardEmptyCover(aboveActions: reservesActions)
                     }
                 }
@@ -5223,7 +5269,11 @@ private struct GroupWindowCard: View {
         .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(window.name)、\(paused ? "止まっています" : GroupWindowPresentation.memberCountText(window))\(hasNew ? "、新着あり" : "")")
-        .modifier(GroupSharePreviewReader(windowID: window.id, participantID: window.myParticipantID, preview: $sharePreview))
+        .modifier(GroupSharePreviewReader(windowID: window.id, participantID: window.myParticipantID, preview: $sharePreview,
+                                         waitsForCardCover: true, cardPhoto: photo))
+        .onReceive(NotificationCenter.default.publisher(for: GroupWidgetCache.visibilityChanged)) { note in
+            if note.object as? String == window.id { coverRevision += 1 }
+        }
         .task(id: "\(window.id)/\(coverRevision)") { await loadCover(); await loadNewMark() }
         .onReceive(NotificationCenter.default.publisher(for: .groupWindowNewPhotosDidChange)) { _ in
             // 11/22 (A4): the list's pass just kept this まど's newest photo.
@@ -5241,47 +5291,118 @@ private struct GroupWindowCard: View {
 #if DEBUG && MADO_SHARE_CAPTURE && targetEnvironment(simulator)
         if WindowListStudy.variant != nil {
             let number = WindowListStudy.coverNumber(for: window.id)
-            if WindowListStudy.variant == "mixed", number == 1 { cover = nil; return }
+            if WindowListStudy.variant == "mixed", number == 1 { studyCover = nil; return }
             if WindowListStudy.variant == "contrast" {
                 let kind = number == 1 ? "bright" : "dark"
-                cover = AppStoreScreenshotFixture.image(for: AppStoreScreenshotFixture.CatHomeStress.photoPrefix + kind + "-1")
+                studyCover = AppStoreScreenshotFixture.image(for: AppStoreScreenshotFixture.CatHomeStress.photoPrefix + kind + "-1")
                 return
             }
-            cover = AppStoreScreenshotFixture.image(for: "app-store-screenshot-fixture-\(WindowListStudy.coverNumber(for: window.id))")
+            studyCover = AppStoreScreenshotFixture.image(for: "app-store-screenshot-fixture-\(WindowListStudy.coverNumber(for: window.id))")
             return
         }
 #endif
-        let value = await windowCardCover(windowID: window.id, cached: GroupWidgetCache.entry(windowID: window.id))
-        guard !Task.isCancelled else { return }
-        cover = value.image
-        coverDate = value.date
+        await covers.load(windowID: window.id)
     }
 
 }
 
-/// A received share can already be in the private photo store while the
-/// widget still has the previous cover. Both kinds of card use the newer copy.
+struct WindowCardPhoto {
+    let windowID: String
+    let photoID: String
+    let date: Date
+    let image: UIImage
+    let visibilityVersion: UInt64
+}
+
+extension GroupShareDeliveryPreview {
+    func needsPreview(whileLoading kept: GroupWindowLocalPhotoStore.Entry, cardPhoto: WindowCardPhoto?) -> Bool {
+        guard kept.id == photoID, kept.isOwn, !kept.isHidden, kept.isRemoved != true,
+              kept.senderParticipantID == participantID else { return false }
+        guard let cardPhoto else { return true }
+        return cardPhoto.windowID == windowID && cardPhoto.photoID != kept.id && cardPhoto.date < kept.createdAt
+    }
+}
+
+enum WindowCardCover {
+    case image(WindowCardPhoto)
+    case empty
+    case unknown
+}
+
 @MainActor
-private func windowCardCover(windowID: String, cached: GroupWidgetCache.Entry?) async -> (image: UIImage?, date: Date?) {
-    let store = GroupWindowLocalPhotoStore.shared
-    await GroupSafety.shared.loadRecords(windowID: windowID)
-    let withdrawn = GroupWidgetCache.withdrawnPhotoIDs(windowID: windowID)
-    let newest = await store.entries(windowID: windowID).first {
-        !$0.isHidden && !GroupSafety.shared.hasReported($0.id, in: windowID) && !withdrawn.contains($0.id)
+final class WindowCardCovers: ObservableObject {
+    static let shared = WindowCardCovers()
+    private struct Saved {
+        let windowID: String
+        let version: UInt64
+        let photo: WindowCardPhoto?
     }
-    var storedCachePhoto = false
-    if let id = cached?.photoID { storedCachePhoto = await store.contains(photoID: id, windowID: windowID) }
-    if let cached, let photoID = cached.photoID,
-       !withdrawn.contains(photoID), !GroupSafety.shared.hasReported(photoID, in: windowID),
-       newest == nil || photoID == newest?.id || (cached.capturedAt ?? .distantPast) > (newest?.createdAt ?? .distantPast),
-       (photoID == newest?.id || !storedCachePhoto),
-       let url = GroupWidgetCache.imageURL(for: cached),
-       let image = await Task.detached(priority: .userInitiated, operation: { GroupPhotoDecoder.image(at: url, maxPixel: 800) }).value {
-        return (image, cached.capturedAt)
+    @Published private var recent: [Saved] = []
+    private var loading: [String: UUID] = [:]
+
+    private func saved(in windowID: String) -> Saved? {
+        let version = GroupWidgetCache.visibilityVersion(windowID: windowID)
+        return recent.first { $0.windowID == windowID && $0.version == version }
     }
-    guard let newest, let url = await store.imageURL(photoID: newest.id, windowID: windowID) else { return (nil, nil) }
-    let image = await Task.detached(priority: .userInitiated) { GroupPhotoDecoder.image(at: url, maxPixel: 800) }.value
-    return (image, newest.createdAt)
+
+    func photo(in windowID: String) -> WindowCardPhoto? { saved(in: windowID)?.photo }
+    func isEmpty(_ windowID: String) -> Bool { saved(in: windowID).map { $0.photo == nil } ?? false }
+
+    func apply(_ result: WindowCardCover, to windowID: String) {
+        let version = GroupWidgetCache.visibilityVersion(windowID: windowID)
+        let next: WindowCardPhoto?
+        switch result {
+        case .unknown: return
+        case .empty:
+            guard !isEmpty(windowID) else { return }
+            next = nil
+        case .image(let value):
+            guard value.windowID == windowID, value.visibilityVersion == version,
+                  photo(in: windowID)?.photoID != value.photoID else { return }
+            next = value
+        }
+        recent = [Saved(windowID: windowID, version: version, photo: next)] + recent.filter { $0.windowID != windowID }.prefix(11)
+    }
+
+    func load(windowID: String, store: GroupWindowLocalPhotoStore = .shared, safety: GroupSafety? = nil) async {
+        let request = UUID()
+        loading[windowID] = request
+        defer { if loading[windowID] == request { loading[windowID] = nil } }
+        let safety = safety ?? GroupSafety.shared
+        await safety.loadRecords(windowID: windowID)
+        let version = GroupWidgetCache.visibilityVersion(windowID: windowID)
+        let result = await windowCardCover(windowID: windowID, store: store, safety: safety, version: version, request: request)
+        guard !Task.isCancelled, loading[windowID] == request, version == GroupWidgetCache.visibilityVersion(windowID: windowID) else { return }
+        apply(result, to: windowID)
+    }
+
+    private func windowCardCover(windowID: String, store: GroupWindowLocalPhotoStore,
+                                 safety: GroupSafety, version: UInt64, request: UUID) async -> WindowCardCover {
+        guard GroupWidgetCache.missingEntry(windowID: windowID) != .ended else { return .empty }
+        guard let entries = try? await store.coverEntries(windowID: windowID) else { return .unknown }
+        guard !Task.isCancelled, loading[windowID] == request else { return .unknown }
+        let withdrawn = GroupWidgetCache.withdrawnPhotoIDs(windowID: windowID)
+        let visible = entries.filter { !$0.isHidden && !safety.hasReported($0.id, in: windowID) && !withdrawn.contains($0.id) }
+        guard let newest = visible.first else { return .empty }
+        if let previous = photo(in: windowID) {
+            if previous.photoID == newest.id { return .image(previous) }
+            if !visible.contains(where: { $0.id == previous.photoID }) { recent.removeAll { $0.windowID == windowID } }
+        } else if isEmpty(windowID) {
+            recent.removeAll { $0.windowID == windowID }
+        }
+        let cached = GroupWidgetCache.entry(windowID: windowID)
+        let widgetURL = cached?.photoID == newest.id ? cached.flatMap(GroupWidgetCache.imageURL(for:)) : nil
+        let privateURL = await store.imageURL(photoID: newest.id, windowID: windowID)
+        let image = await Task.detached(priority: .userInitiated) {
+            for url in [widgetURL, privateURL].compactMap({ $0 }) {
+                if let image = GroupPhotoDecoder.image(at: url, maxPixel: 800) { return image }
+            }
+            return nil as UIImage?
+        }.value
+        guard let image else { return .unknown }
+        return .image(WindowCardPhoto(windowID: windowID, photoID: newest.id, date: newest.createdAt,
+                                      image: image, visibilityVersion: version))
+    }
 }
 
 /// A window with no photo kept on this iPhone yet (11/12 review 10): のわ
@@ -5311,9 +5432,8 @@ private struct KnownWindowCard: View {
     let entry: GroupWidgetCache.Entry
     let hasCamera: Bool
     @State private var sharePreview: GroupSharePreviewImage?
-    @State private var coverDate: Date?
+    @ObservedObject private var covers = WindowCardCovers.shared
     @State private var coverRevision = 0
-    @State private var cover: UIImage?
 
     /// A window known to be paused says so offline too, as a loaded card does (11/7).
     private var detail: String {
@@ -5321,7 +5441,8 @@ private struct KnownWindowCard: View {
     }
 
     var body: some View {
-        let shownCover = sharePreview?.cover(after: coverDate ?? entry.capturedAt) ?? cover
+        let photo = covers.photo(in: entry.windowID)
+        let shownCover = sharePreview?.cover(after: photo?.date, windowID: entry.windowID) ?? photo?.image
         ZStack(alignment: .bottomLeading) {
             Color(uiColor: .secondarySystemGroupedBackground)
                 .aspectRatio(16 / 10, contentMode: .fit)
@@ -5329,7 +5450,7 @@ private struct KnownWindowCard: View {
                 .overlay {
                     if let cover = shownCover {
                         Image(uiImage: cover).resizable().scaledToFill()
-                    } else {
+                    } else if covers.isEmpty(entry.windowID) {
                         WindowCardEmptyCover(aboveActions: !entry.isPaused)
                     }
                 }
@@ -5354,13 +5475,14 @@ private struct KnownWindowCard: View {
         .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(detail.isEmpty ? entry.windowName : "\(entry.windowName)、\(detail)")
-        .modifier(GroupSharePreviewReader(windowID: entry.windowID, participantID: nil, preview: $sharePreview))
+        .modifier(GroupSharePreviewReader(windowID: entry.windowID, participantID: nil, preview: $sharePreview,
+                                         waitsForCardCover: true, cardPhoto: photo))
         .onReceive(NotificationCenter.default.publisher(for: .groupWindowNewPhotosDidChange)) { _ in coverRevision += 1 }
+        .onReceive(NotificationCenter.default.publisher(for: GroupWidgetCache.visibilityChanged)) { note in
+            if note.object as? String == entry.windowID { coverRevision += 1 }
+        }
         .task(id: "\(entry.windowID)/\(entry.photoID ?? "")/\(coverRevision)") {
-            let value = await windowCardCover(windowID: entry.windowID, cached: entry)
-            guard !Task.isCancelled else { return }
-            cover = value.image
-            coverDate = value.date
+            await covers.load(windowID: entry.windowID)
         }
     }
 }
