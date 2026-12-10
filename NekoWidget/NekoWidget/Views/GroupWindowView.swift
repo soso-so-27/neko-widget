@@ -1298,13 +1298,53 @@ struct GroupFirstPhotoChoiceRow: View {
 
 /// Wakes visible cards and the open window when the other process finishes.
 @MainActor
-private final class GroupSharePreviewChanges: ObservableObject {
+final class GroupSharePreviewChanges: ObservableObject {
     static let shared = GroupSharePreviewChanges()
     @Published private(set) var revision = 0
+    private var scanning = false
+    private var needsScan = false
+
     private init() {
         CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), Unmanaged.passUnretained(self).toOpaque(), { _, _, _, _, _ in
-            Task { @MainActor in GroupSharePreviewChanges.shared.revision += 1 }
+            Task { @MainActor in
+                let changes = GroupSharePreviewChanges.shared
+                changes.revision += 1
+                if UIApplication.shared.applicationState == .active { await changes.receiveDelivered() }
+            }
         }, GroupSharePreviewStore.notification as CFString, nil, .deliverImmediately)
+    }
+
+    /// Notifications have no payload and can be missed while suspended.
+    /// Re-read confirmed receipts on activation and after an overlapping scan.
+    func receiveDelivered() async {
+        needsScan = true
+        guard !scanning, let client = GroupWindowClientProvider.ui else { return }
+        scanning = true
+        defer { scanning = false }
+        let store = GroupWindowLocalPhotoStore.shared
+        repeat {
+            needsScan = false
+            let windows = await Task.detached(priority: .utility) {
+                GroupSharePreviewStore.current?.windowIDsWithPreviews() ?? []
+            }.value
+            for windowID in windows {
+                let receipts = await Task.detached(priority: .utility) {
+                    GroupSharePreviewStore.forHost(windowID: windowID)?.deliveredReceipts(windowID: windowID) ?? [:]
+                }.value
+                guard !receipts.isEmpty else { continue }
+                var owner = await store.myParticipantID(windowID: windowID)
+                if owner == nil {
+                    owner = await SharingPersonAction.automatic { try? await client.window(id: windowID).myParticipantID }
+                }
+                guard let owner, let ids = receipts[owner] else { continue }
+                for id in ids {
+                    guard !(await store.contains(photoID: id, windowID: windowID)) else { continue }
+                    let model = GroupWindowScreenModel(client: client, windowID: windowID)
+                    await SharingPersonAction.automatic { await model.sync(background: true, newestOnly: true) }
+                    break
+                }
+            }
+        } while needsScan
     }
 }
 
@@ -2016,15 +2056,6 @@ struct GroupWindowScreen: View {
         }
         .onChange(of: sharePreview?.record.operationID) { _, operation in
             if operation == nil { Task { await model.reloadStored() } }
-        }
-        .task(id: sharePreview?.record.phase == .delivered ? sharePreview?.record.photoID : nil) {
-            guard let preview = sharePreview?.record, preview.phase == .delivered, let id = preview.photoID else { return }
-            // The opening read may already have listed photos before this commit.
-            if model.isSyncing {
-                for await syncing in model.$isSyncing.values { if !syncing { break } }
-            }
-            guard !Task.isCancelled, !model.entries.contains(where: { $0.id == id }) else { return }
-            await model.sync()
         }
         .onAppear {
             queue.visibleScreen = model

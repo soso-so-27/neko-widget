@@ -110,6 +110,22 @@ final class GroupTodayRowTests: XCTestCase {
         XCTAssertNil(hidden)
     }
 
+    func testShareCatchUpUsesOnlyConfirmedReceiptsForThisParticipantAndWindow() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let previews = GroupSharePreviewStore(root: root)
+        for (window, participant, phase, id) in [
+            ("home", "me", GroupShareDeliveryPreview.Phase.delivered, "confirmed"),
+            ("home", "me", .sending, "reserved"), ("home", "me", .unconfirmed, "uncertain"),
+            ("other", "me", .delivered, "elsewhere"), ("home", "other", .delivered, "theirs")
+        ] {
+            try previews.begin(.init(operationID: UUID(), windowID: window, participantID: participant,
+                                     jpeg: Data([1]), createdAt: .now, phase: phase, photoID: id))
+        }
+        XCTAssertEqual(Set(previews.windowIDsWithPreviews()), ["home", "other"])
+        XCTAssertEqual(previews.deliveredReceipts(windowID: "home")["me"], ["confirmed"])
+    }
+
     func testSendFailureAndCancellationRemovePreviewAndLegacyFailureIsHidden() throws {
         let store = GroupSharePreviewStore(root: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
         defer { store.clear() }
