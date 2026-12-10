@@ -1,5 +1,6 @@
 #if targetEnvironment(simulator)
 import XCTest
+import Combine
 import UIKit
 @testable import NekoWidget
 
@@ -198,6 +199,38 @@ final class GroupTodayRowTests: XCTestCase {
     }
 
 #if DEBUG
+    @MainActor
+    func testWidgetUsesKeptPhotoBeforeShowStoredEvenWhenSyncIsCancelled() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = GroupWindowLocalPhotoStore(root: root, keychain: { nil })
+        let client = GroupWindowScreenFixture()
+        let windows = try await client.windows()
+        let id = try XCTUnwrap(windows.first?.id)
+        let jpeg = try XCTUnwrap(UIGraphicsImageRenderer(size: CGSize(width: 2, height: 2)).image { _ in }.jpegData(compressionQuality: 1))
+        try await store.save(photo("kept", "me", .now), jpeg: jpeg, windowID: id)
+        try await GroupWidgetCache.$testDirectory.withValue(root.appendingPathComponent("widget")) {
+            GroupWidgetCache.offerForPlacement(windowID: id, windowName: "家族")
+            let model = GroupWindowScreenModel(client: client, windowID: id, store: store)
+            XCTAssertTrue(model.entries.isEmpty)
+            await model.updateHomeScreenPhoto()
+            XCTAssertEqual(GroupWidgetCache.entry(windowID: id)?.photoID, "kept")
+            try GroupWidgetCache.update(windowID: id, windowName: "家族", photoID: nil, thumbnail: nil,
+                                        senderDisplayName: nil, capturedAt: nil, isPaused: false)
+            let subscription = model.$isSyncing.sink { syncing in
+                if syncing { withUnsafeCurrentTask { $0?.cancel() } }
+            }
+            let cancelled = await Task {
+                await model.sync(background: true)
+                return Task.isCancelled
+            }.value
+            subscription.cancel()
+            XCTAssertTrue(cancelled)
+            XCTAssertEqual(GroupWidgetCache.entry(windowID: id)?.photoID, "kept")
+            XCTAssertNotNil(GroupWidgetCache.entry(windowID: id).flatMap(GroupWidgetCache.imageURL(for:)))
+        }
+    }
+
     @MainActor
     func testOpenCameraClosesWhenWindowReadReturnsNotMember() async throws {
         // A list snapshot can open the camera before the window read returns.

@@ -3563,7 +3563,7 @@ class GroupWidgetCacheTests(unittest.TestCase):
 
         screen = source("NekoWidget/Views/GroupWindowView.swift")
         home = section(screen, "@MainActor static func refreshKept(", "/// Reconcile every existing placement")
-        self.assertIn("(screenEntries ?? entries).first { !$0.isHidden && !safety.hasReported($0.id, in: windowID) && !withdrawn.contains($0.id) }", home)
+        self.assertIn("entries.first { !$0.isHidden && !safety.hasReported($0.id, in: windowID) && !withdrawn.contains($0.id) }", home)
         self.assertIn("GroupWidgetCache.update(", home)
         self.assertIn('WidgetCenter.shared.reloadTimelines(ofKind: "NekoWidget")', cache)
         self.assertIn("try writeCatalog(catalog, in: directory)", update)
@@ -5855,7 +5855,7 @@ class GroupSendConfirmTests(unittest.TestCase):
 class GroupWindowSpeedTests(unittest.TestCase):
     def test_kept_photos_and_known_windows_show_before_the_relay_answers(self) -> None:
         screen = source("NekoWidget/Views/GroupWindowView.swift")
-        self.assertIn("await model.showStored()\n            await model.sync()", screen)
+        self.assertIn("await model.showStored()\n            await model.updateHomeScreenPhoto()\n            await model.sync()", screen)
         sync = section(screen, "func sync() async {", "    func updateHomeScreenPhoto()")
         loop = section(sync, "for photo in photos {", "message = nil")
         self.assertIn("entries = await store.entries(windowID: windowID)", loop)

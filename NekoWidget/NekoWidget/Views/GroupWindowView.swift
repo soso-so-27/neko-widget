@@ -552,14 +552,13 @@ final class GroupWindowScreenModel: ObservableObject {
     /// could not be read, so hiding or reporting offline still takes the
     /// photo off the home screen (11/6).
     func updateHomeScreenPhoto() async {
-        guard !Task.isCancelled else { return }
         if isGone || window?.state == .closed {
             try? GroupWidgetCache.remove(windowID: windowID)
             return
         }
         guard !isFormer, let windowName = window?.name ?? GroupWidgetCache.entry(windowID: windowID)?.windowName
                 ?? listedWindow?.name ?? (GroupWidgetCache.missingEntry(windowID: windowID) == .ended ? nil : knownName) else { return }
-        await GroupWidgetCache.refreshKept(windowID: windowID, store: store, windowName: windowName, screenEntries: entries,
+        await GroupWidgetCache.refreshKept(windowID: windowID, store: store, windowName: windowName,
                                            isPaused: shownWindow.map(GroupWindowPresentation.isPaused)) { photoID in
             self.hearts[photoID] == nil ? nil : self.myHeartIsActive(photoID)
         }
@@ -643,6 +642,7 @@ final class GroupWindowScreenModel: ObservableObject {
                     windowID: windowID,
                     verifiedMomentID: verifiedMomentID
                 )
+                await self.updateHomeScreenPhoto()
             }
             return .kept
         } catch is CancellationError {
@@ -1986,6 +1986,7 @@ struct GroupWindowScreen: View {
             // Photos this person reported stay covered on this iPhone, from the first frame.
             await GroupSafety.shared.loadRecords(windowID: model.windowID)
             await model.showStored()
+            await model.updateHomeScreenPhoto()
             await model.sync()
             guard !Task.isCancelled else { return }
             markSeen()
@@ -3924,8 +3925,7 @@ extension GroupWidgetCache {
     /// outside the window's own screen (11/7: 「表示する」 in Settings left the
     /// widget as it was). Only a window already on the home screen is touched.
     @MainActor static func refreshKept(windowID: String, store: GroupWindowLocalPhotoStore = .shared,
-                                      windowName: String? = nil, screenEntries: [GroupWindowLocalPhotoStore.Entry]? = nil,
-                                      isPaused: Bool? = nil, safety: GroupSafety? = nil,
+                                      windowName: String? = nil, isPaused: Bool? = nil, safety: GroupSafety? = nil,
                                       heart: (String) -> Bool? = { _ in nil }) async {
         let safety = safety ?? GroupSafety.shared
         await safety.loadRecords(windowID: windowID)
@@ -3940,7 +3940,7 @@ extension GroupWidgetCache {
             || safety.hasReported(cover, in: windowID) || withdrawn.contains(cover) {
             GroupDeliverySuggestions.remove(windowID)
         }
-        let newest = (screenEntries ?? entries).first { !$0.isHidden && !safety.hasReported($0.id, in: windowID) && !withdrawn.contains($0.id) }
+        let newest = entries.first { !$0.isHidden && !safety.hasReported($0.id, in: windowID) && !withdrawn.contains($0.id) }
         let keepsCachedImage = previous?.photoID == newest?.id && previous?.imageFileName != nil
             && previous.flatMap(GroupWidgetCache.imageURL(for:)) != nil
         var thumbnail: Data?
@@ -3958,12 +3958,11 @@ extension GroupWidgetCache {
             // An overlapping repair or heart write won the race. Reuse its
             // metadata and JPEG, unless the window has since been removed.
             if latest != nil {
-                await refreshKept(windowID: windowID, store: store, windowName: windowName, screenEntries: screenEntries, isPaused: isPaused,
+                await refreshKept(windowID: windowID, store: store, windowName: windowName, isPaused: isPaused,
                                   safety: safety, heart: heart)
             }
             return
         }
-        if screenEntries != nil && Task.isCancelled { return }
         do {
             try GroupWidgetCache.update(
                 windowID: windowID, windowName: name, photoID: newest?.id, thumbnail: thumbnail,
