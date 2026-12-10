@@ -273,6 +273,28 @@ final class GroupTodayRowTests: XCTestCase {
     }
 
     @MainActor
+    func testForegroundRepairsNilPhotoIDAndReusesItsJPEG() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = GroupWindowLocalPhotoStore(root: root, keychain: { nil })
+        let id = UUID().uuidString
+        let jpeg = try XCTUnwrap(UIGraphicsImageRenderer(size: CGSize(width: 2, height: 2)).image { _ in }.jpegData(compressionQuality: 1))
+        try await store.save(photo("kept", "me", .now), jpeg: jpeg, windowID: id)
+        try await GroupWidgetCache.$testDirectory.withValue(root.appendingPathComponent("widget")) {
+            GroupWidgetCache.offerForPlacement(windowID: id, windowName: "家族")
+            XCTAssertNil(GroupWidgetCache.entry(windowID: id)?.photoID)
+            await GroupWidgetCache.repairMissingImages(store: store)
+            let cached = try XCTUnwrap(GroupWidgetCache.entry(windowID: id))
+            XCTAssertEqual(cached.photoID, "kept")
+            let url = try XCTUnwrap(GroupWidgetCache.imageURL(for: cached))
+            let stamp = Date(timeIntervalSince1970: 123456)
+            try FileManager.default.setAttributes([.modificationDate: stamp], ofItemAtPath: url.path)
+            await GroupWidgetCache.repairMissingImages(store: store)
+            XCTAssertEqual(try url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate, stamp)
+        }
+    }
+
+    @MainActor
     func testCameraChecksAnUprightCanonicalPhotoBeforeConfirmation() async throws {
         struct Reject: MomentModerating {
             func requireSafeImage(at url: URL) async throws { throw MomentSharingError.sensitiveContent }

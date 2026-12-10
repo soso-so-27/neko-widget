@@ -3977,9 +3977,10 @@ extension GroupWidgetCache {
         }
     }
 
-    /// Reconcile every existing placement whose named image file is missing.
+    /// Reconcile every existing placement on foreground, including an empty
+    /// entry left by an interrupted receive. Unchanged images need no JPEG.
     @MainActor static func repairMissingImages(store: GroupWindowLocalPhotoStore = .shared) async {
-        for cached in entries() where cached.photoID != nil && imageURL(for: cached) == nil {
+        for cached in entries() {
             await refreshKept(windowID: cached.windowID, store: store)
         }
     }
