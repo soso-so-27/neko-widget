@@ -5393,11 +5393,11 @@ final class WindowCardCovers: ObservableObject {
         let cached = GroupWidgetCache.entry(windowID: windowID)
         let widgetURL = cached?.photoID == newest.id ? cached.flatMap(GroupWidgetCache.imageURL(for:)) : nil
         let privateURL = await store.imageURL(photoID: newest.id, windowID: windowID)
-        let image = await Task.detached(priority: .userInitiated) {
+        let image = await Task.detached(priority: .userInitiated) { () -> UIImage? in
             for url in [widgetURL, privateURL].compactMap({ $0 }) {
                 if let image = GroupPhotoDecoder.image(at: url, maxPixel: 800) { return image }
             }
-            return nil as UIImage?
+            return nil
         }.value
         guard let image else { return .unknown }
         return .image(WindowCardPhoto(windowID: windowID, photoID: newest.id, date: newest.createdAt,
