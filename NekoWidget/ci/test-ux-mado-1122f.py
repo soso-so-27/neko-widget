@@ -54,7 +54,7 @@ class ListCardCoverTests(unittest.TestCase):
         # Blocked and hidden people are left out by the store itself.
         self.assertIn("await store.entries(windowID: windowID)", cover)
         # The Widget copy the card reads first skips the same photos.
-        home = section(WINDOW, "    func updateHomeScreenPhoto() async {", "    /// What happened to one photo of a sync.")
+        home = section(WINDOW, "@MainActor static func refreshKept(", "/// Reconcile every existing placement")
         self.assertIn("!$0.isHidden && !safety.hasReported($0.id, in: windowID) && !withdrawn.contains($0.id)", home)
 
 

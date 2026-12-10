@@ -116,8 +116,17 @@ actor GroupWindowLocalPhotoStore {
 
     /// Photos to show: not removed here, and not from a person hidden here.
     func entries(windowID: String) -> [Entry] {
-        let hidden = Set((knownWindows().first { $0.id == windowID }?.hiddenMembers ?? []).map(\.id))
-        return ((try? loadIndex(windowID: windowID).entries) ?? [])
+        (try? coverEntries(windowID: windowID)) ?? []
+    }
+
+    /// Cover readers must distinguish an unreadable index from an empty one.
+    func coverEntries(windowID: String) throws -> [Entry] {
+        guard let url = directoryURL() else { throw CocoaError(.fileReadUnknown) }
+        let windows: [KnownWindow]
+        do { windows = try JSONDecoder().decode(Directory.self, from: Data(contentsOf: url)).windows }
+        catch let error as CocoaError where error.code == .fileReadNoSuchFile { windows = [] }
+        let hidden = Set((windows.first { $0.id == windowID }?.hiddenMembers ?? []).map(\.id))
+        return try loadIndex(windowID: windowID).entries
             .filter { $0.isRemoved != true && !hidden.contains($0.senderParticipantID) }
     }
 
@@ -152,6 +161,9 @@ actor GroupWindowLocalPhotoStore {
     func remove(photoID: String, windowID: String) throws {
         var index = try loadIndex(windowID: windowID)
         guard let position = index.entries.firstIndex(where: { $0.id == photoID }) else { return }
+        #if os(iOS)
+        GroupWidgetCache.suppress(windowID: windowID, photoIDs: [photoID])
+        #endif
         index.entries[position].isRemoved = true
         try? FileManager.default.removeItem(at: photoURL(photoID: photoID, windowID: windowID))
         try write(JSONEncoder().encode(index), to: indexURL(windowID: windowID))
@@ -263,6 +275,10 @@ actor GroupWindowLocalPhotoStore {
         } else {
             hidden.append(HiddenMember(id: memberID, name: name, blocked: blocked ? true : nil))
         }
+        #if os(iOS)
+        let affected = try? loadIndex(windowID: windowID).entries.filter { $0.senderParticipantID == memberID }.map(\.id)
+        GroupWidgetCache.suppress(windowID: windowID, photoIDs: affected.map { Set($0) })
+        #endif
         windows[index].hiddenMembers = hidden
         writeDirectory(windows)
         let isBlocked = hidden.contains { $0.id == memberID && $0.blocked == true }
@@ -308,6 +324,9 @@ actor GroupWindowLocalPhotoStore {
 
     /// Deletes every photo of a window this iPhone is no longer in.
     func forget(windowID: String) {
+        #if os(iOS)
+        GroupWidgetCache.suppress(windowID: windowID, photoIDs: nil)
+        #endif
         writeDirectory(knownWindows().filter { $0.id != windowID })
         GroupWindowKept.forgetChoices(windowID: windowID, in: keychain())
         keptChecked.remove(windowID)
@@ -395,8 +414,8 @@ actor GroupWindowLocalPhotoStore {
 
     private func loadIndex(windowID: String) throws -> Index {
         let url = try indexURL(windowID: windowID)
-        guard FileManager.default.fileExists(atPath: url.path) else { return Index() }
-        return try JSONDecoder().decode(Index.self, from: Data(contentsOf: url))
+        do { return try JSONDecoder().decode(Index.self, from: Data(contentsOf: url)) }
+        catch let error as CocoaError where error.code == .fileReadNoSuchFile { return Index() }
     }
 
     private func write(_ data: Data, to url: URL) throws {

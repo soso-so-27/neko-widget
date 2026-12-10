@@ -2,6 +2,9 @@ import CryptoKit
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
+#if os(iOS) && canImport(WidgetKit)
+import WidgetKit
+#endif
 
 /// The read-only copy of each group window's newest photo for the home
 /// screen. Only the main app writes it, after the photo was verified,
@@ -19,9 +22,10 @@ enum GroupWidgetCache {
         /// This iPhone already sent a heart to `photoID`. Optional so a
         /// catalog written before this field still decodes.
         var myHeartActive: Bool? = nil
+        var imageRevision: UUID? = nil
     }
 
-    private struct Catalog: Codable {
+    private struct Catalog: Codable, Equatable {
         var schemaVersion = 1
         var entries: [Entry] = []
         /// 11/20: the windows the relay listed last (minus any left since).
@@ -76,6 +80,45 @@ enum GroupWidgetCache {
         defer { catalogLock.unlock() }
         return try operation()
     }
+    static let visibilityChanged = Notification.Name("groupWindowCoverVisibilityChanged")
+    private static var visibilityVersions: [String: UInt64] = [:]
+
+    static func visibilityVersion(windowID: String) -> UInt64 {
+        withCatalogLock { visibilityVersions[windowID, default: 0] }
+    }
+
+    private static func invalidateReadersLocked(windowID: String) {
+        visibilityVersions[windowID, default: 0] &+= 1
+        DispatchQueue.main.async {
+            NotificationCenter.default.post(name: visibilityChanged, object: windowID)
+        }
+    }
+
+    /// Revoke the current file before another reader can reuse it, even if
+    /// persisting the updated catalog subsequently fails.
+    private static func suppress(in catalog: inout Catalog, directory: URL, windowID: String,
+                                 photoIDs: Set<String>?) -> Bool {
+        guard let index = catalog.entries.firstIndex(where: { $0.windowID == windowID }),
+              let photoID = catalog.entries[index].photoID, photoIDs?.contains(photoID) != false else { return false }
+        let old = catalog.entries[index]
+        if let url = imageURL(for: old) { try? FileManager.default.removeItem(at: url) }
+        catalog.entries[index] = Entry(windowID: windowID, windowName: old.windowName, photoID: nil,
+                                      imageFileName: nil, senderDisplayName: nil, capturedAt: nil, isPaused: old.isPaused)
+        return true
+    }
+
+    static func suppress(windowID: String, photoIDs: Set<String>?) {
+        guard photoIDs?.isEmpty != true else { return }
+        withCatalogLock {
+            invalidateReadersLocked(windowID: windowID)
+            guard let directory = directory() else { return }
+            var catalog = loadCatalog()
+            if suppress(in: &catalog, directory: directory, windowID: windowID, photoIDs: photoIDs) {
+                try? writeCatalog(catalog, in: directory)
+            }
+        }
+    }
+
     private static let maximumEndedWindows = 20
 
     static func sourceID(windowID: String) -> String { sourceIDPrefix + windowID }
@@ -163,19 +206,20 @@ enum GroupWidgetCache {
     /// Replaces one window's entry. A new photo is shrunk for the Widget's
     /// memory limit first; the catalog is written last, so the Widget never
     /// points to a file that is not there.
-    static func update(windowID: String, windowName: String, photoID: String?, jpeg: Data?,
+    static func update(windowID: String, windowName: String, photoID: String?, thumbnail: Data?,
                        senderDisplayName: String?, capturedAt: Date?, isPaused: Bool,
-                       myHeartActive: Bool = false) throws {
+                       myHeartActive: Bool = false, visibilityVersion: UInt64? = nil) throws {
         guard isValidID(windowID), let directory = directory() else { return }
         try withCatalogLock {
+            if let visibilityVersion, visibilityVersions[windowID, default: 0] != visibilityVersion { return }
             try updateLocked(in: directory, windowID: windowID, windowName: windowName, photoID: photoID,
-                             jpeg: jpeg, senderDisplayName: senderDisplayName, capturedAt: capturedAt,
+                             thumbnail: thumbnail, senderDisplayName: senderDisplayName, capturedAt: capturedAt,
                              isPaused: isPaused, myHeartActive: myHeartActive)
         }
     }
 
     private static func updateLocked(in directory: URL, windowID: String, windowName: String, photoID: String?,
-                                     jpeg: Data?, senderDisplayName: String?, capturedAt: Date?, isPaused: Bool,
+                                     thumbnail: Data?, senderDisplayName: String?, capturedAt: Date?, isPaused: Bool,
                                      myHeartActive: Bool) throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         var catalog = loadCatalog()
@@ -187,14 +231,20 @@ enum GroupWidgetCache {
         if let previous, previous.photoID == photoID, imageURL(for: previous) != nil {
             imageFileName = previous.imageFileName
         }
-        if imageFileName == nil, let jpeg, let small = downscaled(jpeg),
+        if imageFileName == nil, let small = thumbnail,
            let name = fileName(windowID: windowID, photoID: photoID) {
             try write(small, to: directory.appendingPathComponent(name))
             imageFileName = name
         }
-        let entry = Entry(windowID: windowID, windowName: windowName, photoID: photoID,
+        var entry = Entry(windowID: windowID, windowName: windowName, photoID: photoID,
                           imageFileName: imageFileName, senderDisplayName: senderDisplayName,
                           capturedAt: capturedAt, isPaused: isPaused, myHeartActive: myHeartActive)
+        if let previous, previous.photoID == photoID {
+            entry.imageRevision = previous.imageRevision
+            if imageFileName != nil && previous.imageFileName == imageFileName && thumbnail != nil {
+                entry.imageRevision = UUID()
+            }
+        }
         // 11/20: a window with an entry is not ended (joined again). An
         // existing entry means it was never marked, so the check below holds.
         catalog.endedWindowIDs?.removeAll { $0 == windowID }
@@ -212,7 +262,7 @@ enum GroupWidgetCache {
         // written now is never the one pushed off: a window the relay no
         // longer lists goes first, then the oldest other entry.
         let dropped = evicted(from: &catalog, keeping: windowID)
-        try write(JSONEncoder().encode(catalog), to: directory.appendingPathComponent("catalog.json"))
+        try writeCatalog(catalog, in: directory)
         if let old = previous?.imageFileName, old != imageFileName {
             try? FileManager.default.removeItem(at: directory.appendingPathComponent(old))
         }
@@ -246,6 +296,7 @@ enum GroupWidgetCache {
         guard let directory = directory() else { return }
         try withCatalogLock {
             var catalog = loadCatalog()
+            let before = catalog
             let removed = catalog.entries.first(where: { $0.windowID == windowID })
             catalog.entries.removeAll { $0.windowID == windowID }
             catalog.listedWindowIDs?.removeAll { $0 == windowID }
@@ -255,8 +306,10 @@ enum GroupWidgetCache {
                 let ended = (catalog.endedWindowIDs ?? []).filter { $0 != windowID } + [windowID]
                 catalog.endedWindowIDs = Array(ended.suffix(maximumEndedWindows))
             } else if removed == nil { return }
+            guard catalog != before else { return }
+            invalidateReadersLocked(windowID: windowID)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            try write(JSONEncoder().encode(catalog), to: directory.appendingPathComponent("catalog.json"))
+            try writeCatalog(catalog, in: directory)
             if let name = removed?.imageFileName {
                 try? FileManager.default.removeItem(at: directory.appendingPathComponent(name))
             }
@@ -280,8 +333,7 @@ enum GroupWidgetCache {
                 if catalog.listedWindowIDs != listed {
                     catalog.listedWindowIDs = listed
                     try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-                    listChanged = (try? write(JSONEncoder().encode(catalog),
-                                              to: directory.appendingPathComponent("catalog.json"))) != nil
+                    listChanged = (try? writeCatalog(catalog, in: directory)) != nil
                 }
             }
         }
@@ -314,9 +366,12 @@ enum GroupWidgetCache {
             var allWithdrawn = catalog.withdrawnPhotos ?? [:]
             allWithdrawn[windowID] = next.isEmpty ? nil : next
             catalog.withdrawnPhotos = allWithdrawn
+            if next != before {
+                invalidateReadersLocked(windowID: windowID)
+                _ = suppress(in: &catalog, directory: directory, windowID: windowID, photoIDs: Set(next))
+            }
             try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            guard (try? write(JSONEncoder().encode(catalog),
-                              to: directory.appendingPathComponent("catalog.json"))) != nil else { return false }
+            guard (try? writeCatalog(catalog, in: directory)) != nil else { return false }
             return next != before
         }
     }
@@ -378,15 +433,30 @@ enum GroupWidgetCache {
             guard let index = catalog.entries.firstIndex(where: { $0.windowID == windowID }),
                   catalog.entries[index].photoID == photoID
             else { return }
+            guard catalog.entries[index].myHeartActive != true else { return }
             catalog.entries[index].myHeartActive = true
-            try write(JSONEncoder().encode(catalog), to: directory.appendingPathComponent("catalog.json"))
+            try writeCatalog(catalog, in: directory)
         }
+    }
+
+    private static func writeCatalog(_ catalog: Catalog, in directory: URL) throws {
+        try write(JSONEncoder().encode(catalog), to: directory.appendingPathComponent("catalog.json"))
+        #if os(iOS) && canImport(WidgetKit)
+        WidgetCenter.shared.reloadTimelines(ofKind: "NekoWidget")
+        #endif
     }
 
     // MARK: Files
 
+    #if DEBUG && targetEnvironment(simulator)
+    @TaskLocal static var testDirectory: URL?
+    #endif
+
     private static func directory() -> URL? {
-        SharedContainer.containerURL?.appendingPathComponent(
+        #if DEBUG && targetEnvironment(simulator)
+        if let testDirectory { return testDirectory }
+        #endif
+        return SharedContainer.containerURL?.appendingPathComponent(
             (Bundle.main.object(forInfoDictionaryKey: "SharingReleaseMode") as? String) == "production"
                 ? "GroupWidget-production" : "GroupWidget", isDirectory: true)
     }
@@ -409,8 +479,8 @@ enum GroupWidgetCache {
         }
     }
 
-    private static func downscaled(_ jpeg: Data) -> Data? {
-        guard let source = CGImageSourceCreateWithData(jpeg as CFData, nil),
+    static func thumbnail(at url: URL) -> Data? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
               let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                   kCGImageSourceCreateThumbnailFromImageAlways: true,
                   kCGImageSourceCreateThumbnailWithTransform: true,

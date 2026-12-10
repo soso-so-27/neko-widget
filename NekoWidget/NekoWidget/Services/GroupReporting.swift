@@ -213,15 +213,25 @@ final class GroupSafety: ObservableObject {
     func loadRecords(windowID: String) async {
         do {
             let reported = try await service.locallyReportedPhotoIDs(windowID: windowID)
+            #if os(iOS)
+            GroupWidgetCache.suppress(windowID: windowID, photoIDs: reported.subtracting(locallyReportedPhotos[windowID] ?? []))
+            #endif
             if locallyReportedPhotos[windowID] != reported { locallyReportedPhotos[windowID] = reported }
             if unreadableSuppression.contains(windowID) { unreadableSuppression.remove(windowID) }
         } catch {
             // An unreadable local record must never uncover a reported photo.
+            #if os(iOS)
+            if !unreadableSuppression.contains(windowID) { GroupWidgetCache.suppress(windowID: windowID, photoIDs: nil) }
+            #endif
             unreadableSuppression.insert(windowID)
             failureIsBlock = false
             failure = .storageUnavailable
         }
         let nextRecords = await service.reports(windowID: windowID)
+        #if os(iOS)
+        let added = Set(nextRecords.map(\.photoID)).subtracting((records[windowID] ?? []).map(\.photoID))
+        GroupWidgetCache.suppress(windowID: windowID, photoIDs: added)
+        #endif
         if records[windowID] != nextRecords { records[windowID] = nextRecords }
         do {
             let nextBlocks = try await service.pendingBlocks(windowID: windowID)
@@ -330,15 +340,18 @@ final class GroupSafety: ObservableObject {
 final class GroupReportingPrototype: GroupReportingService {
     private static let key = "debug.groupReports.v1"
     private static let blockKey = "debug.groupBlocks.v1"
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) { self.defaults = defaults }
 
     var isAvailable: Bool { InternalBuildPresentationAvailability.isAvailable }
 
     private var all: [GroupReportRecord] {
         get {
-            guard let data = UserDefaults.standard.data(forKey: Self.key) else { return [] }
+            guard let data = defaults.data(forKey: Self.key) else { return [] }
             return (try? JSONDecoder().decode([GroupReportRecord].self, from: data)) ?? []
         }
-        set { UserDefaults.standard.set(try? JSONEncoder().encode(newValue), forKey: Self.key) }
+        set { defaults.set(try? JSONEncoder().encode(newValue), forKey: Self.key) }
     }
 
     func prepareReport(windowID: String, photoID: String, senderName: String,
@@ -382,10 +395,10 @@ final class GroupReportingPrototype: GroupReportingService {
     }
 
     func setBlock(windowID: String, participantID: String, active: Bool, operationID: UUID) async throws {
-        var blocks = Set(UserDefaults.standard.stringArray(forKey: Self.blockKey) ?? [])
+        var blocks = Set(defaults.stringArray(forKey: Self.blockKey) ?? [])
         let key = windowID + "/" + participantID
         if active { blocks.insert(key) } else { blocks.remove(key) }
-        UserDefaults.standard.set(Array(blocks), forKey: Self.blockKey)
+        defaults.set(Array(blocks), forKey: Self.blockKey)
     }
 
     /// Test only: the team's answer arriving for the newest report.

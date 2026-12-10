@@ -66,9 +66,9 @@ class WithdrawnPhotoWidgetTests(unittest.TestCase):
 
     def test_widget_choices_skip_withdrawn_photos(self):
         home = section(WINDOW, "    func updateHomeScreenPhoto() async {", "    /// What happened to one photo of a sync.")
-        self.assertIn("GroupWidgetCache.withdrawnPhotoIDs(windowID: windowID)", home)
-        self.assertIn("!withdrawn.contains($0.id)", home)
-        kept = section(WINDOW, "@MainActor static func refreshKept(windowID: String) async {", "\n    }\n")
+        self.assertIn("GroupWidgetCache.refreshKept(windowID: windowID, store: store", home)
+        kept = section(WINDOW, "@MainActor static func refreshKept(", "/// Reconcile every existing placement")
+        self.assertIn("GroupWidgetCache.withdrawnPhotoIDs(windowID: windowID)", kept)
         self.assertIn("!withdrawn.contains($0.id)", kept)
 
     def test_cache_rule(self):

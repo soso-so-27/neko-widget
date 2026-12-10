@@ -3231,13 +3231,12 @@ class AppDrawingWasteTests(unittest.TestCase):
 
     def test_home_screen_photo_is_read_and_written_only_when_it_changes(self) -> None:
         screen = source("NekoWidget/Views/GroupWindowView.swift")
-        home = section(screen, "    func updateHomeScreenPhoto() async {", "private func receive(")
+        home = section(screen, "@MainActor static func refreshKept(", "/// Reconcile every existing placement")
         self.assertIn("let keepsCachedImage = previous?.photoID == newest?.id && previous?.imageFileName != nil", home)
-        self.assertIn("let jpeg = keepsCachedImage ? nil : imageURL.flatMap { try? Data(contentsOf: $0) }", home)
-        self.assertEqual(home.count("Data(contentsOf"), 1)
-        # The hide check still runs before anything is handed to the cache.
-        self.assertLess(home.index("|| safety.hasReported(newest.id, in: windowID) { return }"), home.index("let jpeg ="))
-        self.assertLess(home.index("let jpeg ="), home.index("try GroupWidgetCache.update("))
+        self.assertIn("if !keepsCachedImage, let newest", home)
+        prepare = home.index("GroupWidgetCache.thumbnail(at: url)")
+        self.assertLess(prepare, home.index("let current = try? await store.coverEntries"))
+        self.assertLess(home.index("!safety.hasReported($0.id, in: windowID) && !excluded.contains($0.id)"), home.index("try GroupWidgetCache.update("))
         cache = source("Shared/Sharing/GroupWidgetCache.swift")
         update = section(cache, "static func update(", "// MARK: Files")
         self.assertLess(update.index("if previous == entry, catalog.entries.count <= maximumWindows { return }"),
@@ -3563,10 +3562,11 @@ class GroupWidgetCacheTests(unittest.TestCase):
             self.assertNotIn("GroupWidgetCache.update(", source(widget_file))
 
         screen = source("NekoWidget/Views/GroupWindowView.swift")
-        home = section(screen, "    func updateHomeScreenPhoto() async {", "private func receive(")
-        self.assertIn("entries.first { !$0.isHidden && !safety.hasReported($0.id, in: windowID) && !withdrawn.contains($0.id) }", home)
+        home = section(screen, "@MainActor static func refreshKept(", "/// Reconcile every existing placement")
+        self.assertIn("(screenEntries ?? entries).first { !$0.isHidden && !safety.hasReported($0.id, in: windowID) && !withdrawn.contains($0.id) }", home)
         self.assertIn("GroupWidgetCache.update(", home)
-        self.assertIn('WidgetCenter.shared.reloadTimelines(ofKind: "NekoWidget")', home)
+        self.assertIn('WidgetCenter.shared.reloadTimelines(ofKind: "NekoWidget")', cache)
+        self.assertIn("try writeCatalog(catalog, in: directory)", update)
 
         provider = source("NekoWidgetWidget/NekoWidgetTimelineProvider.swift")
         group = section(provider, "private func groupEntry(", "private func familyEntry(")

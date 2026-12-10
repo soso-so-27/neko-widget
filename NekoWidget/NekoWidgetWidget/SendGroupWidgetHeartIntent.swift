@@ -36,7 +36,6 @@ struct SendGroupWidgetHeartIntent: AppIntent {
         guard let cached = GroupWidgetCache.entry(windowID: windowID),
               cached.photoID == photoID
         else {
-            WidgetCenter.shared.reloadTimelines(ofKind: "NekoWidget")
             return .result()
         }
 #if NEKO_HOST_APP
@@ -49,7 +48,6 @@ struct SendGroupWidgetHeartIntent: AppIntent {
             try? GroupWidgetCache.markMyHeart(windowID: windowID, photoID: photoID)
         }
 #endif
-        WidgetCenter.shared.reloadTimelines(ofKind: "NekoWidget")
         return .result()
     }
 }
