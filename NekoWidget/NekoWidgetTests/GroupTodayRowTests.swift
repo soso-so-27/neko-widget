@@ -52,6 +52,37 @@ final class GroupTodayRowTests: XCTestCase {
         XCTAssertEqual(recipients.selected, ["friend"])
     }
 
+#if DEBUG
+    @MainActor
+    func testOnlyChangedCatalogsRequestOneReloadForTheBurst() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        var reloads = 0
+        let first = expectation(description: "catalog changes coalesced")
+        let extra = expectation(description: "no reload for unchanged catalog")
+        extra.isInverted = true
+        let scheduler = GroupWidgetReloads(delay: .milliseconds(20)) {
+            reloads += 1
+            if reloads == 1 { first.fulfill() } else { extra.fulfill() }
+        }
+        try await GroupWidgetCache.$reloadScheduler.withValue(scheduler) {
+            try await GroupWidgetCache.$testDirectory.withValue(root) {
+                func write(_ name: String) throws {
+                    try GroupWidgetCache.update(windowID: "test", windowName: name, photoID: nil, thumbnail: nil,
+                                                senderDisplayName: nil, capturedAt: nil, isPaused: false)
+                }
+                try write("A")
+                try write("B")
+                try write("B")
+                await fulfillment(of: [first], timeout: 2)
+                try write("B")
+                await fulfillment(of: [extra], timeout: 0.15)
+                XCTAssertEqual(reloads, 1)
+            }
+        }
+    }
+#endif
+
     func testMidnightResetsTheRowWhileItIsStillMorningInLosAngeles() {
         let zone = NSTimeZone.default
         NSTimeZone.default = TimeZone(identifier: "America/Los_Angeles")!

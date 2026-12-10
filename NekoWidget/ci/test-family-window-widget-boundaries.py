@@ -3235,6 +3235,7 @@ class AppDrawingWasteTests(unittest.TestCase):
         self.assertIn("let keepsCachedImage = previous?.photoID == newest?.id && previous?.imageFileName != nil", home)
         self.assertIn("if !keepsCachedImage, let newest", home)
         prepare = home.index("GroupWidgetCache.thumbnail(at: url)")
+        self.assertLess(home.index("Task.detached"), prepare)
         self.assertLess(prepare, home.index("let current = try? await store.coverEntries"))
         self.assertLess(home.index("!safety.hasReported($0.id, in: windowID) && !excluded.contains($0.id)"), home.index("try GroupWidgetCache.update("))
         cache = source("Shared/Sharing/GroupWidgetCache.swift")

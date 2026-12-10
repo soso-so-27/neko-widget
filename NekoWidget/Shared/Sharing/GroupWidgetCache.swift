@@ -442,9 +442,14 @@ enum GroupWidgetCache {
     private static func writeCatalog(_ catalog: Catalog, in directory: URL) throws {
         try write(JSONEncoder().encode(catalog), to: directory.appendingPathComponent("catalog.json"))
         #if os(iOS) && canImport(WidgetKit)
-        WidgetCenter.shared.reloadTimelines(ofKind: "NekoWidget")
+        let scheduler = reloadScheduler
+        Task { @MainActor in (scheduler ?? GroupWidgetReloads.shared).request() }
         #endif
     }
+
+    #if os(iOS) && canImport(WidgetKit)
+    @TaskLocal static var reloadScheduler: GroupWidgetReloads?
+    #endif
 
     // MARK: Files
 
@@ -506,6 +511,34 @@ enum GroupWidgetCache {
 #endif
     }
 }
+
+#if os(iOS) && canImport(WidgetKit)
+@MainActor
+final class GroupWidgetReloads {
+    static let shared = GroupWidgetReloads {
+        WidgetCenter.shared.reloadTimelines(ofKind: "NekoWidget")
+    }
+
+    private let delay: Duration
+    private let reload: () -> Void
+    private var pending = false
+
+    init(delay: Duration = .seconds(1), reload: @escaping () -> Void) {
+        self.delay = delay
+        self.reload = reload
+    }
+
+    func request() {
+        guard !pending else { return }
+        pending = true
+        Task {
+            try? await Task.sleep(for: delay)
+            pending = false
+            reload()
+        }
+    }
+}
+#endif
 
 /// A person's name as other people see it. Sentences about the person
 /// (block, remove, invite) use 「ゆいさん」, but 「お母さん」 stays 「お母さん」

@@ -3976,7 +3976,7 @@ extension GroupWidgetCache {
             && previous.flatMap(GroupWidgetCache.imageURL(for:)) != nil
         var thumbnail: Data?
         if !keepsCachedImage, let newest, let url = await store.imageURL(photoID: newest.id, windowID: windowID) {
-            thumbnail = GroupWidgetCache.thumbnail(at: url)
+            thumbnail = await Task.detached(priority: .utility) { GroupWidgetCache.thumbnail(at: url) }.value
         }
         // A foreground hide may happen while the photo is looked up above.
         guard let current = try? await store.coverEntries(windowID: windowID) else { return }
