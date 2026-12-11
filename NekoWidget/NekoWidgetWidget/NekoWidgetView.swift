@@ -325,13 +325,23 @@ struct NekoWidgetView: View {
         return text
     }
 
+    /// 12/11: Small has room for the sender only; a cut date (「ママから・12月…」)
+    /// says nothing, so Small drops it. Medium and Large keep 「ママから・12月8日」.
+    private func groupSender(_ photo: GroupWindowPhotoReference) -> String? {
+        family == .systemSmall ? photo.senderName : photo.senderLine
+    }
+
     private var footerHeadline: String? {
-        if let photo = entry.groupWindowPhoto { return photo.caption ?? photo.senderLine }
+        if let photo = entry.groupWindowPhoto { return photo.caption ?? groupSender(photo) }
         return familyCaption
     }
 
+    /// With a ひとこと the sender is the second line; this iPhone's own photo
+    /// has no sender, so its window's name keeps the second line.
     private var footerSubtitle: String? {
-        if let photo = entry.groupWindowPhoto, photo.caption != nil { return photo.senderLine }
+        if let photo = entry.groupWindowPhoto, photo.caption != nil {
+            return groupSender(photo) ?? entry.windowDisplayName
+        }
         return entry.windowDisplayName
     }
 
@@ -406,18 +416,31 @@ struct NekoWidgetView: View {
     }
 
     private func smallGroupCaptionFooter(_ caption: String, photo: GroupWindowPhotoReference) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            footerHeadlineText(caption)
-            if let sender = photo.senderLine {
-                HStack(spacing: 6) {
-                    footerSubtitleText(sender)
+        let second = groupSender(photo) ?? entry.windowDisplayName
+        return ZStack(alignment: .bottom) {
+            // As in familyPhotoFooter, the band is only as tall as the text
+            // and the 30pt heart circle, never the heart's 44pt frame.
+            VStack(alignment: .leading, spacing: 0) {
+                footerHeadlineText(caption)
+                Color.clear.frame(height: 30)
+            }
+            .hidden()
+            .padding(.horizontal, footerInset)
+            .padding(.bottom, footerInset + footerTextBottomInset)
+            .background { footerBand(fadeHeight: 16) }
+
+            // The ひとこと spans the full width; the sender and the heart share
+            // the row under it. -7 lifts the row's 44pt frame to its circle.
+            VStack(alignment: .leading, spacing: -footerTextBottomInset) {
+                footerHeadlineText(caption)
+                HStack(alignment: .center, spacing: 6) {
+                    footerSubtitleText(second)
                     groupHeartControl(photo)
                 }
             }
+            .padding(.horizontal, footerInset)
+            .padding(.bottom, footerInset)
         }
-        .padding(.horizontal, footerInset)
-        .padding(.bottom, photo.isOwn ? footerInset + footerTextBottomInset : footerInset)
-        .background { footerBand(fadeHeight: 26) }
     }
 
     /// Fades in over the photo, then stays dark directly under the text so
@@ -592,9 +615,15 @@ struct NekoWidgetView: View {
         }
     }
 
+    /// A ひとこと is bolder than the sender line; Large gives it one size more.
+    private var headlineFont: Font {
+        guard entry.groupWindowPhoto?.caption != nil else { return .caption }
+        return family == .systemLarge ? .footnote.weight(.semibold) : .caption.weight(.semibold)
+    }
+
     private func footerHeadlineText(_ text: String) -> some View {
         Text(verbatim: text)
-            .font(entry.groupWindowPhoto?.caption == nil ? .caption : .caption.weight(.semibold))
+            .font(headlineFont)
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .foregroundStyle(.white)
             .multilineTextAlignment(footerTextLineAlignment)

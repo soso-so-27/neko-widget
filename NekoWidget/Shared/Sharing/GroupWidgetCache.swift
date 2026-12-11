@@ -28,7 +28,8 @@ enum GroupWidgetCache {
         var widgetCaption: String? {
             guard let text = caption?.trimmingCharacters(in: .whitespacesAndNewlines),
                   !text.isEmpty else { return nil }
-            return text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).joined(separator: " ")
+            // Blank lines collapse too: one space between the ひとこと's lines.
+            return text.split(whereSeparator: \.isNewline).joined(separator: " ")
         }
     }
 

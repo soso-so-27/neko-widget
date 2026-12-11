@@ -15,7 +15,9 @@ enum FamilyWidgetHeartStatus: Equatable, Sendable {
 struct GroupWindowPhotoReference: Equatable, Sendable {
     let windowID: String
     let photoID: String
+    /// 「ママから・12月8日」 for Medium and Large; Small uses `senderName` only.
     let senderLine: String?
+    let senderName: String?
     let caption: String?
     /// The app omits the sender on this iPhone's own photos.
     var isOwn: Bool { senderLine == nil }

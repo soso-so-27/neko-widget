@@ -255,6 +255,11 @@ final class GroupTodayRowTests: XCTestCase {
                 let widget = try XCTUnwrap(GroupWidgetCache.entry(windowID: id))
                 XCTAssertEqual(widget.caption, kept.caption)
                 XCTAssertEqual(widget.widgetCaption, "窓辺で のんびり。 また明日")
+                var blank = widget
+                blank.caption = "窓辺で\n\nのんびり。"
+                XCTAssertEqual(blank.widgetCaption, "窓辺で のんびり。")
+                blank.caption = " \n \n"
+                XCTAssertNil(blank.widgetCaption)
                 let oldURL = try XCTUnwrap(GroupWidgetCache.imageURL(for: widget))
                 covers.apply(.unknown, to: id)
                 XCTAssertTrue(covers.photo(in: id)?.image === displayed.image)

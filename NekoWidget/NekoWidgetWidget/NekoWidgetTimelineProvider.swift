@@ -625,8 +625,8 @@ struct NekoWidgetTimelineProvider: AppIntentTimelineProvider {
     }
 
     static func groupPhotoEntry(_ cached: GroupWidgetCache.Entry, now: Date, variant: WidgetImageVariant) -> NekoWidgetEntry {
-        let senderLine = cached.senderDisplayName.map { name in
-            let sender = GroupDisplayName.from(name)
+        let senderName = cached.senderDisplayName.map(GroupDisplayName.from)
+        let senderLine = senderName.map { sender in
             guard let sent = cached.capturedAt, GroupDeliveryDay.showsWidgetDate(sent: sent, now: now) else { return sender }
             return sender + "・" + groupPhotoDay(sent, now: now)
         }
@@ -648,7 +648,8 @@ struct NekoWidgetTimelineProvider: AppIntentTimelineProvider {
             emptyStateReason: .none,
             groupWindowPhoto: cached.photoID.map { photoID in
                 GroupWindowPhotoReference(windowID: cached.windowID, photoID: photoID,
-                                          senderLine: senderLine, caption: cached.widgetCaption)
+                                          senderLine: senderLine, senderName: senderName,
+                                          caption: cached.widgetCaption)
             }
         )
     }
