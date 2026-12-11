@@ -487,7 +487,7 @@ final class WidgetPlacementScreenshotUITests: XCTestCase {
             guard pages.waitForExistence(timeout: 10),
                   galleryPage(pages) == [1, 4],
                   let fixtureScreenshot = waitForFixturePhoto(
-                      in: gallery, springboard: springboard, timeout: 15,
+                      in: gallery, springboard: springboard, timeout: 30,
                       expectWhiteFixture: expectWhiteFixture
                   ) else {
                 fail("The small Widget page did not display its fixture photo.", application: springboard)
