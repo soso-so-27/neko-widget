@@ -4036,6 +4036,7 @@ extension GroupWidgetCache {
                 // No "から" line under a photo this iPhone sent.
                 senderDisplayName: newest.flatMap { $0.isOwn ? nil : $0.senderDisplayName },
                 capturedAt: newest?.createdAt, isPaused: isPaused ?? previous?.isPaused ?? false,
+                caption: newest?.caption,
                 myHeartActive: newest.flatMap { heart($0.id) } ?? (newest?.id == previous?.photoID && previous?.myHeartActive == true),
                 visibilityVersion: version
             )

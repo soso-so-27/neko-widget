@@ -23,6 +23,13 @@ enum GroupWidgetCache {
         /// catalog written before this field still decodes.
         var myHeartActive: Bool? = nil
         var imageRevision: UUID? = nil
+        var caption: String? = nil
+
+        var widgetCaption: String? {
+            guard let text = caption?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !text.isEmpty else { return nil }
+            return text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).joined(separator: " ")
+        }
     }
 
     private struct Catalog: Codable, Equatable {
@@ -208,19 +215,19 @@ enum GroupWidgetCache {
     /// points to a file that is not there.
     static func update(windowID: String, windowName: String, photoID: String?, thumbnail: Data?,
                        senderDisplayName: String?, capturedAt: Date?, isPaused: Bool,
-                       myHeartActive: Bool = false, visibilityVersion: UInt64? = nil) throws {
+                       caption: String? = nil, myHeartActive: Bool = false, visibilityVersion: UInt64? = nil) throws {
         guard isValidID(windowID), let directory = directory() else { return }
         try withCatalogLock {
             if let visibilityVersion, visibilityVersions[windowID, default: 0] != visibilityVersion { return }
             try updateLocked(in: directory, windowID: windowID, windowName: windowName, photoID: photoID,
                              thumbnail: thumbnail, senderDisplayName: senderDisplayName, capturedAt: capturedAt,
-                             isPaused: isPaused, myHeartActive: myHeartActive)
+                             isPaused: isPaused, caption: caption, myHeartActive: myHeartActive)
         }
     }
 
     private static func updateLocked(in directory: URL, windowID: String, windowName: String, photoID: String?,
                                      thumbnail: Data?, senderDisplayName: String?, capturedAt: Date?, isPaused: Bool,
-                                     myHeartActive: Bool) throws {
+                                     caption: String?, myHeartActive: Bool) throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         var catalog = loadCatalog()
         let previous = catalog.entries.first { $0.windowID == windowID }
@@ -238,7 +245,8 @@ enum GroupWidgetCache {
         }
         var entry = Entry(windowID: windowID, windowName: windowName, photoID: photoID,
                           imageFileName: imageFileName, senderDisplayName: senderDisplayName,
-                          capturedAt: capturedAt, isPaused: isPaused, myHeartActive: myHeartActive)
+                          capturedAt: capturedAt, isPaused: isPaused, myHeartActive: myHeartActive,
+                          caption: imageFileName == nil ? nil : caption)
         if let previous, previous.photoID == photoID {
             entry.imageRevision = previous.imageRevision
             if imageFileName != nil && previous.imageFileName == imageFileName && thumbnail != nil {
