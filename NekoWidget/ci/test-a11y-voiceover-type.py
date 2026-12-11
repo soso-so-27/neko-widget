@@ -175,9 +175,10 @@ class WidgetPhoto(unittest.TestCase):
     def test_a_group_sender_is_read_as_the_app_tile_reads_it(self):
         label = self.label()
         # 「ママから」 is the sender, never read as a ひとこと.
-        self.assertIn('if let sender = familyCaption { return "\\(entry.windowDisplayName)。\\(sender)の写真" }', label)
+        self.assertIn('let description = group.senderLine.map { "\\(entry.windowDisplayName)。\\($0)の写真" }', label)
         self.assertIn('"\\(entry.windowDisplayName)。自分が届けた写真"', label)
         self.assertLess(label.index("GroupWidgetCache.isGroupSourceID"), label.index("ひとこと、"))
+        self.assertIn('return group.caption.map { "\\(description)。ひとこと、\\($0)" } ?? description', label)
         self.assertNotIn("ひとこと。", label)
 
     def test_cloudy_says_its_state_and_the_capsule_what_clearing_shows(self):

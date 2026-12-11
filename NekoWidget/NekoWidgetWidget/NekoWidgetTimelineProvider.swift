@@ -601,7 +601,7 @@ struct NekoWidgetTimelineProvider: AppIntentTimelineProvider {
         return Timeline(entries: entries, policy: policy)
     }
 
-    /// A group window's newest kept photo, with the sender as the one line.
+    /// A group window's newest kept photo, with its sender and optional caption.
     /// The heart is sent by the app in the background; there is no bookmark.
     private func groupEntry(now: Date, variant: WidgetImageVariant, sourceID: String,
                             windowID: String) -> NekoWidgetEntry {
@@ -617,16 +617,25 @@ struct NekoWidgetTimelineProvider: AppIntentTimelineProvider {
             return .empty(at: now, imageVariant: variant, photoSourceIdentifier: sourceID,
                           windowDisplayName: "前のまど", emptyStateReason: .sourceUnavailable)
         }
-        guard let fileName = cached.imageFileName, GroupWidgetCache.imageURL(for: cached) != nil else {
+        guard GroupWidgetCache.imageURL(for: cached) != nil else {
             return .empty(at: now, imageVariant: variant, photoSourceIdentifier: sourceID,
                           windowDisplayName: cached.windowName, emptyStateReason: .waiting)
         }
-        var entry = NekoWidgetEntry(
+        return Self.groupPhotoEntry(cached, now: now, variant: variant)
+    }
+
+    static func groupPhotoEntry(_ cached: GroupWidgetCache.Entry, now: Date, variant: WidgetImageVariant) -> NekoWidgetEntry {
+        let senderName = cached.senderDisplayName.map(GroupDisplayName.from)
+        let senderLine = senderName.map { sender in
+            guard let sent = cached.capturedAt, GroupDeliveryDay.showsWidgetDate(sent: sent, now: now) else { return sender }
+            return sender + "・" + groupPhotoDay(sent, now: now)
+        }
+        return NekoWidgetEntry(
             date: now,
             localIdentifier: nil,
-            cacheFilename: fileName,
+            cacheFilename: cached.imageFileName,
             imageVariant: variant,
-            photoSourceIdentifier: sourceID,
+            photoSourceIdentifier: GroupWidgetCache.sourceID(windowID: cached.windowID),
             familySourceDigest: nil,
             usesFamilySpecificImage: false,
             windowDisplayName: cached.windowName,
@@ -636,19 +645,13 @@ struct NekoWidgetTimelineProvider: AppIntentTimelineProvider {
             isBookmarkInteractionEnabled: false,
             familyHeartStatus: cached.myHeartActive == true ? .serverAccepted : .ready,
             familyActionsRequireApp: false,
-            emptyStateReason: .none
+            emptyStateReason: .none,
+            groupWindowPhoto: cached.photoID.map { photoID in
+                GroupWindowPhotoReference(windowID: cached.windowID, photoID: photoID,
+                                          senderLine: senderLine, senderName: senderName,
+                                          caption: cached.widgetCaption)
+            }
         )
-        entry.familyCaption = cached.senderDisplayName.map { name in
-            let sender = GroupDisplayName.from(name)
-            guard let sent = cached.capturedAt, GroupDeliveryDay.showsWidgetDate(sent: sent, now: now) else { return sender }
-            return sender + "・" + Self.groupPhotoDay(sent, now: now)
-        }
-        if let photoID = cached.photoID {
-            // The app writes no sender for a photo this iPhone sent.
-            entry.groupWindowPhoto = GroupWindowPhotoReference(
-                windowID: windowID, photoID: photoID, isOwn: cached.senderDisplayName == nil)
-        }
-        return entry
     }
 
     /// 「10月19日」, or 「2025年10月19日」 when it is not this year, in 西暦.

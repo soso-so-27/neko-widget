@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       scenario:
-        description: Guide flow or official Widget Gallery and Home Screen
+        description: Widget guide, official window, day words, or group captions
         type: choice
         required: true
         default: guide
@@ -12,6 +12,7 @@ on:
           - guide
           - official
           - day-words
+          - group-captions
 
 permissions:
   contents: read
@@ -24,12 +25,17 @@ jobs:
   capture-widget-guide:
     name: Capture Japanese iOS 26 Widget placement flow
     runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: ${{ fromJSON(inputs.scenario == 'group-captions' && '["long-caption","no-caption","large-text"]' || '["default"]') }}
     timeout-minutes: 45
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
       # Match the current beta devices and the Liquid Glass SpringBoard flow.
       CAPTURE_IOS_RUNTIME: com.apple.CoreSimulator.SimRuntime.iOS-26-2
       CAPTURE_SCENARIO: ${{ inputs.scenario || 'guide' }}
+      CAPTURE_VARIANT: ${{ matrix.variant }}
 
     steps:
       - name: Check out repository
@@ -109,6 +115,18 @@ jobs:
               test_selector="NekoWidgetUITests/WidgetPlacementScreenshotUITests/testCaptureCloudyDayWordsWidgets"
               fixture_condition="APP_STORE_SCREENSHOT_WIDGET_FIXTURE CLOUDY_DAY_WORDS_WIDGET_FIXTURE"
               python3 ci/inject-day-words-widget-photos.py NekoWidgetWidget/NekoWidgetView.swift
+              ;;
+            group-captions)
+              test_selector="NekoWidgetUITests/WidgetPlacementScreenshotUITests/testCaptureSharedWidgetAllSupportedSizes"
+              fixture_condition="APP_STORE_SCREENSHOT_WIDGET_FIXTURE WIDGET_VISUAL_REVIEW_FIXTURE WIDGET_VISUAL_REVIEW_GROUP_WINDOW"
+              case "$CAPTURE_VARIANT" in
+                long-caption) fixture_condition+=" WIDGET_VISUAL_REVIEW_LONG_CAPTION" ;;
+                no-caption)  fixture_condition+=" WIDGET_VISUAL_REVIEW_NO_CAPTION" ;;
+                large-text)  fixture_condition+=" WIDGET_VISUAL_REVIEW_LONG_CAPTION WIDGET_VISUAL_REVIEW_LARGE_TEXT" ;;
+                *) exit 1 ;;
+              esac
+              export TEST_RUNNER_NEKO_GROUP_WIDGET_REVIEW=1
+              python3 ci/inject-day-words-widget-photos.py --group-window NekoWidgetWidget/NekoWidgetView.swift
               ;;
             *) echo "Unknown capture scenario." >&2; exit 1 ;;
           esac
@@ -234,7 +252,7 @@ jobs:
             "WIDGET_SCREENSHOT_FIXTURE_CONDITION=$fixture_condition"
           )
           xcode_action=test
-          if [[ "$CAPTURE_SCENARIO" == day-words ]]; then
+          if [[ "$CAPTURE_SCENARIO" == day-words || "$CAPTURE_SCENARIO" == group-captions ]]; then
             # Install and run the app once before the test, so SpringBoard's
             # Widget Gallery already lists its extension (as the runtime matrix does).
             xcodebuild "${xcode_arguments[@]}" build-for-testing \
@@ -264,7 +282,9 @@ jobs:
           set -Eeuo pipefail
           result_bundle="$RUNNER_TEMP/neko-widget-guide-screenshots/WidgetPlacementScreenshots.xcresult"
           output_directory="$RUNNER_TEMP/neko-widget-guide-screenshots/exported"
-          if [[ "$CAPTURE_SCENARIO" != guide ]]; then
+          if [[ "$CAPTURE_SCENARIO" == group-captions ]]; then
+            bash ci/export-widget-guide-screenshots.sh "$result_bundle" "$output_directory" group-captions
+          elif [[ "$CAPTURE_SCENARIO" != guide ]]; then
             mkdir -p "$output_directory"
             xcrun xcresulttool export attachments \
               --path "$result_bundle" --output-path "$output_directory"
@@ -277,7 +297,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
-          name: widget-${{ inputs.scenario || 'guide' }}-screenshots-${{ github.run_id }}-${{ github.run_attempt }}
+          name: widget-${{ matrix.variant != 'default' && format('group-{0}', matrix.variant) || inputs.scenario || 'guide' }}-screenshots-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/neko-widget-guide-screenshots
           if-no-files-found: warn
           retention-days: 14

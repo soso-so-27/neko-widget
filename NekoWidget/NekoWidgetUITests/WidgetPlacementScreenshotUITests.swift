@@ -487,15 +487,17 @@ final class WidgetPlacementScreenshotUITests: XCTestCase {
             guard pages.waitForExistence(timeout: 10),
                   galleryPage(pages) == [1, 4],
                   let fixtureScreenshot = waitForFixturePhoto(
-                      in: gallery, springboard: springboard, timeout: 15,
+                      in: gallery, springboard: springboard, timeout: 30,
                       expectWhiteFixture: expectWhiteFixture
                   ) else {
                 fail("The small Widget page did not display its fixture photo.", application: springboard)
                 return
             }
             if officialWindow { assertNoOfficialPhotoActions(in: gallery) }
+            let groupReview = ProcessInfo.processInfo.environment["NEKO_GROUP_WIDGET_REVIEW"] == "1"
+            let sharedPrefix = groupReview ? "widget-group" : "widget-family"
             let capturePrefix = personalRediscoveryState.map { "widget-personal-\($0)" }
-                ?? (officialWindow ? "widget-official" : "widget-family")
+                ?? (officialWindow ? "widget-official" : sharedPrefix)
             captureScreenshot(
                 named: "\(capturePrefix)-small",
                 screenshot: fixtureScreenshot
@@ -509,7 +511,7 @@ final class WidgetPlacementScreenshotUITests: XCTestCase {
                 // heart. A screen-relative drag can start in the small
                 // preview's surrounding whitespace and fail to page.
                 guard let visiblePreview = gallery.buttons.matching(
-                    NSPredicate(format: "value BEGINSWITH %@", "Widget,")
+                    NSPredicate(format: "value BEGINSWITH %@ OR value BEGINSWITH %@", "Widget,", "ウィジェット,")
                 ).allElementsBoundByIndex.first(where: {
                     $0.exists && springboard.frame.contains($0.frame)
                         && abs($0.frame.midX - springboard.frame.midX) < 20
@@ -820,11 +822,11 @@ final class WidgetPlacementScreenshotUITests: XCTestCase {
         timeout: TimeInterval,
         expectWhiteFixture: Bool = false
     ) -> XCUIScreenshot? {
-        // CI's Gallery AX exposes the preview as a Button with a "Widget,"
+        // CI's Gallery AX exposes the preview as a Button with a "Widget," (or Japanese 「ウィジェット,」)
         // value. Its page control supplies the size; don't require the preview
         // to be interactive or depend on unobserved localized size suffixes.
         let photos = gallery.buttons.matching(
-            NSPredicate(format: "value BEGINSWITH %@", "Widget,")
+            NSPredicate(format: "value BEGINSWITH %@ OR value BEGINSWITH %@", "Widget,", "ウィジェット,")
         )
         let deadline = Date().addingTimeInterval(timeout)
         let started = Date()

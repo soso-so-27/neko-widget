@@ -53,6 +53,20 @@ final class GroupTodayRowTests: XCTestCase {
     }
 
 #if DEBUG
+    func testWidgetReadsCatalogWithoutCaptionKey() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let catalog = #"{"schemaVersion":1,"entries":[{"windowID":"home","windowName":"家族","photoID":"old","senderDisplayName":"ママ","isPaused":false}]}"#
+        try Data(catalog.utf8).write(to: root.appendingPathComponent("catalog.json"))
+        try GroupWidgetCache.$testDirectory.withValue(root) {
+            let entry = try XCTUnwrap(GroupWidgetCache.entry(windowID: "home"))
+            XCTAssertEqual(entry.photoID, "old")
+            XCTAssertEqual(entry.senderDisplayName, "ママ")
+            XCTAssertNil(entry.caption)
+        }
+    }
+
     @MainActor
     func testOnlyChangedCatalogsRequestOneReloadForTheBurst() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -230,13 +244,22 @@ final class GroupTodayRowTests: XCTestCase {
             for reason in ["hide", "report", "withdraw"] {
                 let id = UUID().uuidString
                 await store.remember(windowID: id, name: "家族", myParticipantID: "me")
-                try await store.save(photo("safe", "sender", .now), jpeg: jpeg, windowID: id)
+                var kept = photo("safe", "sender", .now)
+                kept.caption = "窓辺で\nのんびり。\nまた明日"
+                try await store.save(kept, jpeg: jpeg, windowID: id)
                 GroupWidgetCache.offerForPlacement(windowID: id, windowName: "家族")
                 await GroupWidgetCache.refreshKept(windowID: id, store: store, safety: safety)
                 XCTAssertFalse(covers.isEmpty(id))
                 await covers.load(windowID: id, store: store, safety: safety)
                 let displayed = try XCTUnwrap(covers.photo(in: id))
                 let widget = try XCTUnwrap(GroupWidgetCache.entry(windowID: id))
+                XCTAssertEqual(widget.caption, kept.caption)
+                XCTAssertEqual(widget.widgetCaption, "窓辺で のんびり。 また明日")
+                var blank = widget
+                blank.caption = "窓辺で\n\nのんびり。"
+                XCTAssertEqual(blank.widgetCaption, "窓辺で のんびり。")
+                blank.caption = " \n \n"
+                XCTAssertNil(blank.widgetCaption)
                 let oldURL = try XCTUnwrap(GroupWidgetCache.imageURL(for: widget))
                 covers.apply(.unknown, to: id)
                 XCTAssertTrue(covers.photo(in: id)?.image === displayed.image)
@@ -255,15 +278,17 @@ final class GroupTodayRowTests: XCTestCase {
                 covers.apply(.image(displayed), to: id)
                 try GroupWidgetCache.update(windowID: id, windowName: "家族", photoID: "safe", thumbnail: jpeg,
                                             senderDisplayName: nil, capturedAt: .now, isPaused: false,
-                                            visibilityVersion: displayed.visibilityVersion)
+                                            caption: kept.caption, visibilityVersion: displayed.visibilityVersion)
                 XCTAssertNil(covers.photo(in: id), reason)
                 XCTAssertNil(GroupWidgetCache.entry(windowID: id)?.photoID, reason)
+                XCTAssertNil(try XCTUnwrap(GroupWidgetCache.entry(windowID: id)).caption, reason)
                 XCTAssertFalse(FileManager.default.fileExists(atPath: oldURL.path), reason)
                 await covers.load(windowID: id, store: store, safety: safety)
                 XCTAssertTrue(covers.isEmpty(id))
                 await GroupWidgetCache.refreshKept(windowID: id, store: store, safety: safety)
                 XCTAssertNil(covers.photo(in: id), reason)
                 XCTAssertNil(GroupWidgetCache.entry(windowID: id)?.photoID, reason)
+                XCTAssertNil(try XCTUnwrap(GroupWidgetCache.entry(windowID: id)).caption, reason)
             }
         }
     }
