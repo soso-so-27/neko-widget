@@ -494,8 +494,10 @@ final class WidgetPlacementScreenshotUITests: XCTestCase {
                 return
             }
             if officialWindow { assertNoOfficialPhotoActions(in: gallery) }
+            let groupReview = ProcessInfo.processInfo.environment["NEKO_GROUP_WIDGET_REVIEW"] == "1"
+            let sharedPrefix = groupReview ? "widget-group" : "widget-family"
             let capturePrefix = personalRediscoveryState.map { "widget-personal-\($0)" }
-                ?? (officialWindow ? "widget-official" : "widget-family")
+                ?? (officialWindow ? "widget-official" : sharedPrefix)
             captureScreenshot(
                 named: "\(capturePrefix)-small",
                 screenshot: fixtureScreenshot

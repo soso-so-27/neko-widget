@@ -15,7 +15,7 @@ import CoreImage
 #if WIDGET_VISUAL_REVIEW_FIXTURE && (!DEBUG || !APP_STORE_SCREENSHOT_WIDGET_FIXTURE)
 #error("Widget visual review requires Debug and the dedicated screenshot fixture.")
 #endif
-#if (WIDGET_VISUAL_REVIEW_LONG_CAPTION || WIDGET_VISUAL_REVIEW_NO_CAPTION || WIDGET_VISUAL_REVIEW_WHITE_BACKGROUND || WIDGET_VISUAL_REVIEW_LARGE_TEXT) && !WIDGET_VISUAL_REVIEW_FIXTURE
+#if (WIDGET_VISUAL_REVIEW_GROUP_WINDOW || WIDGET_VISUAL_REVIEW_LONG_CAPTION || WIDGET_VISUAL_REVIEW_NO_CAPTION || WIDGET_VISUAL_REVIEW_WHITE_BACKGROUND || WIDGET_VISUAL_REVIEW_LARGE_TEXT) && !WIDGET_VISUAL_REVIEW_FIXTURE
 #error("Widget review scenarios require the dedicated visual review fixture.")
 #endif
 #if WIDGET_VISUAL_REVIEW_LONG_CAPTION && WIDGET_VISUAL_REVIEW_NO_CAPTION
@@ -215,6 +215,8 @@ struct NekoWidgetView: View {
                                     .lineLimit(1)
                                     .truncationMode(.tail)
                             }
+                        } else if family == .systemSmall, let groupPhoto = entry.groupWindowPhoto, let caption = groupPhoto.caption {
+                            smallGroupCaptionFooter(caption, photo: groupPhoto)
                         } else if isWindowPhoto {
                             familyPhotoFooter
                         } else {
@@ -323,6 +325,16 @@ struct NekoWidgetView: View {
         return text
     }
 
+    private var footerHeadline: String? {
+        if let photo = entry.groupWindowPhoto { return photo.caption ?? photo.senderLine }
+        return familyCaption
+    }
+
+    private var footerSubtitle: String? {
+        if let photo = entry.groupWindowPhoto, photo.caption != nil { return photo.senderLine }
+        return entry.windowDisplayName
+    }
+
     /// What the photo is, never how to tap it (VoiceOver says that itself).
     /// While cloudy only the state; the capsule says what clearing shows.
     private var loadedPhotoAccessibilityLabel: String {
@@ -334,10 +346,10 @@ struct NekoWidgetView: View {
         else { return "このiPhoneで見つけた猫の写真" + CloudyWindowDayText.spokenPhotoSuffix(entry.cloudyWindowSelection) }
         let photo = "\(entry.windowDisplayName)に届いた猫の写真"
         if GroupWidgetCache.isGroupSourceID(entry.photoSourceIdentifier) {
-            // A group's footer line is the sender 「ママから」, not a ひとこと:
-            // read as the app's tile does, 「ママからの写真」.
-            if let sender = familyCaption { return "\(entry.windowDisplayName)。\(sender)の写真" }
-            return entry.groupWindowPhoto?.isOwn == true ? "\(entry.windowDisplayName)。自分が届けた写真" : photo
+            guard let group = entry.groupWindowPhoto else { return photo }
+            let description = group.senderLine.map { "\(entry.windowDisplayName)。\($0)の写真" }
+                ?? "\(entry.windowDisplayName)。自分が届けた写真"
+            return group.caption.map { "\(description)。ひとこと、\($0)" } ?? description
         }
         return familyCaption.map { "\(photo)。ひとこと、\($0)" } ?? photo
     }
@@ -357,7 +369,7 @@ struct NekoWidgetView: View {
                 .hidden()
                 .padding(.horizontal, footerInset)
                 .padding(.bottom, footerInset)
-                .background { footerBand(fadeHeight: familyCaption == nil ? 16 : 26) }
+                .background { footerBand(fadeHeight: footerHeadline == nil ? 16 : 26) }
 
             HStack(alignment: .bottom, spacing: 6) {
                 if family == .systemSmall {
@@ -377,10 +389,12 @@ struct NekoWidgetView: View {
 
     private var familyFooterText: some View {
         VStack(alignment: footerTextAlignment.horizontal, spacing: 4) {
-            if let caption = familyCaption {
-                familyCaptionPreview(caption)
+            if let headline = footerHeadline {
+                footerHeadlineText(headline)
             }
-            familySourceLabel
+            if let subtitle = footerSubtitle {
+                footerSubtitleText(subtitle)
+            }
         }
         // Bottom-aligned with the control circles, not with their 44pt frames.
         .padding(.bottom, footerTextBottomInset)
@@ -389,6 +403,21 @@ struct NekoWidgetView: View {
         // footer would also hide the controls from touch and VoiceOver.
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    private func smallGroupCaptionFooter(_ caption: String, photo: GroupWindowPhotoReference) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            footerHeadlineText(caption)
+            if let sender = photo.senderLine {
+                HStack(spacing: 6) {
+                    footerSubtitleText(sender)
+                    groupHeartControl(photo)
+                }
+            }
+        }
+        .padding(.horizontal, footerInset)
+        .padding(.bottom, photo.isOwn ? footerInset + footerTextBottomInset : footerInset)
+        .background { footerBand(fadeHeight: 26) }
     }
 
     /// Fades in over the photo, then stays dark directly under the text so
@@ -563,9 +592,9 @@ struct NekoWidgetView: View {
         }
     }
 
-    private func familyCaptionPreview(_ caption: String) -> some View {
-        Text(verbatim: caption)
-            .font(.caption)
+    private func footerHeadlineText(_ text: String) -> some View {
+        Text(verbatim: text)
+            .font(entry.groupWindowPhoto?.caption == nil ? .caption : .caption.weight(.semibold))
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .foregroundStyle(.white)
             .multilineTextAlignment(footerTextLineAlignment)
@@ -573,6 +602,8 @@ struct NekoWidgetView: View {
             .truncationMode(.tail)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: footerTextAlignment)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 
     @ViewBuilder
@@ -682,8 +713,8 @@ struct NekoWidgetView: View {
         .contentShape(Rectangle())
     }
 
-    private var familySourceLabel: some View {
-        Text(entry.windowDisplayName)
+    private func footerSubtitleText(_ text: String) -> some View {
+        Text(verbatim: text)
             .font(.caption2)
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .lineLimit(1)
@@ -691,6 +722,8 @@ struct NekoWidgetView: View {
             .foregroundStyle(.white.opacity(0.92))
             .multilineTextAlignment(footerTextLineAlignment)
             .frame(maxWidth: .infinity, alignment: footerTextAlignment)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 
     private var actionButtonSpacing: CGFloat {
@@ -983,10 +1016,11 @@ enum AppStoreWidgetPreviewFixture {
             context.fill(CGRect(origin: .zero, size: size))
         }
 #else
-        // CI injects the three JPEGs built by production buildFamilyWindow from
-        // one known portrait. This retains its Vision-guided crop and encoding.
-        // Missing injection must show no photo, never a substitute illustration.
         let encoded: String
+#if WIDGET_VISUAL_REVIEW_GROUP_WINDOW
+        encoded = "__GROUP_WIDGET_REVIEW_JPEG_BASE64__"
+#else
+        // The family review uses the three production buildFamilyWindow crops.
         switch maximumPixelSize {
         case WidgetImageVariant.small.maximumPixelDimension:
             encoded = "__W1_WIDGET_SMALL_CACHE_JPEG_BASE64__"
@@ -997,6 +1031,7 @@ enum AppStoreWidgetPreviewFixture {
         default:
             return nil
         }
+#endif
         guard let data = Data(base64Encoded: encoded),
               data.starts(with: [0xff, 0xd8])
         else { return nil }
@@ -1051,6 +1086,11 @@ enum AppStoreWidgetPreviewFixture {
             familyHeartStatus: .hidden, familyActionsRequireApp: false,
             emptyStateReason: .none, officialPhoto: photo
         )
+#elseif WIDGET_VISUAL_REVIEW_GROUP_WINDOW
+        let cached = GroupWidgetCache.Entry(windowID: "review-window", windowName: "マイファミリー",
+            photoID: "review-photo", imageFileName: cacheFilename, senderDisplayName: "ママ",
+            capturedAt: date.addingTimeInterval(-3 * 86_400), isPaused: false, caption: caption(for: variant))
+        return NekoWidgetTimelineProvider.groupPhotoEntry(cached, now: date, variant: variant)
 #elseif WIDGET_VISUAL_REVIEW_FIXTURE
         // Fixed display-only identities; no catalog, room key, Photos or relay.
         // The Gallery capture never invokes these production action controls.

@@ -2,8 +2,8 @@
 
 set -Eeuo pipefail
 
-if (( $# != 2 )); then
-    echo "Usage: $0 <test-result.xcresult> <new-output-directory>" >&2
+if (( $# < 2 || $# > 3 )) || [[ "${3:-guide}" != guide && "${3:-guide}" != group-captions ]]; then
+    echo "Usage: $0 <test-result.xcresult> <new-output-directory> [guide|group-captions]" >&2
     exit 2
 fi
 
@@ -28,7 +28,7 @@ xcrun xcresulttool export attachments \
     --output-path "$RAW_DIRECTORY" \
     | tee "$OUTPUT_DIRECTORY/xcresulttool-export.log"
 
-python3 - "$RAW_DIRECTORY" "$OUTPUT_DIRECTORY" <<'PY'
+python3 - "$RAW_DIRECTORY" "$OUTPUT_DIRECTORY" "${3:-guide}" <<'PY'
 import hashlib
 import json
 import shutil
@@ -45,6 +45,8 @@ targets = [
     "onboarding-widget-step-3",
     "onboarding-widget-step-4",
 ]
+if sys.argv[3] == "group-captions":
+    targets = [f"widget-group-{size}" for size in ("small", "medium", "large")]
 
 png_files = [path for path in raw_directory.rglob("*") if path.is_file() and path.suffix.lower() == ".png"]
 json_files = [path for path in raw_directory.rglob("*.json") if path.is_file()]
@@ -180,7 +182,7 @@ for target in targets:
     encoding="utf-8",
 )
 
-print("Exported four real Simulator screenshots:")
+print(f"Exported {len(targets)} Simulator screenshots:")
 for item in report["screenshots"]:
     print(f"- {item['file']}: {item['width']}x{item['height']} sha256={item['sha256'][:12]}")
 PY
