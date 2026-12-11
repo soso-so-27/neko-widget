@@ -511,7 +511,7 @@ final class WidgetPlacementScreenshotUITests: XCTestCase {
                 // heart. A screen-relative drag can start in the small
                 // preview's surrounding whitespace and fail to page.
                 guard let visiblePreview = gallery.buttons.matching(
-                    NSPredicate(format: "value BEGINSWITH %@", "Widget,")
+                    NSPredicate(format: "value BEGINSWITH %@ OR value BEGINSWITH %@", "Widget,", "ウィジェット,")
                 ).allElementsBoundByIndex.first(where: {
                     $0.exists && springboard.frame.contains($0.frame)
                         && abs($0.frame.midX - springboard.frame.midX) < 20
@@ -822,11 +822,11 @@ final class WidgetPlacementScreenshotUITests: XCTestCase {
         timeout: TimeInterval,
         expectWhiteFixture: Bool = false
     ) -> XCUIScreenshot? {
-        // CI's Gallery AX exposes the preview as a Button with a "Widget,"
+        // CI's Gallery AX exposes the preview as a Button with a "Widget," (or Japanese 「ウィジェット,」)
         // value. Its page control supplies the size; don't require the preview
         // to be interactive or depend on unobserved localized size suffixes.
         let photos = gallery.buttons.matching(
-            NSPredicate(format: "value BEGINSWITH %@", "Widget,")
+            NSPredicate(format: "value BEGINSWITH %@ OR value BEGINSWITH %@", "Widget,", "ウィジェット,")
         )
         let deadline = Date().addingTimeInterval(timeout)
         let started = Date()

@@ -2344,7 +2344,10 @@ try MomentSharingStateStore.verifyPrivateAlias()
         self.assertNotIn("privateWindowDisplayName", home)
         self.assertIn('"\\(entry.windowDisplayName)に届いた猫の写真"', widget)
         self.assertNotIn('"\\(entry.windowDisplayName)から届いた', widget)
-        self.assertIn("Text(entry.windowDisplayName)", widget)
+        # 12/11: the window name is the footer's second line unless a group
+        # photo carries a ひとこと; it is still drawn from windowDisplayName.
+        self.assertIn("return entry.windowDisplayName", widget)
+        self.assertIn("footerSubtitleText(subtitle)", widget)
         self.assertIn('detail: "このまどに届いた最新の一枚"', widget_configuration)
         self.assertIn('name: "このiPhoneの猫写真"', widget_configuration)
         # 11/8: names only in the Widget's source list.
