@@ -172,6 +172,18 @@ struct GroupSharePreviewStore: Sendable {
         }.sorted { $0.createdAt > $1.createdAt }
     }
 
+    func windowIDsWithPreviews() -> [String] {
+        files(in: root).map(\.lastPathComponent).filter(GroupCanonical.validID)
+    }
+
+    func deliveredReceipts(windowID: String) -> [String: [String]] {
+        var result: [String: [String]] = [:]
+        for preview in previews(windowID: windowID, participantID: nil) where preview.phase == .delivered {
+            if let id = preview.photoID { result[preview.participantID, default: []].append(id) }
+        }
+        return result
+    }
+
     func remove(_ preview: GroupShareDeliveryPreview) {
         guard GroupCanonical.validID(preview.windowID) else { return }
         guard (try? FileManager.default.removeItem(at: file(preview))) != nil else { return }

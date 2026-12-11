@@ -486,9 +486,7 @@ final class GroupAdmissionService: ObservableObject {
             // failure) is kept, as the まど tab keeps it: only a window the
             // relay no longer lists has ended.
             let unreadable = await client.unreadableWindowIDs()
-            if GroupWidgetCache.keepOnly(windowIDs: Set(windows.map(\.id)).union(unreadable)) {
-                WidgetCenter.shared.reloadTimelines(ofKind: "NekoWidget")
-            }
+            GroupWidgetCache.keepOnly(windowIDs: Set(windows.map(\.id)).union(unreadable))
             ids = windows.filter { $0.state != .closed }.map(\.id)
         }
         for id in ids {

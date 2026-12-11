@@ -3231,13 +3231,13 @@ class AppDrawingWasteTests(unittest.TestCase):
 
     def test_home_screen_photo_is_read_and_written_only_when_it_changes(self) -> None:
         screen = source("NekoWidget/Views/GroupWindowView.swift")
-        home = section(screen, "    func updateHomeScreenPhoto() async {", "private func receive(")
+        home = section(screen, "@MainActor static func refreshKept(", "/// Reconcile every existing placement")
         self.assertIn("let keepsCachedImage = previous?.photoID == newest?.id && previous?.imageFileName != nil", home)
-        self.assertIn("let jpeg = keepsCachedImage ? nil : imageURL.flatMap { try? Data(contentsOf: $0) }", home)
-        self.assertEqual(home.count("Data(contentsOf"), 1)
-        # The hide check still runs before anything is handed to the cache.
-        self.assertLess(home.index("|| safety.hasReported(newest.id, in: windowID) { return }"), home.index("let jpeg ="))
-        self.assertLess(home.index("let jpeg ="), home.index("try GroupWidgetCache.update("))
+        self.assertIn("if !keepsCachedImage, let newest", home)
+        prepare = home.index("GroupWidgetCache.thumbnail(at: url)")
+        self.assertLess(home.index("Task.detached"), prepare)
+        self.assertLess(prepare, home.index("let current = try? await store.coverEntries"))
+        self.assertLess(home.index("!safety.hasReported($0.id, in: windowID) && !excluded.contains($0.id)"), home.index("try GroupWidgetCache.update("))
         cache = source("Shared/Sharing/GroupWidgetCache.swift")
         update = section(cache, "static func update(", "// MARK: Files")
         self.assertLess(update.index("if previous == entry, catalog.entries.count <= maximumWindows { return }"),
@@ -3563,10 +3563,11 @@ class GroupWidgetCacheTests(unittest.TestCase):
             self.assertNotIn("GroupWidgetCache.update(", source(widget_file))
 
         screen = source("NekoWidget/Views/GroupWindowView.swift")
-        home = section(screen, "    func updateHomeScreenPhoto() async {", "private func receive(")
+        home = section(screen, "@MainActor static func refreshKept(", "/// Reconcile every existing placement")
         self.assertIn("entries.first { !$0.isHidden && !safety.hasReported($0.id, in: windowID) && !withdrawn.contains($0.id) }", home)
         self.assertIn("GroupWidgetCache.update(", home)
-        self.assertIn('WidgetCenter.shared.reloadTimelines(ofKind: "NekoWidget")', home)
+        self.assertIn('WidgetCenter.shared.reloadTimelines(ofKind: "NekoWidget")', cache)
+        self.assertIn("try writeCatalog(catalog, in: directory)", update)
 
         provider = source("NekoWidgetWidget/NekoWidgetTimelineProvider.swift")
         group = section(provider, "private func groupEntry(", "private func familyEntry(")
@@ -5566,7 +5567,7 @@ class WidgetHygieneTests(unittest.TestCase):
         self.assertNotIn("if !isFormer { await updateHomeScreenPhoto() }", window)
         self.assertIn(".onReceive(GroupSafety.shared.$records.dropFirst())", window)
         card = section(window, "private struct GroupWindowCard: View {", "private struct KnownWindowCard: View {")
-        self.assertIn("!GroupSafety.shared.hasReported($0.id, in: windowID)", card)
+        self.assertIn("!safety.hasReported($0.id, in: windowID)", card)
         load = section(window, "    func load() async {", "    func create(name: String, ownerName: String)")
         # 11/20: a window left out because it could not be verified keeps its copy.
         self.assertIn("GroupWidgetCache.keepOnly(windowIDs: Set(windows.map(\\.id)).union(unreadable))", load)
@@ -5855,7 +5856,7 @@ class GroupSendConfirmTests(unittest.TestCase):
 class GroupWindowSpeedTests(unittest.TestCase):
     def test_kept_photos_and_known_windows_show_before_the_relay_answers(self) -> None:
         screen = source("NekoWidget/Views/GroupWindowView.swift")
-        self.assertIn("await model.showStored()\n            await model.sync()", screen)
+        self.assertIn("await model.showStored()\n            await model.updateHomeScreenPhoto()\n            await model.sync()", screen)
         sync = section(screen, "func sync() async {", "    func updateHomeScreenPhoto()")
         loop = section(sync, "for photo in photos {", "message = nil")
         self.assertIn("entries = await store.entries(windowID: windowID)", loop)

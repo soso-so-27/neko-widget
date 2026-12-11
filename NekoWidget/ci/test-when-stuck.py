@@ -229,8 +229,9 @@ class WidgetBugFixes1120Tests(unittest.TestCase):
             self.assertIn("withCatalogLock", body, name)
         home = read("NekoWidget/Views/GroupWindowView.swift")
         self.assertIn("&& previous.flatMap(GroupWidgetCache.imageURL(for:)) != nil", home)
-        repair = section(home, "@MainActor static func repairMissingImages()", "\n    }\n")
-        self.assertIn("imageURL(for: cached) == nil", repair)
+        repair = section(home, "@MainActor static func repairMissingImages(", "\n    }\n")
+        self.assertIn("for cached in entries() {", repair)
+        self.assertIn("await refreshKept(windowID: cached.windowID, store: store)", repair)
         self.assertNotIn("client", repair)  # local only, nothing fetched
         delegate = read("NekoWidget/Services/MomentBackgroundRefreshService.swift")
         active = section(delegate, "func applicationDidBecomeActive(", "func applicationDidEnterBackground(")

@@ -1,5 +1,6 @@
 #if targetEnvironment(simulator)
 import XCTest
+import Combine
 import UIKit
 @testable import NekoWidget
 
@@ -50,6 +51,37 @@ final class GroupTodayRowTests: XCTestCase {
         recipients.toggle("friend")
         XCTAssertEqual(recipients.selected, ["friend"])
     }
+
+#if DEBUG
+    @MainActor
+    func testOnlyChangedCatalogsRequestOneReloadForTheBurst() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        var reloads = 0
+        let first = expectation(description: "catalog changes coalesced")
+        let extra = expectation(description: "no reload for unchanged catalog")
+        extra.isInverted = true
+        let scheduler = GroupWidgetReloads(delay: .milliseconds(20)) {
+            reloads += 1
+            if reloads == 1 { first.fulfill() } else { extra.fulfill() }
+        }
+        try await GroupWidgetCache.$reloadScheduler.withValue(scheduler) {
+            try await GroupWidgetCache.$testDirectory.withValue(root) {
+                func write(_ name: String) throws {
+                    try GroupWidgetCache.update(windowID: "test", windowName: name, photoID: nil, thumbnail: nil,
+                                                senderDisplayName: nil, capturedAt: nil, isPaused: false)
+                }
+                try write("A")
+                try write("B")
+                try write("B")
+                await fulfillment(of: [first], timeout: 2)
+                try write("B")
+                await fulfillment(of: [extra], timeout: 0.15)
+                XCTAssertEqual(reloads, 1)
+            }
+        }
+    }
+#endif
 
     func testMidnightResetsTheRowWhileItIsStillMorningInLosAngeles() {
         let zone = NSTimeZone.default
@@ -109,6 +141,22 @@ final class GroupTodayRowTests: XCTestCase {
         XCTAssertNil(hidden)
     }
 
+    func testShareCatchUpUsesOnlyConfirmedReceiptsForThisParticipantAndWindow() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let previews = GroupSharePreviewStore(root: root)
+        for (window, participant, phase, id) in [
+            ("home", "me", GroupShareDeliveryPreview.Phase.delivered, "confirmed"),
+            ("home", "me", .sending, "reserved"), ("home", "me", .unconfirmed, "uncertain"),
+            ("other", "me", .delivered, "elsewhere"), ("home", "other", .delivered, "theirs")
+        ] {
+            try previews.begin(.init(operationID: UUID(), windowID: window, participantID: participant,
+                                     jpeg: Data([1]), createdAt: .now, phase: phase, photoID: id))
+        }
+        XCTAssertEqual(Set(previews.windowIDsWithPreviews()), ["home", "other"])
+        XCTAssertEqual(previews.deliveredReceipts(windowID: "home")["me"], ["confirmed"])
+    }
+
     func testSendFailureAndCancellationRemovePreviewAndLegacyFailureIsHidden() throws {
         let store = GroupSharePreviewStore(root: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
         defer { store.clear() }
@@ -165,6 +213,77 @@ final class GroupTodayRowTests: XCTestCase {
         }
     }
 
+#if DEBUG
+    @MainActor
+    func testRevocationImmediatelyInvalidatesTheWidgetCardAndInFlightImage() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = GroupWindowLocalPhotoStore(root: root, keychain: { nil })
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let reports = GroupReportingPrototype(defaults: defaults)
+        let safety = GroupSafety(service: reports)
+        let covers = WindowCardCovers()
+        let jpeg = try XCTUnwrap(UIGraphicsImageRenderer(size: CGSize(width: 2, height: 2)).image { _ in }.jpegData(compressionQuality: 1))
+        try await GroupWidgetCache.$testDirectory.withValue(root.appendingPathComponent("widget")) {
+            for reason in ["hide", "report", "withdraw"] {
+                let id = UUID().uuidString
+                await store.remember(windowID: id, name: "家族", myParticipantID: "me")
+                try await store.save(photo("safe", "sender", .now), jpeg: jpeg, windowID: id)
+                GroupWidgetCache.offerForPlacement(windowID: id, windowName: "家族")
+                await GroupWidgetCache.refreshKept(windowID: id, store: store, safety: safety)
+                XCTAssertFalse(covers.isEmpty(id))
+                await covers.load(windowID: id, store: store, safety: safety)
+                let displayed = try XCTUnwrap(covers.photo(in: id))
+                let widget = try XCTUnwrap(GroupWidgetCache.entry(windowID: id))
+                let oldURL = try XCTUnwrap(GroupWidgetCache.imageURL(for: widget))
+                covers.apply(.unknown, to: id)
+                XCTAssertTrue(covers.photo(in: id)?.image === displayed.image)
+                switch reason {
+                case "hide":
+                    await store.hide(memberID: "sender", name: "sender", windowID: id)
+                case "report":
+                    _ = try await reports.prepareReport(windowID: id, photoID: "safe", senderName: "sender",
+                                                        reason: .privacy, consent: .init(acceptedAt: .now))
+                    await safety.loadRecords(windowID: id)
+                default:
+                    GroupWidgetCache.noteListedPhotos(windowID: id, listed: ["safe": Date().addingTimeInterval(86400)])
+                    GroupWidgetCache.noteListedPhotos(windowID: id, listed: [:])
+                }
+                // A decoder finishing after the decision cannot restore either copy.
+                covers.apply(.image(displayed), to: id)
+                try GroupWidgetCache.update(windowID: id, windowName: "家族", photoID: "safe", thumbnail: jpeg,
+                                            senderDisplayName: nil, capturedAt: .now, isPaused: false,
+                                            visibilityVersion: displayed.visibilityVersion)
+                XCTAssertNil(covers.photo(in: id), reason)
+                XCTAssertNil(GroupWidgetCache.entry(windowID: id)?.photoID, reason)
+                XCTAssertFalse(FileManager.default.fileExists(atPath: oldURL.path), reason)
+                await covers.load(windowID: id, store: store, safety: safety)
+                XCTAssertTrue(covers.isEmpty(id))
+                await GroupWidgetCache.refreshKept(windowID: id, store: store, safety: safety)
+                XCTAssertNil(covers.photo(in: id), reason)
+                XCTAssertNil(GroupWidgetCache.entry(windowID: id)?.photoID, reason)
+            }
+        }
+    }
+#endif
+
+    func testSharePreviewWaitsUntilTheCardHasDecodedTheKeptPhoto() {
+        let now = Date()
+        let record = GroupShareDeliveryPreview(operationID: UUID(), windowID: "home", participantID: "me",
+                                               jpeg: Data(), createdAt: now, phase: .delivered, photoID: "kept")
+        var kept = photo("kept", "me", now)
+        XCTAssertTrue(record.needsPreview(whileLoading: kept, cardPhoto: nil))
+        let previous = WindowCardPhoto(windowID: "home", photoID: "older", date: now.addingTimeInterval(-1),
+                                       image: UIImage(), visibilityVersion: 0)
+        XCTAssertTrue(record.needsPreview(whileLoading: kept, cardPhoto: previous))
+        let decoded = WindowCardPhoto(windowID: "home", photoID: "kept", date: now, image: UIImage(), visibilityVersion: 0)
+        XCTAssertFalse(record.needsPreview(whileLoading: kept, cardPhoto: decoded))
+        kept.isRemoved = true
+        XCTAssertFalse(record.needsPreview(whileLoading: kept, cardPhoto: nil))
+    }
+
     func testUnconfirmedExpiresAtTenMinutesLeavingOnlyTheReceivedPhoto() throws {
         let store = GroupSharePreviewStore(root: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
         defer { store.clear() }
@@ -198,6 +317,38 @@ final class GroupTodayRowTests: XCTestCase {
     }
 
 #if DEBUG
+    @MainActor
+    func testWidgetUsesKeptPhotoBeforeShowStoredEvenWhenSyncIsCancelled() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = GroupWindowLocalPhotoStore(root: root, keychain: { nil })
+        let client = GroupWindowScreenFixture()
+        let windows = try await client.windows()
+        let id = try XCTUnwrap(windows.first?.id)
+        let jpeg = try XCTUnwrap(UIGraphicsImageRenderer(size: CGSize(width: 2, height: 2)).image { _ in }.jpegData(compressionQuality: 1))
+        try await store.save(photo("kept", "me", .now), jpeg: jpeg, windowID: id)
+        try await GroupWidgetCache.$testDirectory.withValue(root.appendingPathComponent("widget")) {
+            GroupWidgetCache.offerForPlacement(windowID: id, windowName: "家族")
+            let model = GroupWindowScreenModel(client: client, windowID: id, store: store)
+            XCTAssertTrue(model.entries.isEmpty)
+            await model.updateHomeScreenPhoto()
+            XCTAssertEqual(GroupWidgetCache.entry(windowID: id)?.photoID, "kept")
+            try GroupWidgetCache.update(windowID: id, windowName: "家族", photoID: nil, thumbnail: nil,
+                                        senderDisplayName: nil, capturedAt: nil, isPaused: false)
+            let subscription = model.$isSyncing.sink { syncing in
+                if syncing { withUnsafeCurrentTask { $0?.cancel() } }
+            }
+            let cancelled = await Task {
+                await model.sync(background: true)
+                return Task.isCancelled
+            }.value
+            subscription.cancel()
+            XCTAssertTrue(cancelled)
+            XCTAssertEqual(GroupWidgetCache.entry(windowID: id)?.photoID, "kept")
+            XCTAssertNotNil(GroupWidgetCache.entry(windowID: id).flatMap(GroupWidgetCache.imageURL(for:)))
+        }
+    }
+
     @MainActor
     func testOpenCameraClosesWhenWindowReadReturnsNotMember() async throws {
         // A list snapshot can open the camera before the window read returns.
@@ -236,6 +387,28 @@ final class GroupTodayRowTests: XCTestCase {
             await model.deliver(.init(jpeg: Data([1]), source: source), memo: "")
             XCTAssertTrue(model.sendCompleted)
             XCTAssertNil(GroupWindowPhotoSelection.takeFirstPhotoForOffer(windowID: id, picking: false))
+        }
+    }
+
+    @MainActor
+    func testForegroundRepairsNilPhotoIDAndReusesItsJPEG() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = GroupWindowLocalPhotoStore(root: root, keychain: { nil })
+        let id = UUID().uuidString
+        let jpeg = try XCTUnwrap(UIGraphicsImageRenderer(size: CGSize(width: 2, height: 2)).image { _ in }.jpegData(compressionQuality: 1))
+        try await store.save(photo("kept", "me", .now), jpeg: jpeg, windowID: id)
+        try await GroupWidgetCache.$testDirectory.withValue(root.appendingPathComponent("widget")) {
+            GroupWidgetCache.offerForPlacement(windowID: id, windowName: "家族")
+            XCTAssertNil(GroupWidgetCache.entry(windowID: id)?.photoID)
+            await GroupWidgetCache.repairMissingImages(store: store)
+            let cached = try XCTUnwrap(GroupWidgetCache.entry(windowID: id))
+            XCTAssertEqual(cached.photoID, "kept")
+            let url = try XCTUnwrap(GroupWidgetCache.imageURL(for: cached))
+            let stamp = Date(timeIntervalSince1970: 123456)
+            try FileManager.default.setAttributes([.modificationDate: stamp], ofItemAtPath: url.path)
+            await GroupWidgetCache.repairMissingImages(store: store)
+            XCTAssertEqual(try url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate, stamp)
         }
     }
 

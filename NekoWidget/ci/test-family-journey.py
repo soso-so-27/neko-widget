@@ -98,7 +98,7 @@ class WidgetPlacementTests(unittest.TestCase):
         self.assertIn("windowName: displayName", guide)
         offer = section(WINDOW, "@MainActor static func offerForPlacement(", "/// Chooses a window's home-screen photo again")
         self.assertIn("guard entry(windowID: windowID) == nil else { return }", offer)
-        self.assertIn("photoID: nil, jpeg: nil", offer)
+        self.assertIn("photoID: nil, thumbnail: nil", offer)
 
 
 class PurchaseContinuesTests(unittest.TestCase):
