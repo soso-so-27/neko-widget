@@ -363,6 +363,8 @@ struct AlbumPrototypeView: View {
                         yearCard(heroYear)
                     } else if let latest = letters.first {
                         latestCard(latest)
+                    } else if lettersAreFinal {
+                        noWorkYet
                     }
                     // 11/7: a new season's movie is on the first screen until it
                     // is watched (the same rule as the tab's mark), not only under 「2026 ›」.
@@ -370,9 +372,7 @@ struct AlbumPrototypeView: View {
                         newMovieCard(movie)
                     }
                     yearShelf
-                    if letters.isEmpty && lettersAreFinal {
-                        noWorkYet
-                    } else if letters.isEmpty && lettersAreLoading {
+                    if letters.isEmpty && !lettersAreFinal && lettersAreLoading {
                         HStack(spacing: 8) {
                             ProgressView()
                             Text("作品を準備しています").font(.subheadline).foregroundStyle(.secondary)
@@ -421,20 +421,33 @@ struct AlbumPrototypeView: View {
         }
     }
 
-    /// 11/10: no work yet. 「まだ作品はありません」 only with no cat photos at
-    /// all; with photos, one line under the shelf that matches its cards.
-    @ViewBuilder
+    /// Only the empty state has an illustration. Never substitute it for a photo in a book.
     private var noWorkYet: some View {
-        if catPhotos.isEmpty {
-            ContentUnavailableView("まだ作品はありません", systemImage: "photo.stack",
-                                   description: Text("猫の写真がひと月に5枚ほどたまると、その月の作品がとどきます。"))
-        } else {
-            Text(AlbumPrototype.noWorkLine(thisMonthPhotoCount: nextDelivery?.photoCount ?? 0))
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityIdentifier("album-prototype-no-work")
+        VStack(alignment: .leading, spacing: 0) {
+            Image("album-first-volume")
+                .resizable()
+                .scaledToFit()
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 6) {
+                if catPhotos.isEmpty {
+                    Text("まだ作品はありません")
+                        .font(.headline)
+                    Text("猫の写真がひと月に5枚ほどたまると、その月の作品がとどきます。")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text(AlbumPrototype.noWorkLine(thisMonthPhotoCount: nextDelivery?.photoCount ?? 0))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("album-prototype-no-work")
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
         }
+        .background(Color(.secondarySystemGroupedBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
     /// This year's twelve books in one row (案 A, 10/27), January first, like
