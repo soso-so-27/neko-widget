@@ -454,6 +454,12 @@ enum GroupHTTPRequest {
         var request = URLRequest(url: url)
         let verb = method ?? (body == nil ? "GET" : "POST")
         guard ["GET", "POST", "PUT"].contains(verb), verb != "GET" || body == nil else { throw GroupClientError.invalidResponse }
+        // Keep signed request bodies compatible with relays that reject extra keys.
+        if verb == "POST", path.hasPrefix("/v3/"),
+           path.hasSuffix("push-subscription") || path.hasSuffix("/reports/reserve") || path.hasSuffix("/reports"),
+           Bundle.main.preferredLocalizations.first == "en", Bundle.main.localizations.contains("en") {
+            request.setValue("en", forHTTPHeaderField: "X-Neko-Language")
+        }
         if verb == "POST", path.hasPrefix("/v3/family-notebooks/"),
            path.hasSuffix("/crypto/operations") || path.hasSuffix("/uploads") || path.hasSuffix("/commit"),
            Bundle.main.preferredLocalizations.first == "en", Bundle.main.localizations.contains("en") {

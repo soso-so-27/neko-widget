@@ -26,6 +26,9 @@ enum NekoDisplayLocale {
         Bundle.main.localizations.contains("en") && Bundle.main.preferredLocalizations.first == "en"
     }
 
+    static var inUS: Bool { Locale.current.region?.identifier == "US" }
+    static var inJapan: Bool { Locale.current.region?.identifier == "JP" }
+
     static func monthName(_ month: Int) -> String {
         guard usesEnglish, (1...12).contains(month) else { return String(month) }
         var calendar = Calendar(identifier: .gregorian)
@@ -66,13 +69,13 @@ extension Date {
     /// The day as exports print it (PDFs, sheets): 「2026/11/09」, 西暦 and
     /// the original numeric format for Japanese.
     func nekoExportText(time: Date.FormatStyle.TimeStyle = .omitted,
-                        english: Bool = NekoDisplayLocale.usesEnglish, timeZone: TimeZone = .current) -> String {
+                        english: Bool = NekoDisplayLocale.usesEnglish, timeZone: TimeZone = .current, usFormat: Bool = NekoDisplayLocale.inUS) -> String {
         if english {
             let formatter = DateFormatter()
             formatter.locale = Locale(identifier: "en_US_POSIX")
             formatter.calendar = Calendar(identifier: .gregorian)
             formatter.timeZone = timeZone
-            formatter.dateFormat = "MM/dd/yyyy"
+            formatter.dateFormat = usFormat ? "MM/dd/yyyy" : "dd MMM yyyy"
             let day = formatter.string(from: self)
             guard time != .omitted else { return day }
             let clock = formatted(Date.FormatStyle(date: .omitted, time: time, locale: Locale(identifier: "en_US"),

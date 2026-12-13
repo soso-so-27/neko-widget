@@ -17,15 +17,15 @@ function gateCheck(env:Env,generation:number):D1PreparedStatement[] {
   const id=crypto.randomUUID();return [env.DB.prepare('INSERT INTO group_push_checks VALUES (?,?)').bind(id,generation),
     env.DB.prepare('DELETE FROM group_push_checks WHERE id=?').bind(id)];
 }
-export async function registerGroupPush(env:Env,actor:GroupActor,windowId:string,body:JsonRecord,remove=false):Promise<Response> {
-  try { return await changeGroupPush(env,actor,windowId,body,remove); }
+export async function registerGroupPush(env:Env,actor:GroupActor,windowId:string,body:JsonRecord,remove=false,locale?:string):Promise<Response> {
+  try { return await changeGroupPush(env,actor,windowId,body,remove,locale); }
   catch(error) {
     throw error;
   }
 }
-async function changeGroupPush(env:Env,actor:GroupActor,windowId:string,body:JsonRecord,remove:boolean):Promise<Response> {
+async function changeGroupPush(env:Env,actor:GroupActor,windowId:string,body:JsonRecord,remove:boolean,locale?:string):Promise<Response> {
   exactKeys(body,remove?['operationId']:['operationId','token','environment',...(Object.hasOwn(body,'language')?['language']:[])]);
-  const language=recipientLanguage(body.language);
+  const language=recipientLanguage(body.language === undefined ? locale : body.language);
   const operationId=uuidField(body,'operationId');
   await requireGroupMember(env,actor,windowId);
   // Unregister remains available while push is OFF. It cannot send a push or

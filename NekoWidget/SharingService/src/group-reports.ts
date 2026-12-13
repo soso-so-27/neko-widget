@@ -196,6 +196,7 @@ export async function groupReportAPI(request:Request,env:Env):Promise<Response> 
       return await upload(env,actor,windowId,generation,action.split('/')[0]!,bytes);
     }
     const body=parseJsonBody(request,bytes);
+    if(action==='reserve' && !Object.hasOwn(body,'language') && request.headers.get('X-Neko-Language')==='en')body.language='en';
     return action==='reserve'?await reserve(env,actor,windowId,generation,body):await commit(env,actor,windowId,generation,action.split('/')[0]!,body);
   } catch(error) {
     // Authentication has already consumed the nonce, including failures.

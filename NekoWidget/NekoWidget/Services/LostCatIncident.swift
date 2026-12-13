@@ -227,7 +227,7 @@ enum LostCatOutput: Int, CaseIterable, Identifiable, Hashable, Sendable {
         switch self {
         case .social: return NSLocalizedString("SNS・LINE", comment: "")
         case .story: return NSLocalizedString("ストーリー", comment: "")
-        case .paper: return NSLocalizedString("A4チラシ", comment: "")
+        case .paper: return NekoDisplayLocale.inUS ? NSLocalizedString("レターサイズのチラシ", comment: "") : NSLocalizedString("A4判のチラシ", comment: "")
         case .smallPaper: return NSLocalizedString("小さいチラシ", comment: "")
         }
     }
@@ -241,7 +241,7 @@ enum LostCatOutput: Int, CaseIterable, Identifiable, Hashable, Sendable {
         switch self {
         case .social: return NSLocalizedString("SNSの画像", comment: "")
         case .story: return NSLocalizedString("ストーリーの画像", comment: "")
-        case .paper: return NekoDisplayLocale.usesEnglish ? title : "A4"
+        case .paper: return title
         case .smallPaper: return NSLocalizedString("小さいチラシ", comment: "")
         }
     }
@@ -270,7 +270,7 @@ enum LostCatOutput: Int, CaseIterable, Identifiable, Hashable, Sendable {
         case .social: return CGSize(width: 1080, height: 1350)
         case .story: return CGSize(width: 1080, height: 1920)
         case .paper, .smallPaper:
-            return NekoDisplayLocale.usesEnglish ? CGSize(width: 612, height: 792) : CGSize(width: 595.2, height: 841.8)
+            return NekoDisplayLocale.inUS ? CGSize(width: 612, height: 792) : CGSize(width: 595.2, height: 841.8)
         }
     }
 

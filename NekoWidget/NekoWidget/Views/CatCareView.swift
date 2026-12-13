@@ -1901,7 +1901,7 @@ struct CatCareListView: View {
                 }
                 ForEach(record?.unmatchedVaccinationProofs ?? [], id: \.displayKey) { photo in
                     if let proof = photo.proof {
-                        DetachedToolPhotoRow(title: NSLocalizedString("証明の写真", comment: ""), load: {
+                        DetachedToolPhotoRow(title: NSLocalizedString("証明の写真", comment: ""), isCertificate: true, load: {
                             guard let url = store.photoURL(proof) else { return nil }
                             return try Data(contentsOf: url)
                         }, remove: {
@@ -2063,6 +2063,19 @@ struct CatCareListEntrySheet: View {
 
     @State private var date = Date()
     @State private var gramsText = ""
+    @State private var inputUnit = ReportUnits.weight
+    private var unitPicker: some View {
+        Picker("体重の単位", selection: Binding(get: { inputUnit }, set: { unit in
+            if !gramsText.isEmpty {
+                guard let grams = ReportUnits.inputGrams(gramsText, unit: inputUnit) else { return }
+                gramsText = ReportUnits.inputText(grams, unit: unit)
+            }
+            inputUnit = unit
+        })) {
+            Text("kg").tag("kg")
+            Text("lb").tag("lb")
+        }.pickerStyle(.segmented).frame(maxWidth: 140)
+    }
     @State private var name = ""
     @State private var dose = ""
     @State private var schedule = ""
@@ -2094,8 +2107,11 @@ struct CatCareListEntrySheet: View {
                 switch editor.kind {
                 case .weight:
                     DatePicker(NSLocalizedString("測った日", comment: ""), selection: $date, in: ...Date(), displayedComponents: .date)
-                    TextField("体重（kg）例：4.2", text: $gramsText).keyboardType(.decimalPad)
-                        .accessibilityIdentifier("cat-care-weight-kg")
+                    HStack {
+                        TextField("体重", text: $gramsText).keyboardType(.decimalPad)
+                            .accessibilityIdentifier("cat-care-weight-" + inputUnit)
+                        unitPicker
+                    }
                 case .medication:
                     TextField("薬の名前", text: $name)
                     TextField("量（例：1/2錠）", text: $dose)
@@ -2239,7 +2255,7 @@ struct CatCareListEntrySheet: View {
             date = dateOf(entry.measuredOn)
             // 11/21: three places when the grams need them (4.235 kg was
             // shown as 4.24 and saved back as 4,240 g).
-            gramsText = String(format: entry.grams % 10 == 0 ? "%.2f" : "%.3f", Double(entry.grams) / 1000)
+            gramsText = ReportUnits.inputText(entry.grams, unit: inputUnit)
         case .medication:
             guard let entry = record.medications.first(where: { $0.id == entryID }) else { return }
             name = entry.name; dose = entry.dose; schedule = entry.schedule
@@ -2284,15 +2300,10 @@ struct CatCareListEntrySheet: View {
         switch editor.kind {
         case .weight:
             // kg, as in the photo memo. Full-width digits and a comma also work.
-            let half = gramsText.applyingTransform(.fullwidthToHalfwidth, reverse: false) ?? gramsText
-            // 11/21: 「-4」 is not 4 kg.
-            guard !half.contains("-") else { message = NSLocalizedString("体重はkgの数字で入れてください（例：4.2）。", comment: ""); return }
-            let number = half.replacingOccurrences(of: ",", with: ".").filter { $0.isASCII && ($0.isNumber || $0 == ".") }
-            guard let kilograms = Double(number), kilograms > 0,
+            guard let grams = ReportUnits.inputGrams(gramsText, unit: inputUnit),
                   let today = CatCareDay(date: Date()),
-                  case let grams = Int((kilograms * 1000).rounded()),
                   CatCareLimits.isValidWeight(grams: grams, on: day, today: today)
-            else { message = NSLocalizedString("体重はkgの数字で入れてください（例：4.2）。", comment: ""); return }
+            else { message = NSLocalizedString("選んだ単位で体重を確認してください。", comment: ""); return }
             result = .weight(grams: grams, day: day, replacing: replacing)
         case .medication:
             guard !name.trimmingCharacters(in: .whitespaces).isEmpty else { message = NSLocalizedString("薬の名前を入れてください。", comment: ""); return }
@@ -2490,6 +2501,7 @@ struct ToolCatCareSection<Extra: View>: View {
     /// 「この子の記録」); none when not given.
     let foldedHeader: String?
     let extra: () -> Extra
+    var emptyValuesOnly = false
 
     init(title: String, lines: [(String, String)], subject: CatCareSubject?, footer: String? = nil,
          identifier: String, editIdentifier: String, profiles: [CatProfilePresentation] = [],
@@ -2507,13 +2519,14 @@ struct ToolCatCareSection<Extra: View>: View {
     }
 
     /// A line whose value only says it is not written yet.
-    private static func isEmptyLine(_ line: (String, String)) -> Bool {
-        line.1.hasPrefix(NSLocalizedString("未記入", comment: "")) || line.1.hasPrefix(NSLocalizedString("未確認", comment: ""))
+    private func isEmptyLine(_ line: (String, String)) -> Bool {
+        if emptyValuesOnly { return line.1.isEmpty }
+        return [NSLocalizedString("未記入", comment: ""), NSLocalizedString("未記入（飼い主に聞いてください）", comment: "")].contains(line.1) || [NSLocalizedString("未確認", comment: "")].contains(line.1)
     }
 
     var body: some View {
-        let filled = lines.filter { !Self.isEmptyLine($0) }
-        let missing = lines.filter(Self.isEmptyLine).map(\.0)
+        let filled = lines.filter { !isEmptyLine($0) }
+        let missing = lines.filter(isEmptyLine).map(\.0)
         let birthday = showsLifeDates ? profile?.lifeDates.birthday : nil
         let adoption = showsLifeDates ? profile?.lifeDates.adoptionDay : nil
         Section {
@@ -2540,7 +2553,7 @@ struct ToolCatCareSection<Extra: View>: View {
                 }
                 if !missing.isEmpty {
                     // 「、」 between items: some names already contain 「・」.
-                    Text("まだ書いていないこと：" + missing.joined(separator: "、"))
+                    Text(NSLocalizedString("まだ書いていないこと：", comment: "") + missing.joined(separator: NSLocalizedString("、", comment: "")))
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 extra()
@@ -2589,10 +2602,11 @@ struct ToolCatCareSection<Extra: View>: View {
 extension ToolCatCareSection where Extra == EmptyView {
     init(title: String, lines: [(String, String)], subject: CatCareSubject?, footer: String? = nil,
          identifier: String, editIdentifier: String, profiles: [CatProfilePresentation] = [],
-         showsLifeDates: Bool = true, folded: Bool = false, foldedHeader: String? = nil) {
+         showsLifeDates: Bool = true, folded: Bool = false, foldedHeader: String? = nil, emptyValuesOnly: Bool = false) {
         self.init(title: title, lines: lines, subject: subject, footer: footer,
                   identifier: identifier, editIdentifier: editIdentifier, profiles: profiles,
                   showsLifeDates: showsLifeDates, folded: folded, foldedHeader: foldedHeader) { EmptyView() }
+        self.emptyValuesOnly = emptyValuesOnly
     }
 }
 
@@ -2683,7 +2697,7 @@ struct ToolMakeBar<Top: View, Action: View>: View {
         VStack(spacing: 6) {
             top
             if !missing.isEmpty {
-                Text("あと：" + missing.joined(separator: NSLocalizedString("・", comment: "")))
+                Text(NSLocalizedString("あと：", comment: "") + missing.joined(separator: NSLocalizedString("・", comment: "")))
                     .font(.footnote).foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .accessibilityIdentifier("tool-make-missing")

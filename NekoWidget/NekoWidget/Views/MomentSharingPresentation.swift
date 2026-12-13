@@ -495,6 +495,7 @@ struct MomentLatestServerAcceptancePresentation: Equatable, Sendable {
 
     var detail: String {
         if let recipientCount {
+            if recipientCount == 1 { return NSLocalizedString("1人に届けました。受信・閲覧は未確認です。", comment: "") }
             return String(format: NSLocalizedString("%@人に届けました。相手のiPhoneに届いたか、見たかどうかは、まだ分かりません。", comment: ""), "\(recipientCount)")
         }
         return NSLocalizedString("届けました。相手のiPhoneに届いたか、見たかどうかは、まだ分かりません。", comment: "")

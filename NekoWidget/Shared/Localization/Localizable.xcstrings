@@ -3588,6 +3588,23 @@
         }
       }
     },
+    "1人に届けました。受信・閲覧は未確認です。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sent to 1 person. Delivery and viewing haven’t been confirmed."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1人に届けました。受信・閲覧は未確認です。"
+          }
+        }
+      }
+    },
     "1個": {
       "extractionState": "manual",
       "localizations": {
@@ -3975,6 +3992,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "A4チラシ"
+          }
+        }
+      }
+    },
+    "A4判のチラシ": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A4 flyer"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A4判のチラシ"
           }
         }
       }
@@ -8966,7 +9000,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You’ve sent all your hearts for today."
+            "value": "You’ve reached the daily heart limit."
           }
         },
         "ja": {
@@ -9051,7 +9085,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You’ve sent today’s photos. You can send more tomorrow."
+            "value": "You’ve reached the daily photo limit."
           }
         },
         "ja": {
@@ -20458,7 +20492,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Code:"
+            "value": "Code: "
           }
         },
         "ja": {
@@ -22084,6 +22118,23 @@
         }
       }
     },
+    "ペットと災害に備える（米国）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Emergency planning for pets (US)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ペットと災害に備える（米国）"
+          }
+        }
+      }
+    },
     "ペットホテル・病院": {
       "extractionState": "manual",
       "localizations": {
@@ -22991,7 +23042,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "When the memo was written:"
+            "value": "When the note was written: "
           }
         },
         "ja": {
@@ -23440,6 +23491,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "リセット"
+          }
+        }
+      }
+    },
+    "レターサイズのチラシ": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Letter flyer"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "レターサイズのチラシ"
           }
         }
       }
@@ -24783,6 +24851,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Weight: %1$@\nDate measured: %2$@ (local date)\nCat: %3$@\n"
+          }
+        }
+      }
+    },
+    "体重の単位": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weight unit"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "体重の単位"
           }
         }
       }
@@ -34834,6 +34919,23 @@
         }
       }
     },
+    "地域の保護施設や動物病院に連絡し、届け出の方法を確認してください。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contact local shelters, animal services and nearby vets. Ask how to file a missing pet report in your area."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "地域の保護施設や動物病院に連絡し、届け出の方法を確認してください。"
+          }
+        }
+      }
+    },
     "地域の窓口・保護情報を調べる": {
       "extractionState": "manual",
       "localizations": {
@@ -39050,6 +39152,23 @@
         }
       }
     },
+    "招待リンクは24時間使えます。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This invitation link is valid for 24 hours."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "招待リンクは24時間使えます。"
+          }
+        }
+      }
+    },
     "招待リンクを送る": {
       "extractionState": "manual",
       "localizations": {
@@ -43262,6 +43381,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "次のページ"
+          }
+        }
+      }
+    },
+    "次のリセット：%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resets %@ local time."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "次のリセット：%@"
           }
         }
       }
@@ -51630,6 +51766,23 @@
         }
       }
     },
+    "近くの動物保護施設を探す": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find nearby shelters on Petfinder"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "近くの動物保護施設を探す"
+          }
+        }
+      }
+    },
     "近くの動物病院": {
       "extractionState": "manual",
       "localizations": {
@@ -53819,6 +53972,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "選んだ写真を準備しています…"
+          }
+        }
+      }
+    },
+    "選んだ単位で体重を確認してください。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the weight and the selected unit."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選んだ単位で体重を確認してください。"
+          }
+        }
+      }
+    },
+    "選んだ単位で小数点以下3けたまで入力してください。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter the weight in the selected unit with up to three decimal places."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選んだ単位で小数点以下3けたまで入力してください。"
           }
         }
       }

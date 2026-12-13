@@ -1992,7 +1992,7 @@ struct MainTabView: View {
                 replaceProfileAssignments: { values in
                     await catProfilesActions.replacePhotoAssignments(values)
                 },
-                navigationTitle: openedFromWidget && CloudyWindowStore.shared.configuration().enabled ? NSLocalizedString("この1枚", comment: "") : NSLocalizedString("写真", comment: ""),
+                fromCloudyWidget: openedFromWidget && CloudyWindowStore.shared.configuration().enabled,
                 legacyBirthday: settings.catLifeReference?.kind == .birthday ? settings.catLifeReference?.date.date() : nil
             )
             .environment(\.photoRediscoveryScope, libraryContext ? photoLibraryRediscoveryScope : .everyone)

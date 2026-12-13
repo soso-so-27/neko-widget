@@ -3781,7 +3781,8 @@ class LostCatToolReview1108Tests(unittest.TestCase):
         # まとめてコピー carries only written lines.
         report = section(view, "@ViewBuilder private var reportSection", "private var catCareRecord")
         self.assertIn("Self.reportCopy(name: profile.displayName, fields: fields)", report)
-        self.assertIn('fields.filter { !$0.1.hasPrefix(NSLocalizedString("未記入", comment: "")) && !$0.1.hasPrefix(NSLocalizedString("未確認", comment: "")) }', report)
+        self.assertIn('.contains($0.1)', report)
+        self.assertNotIn('.hasPrefix(NSLocalizedString("未', report)
 
     def test_photos_start_with_this_cat_and_any_photo_is_a_visible_button(self) -> None:
         view = source("NekoWidget/Views/CatPreparednessView.swift")
@@ -4011,12 +4012,14 @@ class EvacuationCatCareTests(unittest.TestCase):
         self.assertIn('Button("閉じる")', view)
         # Amounts the app wrote follow the cats; the owner's amounts never change.
         follow = section(plan, "mutating func followCatCount(", "mutating func followMedicines(")
-        self.assertIn("(1...30).contains(where: { Self.recommendedQuantity(key, cats: $0) == quantity })", follow)
+        self.assertIn('supplies[index].generatedQuantity == supplies[index].quantity', follow)
+        self.assertIn('supplies[index].generatedTitle == supplies[index].title', follow)
         self.assertIn("carriedIDs.remove(supplies[index].id)", follow)
         self.assertIn("followCatCount(departed: departed)", section(plan, "mutating func removeCat(", "mutating func followCatCount("))
         self.assertIn("next.followCatCount(departed: CatFarewell.departedIdentifiers())", section(store, "func addCat(", "func refreshCandidates("))
         medicines = section(plan, "mutating func followMedicines(", "mutating func toggleCarried(")
-        self.assertIn('if (stored.hasPrefix("薬：") || stored.hasPrefix("Medication: ")), stored != title {', medicines)
+        self.assertIn('supplies[index].generatedTitle == supplies[index].title', medicines)
+        self.assertIn('supplies[index].medicineNames != names', medicines)
         # The checklist follows 「この子のこと」 each time it opens. 11/22: the one
         # checklist is on 「いま避難する」 (「持ち出すもの」 was a second copy).
         packing = section(view, "private struct EvacuationNowView", "private struct EvacuationGuidelineLink")
@@ -4443,8 +4446,8 @@ class CareHandoffReviewTests(unittest.TestCase):
 
     def test_handed_memo_leaves_out_unwritten_rows(self) -> None:
         disclosure = section(self.plan, "struct CareHandoffDisclosure {", "static func vetFields(")
-        self.assertNotIn("未記入（飼い主に聞いてください）", disclosure)
-        self.assertIn('value.isEmpty || value.hasPrefix(NSLocalizedString("未記入", comment: "")) || value.hasPrefix(NSLocalizedString("未確認", comment: ""))', disclosure)
+        self.assertNotIn('hasPrefix(NSLocalizedString("未', disclosure)
+        self.assertIn('.contains(value)', disclosure)
         self.assertEqual(disclosure.count("return Self.written(fields)"), 2)
         self.assertIn("return written([", disclosure)
         # The closed disclosure stays closed by default.
@@ -5455,7 +5458,7 @@ class WorkingFeedbackTests(unittest.TestCase):
             ),
             "NekoWidget/Views/ManagedPreservationView.swift": (
                 'WorkingLabel(title: NSLocalizedString("購入を復元", comment: ""), workingTitle: NSLocalizedString("確認しています…", comment: ""), working: coordinator.membershipRestoring)',
-                'WorkingLabel(title: NSLocalizedString("メモを保存", comment: ""), workingTitle: "保存しています…"',
+                'WorkingLabel(title: NSLocalizedString("メモを保存", comment: ""), workingTitle: NSLocalizedString("保存しています…", comment: "")',
             ),
             "NekoWidget/Services/AppRecordPersistence.swift": (
                 'WorkingLabel(title: NSLocalizedString("Plusをもう一度確かめる", comment: ""), workingTitle: NSLocalizedString("確認しています…", comment: ""), working: authentication.membershipRestoring)',
@@ -6005,7 +6008,7 @@ class ToolPageReview349Tests(unittest.TestCase):
             self.assertIn("folded: true)", source(path), path)
             self.assertNotIn("foldedHeader:", source(path), path)
         # 11/12: on the vet page's row list it is a section of its own, no heading.
-        self.assertIn('editIdentifier: "vet-open-cat-care", profiles: profiles,\n            folded: true)\n',
+        self.assertIn('editIdentifier: "vet-open-cat-care", profiles: profiles,\n            folded: true, emptyValuesOnly: true)\n',
                       source("NekoWidget/Views/VeterinaryVisitView.swift"))
 
     def test_photos_use_one_slot_and_removal_sits_in_its_menu(self) -> None:
@@ -6381,7 +6384,8 @@ class CatCareOnePlaceTests(unittest.TestCase):
         self.assertNotIn("saveFailed = true", save)
         self.assertIn('"cat-care-save-retry"', view)
         self.assertIn("guard loadedKey != subject.key else { return }", view)
-        self.assertIn('TextField("体重（kg）例：4.2"', view)
+        self.assertIn('TextField("体重", text: $gramsText)', view)
+        self.assertIn('ReportUnits.inputGrams(gramsText, unit: inputUnit)', view)
         self.assertIn("case let .toolCat(id, name):", view)
         self.assertNotIn("enum CatCareCompleteness", view)
         self.assertNotIn("写真タブで「うちの子」を登録", view)
@@ -6469,7 +6473,8 @@ class VeterinaryRoundOneTests(unittest.TestCase):
         self.assertEqual(order, sorted(order))
         # Unwritten rows are left out on both, as on the edit side.
         care = section(self.view, "private enum VeterinaryCareOrder {", "\n}\n")
-        self.assertIn('field.1.hasPrefix(NSLocalizedString("未記入", comment: "")) || field.1.hasPrefix(NSLocalizedString("未確認", comment: ""))', care)
+        self.assertIn('field.1.isEmpty', care)
+        self.assertNotIn('field.1.hasPrefix(', care)
         self.assertIn('[NSLocalizedString("飲んでいる薬", comment: ""), NSLocalizedString("アレルギー", comment: ""), NSLocalizedString("持病", comment: ""), NSLocalizedString("体重の推移", comment: "")]', care)
         self.assertNotIn("VeterinaryCatCareFields(fields: catCareFields)", read)
         # Every chosen photo, not the first one.
@@ -6604,7 +6609,7 @@ class VeterinaryRoundOneTests(unittest.TestCase):
         self.assertIn("isPage && visit.completedAt == nil && !looksFinished(visit)", starts)
         # この子のこと folded, in a section of its own.
         care = section(view, "/// 「この子のこと」 folded", "/// The note, last")
-        self.assertIn('editIdentifier: "vet-open-cat-care", profiles: profiles,\n            folded: true)\n', care)
+        self.assertIn('editIdentifier: "vet-open-cat-care", profiles: profiles,\n            folded: true, emptyValuesOnly: true)\n', care)
         self.assertIn("if hasPast {", care)
         self.assertIn("NavigationLink { pastPage } label:", care)
         self.assertIn('ToolValueRow(title: NSLocalizedString("これまでの診察メモ", comment: ""), systemImage: "clock",', care)
@@ -7639,7 +7644,7 @@ class ScreenTextTrimTests(unittest.TestCase):
         self.assertNotIn('Button("写真を追加で選ぶ"', empty)
         self.assertIn("LimitedAccessBanner(chooseMorePhotos: chooseMorePhotos)", home)
         liked = source("NekoWidget/Views/LikedPhotosView.swift")
-        self.assertIn('if rediscoveryEnabled, navigationTitleText != "この1枚",', liked)
+        self.assertIn("if rediscoveryEnabled, !fromCloudyWidget,", liked)
         self.assertEqual(liked.count('.accessibilityIdentifier("photo-browser-same-day")'), 1)
         self.assertEqual(liked.count('.accessibilityIdentifier("cloudy-photo-same-day")'), 1)
 
@@ -8979,7 +8984,7 @@ class MainTabsLook1112Tests(unittest.TestCase):
         self.assertNotIn(".background(.bar)", picker)
 
     def test_photo_viewer_title_is_the_date_and_bottom_is_one_band(self) -> None:
-        self.assertIn('private var showsDateAsTitle: Bool { navigationTitleText == "写真" }', self.browser)
+        self.assertIn("self.showsDateAsTitle = navigationTitle == nil && !fromCloudyWidget", self.browser)
         title = section(self.browser, "private func titleDate(_ photo: PhotoPresentation) -> some View {", "\n    }\n")
         self.assertIn('.accessibilityIdentifier("photo-browser-date")', title)
         self.assertIn(".accessibilityValue(spokenDate)", title)

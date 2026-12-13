@@ -138,9 +138,9 @@ class InvitationLifetimeTests(unittest.TestCase):
         self.assertLess(members.index("inviteSeat"), members.index("invitationLine(window)"))
         line = section(SETUP, "private func invitationLine(_ window: GroupWindow) -> some View {",
                        "private func inviteFooter(")
-        self.assertEqual(line.count("GroupWindowPresentation.invitationLifetimeCaption"), 1)
-        self.assertLess(line.index("model.activeInvitation != nil"), line.index("invitationLifetimeCaption"))
-        self.assertLess(line.index("invitationLifetimeCaption"), line.index('"group-window-revoke-invitation"'))
+        self.assertEqual(line.count('Text("招待リンクは24時間使えます。")'), 1)
+        self.assertLess(line.index("model.activeInvitation != nil"), line.index("招待リンクは24時間使えます。"))
+        self.assertLess(line.index("招待リンクは24時間使えます。"), line.index('"group-window-revoke-invitation"'))
         seat = section(SETUP, "private var inviteSeat: some View {", "private func shareInvitation() {")
         self.assertIn('"group-window-share-invitation"', seat)
         share = section(SETUP, "private func shareInvitation() {", "private func invitationLine(")

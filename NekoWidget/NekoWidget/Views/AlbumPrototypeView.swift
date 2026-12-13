@@ -244,12 +244,12 @@ enum AlbumPrototype {
         let names = counts.sorted { $0.value > $1.value }
             .compactMap { profileNames[$0.key] }
             .prefix(2)
-        if !names.isEmpty { return names.joined(separator: NSLocalizedString("と", comment: "")) }
+        if !names.isEmpty { return names.joined(separator: NekoDisplayLocale.usesEnglish ? " and " : "と") }
         // No photo says which cat: name the household instead of 「うちの子」.
         let registered = profileNames.values.sorted()
         switch registered.count {
         case 0: return NSLocalizedString("うちの子", comment: "")
-        case 1, 2: return registered.joined(separator: NSLocalizedString("と", comment: ""))
+        case 1, 2: return registered.joined(separator: NekoDisplayLocale.usesEnglish ? " and " : "と")
         default: return String(format: NSLocalizedString("うちの%@匹", comment: ""), "\(registered.count)")
         }
     }

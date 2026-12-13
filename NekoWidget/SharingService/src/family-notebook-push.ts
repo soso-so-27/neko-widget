@@ -67,15 +67,15 @@ export async function familyPushRegistration(request:Request,env:Env,familyId:st
   if (!remove && trial && (familyId !== trial.family || ![trial.aDevice, trial.bDevice].includes(actor.deviceId))) {
     throw new ApiError(404, 'owner_trial_unavailable', 'The endpoint is unavailable.');
   }
-  try { return await changeFamilyPush(env,actor,familyId,parseJsonBody(request,body),remove); }
+  try { return await changeFamilyPush(env,actor,familyId,parseJsonBody(request,body),remove,request.headers.get('X-Neko-Language')==='en'?'en':undefined); }
   catch(error) {
     if(error instanceof Error && error.message.includes('family_notification_not_allowed')) throw new ApiError(403,'family_notification_not_allowed','Family notification registration is no longer allowed.');
     throw error;
   }
 }
-async function changeFamilyPush(env:Env,actor:GroupActor,familyId:string,body:JsonRecord,remove:boolean):Promise<Response> {
+async function changeFamilyPush(env:Env,actor:GroupActor,familyId:string,body:JsonRecord,remove:boolean,locale?:string):Promise<Response> {
   exactKeys(body,remove?['operationId']:['operationId','token','environment',...(Object.hasOwn(body,'language')?['language']:[])]);
-  const language=recipientLanguage(body.language);
+  const language=recipientLanguage(body.language === undefined ? locale : body.language);
   const operationId=uuidField(body,'operationId');
   // Explicit family consent: window push subscriptions never grant this.
   if(!remove) {

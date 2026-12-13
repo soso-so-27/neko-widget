@@ -372,7 +372,7 @@ struct CareHandoffDisclosure {
     /// A row with nothing written, or one that only says so (「未記入…」「未確認」).
     static func isUnwritten(_ text: String) -> Bool {
         let value = trimmed(text)
-        return value.isEmpty || value.hasPrefix(NSLocalizedString("未記入", comment: "")) || value.hasPrefix(NSLocalizedString("未確認", comment: ""))
+        return value.isEmpty || [NSLocalizedString("未記入", comment: ""), NSLocalizedString("未記入（飼い主に聞いてください）", comment: "")].contains(value) || [NSLocalizedString("未確認", comment: "")].contains(value)
     }
     static func written(_ fields: [(String, String)]) -> [(String, String)] {
         fields.filter { !isUnwritten($0.1) }

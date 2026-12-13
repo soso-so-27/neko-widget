@@ -54,7 +54,7 @@ enum AppStoreListing {
 
     static func pageURL(isPublished: Bool) -> URL? {
         guard isPublished else { return nil }
-        return URL(string: "https://apps.apple.com/jp/app/id6801962436")
+        return URL(string: Locale.current.region?.identifier == "JP" ? "https://apps.apple.com/jp/app/id6801962436" : "https://apps.apple.com/app/id6801962436")
     }
     static let recommendMessage = NSLocalizedString("うちの猫の写真が、ホーム画面に。ねこのまど", comment: "")
 }

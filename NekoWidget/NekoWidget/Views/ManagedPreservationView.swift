@@ -869,10 +869,10 @@ struct ManagedPreservationView: View {
                 }
                 Button {
                     editingMemo = false
-                    running = NSLocalizedString("メモを保存", comment: "")
+                    running = "saveNote"
                     coordinator.saveEditedNote()
                 } label: {
-                    WorkingLabel(title: NSLocalizedString("メモを保存", comment: ""), workingTitle: "保存しています…", working: running == "メモを保存")
+                    WorkingLabel(title: NSLocalizedString("メモを保存", comment: ""), workingTitle: NSLocalizedString("保存しています…", comment: ""), working: running == "saveNote")
                 }
                     .disabled(coordinator.editedText == snapshot.document.text)
                 if coordinator.canExport {

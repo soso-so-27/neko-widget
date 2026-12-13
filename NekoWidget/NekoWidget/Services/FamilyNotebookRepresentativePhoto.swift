@@ -310,7 +310,9 @@ actor FamilyNotebookRepresentativePhotoClient {
               GroupCanonical.hash(pending.ciphertext) == pending.ciphertextSHA256 else {
             throw FamilyNotebookCryptoError.invalid
         }
-        let receipt = try GroupWire.decode(ReportReceipt.self, await call("/reports", body: GroupWire.encode(pending)))
+        var wire = pending
+        wire.language = nil
+        let receipt = try GroupWire.decode(ReportReceipt.self, await call("/reports", body: GroupWire.encode(wire)))
         guard receipt.schemaVersion == 1, receipt.familyID == familyID, receipt.assetID == pending.assetID,
               receipt.state == "committed", receipt.committedAt > 0,
               receipt.committedAt <= Int64.max - 604_800,

@@ -39,7 +39,7 @@ export async function familyPhotoReportAPI(request:Request,env:Env,familyValue:s
  if(!runtime||(!trial&&!reportIngestionGateOpen(runtime)))fail('report_ingestion_runtime_disabled',503);
  const b=parseJsonBody(request,bytes);
  exactKeys(b,['schemaVersion','operationId','assetId','reasonCode','moderationKeyId','ciphertext','ciphertextSHA256','consentedAt',...(Object.hasOwn(b,'language')?['language']:[])]);
-  const language=recipientLanguage(b.language);
+  const language=recipientLanguage(b.language === undefined && request.headers.get('X-Neko-Language')==='en' ? 'en' : b.language);
  if(b.schemaVersion!==1)fail('invalid_report',400);
  // Verify the signed body as sent, then use the canonical UUIDs for lookups.
  const operation=familyUUID(b.operationId),asset=familyUUID(b.assetId),reason=stringField(b,'reasonCode');

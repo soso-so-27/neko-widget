@@ -23,7 +23,7 @@ test('packs both exact invitation paths from docs with hash-scoped active conten
     assert.match(html, /<meta name="referrer" content="no-referrer">/u);
     assert.match(html, /App Store で入れる/u);
     assert.match(html, /window.location.hash/u);
-    assert.match(html, /https:\/\/apps\.apple\.com\/jp\/app\/id6801962436/u);
+    assert.match(html, /https:\/\/apps\.apple\.com\/app\/id6801962436/u);
     // 11/24: no Smart App Banner; its 「開く」 would open the app without the fragment.
     assert.doesNotMatch(html, /apple-itunes-app/u);
     assert.doesNotMatch(html, /<ol\b|招待の鍵は/u);

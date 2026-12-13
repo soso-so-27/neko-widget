@@ -66,7 +66,7 @@ class DailyLimitIsANotice(unittest.TestCase):
         self.assertIn("await client.discardPendingDelivery(operationID: prepared.operationID)", limit)
         self.assertNotIn("failedDelivery = FailedDelivery", limit)
         # The server's limit stays; no counter on screen.
-        self.assertIn('static let dailyPhotoLimitMessage = NSLocalizedString("きょうはここまでです。あした、また届けられます。", comment: "")', SETUP)
+        self.assertIn('static var dailyPhotoLimitMessage: String { dailyMessage("きょうはここまでです。あした、また届けられます。") }', SETUP)
 
 
 class SensitivePhoto(unittest.TestCase):

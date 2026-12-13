@@ -28,7 +28,10 @@ enum CatCareFormat {
         }
     }
     static func day(_ day: CatCareDay) -> String {
-        if ReportUnits.english { return String(format: "%02d/%02d/%04d", day.month, day.day, day.year) }
+        if ReportUnits.english {
+            if Locale.current.region?.identifier == "US" { return String(format: "%02d/%02d/%04d", day.month, day.day, day.year) }
+            return String(format: "%04d-%02d-%02d", day.year, day.month, day.day)
+        }
         return "\(day.year)/\(day.month)/\(day.day)"
     }
 
@@ -60,12 +63,13 @@ enum CatCareSummary {
     /// What is shown or printed for others: rows that only say 「未記入」 or
     /// 「未確認」 are left out (347).
     static func shown(_ lines: [(String, String)]) -> [(String, String)] {
-        lines.filter { !$0.1.hasPrefix(NSLocalizedString("未記入", comment: "")) && !$0.1.hasPrefix(NSLocalizedString("未確認", comment: "")) }
+        lines.filter { ![NSLocalizedString("未記入", comment: ""), NSLocalizedString("未記入（飼い主に聞いてください）", comment: "")].contains($0.1) && ![NSLocalizedString("未確認", comment: "")].contains($0.1) }
     }
 
     /// For 「病院で見せる」: what a vet usually asks first.
     static func veterinaryFields(_ record: CatCareRecord?, household: CatCareHousehold?) -> [(String, String)] {
-        let empty = NSLocalizedString("未記入", comment: "")
+        // Only an empty value denotes a missing row. Literal user text is preserved.
+        let empty = ""
         func text(_ value: String?) -> String {
             let trimmed = (value ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             return trimmed.isEmpty ? empty : trimmed
@@ -88,7 +92,7 @@ enum CatCareSummary {
         let allergy: String = switch record?.allergy?.value.status ?? .unknown {
         case .none: NSLocalizedString("なし", comment: "")
         case .recorded: text(record?.allergy?.value.text)
-        case .unknown: NSLocalizedString("未確認", comment: "")
+        case .unknown: empty
         }
         fields.append((NSLocalizedString("アレルギー", comment: ""), allergy))
         let medications = (record?.activeMedications ?? []).map { medication in
@@ -195,7 +199,7 @@ enum CatCareSummary {
     /// A note written in the tool before is shown until 「この子のこと」 has them.
     static func careHandoffHealthLines(_ record: CatCareRecord?, legacy cat: CareCat) -> [(String, String)] {
         var fields = careHandoffHealthFields(record)
-        if let conditions = nonEmpty(record?.conditions?.value) { fields.append((NSLocalizedString("持病", comment: ""), conditions)) }
+        if let conditions = record?.conditionsStatus == CatCareConditionsStatus.none ? NSLocalizedString("なし", comment: "") : nonEmpty(record?.conditions?.value) { fields.append((NSLocalizedString("持病", comment: ""), conditions)) }
         if fields.isEmpty, cat.healthStatus != .unknown {
             fields.append((NSLocalizedString("薬・アレルギー", comment: ""), cat.healthText))
         }
@@ -222,7 +226,7 @@ enum CatCareSummary {
         }
         if disclosure.medical {
             var health: [(String, String)] = []
-            if let conditions = nonEmpty(record?.conditions?.value) { health.append((NSLocalizedString("持病", comment: ""), conditions)) }
+            if let conditions = record?.conditionsStatus == CatCareConditionsStatus.none ? NSLocalizedString("なし", comment: "") : nonEmpty(record?.conditions?.value) { health.append((NSLocalizedString("持病", comment: ""), conditions)) }
             health += careHandoffHealthFields(record)
             if health.isEmpty {
                 // Older entry from this tool only when it says something.

@@ -342,7 +342,7 @@ struct PhotoMemoryNotesListView: View {
                 if !currentNames.isEmpty {
                     Text(currentNames.joined(separator: NSLocalizedString("・", comment: ""))).font(.subheadline).foregroundStyle(.secondary)
                 } else if !item.cats.isEmpty {
-                    Text("メモを書いたとき：" + item.cats.joined(separator: NSLocalizedString("・", comment: ""))).font(.subheadline).foregroundStyle(.secondary)
+                    Text(NSLocalizedString("メモを書いたとき：", comment: "") + item.cats.joined(separator: NSLocalizedString("・", comment: ""))).font(.subheadline).foregroundStyle(.secondary)
                 }
                 Text("\(sort == .updated ? NSLocalizedString("更新", comment: "") : item.dateLabel) \(sortingDate(item).formatted(.dateTime.month().day()))")
                     .font(.caption).foregroundStyle(.secondary)

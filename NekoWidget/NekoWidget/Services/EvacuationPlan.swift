@@ -58,6 +58,13 @@ struct EvacuationSupply: Codable, Equatable, Identifiable {
     /// gets its one notice the next 9:00 after this (EvacuationPlan.notices).
     /// Absent in older files, which keep the 14-days-before notice only.
     var expirySetAt: Date?
+    // Only follow values we generated. Legacy and edited rows remain user-owned.
+    var generatedTitle: String?
+    var generatedQuantity: String?
+    var recommendationKey: String?
+    var automaticCount: Int?
+    var medicineNames: [String]?
+
 
     /// Sets (or clears) the 期限 to the day `date` falls on in `calendar`.
     mutating func setExpiry(_ date: Date?, calendar: Calendar = .current, now: Date = Date()) {
@@ -170,7 +177,9 @@ struct EvacuationPlan: Codable, Equatable {
     var schemaVersion = 1
     var cats: [EvacuationCat] = []
     var supplies: [EvacuationSupply] = EvacuationPlan.recommendedSupplies.map {
-        EvacuationSupply(title: NSLocalizedString($0, comment: ""), quantity: EvacuationPlan.recommendedQuantity($0, cats: 1))
+        EvacuationSupply(title: NSLocalizedString($0, comment: ""), quantity: EvacuationPlan.recommendedQuantity($0, cats: 1),
+            generatedTitle: NSLocalizedString($0, comment: ""), generatedQuantity: EvacuationPlan.recommendedQuantity($0, cats: 1),
+            recommendationKey: $0, automaticCount: 1)
     }
     var destinations: [EvacuationDestination] = []
     var contact = ""
@@ -225,7 +234,10 @@ struct EvacuationPlan: Codable, Equatable {
         for title in Self.recommendedSupplies where supplies.count < Self.maximumSupplies {
             let englishTitle = english?.localizedString(forKey: title, value: title, table: nil) ?? title
             guard !titles.contains(title), !titles.contains(englishTitle) else { continue }
-            supplies.append(EvacuationSupply(title: NSLocalizedString(title, comment: ""), quantity: Self.recommendedQuantity(title, cats: count)))
+            let label = NSLocalizedString(title, comment: "")
+            let amount = Self.recommendedQuantity(title, cats: count)
+            supplies.append(EvacuationSupply(title: label, quantity: amount, generatedTitle: label,
+                generatedQuantity: amount, recommendationKey: title, automaticCount: count))
             added += 1
         }
         return added
@@ -266,13 +278,16 @@ struct EvacuationPlan: Codable, Equatable {
         // 11/21: a cat whose 旅立った日 is recorded needs no carrier or food.
         let count = max(livingCats(departed: departed).count, 1)
         for index in supplies.indices where supplies[index].catID == nil {
-            let title = supplies[index].title.trimmingCharacters(in: .whitespacesAndNewlines)
-            let key = Self.recommendedSupplies.first { $0 == title || NSLocalizedString($0, comment: "") == title } ?? title
+            guard let key = supplies[index].recommendationKey,
+                  supplies[index].generatedTitle == supplies[index].title,
+                  supplies[index].generatedQuantity == supplies[index].quantity else { continue }
             let current = Self.recommendedQuantity(key, cats: count)
-            let quantity = supplies[index].quantity
-            guard !current.isEmpty, quantity != current,
-                  (1...30).contains(where: { Self.recommendedQuantity(key, cats: $0) == quantity }) else { continue }
+            guard !current.isEmpty, current != supplies[index].quantity else { continue }
+            let oldCount = supplies[index].automaticCount
             supplies[index].quantity = current
+            supplies[index].generatedQuantity = current
+            supplies[index].automaticCount = count
+            if oldCount == count { continue }
             carriedIDs.remove(supplies[index].id)
         }
     }
@@ -286,14 +301,17 @@ struct EvacuationPlan: Codable, Equatable {
             guard !names.isEmpty else { continue }
             let english = Bundle.main.localizations.contains("en") && Bundle.main.preferredLocalizations.first == "en"
             let title = String(format: NSLocalizedString("薬：%@", comment: ""), names.joined(separator: english ? ", " : "・"))
-            if let index = supplies.firstIndex(where: { $0.catID == cat.id && ($0.title.hasPrefix("薬") || $0.title.hasPrefix("Medication: ")) }) {
-                let stored = supplies[index].title
-                if (stored.hasPrefix("薬：") || stored.hasPrefix("Medication: ")), stored != title {
-                    supplies[index].title = title
-                    carriedIDs.remove(supplies[index].id)
-                }
+            if let index = supplies.firstIndex(where: { $0.catID == cat.id && $0.medicineNames != nil }) {
+                guard supplies[index].generatedTitle == supplies[index].title,
+                      supplies[index].medicineNames != names else { continue }
+                supplies[index].title = title
+                supplies[index].generatedTitle = title
+                supplies[index].medicineNames = names
+                carriedIDs.remove(supplies[index].id)
+            } else if supplies.contains(where: { $0.catID == cat.id && ($0.title.hasPrefix("薬") || $0.title.hasPrefix("Medication: ")) }) {
+                continue
             } else if supplies.count < Self.maximumSupplies {
-                supplies.append(EvacuationSupply(title: title, quantity: NSLocalizedString("5日分以上", comment: ""), catID: cat.id))
+                supplies.append(EvacuationSupply(title: title, quantity: NSLocalizedString("5日分以上", comment: ""), catID: cat.id, generatedTitle: title, medicineNames: names))
             }
         }
     }

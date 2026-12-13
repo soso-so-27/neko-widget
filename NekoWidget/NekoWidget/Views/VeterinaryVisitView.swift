@@ -665,7 +665,7 @@ private struct VeterinaryConsultationView: View {
             subject: profiles.first(where: { $0.identifier == visit.catID.uuidString }).map(CatCareSubject.profile)
                 ?? .toolCat(id: visit.catID, name: visit.catName),
             identifier: "vet-cat-care-fields", editIdentifier: "vet-open-cat-care", profiles: profiles,
-            folded: true)
+            folded: true, emptyValuesOnly: true)
     }
     @ViewBuilder private var pastRow: some View {
         if hasPast {
@@ -1924,7 +1924,7 @@ private enum VeterinaryDayWeight {
 private enum VeterinaryCareOrder {
     static let medical = [NSLocalizedString("飲んでいる薬", comment: ""), NSLocalizedString("アレルギー", comment: ""), NSLocalizedString("持病", comment: ""), NSLocalizedString("体重の推移", comment: "")]
     static func isUnwritten(_ field: (String, String)) -> Bool {
-        field.1.hasPrefix(NSLocalizedString("未記入", comment: "")) || field.1.hasPrefix(NSLocalizedString("未確認", comment: ""))
+        field.1.isEmpty
     }
     static func split(_ fields: [(String, String)]) -> (medical: [(String, String)], other: [(String, String)]) {
         let written = fields.filter { !isUnwritten($0) }

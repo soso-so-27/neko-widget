@@ -1178,9 +1178,22 @@ enum ReportUnits {
     static var english: Bool {
         Bundle.main.localizations.contains("en") && Bundle.main.preferredLocalizations.first == "en"
     }
-    static var weight: String { UserDefaults.standard.string(forKey: weightKey) ?? (english ? "lb" : "kg") }
-    static var temperature: String { UserDefaults.standard.string(forKey: temperatureKey) ?? (english ? "°F" : "°C") }
+    static var weight: String { UserDefaults.standard.string(forKey: weightKey) ?? (Locale.current.region?.identifier == "US" ? "lb" : "kg") }
+    static var temperature: String { UserDefaults.standard.string(forKey: temperatureKey) ?? (Locale.current.region?.identifier == "US" ? "°F" : "°C") }
 
+    static func inputText(_ grams: Int, unit: String) -> String {
+        String(format: "%.3f", weightValue(grams: grams, unit: unit))
+            .replacingOccurrences(of: "0+$", with: "", options: .regularExpression)
+            .replacingOccurrences(of: "\\.$", with: "", options: .regularExpression)
+    }
+    static func inputGrams(_ input: String, unit: String) -> Int? {
+        let number = (input.applyingTransform(.fullwidthToHalfwidth, reverse: false) ?? input)
+            .trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
+        guard number.range(of: "^[0-9]{1,3}(\\.[0-9]{1,3})?$", options: .regularExpression) != nil,
+              let value = Double(number) else { return nil }
+        let grams = Int((value * (unit == "lb" ? 453.59237 : 1000)).rounded())
+        return (1...100000).contains(grams) ? grams : nil
+    }
     static func weightValue(grams: Int, unit: String) -> Double {
         Double(grams) / (unit == "lb" ? 453.59237 : 1000)
     }

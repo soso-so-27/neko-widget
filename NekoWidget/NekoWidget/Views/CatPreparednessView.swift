@@ -709,7 +709,7 @@ struct LostCatDraftView: View {
 
     /// Only the lines that are written: 「未記入」 never reaches a report.
     static func reportCopy(name: String, fields: [(String, String)]) -> String {
-        let written = fields.filter { !$0.1.hasPrefix(NSLocalizedString("未記入", comment: "")) && !$0.1.hasPrefix(NSLocalizedString("未確認", comment: "")) }
+        let written = fields.filter { ![NSLocalizedString("未記入", comment: ""), NSLocalizedString("未記入（飼い主に聞いてください）", comment: "")].contains($0.1) && ![NSLocalizedString("未確認", comment: "")].contains($0.1) }
         return ([name] + written.map { "\($0.0)：\($0.1)" }).joined(separator: "\n")
     }
 
@@ -1308,10 +1308,17 @@ private struct LostCatGuideView<Report: View>: View {
                     Text("家の中の隠れ場所と、家のまわりの狭くて暗い場所を探します。")
                 }
                 Section("2  届け出て、保護されていないか確かめる") {
+                    if !NekoDisplayLocale.inJapan {
+                        Text("地域の保護施設や動物病院に連絡し、届け出の方法を確認してください。")
+                        if NekoDisplayLocale.inUS {
+                            Link("近くの動物保護施設を探す", destination: URL(string: "https://www.petfinder.com/animal-shelters-and-rescues/search/")!)
+                        }
+                    } else {
                     Text("いなくなった地域の動物愛護センター・保健所、警察、動物病院へ連絡します。")
                     Text("警察には遺失届を出します。")
-                    Text("マイクロチップの登録の連絡先が今のものか確かめます。")
                     Link("地域の窓口・保護情報を調べる", destination: URL(string: "https://www.env.go.jp/nature/dobutsu/aigo/shuyo/")!)
+                    }
+                    Text("マイクロチップの登録の連絡先が今のものか確かめます。")
                 }
                 Section("連絡したところ") {
                     ForEach(LostCatOffice.allCases) { office in officeRow(office) }
@@ -1323,8 +1330,9 @@ private struct LostCatGuideView<Report: View>: View {
                     ToolImportantInformation(text: NSLocalizedString("チラシを貼るときは、その場所の管理者に確かめてください。", comment: ""))
                         .quietRow()
                 }
-                Section {
+                if NekoDisplayLocale.inJapan { Section {
                     Link("環境省の詳しい案内", destination: URL(string: "https://www.env.go.jp/nature/dobutsu/aigo/shuyo/if.html")!)
+                }
                 }
             }
             .navigationTitle("探す・届け出る")

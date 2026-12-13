@@ -239,6 +239,19 @@ struct PhotoMemoryNoteEditor: View {
     @State private var confirmsDelete = false
     @State private var weightEnabled = false
     @State private var weightKg = ""
+    @State private var inputUnit = ReportUnits.weight
+    private var unitPicker: some View {
+        Picker("体重の単位", selection: Binding(get: { inputUnit }, set: { unit in
+            if !weightKg.isEmpty {
+                guard let grams = ReportUnits.inputGrams(weightKg, unit: inputUnit) else { return }
+                weightKg = ReportUnits.inputText(grams, unit: unit)
+            }
+            inputUnit = unit
+        })) {
+            Text("kg").tag("kg")
+            Text("lb").tag("lb")
+        }.pickerStyle(.segmented).frame(maxWidth: 140)
+    }
     @State private var weightDateKnown = false
     @State private var weightDate = Date()
     @State private var weightCatID: UUID?
@@ -267,14 +280,14 @@ struct PhotoMemoryNoteEditor: View {
         return formatter
     }
     private var draftWeight: PhotoMemoWeight? {
-        guard weightEnabled, let grams = PhotoMemoWeightValue.grams(from: weightKg) else { return nil }
+        guard weightEnabled, let grams = ReportUnits.inputGrams(weightKg, unit: inputUnit) else { return nil }
         return PhotoMemoWeight(value: PhotoMemoWeightValue(grams: grams,
             measuredOn: weightDateKnown ? Self.dayFormatter().string(from: weightDate) : nil,
             catName: weightCatName), catID: weightCatID)
     }
     private var validWeight: Bool { !weightEnabled || draftWeight != nil }
     private func loadWeight(_ weight: PhotoMemoWeight?) {
-        weightEnabled = weight != nil; weightKg = weight?.value.kilogramsText ?? ""
+        weightEnabled = weight != nil; weightKg = weight.map { ReportUnits.inputText($0.value.grams, unit: inputUnit) } ?? ""
         weightDateKnown = weight?.value.measuredOn != nil
         weightDate = weight?.value.measuredOn.flatMap { Self.dayFormatter().date(from: $0) } ?? Date()
         weightCatID = weight?.catID; weightCatName = weight?.value.catName
@@ -380,9 +393,9 @@ struct PhotoMemoryNoteEditor: View {
                         TextField("体重", text: $weightKg).keyboardType(.decimalPad)
                             .focused($isMeasuring)
                             .accessibilityIdentifier("memo-weight-input")
-                        Text("kg").foregroundStyle(.secondary)
+                        unitPicker
                     }
-                    if !weightKg.isEmpty && !validWeight { Text("kgで、小数点以下3けたまで入力できます。").font(.caption).foregroundStyle(.secondary) }
+                    if !weightKg.isEmpty && !validWeight { Text("選んだ単位で小数点以下3けたまで入力してください。").font(.caption).foregroundStyle(.secondary) }
                     if !weightCats.isEmpty {
                         Picker("測定した猫", selection: $weightCatID) {
                             Text(weightCatID == nil && weightCatName != nil ? String(format: NSLocalizedString("%@（どの子か選んでください）", comment: ""), "\(weightCatName!)") : NSLocalizedString("選ばない", comment: "")).tag(Optional<UUID>.none)

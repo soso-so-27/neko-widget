@@ -40,7 +40,7 @@ enum FamilyNotebookPushSubscription {
     static func body(token: Data?, environment: String, operationID: UUID) throws -> Data {
         let id = operationID.uuidString.lowercased()
         guard let token else { return try GroupWire.encode(Removal(operationID: id)) }
-        return try GroupWire.encode(Registration(operationID: id, token: token, environment: environment, language: language))
+        return try GroupWire.encode(Registration(operationID: id, token: token, environment: environment, language: nil))
     }
 }
 

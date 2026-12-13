@@ -1333,7 +1333,7 @@ extension ProductionGroupWindowClient {
                        saved.environment == environment, saved.language == language, saved.renewAt > Date() { continue }
                     let op = UUID()
                     _ = try await signed("/v3/group-windows/" + scope,
-                        GroupAPIModel.PushInput(operationID: op.uuidString.lowercased(), token: deviceToken, environment: environment, language: language))
+                        GroupAPIModel.PushInput(operationID: op.uuidString.lowercased(), token: deviceToken, environment: environment, language: nil))
                     try save(Registration(digest: digest, environment: environment, renewAt: Date().addingTimeInterval(3600), language: language), cache)
                 } else {
                     _ = try await signed("/v3/group-windows/" + scope + "/remove", GroupAPIModel.PushRemoval(operationID: UUID().uuidString.lowercased()))

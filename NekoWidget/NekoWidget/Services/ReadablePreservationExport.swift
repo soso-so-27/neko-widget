@@ -343,7 +343,7 @@ enum ReadablePreservationText {
         // links to the family's copy or the photo library.
         "createdOn", "contactedOn", "nextCheckOn", "familyPhotoLink", "familyContext", "familyRetained",
         "photoCloudIdentifier", "observedVaccinationIDs", "visitID",
-        "recommendedFromCount", "photoRemoved", "pendingPhotoCleanup"]
+        "generatedTitle", "generatedQuantity", "recommendationKey", "automaticCount", "medicineNames", "recommendedFromCount", "photoRemoved", "pendingPhotoCleanup"]
     /// Stored codes shown as words (11/8: 「shelter」 read as English).
     private static let valueWords: [String: [String: String]] = [
         "kindValue": ["shelter": "避難所", "family": "親戚・知人", "hotel": "ペットホテル・病院"],

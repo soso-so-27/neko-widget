@@ -288,6 +288,7 @@ private final class MomentLocalImageCache {
 /// One thumbnail row for a private attachment whose shared record isn't here.
 struct DetachedToolPhotoRow: View {
     let title: String
+    var isCertificate = false
     let load: () async throws -> Data?
     let remove: () -> Void
     @State private var thumbnail: UIImage?
@@ -310,7 +311,7 @@ struct DetachedToolPhotoRow: View {
         }
         .buttonStyle(.plain)
         // VoiceOver says how to open a button itself (11/14).
-        .accessibilityLabel(title == "証明の写真" ? NSLocalizedString("証明の写真", comment: "") : NSLocalizedString("写真", comment: ""))
+        .accessibilityLabel(isCertificate ? NSLocalizedString("証明の写真", comment: "") : NSLocalizedString("写真", comment: ""))
         .contextMenu { Button("写真を外す", role: .destructive) { confirmsRemoval = true } }
         .confirmationDialog("写真を外しますか？", isPresented: $confirmsRemoval, titleVisibility: .visible) {
             Button("写真を外す", role: .destructive, action: remove)

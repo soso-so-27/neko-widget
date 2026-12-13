@@ -7,7 +7,8 @@ import WidgetKit
 private extension OfficialCatPhoto {
     func displayCaption(in windowID: String) -> String? {
         guard windowID == "black-cats", let caption else { return caption }
-        return NSLocalizedString(caption, comment: "Curated Nowa caption")
+        let text = NSLocalizedString(caption, comment: "Curated Nowa caption")
+        return NekoDisplayLocale.usesEnglish && text == caption && caption.range(of: "[ぁ-んァ-ヶ一-龯]", options: .regularExpression) != nil ? nil : text
     }
 
     func displayCredit(in windowID: String) -> String {

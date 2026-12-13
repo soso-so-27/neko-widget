@@ -110,6 +110,13 @@ struct ToolOutputVerifier {
         try check(CatCareFormat.neutered(.no, sex: .male) == "去勢はまだ", "not yet reads as not yet")
         try check(CatCareFormat.neutered(.unknown, sex: .male) == nil, "unknown is left out")
         var record = CatCareRecord(catID: UUID())
+        for value in ["Unknown", "Unknown trigger", "未確認", "未記入"] {
+            record.conditions = stamp(value)
+            let vet = CatCareSummary.veterinaryFields(record, household: nil)
+            try check(has(vet, "持病", value), "written conditions survive placeholder collisions")
+            try check(has(vet, "アレルギー", ""), "unconfirmed allergy stays separate")
+        }
+        record.conditions = nil
         record.sex = stamp(.male); record.neutered = stamp(.yes)
         let rows = CatCareSummary.evacuationFields(record, today: nil)
         try check(has(rows, "性別・年齢・体重", "オス・去勢済み"), "the evacuation sheet uses the plain words")
@@ -471,11 +478,11 @@ struct ToolOutputVerifier {
     /// The four outputs and the small flyer's 2 x 2 page.
     static func lostCatOutputSizes() throws {
         func ratio(_ size: CGSize) -> CGFloat { size.width / size.height }
-        try check(LostCatOutput.allCases.map(\.title) == ["SNS・LINE", "ストーリー", "A4チラシ", "小さいチラシ"], "the switch")
+        try check(LostCatOutput.allCases.map(\.title) == ["SNS・LINE", "ストーリー", NekoDisplayLocale.inUS ? "レターサイズのチラシ" : "A4判のチラシ", "小さいチラシ"], "the switch")
         try check(LostCatOutput.social.canvas == CGSize(width: 1080, height: 1350), "SNS stays 1080 x 1350 (4:5)")
         try check(LostCatOutput.story.canvas == CGSize(width: 1080, height: 1920), "the story is 1080 x 1920 (9:16)")
-        try check(LostCatOutput.paper.canvas == LostCatOutput.smallPaper.canvas, "both flyers are one A4 page")
-        try check(abs(ratio(LostCatOutput.paper.canvas) - 210.0 / 297.0) < 0.001, "A4")
+        try check(LostCatOutput.paper.canvas == LostCatOutput.smallPaper.canvas, "both flyers use the same page")
+        try check(abs(ratio(LostCatOutput.paper.canvas) - (NekoDisplayLocale.inUS ? 8.5 / 11.0 : 210.0 / 297.0)) < 0.001, "regional paper size")
         let insets = LostCatOutput.story.safeInsets
         try check(LostCatOutput.story.canvas.height - insets.top - insets.bottom >= LostCatOutput.social.canvas.height + 200,
                   "the story has more room for the photo than the SNS image")

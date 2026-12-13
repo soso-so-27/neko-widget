@@ -286,7 +286,7 @@ final class ProductionGroupReporting: GroupReportingService {
         }
         draft.reserveBody = try GroupWire.encode(Reserve(operationID: UUID().uuidString.lowercased(), momentID: saved.momentID,
             reasonCode: saved.reasonCode, moderationKeyID: saved.moderationKeyID, ciphertextSize: saved.ciphertextSize,
-            ciphertextSHA256: saved.ciphertextSHA256, reporterConsent: .init(version: 1, acceptedAt: fresh), language: saved.language))
+            ciphertextSHA256: saved.ciphertextSHA256, reporterConsent: .init(version: 1, acceptedAt: fresh), language: nil))
         // The 48-hour limit in submitReport counts from this tap, the latest consent.
         draft.record.sentAt = consent.acceptedAt
         draft.record.progress = .preparing

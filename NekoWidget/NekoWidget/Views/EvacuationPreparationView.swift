@@ -447,10 +447,14 @@ private struct EvacuationNowView: View {
 /// 環境省「人とペットの災害対策ガイドライン」: the one outside page (11/8).
 private struct EvacuationGuidelineLink: View {
     var body: some View {
+        if NekoDisplayLocale.inJapan {
         Link(destination: URL(string: "https://www.env.go.jp/nature/dobutsu/aigo/2_data/pamph/h3002.html")!) {
             ExternalLinkRow(NSLocalizedString("環境省「人とペットの災害対策ガイドライン」（通信が必要）", comment: ""), systemImage: "safari")
         }
         .accessibilityIdentifier("evacuation-guideline-link")
+        } else if NekoDisplayLocale.inUS {
+            Link("ペットと災害に備える（米国）", destination: URL(string: "https://www.ready.gov/pets")!)
+        }
     }
 }
 
@@ -539,6 +543,11 @@ private struct EvacuationSupplyEditor: View {
         Binding(get: { item?[keyPath: key] ?? fallback }, set: { new in
             store.update { plan in
                 guard let index = plan.supplies.firstIndex(where: { $0.id == id }) else { return }
+                if (key as AnyKeyPath) == \EvacuationSupply.title {
+                    plan.supplies[index].generatedTitle = nil
+                    if plan.supplies[index].medicineNames != nil { plan.supplies[index].medicineNames = [] }
+                }
+                if (key as AnyKeyPath) == \EvacuationSupply.quantity { plan.supplies[index].generatedQuantity = nil }
                 plan.supplies[index][keyPath: key] = new
                 plan.carriedIDs.remove(id)
             }
@@ -1078,7 +1087,7 @@ private struct EvacuationDisplayView: View {
             }
         }
         if let reviewed = record.reviewedAt {
-            Text("最後に見直した日：" + reviewed.formatted(date: .numeric, time: .omitted))
+            Text(NSLocalizedString("最後に見直した日：", comment: "") + reviewed.formatted(date: .numeric, time: .omitted))
                 .font(.footnote).foregroundStyle(.secondary)
         }
     }

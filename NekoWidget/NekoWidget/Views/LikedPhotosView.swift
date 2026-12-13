@@ -2663,6 +2663,8 @@ struct PhotoBrowserView: View {
     let showsWidgetTiming: Bool
     let setMemorySaved: (String, Bool) -> Void
     let navigationTitleText: String
+    let fromCloudyWidget: Bool
+    let showsDateAsTitle: Bool
     let legacyBirthday: Date?
     let exportMemoryPhoto: ((String) async throws -> MemoryPhotoJPEGExport)?
     let excludedCatCandidateIdentifiers: Set<String>
@@ -2718,7 +2720,8 @@ struct PhotoBrowserView: View {
         dayCollectionDate: Date? = nil,
         rediscoveryStore: PersonalRediscoveryStore? = nil,
         memoryNoteStore: PhotoMemoryNoteStore = .shared,
-        navigationTitle: String = NSLocalizedString("写真", comment: ""),
+        navigationTitle: String? = nil,
+        fromCloudyWidget: Bool = false,
         legacyBirthday: Date? = nil
     ) {
         let constructionStartedAtUptime = ProcessInfo.processInfo.systemUptime
@@ -2731,7 +2734,9 @@ struct PhotoBrowserView: View {
                 .rounded()
         )
 
-        self.navigationTitleText = navigationTitle
+        self.fromCloudyWidget = fromCloudyWidget
+        self.showsDateAsTitle = navigationTitle == nil && !fromCloudyWidget
+        self.navigationTitleText = navigationTitle ?? (fromCloudyWidget ? NSLocalizedString("この1枚", comment: "") : NSLocalizedString("写真", comment: ""))
         self.legacyBirthday = legacyBirthday
         self.photos = photos
         self.libraryPhotos = libraryPhotos
@@ -2779,7 +2784,7 @@ struct PhotoBrowserView: View {
                         photoDate(selectedPhoto).frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 16)
                     }
-                    if navigationTitleText == "この1枚", let age = cloudyPhotoAge(selectedPhoto) {
+                    if fromCloudyWidget, let age = cloudyPhotoAge(selectedPhoto) {
                         Text(age).font(.subheadline).foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16)
                             .accessibilityIdentifier("cloudy-photo-age")
@@ -2844,7 +2849,7 @@ struct PhotoBrowserView: View {
                     groupFavoriteSourceView(source)
                 }
                 quickActions(selectedPhoto)
-                if navigationTitleText == "この1枚", let date = selectedPhoto.creationDate,
+                if fromCloudyWidget, let date = selectedPhoto.creationDate,
                    photos(onSameDayAs: date).count > 1 {
                     sameDayLink(for: selectedPhoto, date: date, dateText: NSLocalizedString("同じ日の写真", comment: ""))
                         .frame(minHeight: 44)
@@ -2908,7 +2913,7 @@ struct PhotoBrowserView: View {
     private static let controlsBand = Color(uiColor: .secondarySystemBackground)
 
     /// The plain viewer's title is the photo's date (「写真」 said nothing).
-    private var showsDateAsTitle: Bool { navigationTitleText == "写真" }
+
 
     /// The date in the title's place, and the years-ago context under it.
     /// Keeps the identifier and spoken date the row under the bar had.
@@ -3103,7 +3108,7 @@ struct PhotoBrowserView: View {
                 // お気に入り・メモ are under the photo. 「…」 holds the rest.
                 Menu {
                     // 「この1枚」 has the same link under the photo; one door (11/8).
-                    if rediscoveryEnabled, navigationTitleText != "この1枚",
+                    if rediscoveryEnabled, !fromCloudyWidget,
                        let photo = selectedPhoto, let date = photo.creationDate,
                        dayCollectionDate.map({ Calendar.current.isDate($0, inSameDayAs: date) }) != true {
                         sameDayLink(for: photo, date: date, dateText: NSLocalizedString("同じ日の写真", comment: ""))
@@ -3562,7 +3567,7 @@ struct PhotoBrowserView: View {
 
     private func lastChangedText(since date: Date, now: Date) -> String {
         let elapsedMinutes = max(Int(now.timeIntervalSince(date) / 60), 0)
-        if elapsedMinutes == 0 {
+        if elapsedMinutes <= 1 {
             return NSLocalizedString("最後に変わったのは約1分前", comment: "")
         }
         return String(format: NSLocalizedString("最後に変わったのは約%@分前", comment: ""), "\(elapsedMinutes.formatted())")

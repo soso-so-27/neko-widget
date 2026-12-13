@@ -102,8 +102,17 @@ enum GroupWindowPresentation {
     }
 
     /// 11/14: the server's daily limits, said instead of a failure.
-    static let dailyPhotoLimitMessage = NSLocalizedString("きょうはここまでです。あした、また届けられます。", comment: "")
-    static let dailyHeartLimitMessage = NSLocalizedString("きょうのハートはここまでです。", comment: "")
+    private static func dailyMessage(_ key: String) -> String {
+        let message = NSLocalizedString(key, comment: "")
+        guard NekoDisplayLocale.usesEnglish else { return message }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 32400)!
+        guard let reset = calendar.dateInterval(of: .day, for: Date())?.end else { return message }
+        return message + " " + String(format: NSLocalizedString("次のリセット：%@", comment: ""),
+                                     reset.formatted(date: .abbreviated, time: .shortened))
+    }
+    static var dailyPhotoLimitMessage: String { dailyMessage("きょうはここまでです。あした、また届けられます。") }
+    static var dailyHeartLimitMessage: String { dailyMessage("きょうのハートはここまでです。") }
     /// 11/22 (1122n): these are notices, not errors: shown calmly, with no 「もう一度」.
     static func isDailyLimitNotice(_ message: String) -> Bool {
         message == dailyPhotoLimitMessage || message == dailyHeartLimitMessage
@@ -1074,7 +1083,7 @@ struct GroupWindowMembersView: View {
             if model.activeInvitation != nil {
                 // The link itself is never drawn; it travels only through the share sheet.
                 HStack(spacing: 8) {
-                    Text("招待リンクは" + GroupWindowPresentation.invitationLifetimeCaption)
+                    Text("招待リンクは24時間使えます。")
                         .font(.footnote).foregroundStyle(.secondary)
                         .accessibilityIdentifier("group-window-invitation-lifetime")
                     Spacer(minLength: 8)

@@ -1753,7 +1753,7 @@ extension FamilyNotebookView {
                 // The same for VoiceOver, named with the line's own word.
                 .accessibilityAction(named: NSLocalizedString("コード", comment: "")) { showsSendCode = true }
             if showsSendCode {
-                Text("コード：" + sharing.sendCode)
+                Text(NSLocalizedString("コード：", comment: "") + sharing.sendCode)
                     .font(.caption2).foregroundStyle(.secondary)
                     .textSelection(.enabled)
                     .accessibilityIdentifier("family-notebook-unsent-code")

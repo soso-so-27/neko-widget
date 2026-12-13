@@ -124,7 +124,7 @@ export async function route(request: Request, services: Services, context?: Pick
     if (Object.keys(input).sort().join(',') !== 'challengeId,deviceProof,grantId') throw new ServiceError('INVALID_REQUEST');
     const proof = { grantId: string(input.grantId), challengeId: string(input.challengeId),
       deviceProof: string(input.deviceProof), origin: url.origin };
-    if (path === '/v1/auth/session-renewals') return response(await services.auth.devices.renew(proof, services.verifier));
+    if (path === '/v1/auth/session-renewals') return response(await services.auth.devices.renew(proof, services.verifier, request.headers.get('X-Neko-Notice-Language')));
     await services.auth.devices.revoke(proof);
     return new Response(null, { status: 204, headers });
   }

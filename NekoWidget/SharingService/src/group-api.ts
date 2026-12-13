@@ -114,9 +114,9 @@ async function dispatchGroup(request:Request,env:Env):Promise<Response> {
   if(suffix==='anchor-receipt')return storeAnchorReceipt(env,actor,windowId,body);
   if(suffix==='name')return manageGroupWindow(env,actor,windowId,body);
   if(suffix==='close')return manageGroupWindow(env,actor,windowId,body,true);
-  if(suffix==='join-push-subscription')return registerGroupJoinPush(env,actor,windowId,body);
+  if(suffix==='join-push-subscription')return registerGroupJoinPush(env,actor,windowId,body,false,request.headers.get('X-Neko-Language')==='en'?'en':undefined);
   if(suffix==='join-push-subscription/remove')return registerGroupJoinPush(env,actor,windowId,body,true);
-  if(suffix==='push-subscription')return registerGroupPush(env,actor,windowId,body);
+  if(suffix==='push-subscription')return registerGroupPush(env,actor,windowId,body,false,request.headers.get('X-Neko-Language')==='en'?'en':undefined);
   if(suffix==='push-subscription/remove')return registerGroupPush(env,actor,windowId,body,true);
   if(suffix==='moments/reserve')return reserveGroupPhoto(env,actor,windowId,body);
   if(suffix==='moments/list')return listGroupPhotos(env,actor,windowId,body);

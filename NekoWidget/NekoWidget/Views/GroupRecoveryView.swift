@@ -306,7 +306,7 @@ struct GroupRecoveryStateView: View {
     }
 
     private static func day(_ date: Date) -> String {
-        date.formatted(.dateTime.year().month().day().locale(Locale(identifier: "ja_JP")))
+        date.formatted(.dateTime.year().month().day().locale(NekoDisplayLocale.dateLocale))
     }
 }
 

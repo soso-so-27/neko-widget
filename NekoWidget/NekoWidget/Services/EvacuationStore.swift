@@ -296,7 +296,7 @@ final class EvacuationStore: ObservableObject {
         let household = CatCareStore.shared.state?.household
         let contact = trimmed(plan.contact).isEmpty ? trimmed(household?.ownerContact?.value) : trimmed(plan.contact)
         let backup = trimmed(household?.backupContact?.value)
-        let vet = (household?.vet?.value).map { [trimmed($0.name), trimmed($0.phone)].filter { !$0.isEmpty }.joined(separator: " ") } ?? ""
+        let vet = (household?.vet?.value).map { $0.vetStatus == CatCareVetStatus.none ? NSLocalizedString("まだない", comment: "") : [trimmed($0.name), trimmed($0.phone)].filter { !$0.isEmpty }.joined(separator: " ") } ?? ""
         return [(NSLocalizedString("飼い主の連絡先", comment: ""), contact), (NSLocalizedString("つながらないときの連絡先", comment: ""), backup), (NSLocalizedString("かかりつけ病院", comment: ""), vet)]
             .compactMap { line -> (String, String)? in
                 if !line.1.isEmpty { return line }

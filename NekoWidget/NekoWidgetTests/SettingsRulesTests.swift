@@ -15,6 +15,26 @@ final class LocalizationFoundationTests: XCTestCase {
             locale: Locale(identifier: "ja_JP"), calendar: .nekoGregorian, timeZone: .current)))
     }
 
+    func testWeightEntryAndRoundTrip() {
+        XCTAssertEqual(ReportUnits.inputGrams("10", unit: "lb"), 4536)
+        XCTAssertEqual(ReportUnits.inputGrams("４,２", unit: "kg"), 4200)
+        XCTAssertNil(ReportUnits.inputGrams("-4", unit: "kg"))
+        XCTAssertNil(ReportUnits.inputGrams("2kg", unit: "lb"))
+        for grams in [1, 20, 4200, 4235, 4536, 30000, 100000] {
+            for unit in ["kg", "lb"] {
+                XCTAssertEqual(ReportUnits.inputGrams(ReportUnits.inputText(grams, unit: unit), unit: unit), grams)
+            }
+        }
+    }
+
+    func testWrittenNotesAreNotDroppedByPrefix() {
+        for key in ["未確認", "未記入"] {
+            let field = NSLocalizedString(key, comment: "")
+            XCTAssertTrue(CatCareSummary.shown([("test", field)]).isEmpty)
+            XCTAssertEqual(CatCareSummary.shown([("test", field + " trigger")]).first?.1, field + " trigger")
+        }
+    }
+
     func testReportMeasurementsPreserveMetricValuesWhenSwitchingUnits() {
         XCTAssertEqual(ReportUnits.weightValue(grams: 4536, unit: "lb"), 10, accuracy: 0.001)
         XCTAssertEqual(ReportUnits.weightValue(grams: 4536, unit: "kg"), 4.536)
@@ -35,8 +55,8 @@ final class LocalizationFoundationTests: XCTestCase {
         let instant = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-03-09T06:30:00Z"))
         let california = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
         let japan = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
-        XCTAssertEqual(instant.nekoExportText(english: true, timeZone: california), "03/08/2026")
-        XCTAssertEqual(instant.nekoExportText(english: true, timeZone: japan), "03/09/2026")
+        XCTAssertEqual(instant.nekoExportText(english: true, timeZone: california, usFormat: true), "03/08/2026")
+        XCTAssertEqual(instant.nekoExportText(english: true, timeZone: japan, usFormat: true), "03/09/2026")
     }
 
     func testRegionalCatDayAlbumsUseThePhotoDayInTheDeviceZone() throws {

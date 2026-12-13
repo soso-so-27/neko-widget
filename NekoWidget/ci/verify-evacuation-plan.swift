@@ -143,6 +143,10 @@ struct VerifyEvacuationPlan {
         try check(plan.supplies.filter { $0.catID == mugi.id }.map(\.title) == ["薬：A錠・B錠"], "the app's item follows")
         try check(!plan.carriedIDs.contains(item!.id), "a changed item is checked again")
         let index = plan.supplies.firstIndex(where: { $0.id == item!.id })!
+        plan.supplies[index].title = "Medication: personal note"
+        plan.carriedIDs.insert(item!.id)
+        plan.followMedicines([mugi.id: ["D"]])
+        try check(plan.supplies[index].title == "Medication: personal note" && plan.carriedIDs.contains(item!.id), "preserve custom prefix and checkmark")
         plan.supplies[index].title = "薬（冷蔵庫）"
         plan.followMedicines([mugi.id: ["C錠"]])
         try check(plan.supplies[index].title == "薬（冷蔵庫）", "a renamed item stays")

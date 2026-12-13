@@ -23,8 +23,10 @@ async function setup() {
 }
 async function register(p:Person,w:Window,settings:Env,token=randomBase64url(32),remove=false,language?:string) {
   const path=`/v3/group-windows/${w.windowId}/push-subscription${remove?'/remove':''}`;
-  const body=remove?{operationId:crypto.randomUUID()}:{operationId:crypto.randomUUID(),token,environment:'production',...(language?{language}:{})};
-  const result=await send(await signed(p,path,body),settings);return {token,result};
+  const body=remove?{operationId:crypto.randomUUID()}:{operationId:crypto.randomUUID(),token,environment:'production',...(language && language!=='header'?{language}:{})};
+  const req=await signed(p,path,body);
+  if(language==='header')req.headers.set('X-Neko-Language','en');
+  const result=await send(req,settings);return {token,result};
 }
 async function photo(owner:Person,w:Window,settings:Env) {
   const bytes=crypto.getRandomValues(new Uint8Array(48)),hash=await sha256Base64url(bytes),clientMomentId=randomBase64url(16);
@@ -52,8 +54,8 @@ describe('group-only push registration and just-before-send eligibility',()=>{
   it('uses the recipient’s current app language even for a queued photo',async()=>{
     const {owner,bob,w,settings}=await setup();
     const token=randomBase64url(32);
-    for(const language of ['en',undefined]) {
-      await register(bob,w,settings,token,false,language==='en'?undefined:'en');
+    for(const language of ['en','header',undefined]) {
+      await register(bob,w,settings,token,false,language?undefined:'en');
       await photo(owner,w,settings);
       ok((await register(bob,w,settings,token,false,language)).result);
       let sent;
@@ -62,7 +64,7 @@ describe('group-only push registration and just-before-send eligibility',()=>{
         return new Response(null,{status:200});
       });
       expect(drain.accepted).toBe(1);
-      expect(sent).toEqual(language==='en'
+      expect(sent).toEqual(language
         ?{title:'Whisker Window',body:'You have a new photo.'}
         :{title:'ねこのまど',body:'新しい一枚が届きました。'});
     }
