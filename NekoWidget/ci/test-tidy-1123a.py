@@ -31,14 +31,29 @@ NOTEBOOK = read("NekoWidget/Views/FamilyNotebookView.swift")
 
 
 class AlbumTests(unittest.TestCase):
-    def test_the_shelf_leaves_out_the_cover_month_and_past_works_wait(self):
-        shelf = section(ALBUM, "    private var yearShelf: some View {", "    private static let slotSize")
-        self.assertIn("ForEach((1...12).filter { $0 != leadMonth }, id: \\.self) { month in", shelf)
-        self.assertIn("let leadMonth = heroYear == nil ? letters.first.flatMap", shelf)
-        # 「これまでの作品」 only with a work the cover and the shelf do not show.
-        self.assertIn("if hasPastWorks {", shelf)
-        self.assertIn("letters.contains { $0.yearNumber != year } || !pastYears.isEmpty || !movies.isEmpty", shelf)
+    def test_one_shelf_of_four_and_a_link_to_the_complete_archive(self):
+        shelf = section(ALBUM, "    private var yearShelf: some View {", "    private func smallBook(")
+        self.assertIn('Text("本棚")', shelf)
+        self.assertIn('Text("すべて見る")', shelf)
+        self.assertIn("if !letters.isEmpty || !years.isEmpty || !movies.isEmpty", shelf)
+        self.assertIn("PastWorksView(letters: letters, years: years, movies: movies,", shelf)
+        self.assertIn("count: 4", shelf)
+        self.assertLess(shelf.index("pendingSlot(next)"), shelf.index("ForEach(letters.prefix(3))"))
+        self.assertNotIn("monthInProgress(", ALBUM)
         self.assertIn('.accessibilityIdentifier("album-prototype-shelf")', shelf)
+
+    def test_only_the_featured_jacket_can_load_a_local_window_photo(self):
+        self.assertEqual(ALBUM.count("window: AlbumPrototype.windowPhoto(in: photos, assignments: assignments)"), 2)
+        card = section(ALBUM, "private func arrivalCard(", "private func clearThenOpen(")
+        self.assertIn("names: names, window: window", card)
+        self.assertIn("CloudyFrostPhoto(isCloudy: frosted", card)
+        window = section(ALBUM, "private struct AlbumCoverWindow:", "private struct AlbumJacket:")
+        self.assertIn("networkAccessAllowed: false", window)
+        self.assertIn("onLoadResult: { loaded = $0 }", window)
+        self.assertIn(".opacity(loaded ? 1 : 0)", window)
+        self.assertEqual(ALBUM.count("fullBleedCover: true"), 2)
+        self.assertIn("if position == 0 && parent.fullBleedCover", ALBUM)
+        self.assertIn("host.safeAreaRegions = []", ALBUM)
 
     def test_a_book_has_no_title_or_page_count_on_top_of_its_cover(self):
         self.assertNotIn('Text(verbatim: "\\(letter.monthNumber)月の作品")\n                        .font(.system(.footnote', ALBUM)

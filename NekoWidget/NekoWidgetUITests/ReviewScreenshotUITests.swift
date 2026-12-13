@@ -521,6 +521,16 @@ final class ReviewScreenshotUITests: XCTestCase {
             _ = waitForAnyFixturePhoto(app, Array(19...24))
             return nil
         }
+        let progress = app.staticTexts["album-month-progress"].firstMatch
+        shot("07b_album_closed_month", app) {
+            let next = app.buttons["album-prototype-this-month"].firstMatch
+            guard next.waitForExistence(timeout: 8) else { return "no closed book on shelf" }
+            if !next.isHittable { app.swipeUp() }
+            next.tap()
+            guard progress.waitForExistence(timeout: 8) else { return "closed book did not open" }
+            return nil
+        }
+        if progress.exists { closeTop(app) }
         shot("09_album_work_open", app) {
             guard latest.exists else { return "newest work not on the shelf" }
             latest.tap()

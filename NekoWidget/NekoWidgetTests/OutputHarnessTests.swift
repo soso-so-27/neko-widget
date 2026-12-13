@@ -17,22 +17,49 @@ final class OutputHarnessTests: XCTestCase {
                               catBoundingBox: CGRect(x: 0.2, y: 0.2, width: 0.4, height: 0.4),
                               largestCatAreaRatio: 0.16, hasCurrentAlbumAnalysis: true)
         }
-        XCTAssertEqual(AlbumMonthProgress(photos: rapidPair, now: now)?.scenes.count, 1)
+        XCTAssertEqual(AlbumMonthProgress(photos: rapidPair, now: now)?.sceneCount, 1)
+        let empty = try XCTUnwrap(AlbumMonthProgress(photos: [], now: now))
+        XCTAssertEqual(empty.shelfLabel, "準備中")
+        XCTAssertEqual(empty.status, "写真を待っています")
         let four = (0..<4).map { photo($0) }
         let partial = try XCTUnwrap(AlbumMonthProgress(photos: four + [photo(0), PhotoPresentation(localIdentifier: "unknown")], now: now))
-        XCTAssertEqual(partial.scenes.count, 4)
+        XCTAssertEqual(partial.sceneCount, 4)
         XCTAssertFalse(partial.ready)
-        XCTAssertTrue(partial.status.contains("あと1つ"))
+        XCTAssertEqual(partial.shelfLabel, "あと1場面")
+        XCTAssertEqual(partial.status, "あと1場面で一冊に")
         let nextYear = PhotoPresentation(localIdentifier: "new", creationDate: partial.arrives)
         let ready = try XCTUnwrap(AlbumMonthProgress(photos: four + [photo(4), nextYear], now: now))
         XCTAssertTrue(ready.ready)
-        XCTAssertEqual(ready.scenes.count, 5)
-        XCTAssertEqual(ready.status, "12月の作品は、1月1日にとどきます。")
+        XCTAssertEqual(ready.sceneCount, 5)
+        XCTAssertEqual(ready.shelfLabel, "1月1日お届け")
+        XCTAssertEqual(ready.status, "1月1日にお届け")
         let unsure = try XCTUnwrap(AlbumMonthProgress(photos: (0..<5).map { photo($0, confident: false) }, now: now))
         XCTAssertFalse(unsure.ready)
-        XCTAssertFalse(unsure.status.contains("とどきます"))
-        XCTAssertNotEqual(ready.prompt, AlbumMonthProgress(photos: four, now: now.addingTimeInterval(86400))?.prompt)
+        XCTAssertEqual(unsure.shelfLabel, "準備中")
+        XCTAssertFalse(unsure.status.contains("お届け"))
     }
+
+    @MainActor
+    func testAlbumWindowOnlyUsesEligibleFinishedScenesInTheCurrentScope() throws {
+        let calendar = Calendar.nekoGregorian
+        let now = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 8)))
+        let start = try XCTUnwrap(calendar.dateInterval(of: .month, for: now)?.start)
+        let november = start.addingTimeInterval(-1)
+        let hidden = [
+            PhotoPresentation(localIdentifier: "possible", creationDate: november, isConfidentCat: false),
+            PhotoPresentation(localIdentifier: "person", creationDate: november, albumContainsPerson: true),
+            PhotoPresentation(localIdentifier: "empty", creationDate: november, detectedCatCount: 0),
+            PhotoPresentation(localIdentifier: "waiting", creationDate: start, isLiked: true),
+            PhotoPresentation(localIdentifier: "undated")
+        ]
+        let favorite = PhotoPresentation(localIdentifier: "favorite", creationDate: november, isLiked: true)
+        let named = PhotoPresentation(localIdentifier: "named", creationDate: november)
+        let assignments: [String: Set<String>] = ["named": ["cat"], "waiting": ["cat"]]
+        XCTAssertEqual(AlbumPrototype.windowPhoto(in: hidden + [favorite, named], assignments: assignments, now: now), named)
+        XCTAssertEqual(AlbumPrototype.windowPhoto(in: hidden + [favorite], assignments: assignments, now: now), favorite)
+        XCTAssertNil(AlbumPrototype.windowPhoto(in: hidden, assignments: assignments, now: now))
+    }
+
     @MainActor
     func testClothCoverMovesItsPhotoInsideWithoutDroppingTheExistingFirstPage() throws {
         let lead = PhotoPresentation(localIdentifier: "lead")

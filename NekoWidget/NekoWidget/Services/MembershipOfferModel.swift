@@ -1360,7 +1360,7 @@ struct PlusOfferPrompt: View {
                         Button("Plusの内容と料金を見る") { showsOffer = true }
                             .buttonBorderShape(.capsule)
                             .controlSize(.large)
-                            .tint(Color(red: 0.20, green: 0.32, blue: 0.42))
+                            .tint(.accentColor)
                     } else {
                         Button(context.entryTitle) { showsOffer = true }
                     }

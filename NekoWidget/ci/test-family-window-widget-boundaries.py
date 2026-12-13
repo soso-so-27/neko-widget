@@ -7677,7 +7677,7 @@ class ScreenTextTrimTests(unittest.TestCase):
         self.assertIn('static let openedKey = "debug.albumPrototype.opened.v1"', album)
         # 11/10: 「まだ作品はありません」 only with no cat photos; with photos, one
         # line that matches the shelf (this month's arrival, or what a work needs).
-        no_work = section(album, "private var noWorkYet: some View {", "/// This year's twelve books")
+        no_work = section(album, "private var noWorkYet: some View {", "private var yearShelf: some View {")
         self.assertIn("if catPhotos.isEmpty {", no_work)
         self.assertEqual(album.count('"まだ作品はありません"'), 1)
         # Show the first-volume illustration only after album discovery is final,
