@@ -245,7 +245,7 @@ struct MembershipOfferView: View {
     private var featuredBenefit: String {
         switch context {
         case .monthlySummary:
-            return leadsWithBook ? "ページをめくって、あの日の続きを。" : "季節ごとの思い出を、ムービーで。"
+            return leadsWithBook ? "ページをめくって、あの日の続きを。" : "季節ごとの思い出を、もう一度。"
         case .createFamily, .continueFamily:
             return "「ごはん、もうあげた？」を、ひと目で。"
         case .preservation:
