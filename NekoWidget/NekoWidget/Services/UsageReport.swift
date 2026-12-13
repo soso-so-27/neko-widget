@@ -194,6 +194,8 @@ struct UsageDayRecord: Codable, Equatable, Sendable {
     let batch: UUID
     var counts: [String: Int]
     var state: UsageState?
+    // Local only. Older files have no acknowledgement.
+    var dailyAccepted: Bool? = nil
 }
 
 /// Anonymous first reaches, separate from the full daily totals. Reuse the
@@ -287,6 +289,10 @@ struct UsageLedger: Codable, Equatable, Sendable {
     // A day is retained only while its random batch is pending. An empty
     // string thereafter is a local "already reached" flag, never sent.
     private(set) var firstReaches: [String: String] = [:]
+    // Local rollout marker, never a payload field. A missing value is an
+    // earlier install, even when an older build left pending daily batches.
+    private(set) var openingBuild: String?
+    static let measuredBuild = "1.0.4 (451)"
 
     init() { }
 
@@ -303,6 +309,7 @@ struct UsageLedger: Codable, Equatable, Sendable {
         cloudyClearedThrough = try container.decodeIfPresent(Date.self, forKey: .cloudyClearedThrough)
         let marks = try container.decodeIfPresent([String: String].self, forKey: .firstReaches) ?? [:]
         firstReaches = marks.filter { UsageReachPayload.allowed.contains($0.key) }
+        openingBuild = try container.decodeIfPresent(String.self, forKey: .openingBuild)
         forgetOldDates()
     }
 
@@ -320,6 +327,7 @@ struct UsageLedger: Codable, Equatable, Sendable {
     }
 
     func snapshot(for record: UsageDayRecord, app: String, os: String) -> UsageReachPayload? {
+        guard app == Self.measuredBuild, openingBuild == app else { return nil }
         guard days.contains(where: { $0.day == record.day && $0.batch == record.batch }) else { return nil }
         let counts = firstReaches.filter { $0.value == record.day }.mapValues { _ in 1 }
         guard !counts.isEmpty else { return nil }
@@ -327,9 +335,12 @@ struct UsageLedger: Codable, Equatable, Sendable {
                                  app: app, os: os, counts: counts)
     }
 
-    mutating func record(_ event: UsageEvent, day: String) {
+    mutating func record(_ event: UsageEvent, day: String, openingApp: String? = nil) {
         let position = slot(for: day)
         days[position].counts[event.name, default: 0] &+= 1
+        if event == .firstOpen, firstReaches["first_open"] == nil, openingApp == Self.measuredBuild {
+            openingBuild = openingApp
+        }
         switch event {
         case .firstOpen, .photoAccessGranted, .catsFound, .widgetGuideOpened, .onboardingCompleted:
             reach(event.name, day: day)
@@ -394,6 +405,12 @@ struct UsageLedger: Codable, Equatable, Sendable {
             guard let age = UsageDayKey.days(from: record.day, to: today, calendar: calendar) else { return false }
             return age >= 1 && age <= Self.retentionDays
         }.sorted { $0.day < $1.day }
+    }
+
+    /// Do not retry a successful daily report while its smaller summary is pending.
+    mutating func acknowledgeDaily(_ record: UsageDayRecord) {
+        guard let index = days.firstIndex(where: { $0.day == record.day && $0.batch == record.batch }) else { return }
+        days[index].dailyAccepted = true
     }
 
     /// After the server took a day. The batch must match: a day sent and then

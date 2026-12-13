@@ -108,11 +108,13 @@ class AlbumStripTests(unittest.TestCase):
         self.assertIn("selectedTab = .photos", jump)
 
     def test_unfinished_month_never_shows_photos_or_promises_a_book_while_loading(self):
-        shelf = section(ALBUM, "private var yearShelf:", "/// The year's work, as large")
+        shelf = section(ALBUM, "private func yearShelf(", "/// The year's work, as large")
         self.assertNotIn("PhotoAssetImageView(", shelf)
         self.assertNotIn("window:", shelf)
         self.assertIn('lettersAreFinal ? next.shelfLabel : "準備中"', shelf)
-        self.assertIn('lettersAreFinal ? next.status : "準備中"', shelf)
+        self.assertRegex(shelf, r'if lettersAreFinal \{\s*NextBookMessage\(progress: next\)\s*\} else \{\s*Text\("準備中"\)')
+        prompt = section(ALBUM, "private struct NextBookMessage:", "private struct AlbumJacket:")
+        self.assertLess(prompt.index("if !progress.ready"), prompt.index("progress.photoIdea("))
         empty = section(ALBUM, "private func emptyPlace(", "private func yearRow(")
         self.assertNotIn("Button", empty)
         self.assertIn('Text(verbatim: "\\(month)月")', empty)

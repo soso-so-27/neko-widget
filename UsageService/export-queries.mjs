@@ -5,9 +5,12 @@ export function queries(from,to){
   const totals = milestones.map(name => "SUM(CASE WHEN name IN ('opening."+name+"','later."+name+"') THEN devices ELSE 0 END) AS "+name).join(',');
   const source = " FROM usage_events WHERE "+filter+" AND (name LIKE 'opening.%' OR name LIKE 'later.%')";
   const opening = source+" AND name LIKE 'opening.%'";
+  const gaps = 'first_open-offer_seen AS no_offer_yet,offer_seen-trial_ready AS offer_without_trial,trial_ready-trial_tapped AS untapped,trial_tapped-trial_verified AS unconfirmed';
+  const firstDay = dimensions => 'WITH steps AS (SELECT '+dimensions+','+totals+opening+' GROUP BY '+dimensions+') SELECT *,'+gaps+' FROM steps ORDER BY '+dimensions;
+  const firstColumns = [...milestones,'no_offer_yet','offer_without_trial','untapped','unconfirmed'];
   return {
-    first_day:{columns:['day',...milestones,'no_offer_yet','offer_without_trial','untapped','unconfirmed'],
-      sql:'WITH steps AS (SELECT day,'+totals+opening+' GROUP BY day) SELECT *,first_open-offer_seen AS no_offer_yet,offer_seen-trial_ready AS offer_without_trial,trial_ready-trial_tapped AS untapped,trial_tapped-trial_verified AS unconfirmed FROM steps ORDER BY day'},
+    first_day:{columns:['day',...firstColumns],sql:firstDay('day')},
+    first_day_by_build:{columns:['day','app',...firstColumns],sql:firstDay('day,app')},
     milestones:{columns:['day','app','period',...milestones],
       sql:"SELECT day,app,CASE WHEN name LIKE 'opening.%' THEN 'first_day' ELSE 'subsequent' END AS period,"+totals+source+" GROUP BY day,app,period ORDER BY day,app,period"},
  days:{columns:['day','app','devices'],sql:`SELECT day,app,devices FROM usage_days WHERE ${filter} ORDER BY day,app`},

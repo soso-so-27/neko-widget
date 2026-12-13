@@ -32,7 +32,7 @@ NOTEBOOK = read("NekoWidget/Views/FamilyNotebookView.swift")
 
 class AlbumTests(unittest.TestCase):
     def test_scroll_all_months_and_keep_the_complete_archive(self):
-        shelf = section(ALBUM, "    private var yearShelf: some View {", "    private func smallBook(")
+        shelf = section(ALBUM, "    private func yearShelf(", "    private func smallBook(")
         self.assertIn('Text("本棚")', shelf)
         self.assertIn('Text("すべて見る")', shelf)
         self.assertIn("if !letters.isEmpty || !years.isEmpty || !movies.isEmpty", shelf)

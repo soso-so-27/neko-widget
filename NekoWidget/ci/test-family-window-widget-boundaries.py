@@ -7675,19 +7675,17 @@ class ScreenTextTrimTests(unittest.TestCase):
         self.assertEqual(len(guarded), 2)
         self.assertIn("static func cloudLatestAgain(", guarded[1].split("#endif", 1)[0])
         self.assertIn('static let openedKey = "debug.albumPrototype.opened.v1"', album)
-        # 11/10: 「まだ作品はありません」 only with no cat photos; with photos, one
-        # line that matches the shelf (this month's arrival, or what a work needs).
-        no_work = section(album, "private var noWorkYet: some View {", "private var yearShelf: some View {")
-        self.assertIn("if catPhotos.isEmpty {", no_work)
-        self.assertEqual(album.count('"まだ作品はありません"'), 1)
+        # One scene count feeds the first book and the pending slot.
+        no_work = section(album, "private func noWorkYet(", "private func yearShelf(")
+        self.assertIn("NextBookMessage(progress: next)", no_work)
+        self.assertNotIn("PhotoAssetImageView", no_work)
         # Show the first-volume illustration only after album discovery is final,
         # and only if neither a year nor a monthly work can be displayed.
         hero = section(album, "if let heroYear {", "                    yearShelf")
-        self.assertRegex(hero, r"yearCard\(heroYear\)\s*\} else if let latest = letters\.first \{\s*latestCard\(latest\)\s*\} else if lettersAreFinal \{\s*noWorkYet")
+        self.assertRegex(hero, r"yearCard\(heroYear\)\s*\} else if let latest = letters\.first \{\s*latestCard\(latest\)\s*\} else if lettersAreFinal, let next \{\s*noWorkYet\(next\)")
         self.assertIn('Image("album-first-volume")', no_work)
-        self.assertIn("AlbumPrototype.noWorkLine(thisMonthPhotoCount:", no_work)
-        self.assertIn('return "\(month)月の作品は、\(nextMonth)月1日にとどきます。"', album)
-        self.assertIn("Calendar(identifier: .gregorian)", section(album, "static func noWorkLine(", "static func cover("))
+        self.assertIn("if ready { return status }", album)
+        self.assertIn("MonthlyWindowBuilder.minimumSceneCount", album)
         self.assertIn('"この月は写真が少なく、作品はありません。"', album)
 
     def test_one_door_each(self) -> None:
