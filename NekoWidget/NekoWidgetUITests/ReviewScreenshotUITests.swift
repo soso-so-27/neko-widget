@@ -521,9 +521,9 @@ final class ReviewScreenshotUITests: XCTestCase {
             _ = waitForAnyFixturePhoto(app, Array(19...24))
             return nil
         }
-        let progress = app.staticTexts["album-month-progress"].firstMatch
+        let progress = anyIdentifier(app, ["album-month-progress"])
         shot("07b_album_closed_month", app) {
-            let next = app.buttons["album-prototype-this-month"].firstMatch
+            let next = anyIdentifier(app, ["album-prototype-this-month"])
             guard next.waitForExistence(timeout: 8) else { return "no closed book on shelf" }
             if !next.isHittable { app.swipeUp() }
             next.tap()
@@ -544,8 +544,10 @@ final class ReviewScreenshotUITests: XCTestCase {
 
         // Non-member: the membership-access fixture pushes the same screens
         // with an inactive membership.
+        let year = Calendar(identifier: .gregorian).component(.year, from: Date())
         let member = launch(["--membership-access-ui-fixture", "--photo-window-ui-fixture",
-                             "--app-store-screenshot-album"])
+                             "--app-store-screenshot-album", "-debug.albumPrototype.opened.v1", "Y\(year)"],
+                            environment: ["NEKO_UX_RECOVERY_CASE": "album-shelf"])
         let memberLatest = anyIdentifier(member, ["album-prototype-latest", "album-prototype-year"])
         shot("08_album_nonmember", member) {
             let tools = member.buttons["membership-tools"]
@@ -560,9 +562,8 @@ final class ReviewScreenshotUITests: XCTestCase {
         shot("08b_album_nonmember_work_gate", member) {
             guard memberLatest.exists else { return "newest work not on the shelf" }
             memberLatest.tap()
-            guard anyIdentifier(member, ["album-work-plus-gate", "membership-offer-heading", "membership-offer-purchase",
-                                         "monthly-story", "monthly-book"]).waitForExistence(timeout: 15) else {
-                return "nothing appeared after opening the work"
+            guard anyIdentifier(member, ["album-preview-turn"]).waitForExistence(timeout: 20) else {
+                return "did not reach the first sample page"
             }
             settle(2)
             return nil

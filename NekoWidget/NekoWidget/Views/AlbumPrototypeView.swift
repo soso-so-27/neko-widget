@@ -588,8 +588,8 @@ struct AlbumPrototypeView: View {
             }
         }
         .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(next.month)月、" + (lettersAreFinal ? next.status : "準備中"))
+        .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("album-prototype-this-month")
         .sheet(isPresented: $showsPendingBook, onDismiss: {
             guard let month = requestedPhotoMonth else { return }
@@ -967,14 +967,23 @@ private struct AlbumJacket: View {
         .accessibilityLabel(Text(verbatim: "\(year)年" + (month.map { "\($0)月" } ?? "") + "の表紙、" + subtitle))
     }
 
-    // The two covers have the same bounds. The small inset prevents a sliver
-    // of desk showing through on the curling edge of the page.
+    // Extend the tint to the sewn edge as well. The curling page stays inset
+    // so it never takes the tabletop with it.
     func onDesk<Content: View>(@ViewBuilder content: () -> Content) -> some View {
         let page = content()
         return Image(asset).resizable().aspectRatio(1122.0 / 1402.0, contentMode: .fit)
             .overlay {
                 GeometryReader { proxy in
                     let u = proxy.size.width / 1122
+                    if clothTint != nil {
+                        linen.frame(width: proxy.size.width, height: proxy.size.height)
+                            .mask {
+                                RoundedRectangle(cornerRadius: 22 * u)
+                                    .frame(width: 910 * u, height: 1178 * u)
+                                    .position(x: 550 * u, y: 689 * u)
+                            }
+                            .accessibilityHidden(true)
+                    }
                     page
                         .frame(width: 900 * u, height: 1168 * u)
                         .clipShape(RoundedRectangle(cornerRadius: 16 * u))
