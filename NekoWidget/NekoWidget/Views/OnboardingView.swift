@@ -491,6 +491,7 @@ private struct OnboardingPhotoPermissionPage: View {
 /// step. Zero photos keeps the recovery actions; a partial failure keeps the
 /// photos found so far and says so.
 private struct OnboardingScanPage: View {
+    @State private var showingWidgetSample = false
     let scan: ScanPresentation
     let previewPhotos: [PhotoPresentation]
     let isLimitedAccess: Bool
@@ -549,7 +550,19 @@ private struct OnboardingScanPage: View {
                         LimitedAccessBanner(chooseMorePhotos: chooseMorePhotos)
                             .accessibilityIdentifier("onboarding-limited-access")
                     }
-                    photoGrid
+                    if scan.displayedCatCount > 0, !shownPhotos.isEmpty {
+                        Picker("表示", selection: $showingWidgetSample) {
+                            Text("写真一覧").tag(false)
+                            Text("ホーム画面の見本").tag(true)
+                        }
+                        .pickerStyle(.segmented)
+                        .accessibilityIdentifier("initial-scan-display")
+                    }
+                    if showingWidgetSample, scan.displayedCatCount > 0, !shownPhotos.isEmpty {
+                        OnboardingWidgetSample(photos: shownPhotos)
+                    } else {
+                        photoGrid
+                    }
 
                     if showsProgress {
                         ProgressView(value: scan.totalAssets > 0 ? scan.progress : nil)
@@ -774,6 +787,160 @@ private struct OnboardingScanPage: View {
         .accessibilityHint("写真を開きます")
         .accessibilityIdentifier("initial-scan-photo-\(photo.localIdentifier)")
         .transition(reduceMotion ? AnyTransition.opacity : .opacity.combined(with: .scale(scale: 0.9)))
+    }
+}
+
+/// The phone and its decorative home-screen labels are local artwork. The
+/// selected asset stays in PhotoKit. No widget choice, share or upload here.
+struct HomeWidgetSample: View {
+    let localIdentifier: String?
+    var catBoundingBox: CGRect? = nil
+    var family = false
+    var showsLargeWidget = false
+    @State private var loadedID: String?
+
+    // Both plates share the same 1254-wide design grid and widget origin.
+    // Keep the photo's aspect ratio identical to that of the widget renderer.
+    private var size: WidgetImageVariant { showsLargeWidget ? .large : .medium }
+    private var photoHeight: CGFloat { 819 * CGFloat(size.pixelHeight) / CGFloat(size.pixelWidth) }
+    private var plateHeight: CGFloat { showsLargeWidget ? 1672 : 1254 }
+    private var sampleHeight: CGFloat { 280 + photoHeight + 340 }
+
+    var body: some View {
+        Color.clear
+            .aspectRatio(1152 / sampleHeight, contentMode: .fit)
+            .overlay {
+                GeometryReader { proxy in
+                    let unit = proxy.size.width / 1152
+                    ZStack {
+                        Image(showsLargeWidget ? "onboarding-home-large" : "onboarding-home-device").resizable()
+                        Image(showsLargeWidget ? "onboarding-home-large-interface" : "onboarding-home-interface").resizable()
+                    }
+                    .frame(width: 1254 * unit, height: plateHeight * unit)
+                    .position(x: 576 * unit, y: plateHeight * unit / 2)
+                    .accessibilityHidden(true)
+
+                    sample(unit)
+                        .frame(width: 819 * unit, height: photoHeight * unit)
+                        .clipShape(RoundedRectangle(cornerRadius: 62 * unit, style: .continuous))
+                        .shadow(color: .black.opacity(0.16), radius: 5, y: 2)
+                        .position(x: 576 * unit, y: (280 + photoHeight / 2) * unit)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .frame(maxWidth: showsLargeWidget ? 272 : 430)
+            .frame(maxWidth: .infinity)
+            .allowsHitTesting(false)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(family ? "家族のホーム画面の表示例" : "ホーム画面の大きなウィジェットの表示例")
+            .accessibilityIdentifier("home-widget-sample")
+    }
+
+    @ViewBuilder
+    private func sample(_ unit: CGFloat) -> some View {
+        if let localIdentifier {
+            PhotoAssetImageView(localIdentifier: localIdentifier, catBoundingBox: catBoundingBox,
+                                targetPixelSize: CGSize(width: CGFloat(size.pixelWidth), height: CGFloat(size.pixelHeight)),
+                                targetAspectRatio: CGFloat(size.pixelWidth) / CGFloat(size.pixelHeight),
+                                networkAccessAllowed: false,
+                                onLoadResult: { loadedID = $0 ? localIdentifier : nil })
+                .id(localIdentifier)
+                .overlay(alignment: .bottom) {
+                    if loadedID == localIdentifier {
+                        sampleFooter(unit).accessibilityHidden(true)
+                    }
+                }
+        } else {
+            Color.white.opacity(0.88)
+                .overlay {
+                    VStack(spacing: 8) {
+                        Image(systemName: "photo").font(.system(size: 64 * unit))
+                        Text("選んだ写真がここに映ります").font(.system(size: 36 * unit, weight: .medium))
+                    }
+                    .foregroundStyle(Color(red: 0.22, green: 0.33, blue: 0.47))
+                }
+        }
+    }
+
+    // Decorative marks mirror the revealed widget. Only the real widget acts.
+    private func sampleFooter(_ unit: CGFloat) -> some View {
+        HStack {
+            if family {
+                mark("heart", unit)
+                Spacer()
+                VStack(spacing: 2) {
+                    Text("あなたから").font(.system(size: 31 * unit, weight: .semibold))
+                    Text("家族のまど").font(.system(size: 24 * unit))
+                }
+            }
+            Spacer()
+            mark("bookmark", unit)
+        }
+        .foregroundStyle(.white)
+        .padding(30 * unit)
+        .background {
+            if family {
+                LinearGradient(colors: [.clear, .black.opacity(0.64)], startPoint: .top, endPoint: .bottom)
+            }
+        }
+    }
+
+    private func mark(_ symbol: String, _ unit: CGFloat) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: 35 * unit, weight: .medium))
+            .frame(width: 72 * unit, height: 72 * unit)
+            .background(.black.opacity(0.5), in: Circle())
+    }
+}
+
+/// Keep only the choice's ID. Replacing the scan results or narrowing permission
+/// must not keep showing an old photo, or silently substitute another cat.
+private struct OnboardingWidgetSample: View {
+    let photos: [PhotoPresentation]
+    @State private var selectedID: String?
+
+    var body: some View {
+        let picked = photos.first { $0.localIdentifier == selectedID }
+        VStack(alignment: .leading, spacing: 12) {
+            HomeWidgetSample(localIdentifier: picked?.localIdentifier, catBoundingBox: picked?.catBoundingBox,
+                             showsLargeWidget: true)
+            Text(picked == nil ? "下の写真を1枚選んで、見え方を試せます。"
+                               : "選んだ写真はこの見本だけに使います。実際の写真は毎日替わります。")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            let columns = Array(repeating: GridItem(.flexible(minimum: 44, maximum: 84), spacing: 8),
+                                count: min(5, max(1, photos.count)))
+            LazyVGrid(columns: columns, spacing: 8) {
+                ForEach(photos) { photo in
+                    let selected = picked?.localIdentifier == photo.localIdentifier
+                    Button { selectedID = photo.localIdentifier } label: {
+                        PhotoAssetImageView(localIdentifier: photo.localIdentifier, catBoundingBox: photo.catBoundingBox,
+                                            targetPixelSize: CGSize(width: 240, height: 240), networkAccessAllowed: false)
+                            .aspectRatio(1, contentMode: .fit)
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                            .overlay {
+                                if selected {
+                                    RoundedRectangle(cornerRadius: 10).strokeBorder(Color.accentColor, lineWidth: 3)
+                                }
+                            }
+                            .overlay(alignment: .bottomTrailing) {
+                                if selected {
+                                    Image(systemName: "checkmark.circle.fill").symbolRenderingMode(.palette)
+                                        .foregroundStyle(.white, Color.accentColor).padding(4)
+                                        .accessibilityHidden(true)
+                                }
+                            }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("ホーム画面の見本に表示します")
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .accessibilityIdentifier("initial-widget-sample-photo")
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("initial-widget-sample")
     }
 }
 
