@@ -790,59 +790,101 @@ private struct OnboardingScanPage: View {
     }
 }
 
-/// A local illustration. No WidgetKit writes, no choice of tomorrow's photo.
+/// The phone and its decorative home-screen labels are local artwork. The
+/// selected asset stays in PhotoKit. No widget choice, share or upload here.
 struct HomeWidgetSample: View {
     let localIdentifier: String?
     var catBoundingBox: CGRect? = nil
+    var family = false
+    @State private var loadedID: String?
 
+    // Design coordinates of the two 1254px square assets. Crop the photograph
+    // to the phone's top and first app row. The widget is 819:390 (medium).
     var body: some View {
-        HStack(alignment: .top, spacing: 18) {
-            VStack(spacing: 5) {
-                Group {
-                    if let localIdentifier {
-                        PhotoAssetImageView(localIdentifier: localIdentifier, catBoundingBox: catBoundingBox,
-                                            targetPixelSize: CGSize(width: 480, height: 480),
-                                            networkAccessAllowed: false)
-                            .id(localIdentifier)
-                    } else {
-                        RoundedRectangle(cornerRadius: NekoRadius.hero, style: .continuous)
-                            .fill(Color(uiColor: .systemBackground).opacity(0.7))
-                            .overlay { Image(systemName: "photo").font(.largeTitle).foregroundStyle(.secondary) }
-                            .accessibilityHidden(true)
+        Color.clear
+            .aspectRatio(1152.0 / 1010.0, contentMode: .fit)
+            .overlay {
+                GeometryReader { proxy in
+                    let unit = proxy.size.width / 1152
+                    ZStack {
+                        Image("onboarding-home-device").resizable()
+                        Image("onboarding-home-interface").resizable()
                     }
+                    .frame(width: 1254 * unit, height: 1254 * unit)
+                    .position(x: 576 * unit, y: 627 * unit)
+                    .accessibilityHidden(true)
+
+                    sample(unit)
+                        .frame(width: 819 * unit, height: 390 * unit)
+                        .clipShape(RoundedRectangle(cornerRadius: 62 * unit, style: .continuous))
+                        .shadow(color: .black.opacity(0.16), radius: 5, y: 2)
+                        .position(x: 576 * unit, y: 475 * unit)
                 }
-                .frame(width: 136, height: 136)
-                .clipShape(RoundedRectangle(cornerRadius: NekoRadius.hero, style: .continuous))
-                Text("ねこのまど").font(.caption.weight(.medium))
             }
-            // Quiet placeholders give the small widget a scale without a wallpaper.
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 16) {
-                    appColumn(["clock", "camera"])
-                    appColumn(["envelope", "music.note"])
-                }
-                appColumn(["clock", "camera"])
-                Color.clear.frame(width: 0, height: 0)
-            }
-            .accessibilityHidden(true)
-        }
-        .padding(.vertical, 16)
-        .frame(maxWidth: .infinity)
-        .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 20))
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .frame(maxWidth: 430)
+            .frame(maxWidth: .infinity)
+            .allowsHitTesting(false)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(family ? "家族のホーム画面の表示例" : "ホーム画面の表示例")
+            .accessibilityIdentifier("home-widget-sample")
     }
 
-    private func appColumn(_ symbols: [String]) -> some View {
-        VStack(spacing: 28) {
-            ForEach(symbols, id: \.self) { symbol in
-                RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    .fill(Color(uiColor: .systemBackground).opacity(0.7))
-                    .frame(width: 54, height: 54)
-                    .overlay {
-                        Image(systemName: symbol).font(.system(size: 23, weight: .medium))
-                            .foregroundStyle(Color.secondary.opacity(0.5))
+    @ViewBuilder
+    private func sample(_ unit: CGFloat) -> some View {
+        if let localIdentifier {
+            let size = WidgetImageVariant.medium
+            PhotoAssetImageView(localIdentifier: localIdentifier, catBoundingBox: catBoundingBox,
+                                targetPixelSize: CGSize(width: CGFloat(size.pixelWidth), height: CGFloat(size.pixelHeight)),
+                                targetAspectRatio: CGFloat(size.pixelWidth) / CGFloat(size.pixelHeight),
+                                networkAccessAllowed: false,
+                                onLoadResult: { loadedID = $0 ? localIdentifier : nil })
+                .id(localIdentifier)
+                .overlay(alignment: .bottom) {
+                    if loadedID == localIdentifier {
+                        sampleFooter(unit).accessibilityHidden(true)
                     }
+                }
+        } else {
+            Color.white.opacity(0.88)
+                .overlay {
+                    VStack(spacing: 8) {
+                        Image(systemName: "photo").font(.system(size: 64 * unit))
+                        Text("選んだ写真がここに映ります").font(.system(size: 36 * unit, weight: .medium))
+                    }
+                    .foregroundStyle(Color(red: 0.22, green: 0.33, blue: 0.47))
+                }
+        }
+    }
+
+    // Decorative marks mirror the revealed widget. Only the real widget acts.
+    private func sampleFooter(_ unit: CGFloat) -> some View {
+        HStack {
+            if family {
+                mark("heart", unit)
+                Spacer()
+                VStack(spacing: 2) {
+                    Text("あなたから").font(.system(size: 31 * unit, weight: .semibold))
+                    Text("家族のまど").font(.system(size: 24 * unit))
+                }
+            }
+            Spacer()
+            mark("bookmark", unit)
+        }
+        .foregroundStyle(.white)
+        .padding(30 * unit)
+        .background {
+            if family {
+                LinearGradient(colors: [.clear, .black.opacity(0.64)], startPoint: .top, endPoint: .bottom)
             }
         }
+    }
+
+    private func mark(_ symbol: String, _ unit: CGFloat) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: 35 * unit, weight: .medium))
+            .frame(width: 72 * unit, height: 72 * unit)
+            .background(.black.opacity(0.5), in: Circle())
     }
 }
 
@@ -861,7 +903,9 @@ private struct OnboardingWidgetSample: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 56, maximum: 84), spacing: 8)], spacing: 8) {
+            let columns = Array(repeating: GridItem(.flexible(minimum: 44, maximum: 84), spacing: 8),
+                                count: min(5, max(1, photos.count)))
+            LazyVGrid(columns: columns, spacing: 8) {
                 ForEach(photos) { photo in
                     let selected = picked?.localIdentifier == photo.localIdentifier
                     Button { selectedID = photo.localIdentifier } label: {

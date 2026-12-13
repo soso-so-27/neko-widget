@@ -2757,7 +2757,7 @@ struct GroupLibraryDeliverySheet: View {
                     // No photo upload, new permission or offer until the existing actions.
                     ScrollView {
                         VStack(spacing: 18) {
-                            HomeWidgetSample(localIdentifier: localIdentifier)
+                            HomeWidgetSample(localIdentifier: localIdentifier, family: true)
                             Text("この1枚を、家族のホーム画面に。")
                                 .font(.title3.bold())
                                 .accessibilityAddTraits(.isHeader)
@@ -2785,7 +2785,7 @@ struct GroupLibraryDeliverySheet: View {
                                         .fontWeight(.semibold)
                                 }
                                 Text("招待リンクからの参加は無料です。")
-                                Text("この画面では写真は送られません。")
+                                Text("名前は表示例です。この画面では写真は送られません。")
                                     .foregroundStyle(.secondary)
                             }
                             .font(.footnote)
