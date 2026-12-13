@@ -12,7 +12,7 @@ import XCTest
 final class ReviewScreenshotUITests: XCTestCase {
     /// Layout-critical screens also captured on the small iPhone SE.
     static let seScreens: Set<String> = [
-        "07c_album_scrolled", "09b_album_print", "09c_album_month_print", "09d_album_pair",
+        "07c_album_scrolled", "09b_album_print", "09b2_album_month_cover", "09c_album_month_print", "09d_album_pair",
         "vaccine_proof_full", "vaccine_proof_menu", "detached_vaccine_full", "detached_vaccine_menu",
         "detached_vet_full", "detached_vet_menu",
         "purchase_expired",
@@ -568,11 +568,15 @@ final class ReviewScreenshotUITests: XCTestCase {
             }
             return olderBook.isHittable ? nil : "could not reach the sixth delivered book"
         }
-        shot("09c_album_month_print", app) {
+        shot("09b2_album_month_cover", app) {
             guard olderBook.isHittable else { return "older book missing" }
             olderBook.tap()
             guard anyIdentifier(app, ["monthly-book"]).waitForExistence(timeout: 12) else { return "no monthly reader" }
             settle(1.2)
+            return nil
+        }
+        shot("09c_album_month_print", app) {
+            guard anyIdentifier(app, ["monthly-book"]).exists else { return "monthly reader missing" }
             app.swipeLeft()
             settle(1.2)
             return nil

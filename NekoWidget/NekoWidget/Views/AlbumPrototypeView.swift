@@ -562,7 +562,7 @@ struct AlbumPrototypeView: View {
 
     private func smallBook(year: Int, month: Int) -> some View {
         Color.clear.aspectRatio(0.75, contentMode: .fit)
-            .overlay { AlbumJacket(year: year, month: month, names: "", compact: true) }
+            .overlay { AlbumJacket(year: year, month: month, names: "", placement: .compact) }
             .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
             .shadow(color: .black.opacity(0.18), radius: 2, y: 3)
     }
@@ -623,7 +623,7 @@ struct AlbumPrototypeView: View {
             ScrollView {
                 VStack(spacing: 22) {
                     Color.clear.aspectRatio(900.0 / 1168, contentMode: .fit)
-                        .overlay { AlbumJacket(year: next.year, month: next.month, names: names, reader: true) }
+                        .overlay { AlbumJacket(year: next.year, month: next.month, names: names, placement: .pending) }
                         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                         .shadow(color: .black.opacity(0.2), radius: 8, y: 7)
                         .frame(maxWidth: 290)
@@ -892,15 +892,17 @@ private struct AlbumCoverWindow: View {
 /// The tabletop belongs to the shelf and stays still around the preview.
 /// Only the cloth or paper itself is ever inside the system page curl.
 private struct AlbumJacket: View {
+    enum Placement { case desk, compact, pending, reader }
+
     let year: Int
     let month: Int?
     let names: String
-    var compact = false
-    var reader = false
+    var placement: Placement = .desk
     var window: PhotoPresentation? = nil
 
     static let gold = Color(red: 0.98, green: 0.85, blue: 0.64)
     static let navy = Color(red: 0.11, green: 0.20, blue: 0.31)
+    private var compact: Bool { placement == .compact }
     private var annual: Bool { month == nil }
     private var asset: String { annual ? "album-year-linen" : "album-month-linen" }
     private var title: String { month.map { "\($0)月" } ?? String(year) }
@@ -934,13 +936,22 @@ private struct AlbumJacket: View {
         GeometryReader { proxy in
             let w = proxy.size.width
             let h = proxy.size.height
-            let s = max(w / 900, h / 1168)
+            // On the desk the binding shifts the print axis 18 artwork units
+            // right. In the reader crop equally around the embroidered window.
+            let reader = placement == .reader
+            let spine: CGFloat = 18
+            let s = max(w / (reader ? 900 - 2 * spine : 900), h / 1168)
             let u = min(w / 900, h / 1168)
-            let center = w / 2 + 18 * s
+            let center = w / 2 + (reader ? 0 : spine * s)
+            // Tracking includes a trailing gap. Balance it around the visible
+            // letters, plus the generous right side bearing of the final 月.
+            let tracking: CGFloat = annual ? 9 : 4
+            let titleInset: CGFloat = annual ? 0 : 9
             ZStack(alignment: .topLeading) {
                 linen
                     .frame(width: 1122 * s, height: 1402 * s)
-                    .position(x: w / 2 + 11 * s, y: h / 2 + 12 * s)
+                    // The arch in both 1122-wide originals is at x = 568.
+                    .position(x: center - 7 * s, y: h / 2 + 12 * s)
                     .accessibilityHidden(true)
                 if let window {
                     AlbumCoverWindow(photo: window, annual: annual, unit: u)
@@ -950,11 +961,13 @@ private struct AlbumJacket: View {
                 if !annual && (!compact || year != Calendar.nekoGregorian.component(.year, from: Date())) {
                     Text(verbatim: String(year))
                         .font(.system(size: (compact ? 104 : 47) * u, design: .serif)).tracking(11 * u)
+                        .offset(x: reader ? 5.5 * u : 0)
                         .position(x: center, y: h * (window == nil ? 0.16 : 0.09))
                 }
                 Text(verbatim: title)
                     .font(.system(size: (compact ? 158 : window == nil ? 125 : 106) * u, design: .serif))
-                    .tracking((annual ? 9 : 4) * u)
+                    .tracking(tracking * u)
+                    .offset(x: reader ? (tracking / 2 + titleInset) * u : 0)
                     .position(x: center, y: h * (compact ? 0.31 : window != nil ? 0.185 : annual ? 0.245 : 0.275))
                 if !compact {
                     Text(verbatim: subtitle)
@@ -962,8 +975,9 @@ private struct AlbumJacket: View {
                         .tracking(5 * u)
                         .minimumScaleFactor(0.7)
                         .frame(width: w * 0.8)
+                        .offset(x: reader ? 2.5 * u : 0)
                         .position(x: center, y: h * 0.79)
-                    if !reader {
+                    if placement == .desk {
                         Text("ねこのまど")
                             .font(.system(size: 31 * u, design: .serif)).tracking(7 * u)
                             .position(x: center, y: h * 0.914)
@@ -1294,7 +1308,7 @@ struct PastWorksView: View {
                             if let letter = books.first(where: { $0.monthNumber == month }) {
                                 Button { story = letter } label: {
                                     Color.clear.aspectRatio(0.75, contentMode: .fit)
-                                        .overlay { AlbumJacket(year: year, month: month, names: "", compact: true) }
+                                        .overlay { AlbumJacket(year: year, month: month, names: "", placement: .compact) }
                                         .overlay(alignment: .topTrailing) {
                                             if workNeedsPlus(letter.workArrivalDate) { AlbumPlusMark(compact: true) }
                                         }
@@ -1382,7 +1396,7 @@ struct PastWorksView: View {
     private func yearRow(_ year: Int) -> some View {
         let workNeedsPlus = self.workNeedsPlus(AlbumPrototype.yearArrivalDate(year) ?? .distantFuture)
         return HStack(spacing: 12) {
-            AlbumJacket(year: year, month: nil, names: "", compact: true)
+            AlbumJacket(year: year, month: nil, names: "", placement: .compact)
                 .frame(width: 44, height: 56)
                 .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
             Text(verbatim: "\(year)年の作品").font(.system(.subheadline, design: .serif).weight(.bold))
@@ -2217,7 +2231,7 @@ private struct YearBookView: View {
     @ViewBuilder private func leafView(_ leaf: Leaf, shown: Bool) -> some View {
         switch leaf {
         case .cover:
-            AlbumJacket(year: year, month: nil, names: names, reader: true)
+            AlbumJacket(year: year, month: nil, names: names, placement: .reader)
         case let .month(month, photo):
             BookPrint(photo: photo, caption: "\(month)月", shown: shown)
         case .nine:
@@ -2780,7 +2794,7 @@ struct MonthlyBookView: View {
     @ViewBuilder private func leafView(_ leaf: Leaf, shown: Bool) -> some View {
         switch leaf {
         case let .cover(names):
-            AlbumJacket(year: letter.yearNumber, month: letter.monthNumber, names: names, reader: true)
+            AlbumJacket(year: letter.yearNumber, month: letter.monthNumber, names: names, placement: .reader)
         case let .photo(photo, caption):
             BookPrint(photo: photo, caption: caption, shown: shown)
         case let .pair(first, firstCaption, second, secondCaption):
