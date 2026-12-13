@@ -17,6 +17,55 @@ test('input bounds, daily keyed HMAC, no payload identifiers retained',async()=>
  assert.notEqual(await digest('a'.repeat(43),day,r.batch),await digest('b'.repeat(43),day,r.batch));
  assert(r.expires-now<8*86400000);
 });
+test('opening stages stay anonymous and never inflate device-days, even on overlapping retries',async()=>{
+ const mf=new Miniflare(convertV4MiniflareOptions({cf:false,modules:true,script:'export default {fetch(){return new Response("ok")}}',compatibilityDate:'2026-08-17',d1Databases:{DB:'usage-reaches'}}));
+ try {
+  const db=await mf.getD1Database('DB');
+  await db.exec(readFileSync(new URL('./schema.sql',import.meta.url),'utf8').replace(/^\uFEFF/,''));
+  const env={DB:db,HMAC_KEY:'z'.repeat(43),LIMIT:{limit:async()=>({success:true})}};
+  const raw = sample();
+  const send=async data=>(await worker.fetch(new Request('https://usage.test/v1/usage',{
+   method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)
+  }),env)).status;
+  const {state,...base}=raw;
+  const first={...base,schema:2,counts:{first_open:1,photo_access_granted:1}};
+  const offer={...first,counts:{...first.counts,offer_seen:1,trial_ready:1}};
+  for(const extra of [{state},{id:'not allowed'},{counts:{}},{counts:{unknown:1}},
+                     {counts:{first_open:1,returned:1}},{counts:{trial_tapped:2}}]){
+   assert.equal(await send({...first,...extra}),400);
+  }
+  assert.deepEqual(await Promise.all([send(first),send(offer),send(offer)]),[204,204,204]);
+  assert.equal(await send({...offer,app:'1.1 (400)'}),204);
+  const q=queries(day,day);
+  const report=()=>db.prepare(q.first_day.sql).first();
+  const step=await report();
+  assert.deepEqual([step.first_open,step.offer_seen,step.untapped,step.unconfirmed],[1,1,1,0]);
+  assert.equal(await db.prepare(q.days.sql).first(),null);
+  const tap={...offer,counts:{...offer.counts,trial_tapped:1}};
+  await db.exec("CREATE TRIGGER fail_reach BEFORE INSERT ON usage_events BEGIN SELECT RAISE(ABORT,'synthetic'); END;");
+  assert.equal(await send(tap),503);
+  assert.equal((await report()).trial_tapped,0);
+  await db.exec('DROP TRIGGER fail_reach;');
+  assert.equal(await send(tap),204);
+  assert.equal((await report()).unconfirmed,1);
+  const later={...first,batch:crypto.randomUUID(),counts:{returned:1,trial_verified:1}};
+  assert.equal(await send(later),204);
+  assert.equal((await report()).trial_verified,0);
+  const rows=(await db.prepare(q.milestones.sql).all()).results;
+  assert.equal(rows.find(row=>row.period==='subsequent').trial_verified,1);
+  assert.equal(await send({...raw,counts:{first_open:1,trial_ready:1,trial_tapped:1,trial_verified:1}}),204);
+  assert.equal((await db.prepare(q.days.sql).first()).devices,1);
+  assert.equal((await db.prepare(q.events.sql).all()).results.length,4);
+  const dedup=(await db.prepare('SELECT * FROM usage_dedup').all()).results;
+  assert(dedup.every(row=>row.marker===null));
+  assert(!JSON.stringify(dedup).includes(raw.batch));
+  await db.exec('UPDATE usage_quota SET accepted=5000;');
+  assert.equal(await send(tap),204);
+  assert.equal(await send({...tap,counts:{...tap.counts,trial_verified:1}}),429);
+  assert.equal((await report()).trial_verified,0);
+ } finally {await mf.dispose();}
+});
+
 test('real D1 transaction: parallel retry once, rollback, aggregation, expiry and cap',async()=>{
  const mf=new Miniflare(convertV4MiniflareOptions({cf:false,modules:true,script:'export default {fetch(){return new Response("ok")}}',compatibilityDate:'2026-08-17',d1Databases:{DB:'usage-test'}}));
  try{

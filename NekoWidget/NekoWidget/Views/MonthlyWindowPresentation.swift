@@ -459,18 +459,9 @@ struct MonthlyWindowBuilder {
         self.calendar = calendar
     }
 
-    func build(
-        from inputPhotos: [PhotoPresentation],
-        monthContaining referenceDate: Date
-    ) -> MonthlyWindowBuildResult {
-        guard let interval = calendar.dateInterval(of: .month, for: referenceDate) else {
-            return unavailableResult(
-                monthStart: referenceDate,
-                reason: .noDatedPhotos,
-                availableSceneCount: 0
-            )
-        }
-
+    /// Shared by the shelf and the finished book. Never count an undated
+    /// photo, a repeated asset or a near-identical burst as another scene.
+    func scenes(from inputPhotos: [PhotoPresentation], in interval: DateInterval) -> [PhotoPresentation] {
         // Unknown-date photos deliberately fail closed because placing them in
         // a month would make an unsupported claim about when they were taken.
         let monthPhotos = canonicalPhotos(inputPhotos)
@@ -484,7 +475,22 @@ struct MonthlyWindowBuilder {
         // pass conservatively collapses only ordinary rapid captures whose
         // existing local analysis strongly indicates the same scene. It never
         // reads or decodes image bytes.
-        let scenePhotos = collapseRapidNearDuplicates(monthPhotos)
+        return collapseRapidNearDuplicates(monthPhotos)
+    }
+
+    func build(
+        from inputPhotos: [PhotoPresentation],
+        monthContaining referenceDate: Date
+    ) -> MonthlyWindowBuildResult {
+        guard let interval = calendar.dateInterval(of: .month, for: referenceDate) else {
+            return unavailableResult(
+                monthStart: referenceDate,
+                reason: .noDatedPhotos,
+                availableSceneCount: 0
+            )
+        }
+
+        let scenePhotos = scenes(from: inputPhotos, in: interval)
 
         guard scenePhotos.count >= Self.minimumSceneCount else {
             return unavailableResult(

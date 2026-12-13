@@ -10,6 +10,16 @@
 - `db.batch` makes dedup/quota/aggregate writes atomic. A transient per-request marker only gates the transaction; it is cleared before commit. Failure returns 503; retry is safe.
 - Response: 204 accepted/duplicate; 400 invalid; 415 wrong content type; 429 rate/quota; 503 unavailable. Response bodies contain no input. Workers logs/logpush/tails are disabled. No console logging.
 
+## First reach counts
+
+Schema 2 on the same endpoint is a separate, bounded aggregate of first reaches, using the day's existing random batch and only allowlisted 1s. No state, start date on later days, persistent identifier, transaction details or content. The iPhone keeps already-reached flags locally. Only new installations with no prior activity or onboarding progress enter this series. The app sends on background when stages change and retries with the daily report, within seven days. Force quits, offline exits without another launch and OS suspension can all cause undercounts. Reinstallation can count again.
+
+The Worker deduplicates each stage via a separate day-scoped HMAC in the existing table. One new snapshot costs one quota unit. Raw keys and stage combinations are not retained. The original daily totals, devices and states are separate. Deploy the backward-compatible Worker before enabling measurement in a new build. No D1 migration.
+
+- `first_day.csv` groups the opening day across builds. Read no_offer_yet as no Plus screen observed, offer_without_trial as no actionable free trial observed (eligibility, membership, restoration or load failure may explain it), untapped as trial offered without a tap, unconfirmed as no verified free-trial transaction yet. These are observations, not confirmed abandonment. Widget setup, photo permission and completing onboarding can occur separately.
+- `milestones.csv` counts each first reach in the observation window by day, reporting build and first_day/subsequent. Include later first offers and trials here. A return is an active day after the first local day. Do not join users across days or divide later counts by that day's installs. No user-level cohort or attribution is possible.
+- Daily schema 1 separates first_open, trial_ready, trial_tapped, trial_verified. Ready/tapped are occurrences, verified is a first verified free trial on this installation. Paid purchases and restores are not trial starts. Existing purchase result totals still reflect application confirmation separately.
+
 ## Deployment / rollback
 
 Existing Workers Standard account; separate new Workers and D1 databases for staging/production. No existing business service, DNS, Access, Apple setting or customer data is changed. Configs contain resource IDs, never secrets. Fixed cost does not increase; included-plan limits and overage charges still apply.
