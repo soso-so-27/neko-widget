@@ -1,8 +1,8 @@
 import Photos
 import SwiftUI
 
-/// First-run permission and scan screens. Opening a result enters the app;
-/// Widget placement is an explicit alternative and can be replayed later.
+/// First-run permission and scan screens. Trying a photo changes only this
+/// preview. Widget placement is optional and can be replayed later.
 ///
 /// Navigation is intentionally driven through `page`: the owner can persist
 /// every transition without this view knowing about UserDefaults. The action
@@ -44,13 +44,21 @@ struct OnboardingView: View {
     var openRestore: (() -> Void)? = nil
     /// 11/21: a message that is not about the search, closed by the person.
     @State private var dismissedOtherMessage: String?
+    @State private var requestPending = false
+    @State private var sampleID: String?
+
+    private var selectedSample: PhotoPresentation? {
+        resultPhotos.first { $0.localIdentifier == sampleID }
+    }
 
     var body: some View {
         Group {
             switch page {
             case .purpose:
-                OnboardingPurposePage(continueAction: { page = .photoPermission },
-                                      restoreAction: openRestore)
+                OnboardingPurposePage(continueAction: {
+                    requestPending = authorizationStatus == .notDetermined
+                    page = .photoPermission
+                }, skip: skipPhotoAccess, restoreAction: openRestore)
 
             case .photoPermission:
                 photoPermissionPage
@@ -60,7 +68,7 @@ struct OnboardingView: View {
 
             case .widgetGuide:
                 if isWidgetPlaced {
-                    OnboardingWidgetPlacedPage(photo: resultPhotos.first, close: finish)
+                    OnboardingWidgetPlacedPage(photo: selectedSample, close: finish)
                 } else {
                     WidgetPlacementGuideView(
                         onComplete: finish,
@@ -78,10 +86,20 @@ struct OnboardingView: View {
         .background(Color(.systemBackground).ignoresSafeArea())
         // Once, when 「置けました」 takes the guide's place (never on a redraw).
         .sensoryFeedback(.success, trigger: page == .widgetGuide && isWidgetPlaced) { old, new in !old && new }
-        .onChange(of: authorizationStatus, initial: true) { _, status in
+        .onChange(of: authorizationStatus, initial: true) { previous, status in
+            // Respect a fresh refusal. Settings remains available in 写真,
+            // without an immediate second request after the system sheet.
+            if page == .photoPermission, previous == .notDetermined, status == .denied {
+                skipPhotoAccess()
+                return
+            }
             routePastPermissionIfAuthorized(status)
         }
+        .onChange(of: resultPhotos.map(\.localIdentifier)) { _, visible in
+            if let sampleID, !visible.contains(sampleID) { self.sampleID = nil }
+        }
         .onChange(of: page, initial: true) { _, newPage in
+            if newPage != .photoPermission { requestPending = false }
             guard newPage == .photoPermission else { return }
             routePastPermissionIfAuthorized(authorizationStatus)
         }
@@ -94,6 +112,7 @@ struct OnboardingView: View {
             OnboardingPhotoPermissionPage(
                 isRequestReady: isPhotoRequestReady,
                 isLoadFailed: isStartupLoadFailed,
+                requestPending: $requestPending,
                 requestAccess: requestPhotoAccess,
                 retryLoad: retryStartupLoad,
                 skip: skipPhotoAccess
@@ -172,6 +191,7 @@ struct OnboardingView: View {
             // fills while the scan runs. The zero and partial branches stay
             // tied to the same ScanPresentation the app uses.
             OnboardingScanPage(
+                sampleID: $sampleID,
                 scan: scan,
                 previewPhotos: resultPhotos,
                 isLimitedAccess: isLimitedAccess,
@@ -251,77 +271,77 @@ private struct OnboardingScanErrorPage: View {
     }
 }
 
-/// Page one: the windows, one line, one button. There are no photos yet,
-/// so the windows hold the app's own cat.
+/// Preview the outcome using the app's own illustration, before any Photos request.
 private struct OnboardingPurposePage: View {
     let continueAction: () -> Void
+    let skip: () -> Void
     var restoreAction: (() -> Void)? = nil
 
-    /// 11/12 (iPhone SE): the windows shrink to the room left by the words,
-    /// so the promise is never under the button. Only when the words alone
-    /// do not fit (the largest text sizes) does the page scroll.
+    var body: some View {
+        OnboardingIntroduction()
+            .safeAreaInset(edge: .bottom) {
+                VStack(spacing: 8) {
+                    Button(action: continueAction) {
+                        Text(OnboardingPresentationCopy.purposeAction)
+                            .font(.headline).frame(maxWidth: .infinity)
+                            .padding(.vertical, 5)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .accessibilityIdentifier("onboarding-purpose-start")
+
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 24) { secondaryActions }
+                        VStack(spacing: 0) { secondaryActions }
+                    }
+                    if SharingAPIConfiguration.current.isReviewVisible {
+                        Text(OnboardingPresentationCopy.purposeInvitationLine)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("onboarding-purpose-invitation-line")
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
+                .background(Color(.systemBackground))
+            }
+    }
+
+    @ViewBuilder
+    private var secondaryActions: some View {
+        Button("写真はあとで", action: skip)
+            .buttonStyle(.plain)
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .frame(minHeight: 44)
+            .accessibilityIdentifier("onboarding-purpose-skip")
+        if let restoreAction {
+            Button(OnboardingPresentationCopy.purposeRestoreAction, action: restoreAction)
+                .buttonStyle(.plain)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("onboarding-purpose-restore")
+        }
+    }
+}
+
+/// Keep the same artwork and privacy text behind the system sheet. Shrink
+/// the phone before scrolling on compact devices or with larger text.
+private struct OnboardingIntroduction: View {
     var body: some View {
         ViewThatFits(in: .vertical) {
             fittedPage
-            ScrollView { scrollingPage }
-                .scrollBounceBehavior(.basedOnSize)
-        }
-        .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 10) {
-                // Most people start on their own: that is the main button.
-                Button(action: continueAction) {
-                    Text(OnboardingPresentationCopy.purposeAction)
-                        .font(.headline).frame(maxWidth: .infinity)
-                        .padding(.vertical, 5)
-                }
-                .buttonStyle(.borderedProminent)
-                .accessibilityIdentifier("onboarding-purpose-start")
-                // 11/22 (A7): a new iPhone's way back, quiet grey text like
-                // 「あとで」. Only where 自動保存 exists (as 設定's row).
-                if let restoreAction {
-                    Button(OnboardingPresentationCopy.purposeRestoreAction, action: restoreAction)
-                        .buttonStyle(.plain)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .frame(minHeight: 44)
-                        .accessibilityIdentifier("onboarding-purpose-restore")
-                }
-                // 11/14 (A1): one quiet line for people who installed from an
-                // invitation. It names who it is for, so everyone else reads
-                // past it (11/12's "what link?"); not a button. Only in builds
-                // that can join a window.
-                if SharingAPIConfiguration.current.isReviewVisible {
-                    Text(OnboardingPresentationCopy.purposeInvitationLine)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("onboarding-purpose-invitation-line")
-                }
-                if !OnboardingPresentationCopy.purposeFootnote.isEmpty {
-                    Text(OnboardingPresentationCopy.purposeFootnote)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+            ScrollView {
+                VStack(spacing: 22) {
+                    example
+                    purposeText
                 }
             }
-            .font(.headline)
-            .controlSize(.large)
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, 20)
-            .padding(.vertical, 12)
-            .background(Color(.systemBackground))
-        }
-    }
-
-    private var fittedPage: some View {
-        VStack(spacing: 22) {
-            GeometryReader { proxy in
-                OnboardingWindowMosaic()
-                    .frame(width: OnboardingWindowMosaic.width(fitting: proxy.size))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-            }
-            .frame(minHeight: 160)
-            purposeText
+            .scrollBounceBehavior(.basedOnSize)
         }
         .frame(maxWidth: 520)
         .frame(maxWidth: .infinity)
@@ -330,20 +350,25 @@ private struct OnboardingPurposePage: View {
         .padding(.bottom, 16)
     }
 
-    private var scrollingPage: some View {
+    private var fittedPage: some View {
         VStack(spacing: 22) {
-            OnboardingWindowMosaic()
-                .padding(.top, 8)
+            GeometryReader { proxy in
+                example
+                    .frame(width: min(proxy.size.width, proxy.size.height * HomeWidgetSample.largeAspectRatio))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .frame(minHeight: 160)
             purposeText
         }
-        .frame(maxWidth: 520)
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, 20)
-        .padding(.bottom, 24)
+    }
+
+    private var example: some View {
+        HomeWidgetSample(localIdentifier: nil, showsLargeWidget: true, showsMascot: true)
+            .accessibilityHidden(true)
     }
 
     private var purposeText: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             Text(OnboardingPresentationCopy.purposeTitle)
                 .font(.title.bold())
                 .accessibilityAddTraits(.isHeader)
@@ -356,75 +381,18 @@ private struct OnboardingPurposePage: View {
     }
 }
 
-/// Twelve windows in soft tints; five hold the app's cat. Decorative, so it
-/// is hidden from VoiceOver and dims behind the Photos dialog.
-struct OnboardingWindowMosaic: View {
-    var dimmed = false
-    @Environment(\.colorScheme) private var colorScheme
-
-    /// Three columns, four rows, 6pt apart: the height is 4/3 of the width
-    /// plus 2. The widest mosaic that fits `size`.
-    static func width(fitting size: CGSize) -> CGFloat {
-        max(0, min(size.width, (size.height - 2) * 3 / 4))
-    }
-
-    private static let poses: [Int: String] = [1: "peek", 6: "snug", 10: "hide"]
-    private static let tints: [Color] = [
-        Color(red: 0.91, green: 0.79, blue: 0.65),
-        Color(red: 0.81, green: 0.84, blue: 0.89),
-        Color(red: 0.88, green: 0.89, blue: 0.82),
-        Color(red: 0.94, green: 0.86, blue: 0.82),
-        Color(red: 0.84, green: 0.81, blue: 0.78),
-        Color(red: 0.94, green: 0.88, blue: 0.75)
-    ]
-
-    var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
-            ForEach(0 ..< 12, id: \.self) { index in
-                ZStack {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        // 11/12: over black, 0.55 turned the tints grey-brown.
-                        .fill(Self.tints[index % Self.tints.count].opacity(colorScheme == .dark ? 0.72 : 0.55))
-                    if let pose = Self.poses[index] {
-                        Image("ToolCat-\(pose)")
-                            .resizable()
-                            .interpolation(.high)
-                            .scaledToFit()
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .padding(6)
-                    }
-                }
-                .aspectRatio(1, contentMode: .fit)
-            }
-        }
-        .opacity(dimmed ? 0.35 : 1)
-        .accessibilityHidden(true)
-    }
-}
-
-/// Page two: the same windows, dimmed, and the Photos dialog. The dialog is
-/// requested as soon as the app can ask, so there is nothing to read first;
-/// the promise was said on page one (11/10: page two's own title repeated
-/// it), and the buttons remain for anyone the dialog did not reach (a slow
-/// start, or a test). A failed start offers 「もう一度」, never an endless spinner.
+/// Only a fresh tap on 「猫を探す」 can carry an outstanding request. Resuming
+/// this page after a relaunch offers the choice without prompting again.
 private struct OnboardingPhotoPermissionPage: View {
     let isRequestReady: Bool
     var isLoadFailed = false
+    @Binding var requestPending: Bool
     let requestAccess: () -> Void
     var retryLoad: () -> Void = {}
     let skip: () -> Void
-    @State private var hasRequested = false
 
     var body: some View {
-        ScrollView {
-            OnboardingWindowMosaic(dimmed: true)
-                .padding(.top, 8)
-                .frame(maxWidth: 520)
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, 20)
-                .padding(.bottom, 24)
-        }
-        .scrollBounceBehavior(.basedOnSize)
+        OnboardingIntroduction()
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 10) {
                 if isLoadFailed {
@@ -477,10 +445,9 @@ private struct OnboardingPhotoPermissionPage: View {
             .padding(.vertical, 12)
             .background(Color(.systemBackground))
         }
-        .onChange(of: isRequestReady, initial: true) { _, ready in
-            // One request, as soon as the app can make it.
-            guard ready, !hasRequested else { return }
-            hasRequested = true
+        .onChange(of: requestPending && isRequestReady && !isLoadFailed, initial: true) { _, ready in
+            guard ready else { return }
+            requestPending = false
             requestAccess()
         }
     }
@@ -491,8 +458,7 @@ private struct OnboardingPhotoPermissionPage: View {
 /// step. Zero photos keeps the recovery actions; a partial failure keeps the
 /// photos found so far and says so.
 private struct OnboardingScanPage: View {
-    @State private var showingWidgetSample = false
-    @State private var sampleID: String?
+    @Binding var sampleID: String?
     let scan: ScanPresentation
     let previewPhotos: [PhotoPresentation]
     let isLimitedAccess: Bool
@@ -526,21 +492,48 @@ private struct OnboardingScanPage: View {
             error: scanErrorMessage)
     }
 
+    private var selectedSample: PhotoPresentation? {
+        guard scan.displayedCatCount > 0 else { return nil }
+        return shownPhotos.first { $0.localIdentifier == sampleID }
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(title)
-                        .font(.title2.bold())
-                        .accessibilityAddTraits(.isHeader)
-                    Spacer(minLength: 8)
-                    if OnboardingPartialScanRecovery.showsCount(
-                        hasPreliminaryResult: scan.hasPreliminaryResult,
-                        displayedCount: scan.displayedCatCount), !isFinalZero {
-                        countLabel
+                if let picked = selectedSample {
+                    HStack(spacing: 12) {
+                        Button { sampleID = nil } label: {
+                            Image(systemName: "chevron.backward").frame(width: 44, height: 44)
+                        }
+                        .accessibilityLabel("写真一覧に戻る")
+                        .accessibilityIdentifier("initial-sample-back")
+                        Text("ホーム画面の見本")
+                            .font(.headline)
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity)
+                            .accessibilityAddTraits(.isHeader)
+                        Button { openPreviewPhoto(picked) } label: {
+                            Image(systemName: "arrow.up.left.and.arrow.down.right")
+                                .frame(width: 44, height: 44)
+                        }
+                        .accessibilityLabel("写真を大きく見る")
+                        .accessibilityIdentifier("initial-sample-open")
                     }
+                    .padding(.top, 8)
+                } else {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(title)
+                            .font(.title2.bold())
+                            .accessibilityAddTraits(.isHeader)
+                        Spacer(minLength: 8)
+                        if OnboardingPartialScanRecovery.showsCount(
+                            hasPreliminaryResult: scan.hasPreliminaryResult,
+                            displayedCount: scan.displayedCatCount), !isFinalZero {
+                            countLabel
+                        }
+                    }
+                    .padding(.top, 28)
                 }
-                .padding(.top, 28)
 
                 if isFinalZero {
                     zeroResult
@@ -551,17 +544,15 @@ private struct OnboardingScanPage: View {
                         LimitedAccessBanner(chooseMorePhotos: chooseMorePhotos)
                             .accessibilityIdentifier("onboarding-limited-access")
                     }
-                    if scan.displayedCatCount > 0, !shownPhotos.isEmpty {
-                        Picker("表示", selection: $showingWidgetSample) {
-                            Text("写真一覧").tag(false)
-                            Text("ホーム画面の見本").tag(true)
-                        }
-                        .pickerStyle(.segmented)
-                        .accessibilityIdentifier("initial-scan-display")
-                    }
-                    if showingWidgetSample, scan.displayedCatCount > 0, !shownPhotos.isEmpty {
-                        OnboardingWidgetSample(photos: shownPhotos, selectedID: $sampleID)
+                    if let picked = selectedSample {
+                        OnboardingWidgetSample(photos: shownPhotos, picked: picked, selectedID: $sampleID)
                     } else {
+                        if scan.displayedCatCount > 0, !shownPhotos.isEmpty {
+                            Text("1枚選んで、ホーム画面での見え方を試せます。")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                         photoGrid
                     }
 
@@ -623,9 +614,6 @@ private struct OnboardingScanPage: View {
             .background(Color(.systemBackground))
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: scan.displayedCatCount)
-        .onChange(of: shownPhotos.map(\.localIdentifier)) { _, visible in
-            if let sampleID, !visible.contains(sampleID) { self.sampleID = nil }
-        }
         // Once, when the title first says a cat was found.
         .sensoryFeedback(.success, trigger: title == OnboardingPresentationCopy.scanFoundTitle) { old, new in !old && new }
     }
@@ -775,7 +763,7 @@ private struct OnboardingScanPage: View {
 
     private func photoTile(_ photo: PhotoPresentation, columns: Int) -> some View {
         let side: CGFloat = columns == 1 ? 1_080 : (columns == 2 ? 600 : 360)
-        return Button { openPreviewPhoto(photo) } label: {
+        return Button { sampleID = photo.localIdentifier } label: {
             PhotoAssetImageView(
                 localIdentifier: photo.localIdentifier,
                 catBoundingBox: photo.catBoundingBox,
@@ -788,7 +776,7 @@ private struct OnboardingScanPage: View {
         .buttonStyle(.plain)
         // Keep the image's loaded/loading/failed label: a fixed button
         // label hides its failure state.
-        .accessibilityHint("写真を開きます")
+        .accessibilityHint("ホーム画面の見本に表示します")
         .accessibilityIdentifier("initial-scan-photo-\(photo.localIdentifier)")
         .transition(reduceMotion ? AnyTransition.opacity : .opacity.combined(with: .scale(scale: 0.9)))
     }
@@ -801,12 +789,18 @@ struct HomeWidgetSample: View {
     var catBoundingBox: CGRect? = nil
     var family = false
     var showsLargeWidget = false
+    var showsMascot = false
+
     @State private var loadedID: String?
 
     // Both plates share the same 1254-wide design grid and widget origin.
     // Keep the photo's aspect ratio identical to that of the widget renderer.
     private var size: WidgetImageVariant { showsLargeWidget ? .large : .medium }
-    private var photoHeight: CGFloat { 819 * CGFloat(size.pixelHeight) / CGFloat(size.pixelWidth) }
+    private static func height(for size: WidgetImageVariant) -> CGFloat {
+        819 * CGFloat(size.pixelHeight) / CGFloat(size.pixelWidth)
+    }
+    static var largeAspectRatio: CGFloat { 1152 / (620 + height(for: .large)) }
+    private var photoHeight: CGFloat { Self.height(for: size) }
     private var plateHeight: CGFloat { showsLargeWidget ? 1672 : 1254 }
     private var sampleHeight: CGFloat { 280 + photoHeight + 340 }
 
@@ -854,6 +848,14 @@ struct HomeWidgetSample: View {
                         sampleFooter(unit).accessibilityHidden(true)
                     }
                 }
+        } else if showsMascot {
+            NekoPalette.cream.overlay(alignment: .bottom) {
+                Image("Nowa-sit-up")
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFit()
+                    .frame(height: photoHeight * unit * 0.8)
+            }
         } else {
             Color.white.opacity(0.88)
                 .overlay {
@@ -901,32 +903,40 @@ struct HomeWidgetSample: View {
 /// must not keep showing an old photo, or silently substitute another cat.
 private struct OnboardingWidgetSample: View {
     let photos: [PhotoPresentation]
+    let picked: PhotoPresentation
     @Binding var selectedID: String?
 
     var body: some View {
-        let picked = photos.first { $0.localIdentifier == selectedID }
-        VStack(alignment: .leading, spacing: 12) {
-            Text(picked == nil ? "好きな1枚を選んで、見え方を試せます。"
-                               : "選んだ写真は見本用です。実際の写真は毎日替わります。")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(Array(photos.enumerated()), id: \.element.localIdentifier) { index, photo in
-                        sampleButton(photo, index: index, picked: picked)
+        VStack(spacing: 14) {
+            HomeWidgetSample(localIdentifier: picked.localIdentifier, catBoundingBox: picked.catBoundingBox,
+                             showsLargeWidget: true)
+            if photos.count > 1 {
+                ScrollViewReader { proxy in
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(Array(photos.enumerated()), id: \.element.localIdentifier) { index, photo in
+                                sampleButton(photo, index: index)
+                                    .id(photo.localIdentifier)
+                            }
+                        }
+                    }
+                    .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+                    .onChange(of: picked.localIdentifier, initial: true) { _, value in
+                        proxy.scrollTo(value, anchor: .center)
                     }
                 }
             }
-            HomeWidgetSample(localIdentifier: picked?.localIdentifier, catBoundingBox: picked?.catBoundingBox,
-                             showsLargeWidget: true)
+            Text("写真は毎日、自動で選ばれます。")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("initial-widget-sample")
     }
 
-    private func sampleButton(_ photo: PhotoPresentation, index: Int, picked: PhotoPresentation?) -> some View {
-        let selected = picked?.localIdentifier == photo.localIdentifier
+    private func sampleButton(_ photo: PhotoPresentation, index: Int) -> some View {
+        let selected = picked.localIdentifier == photo.localIdentifier
         return Button { selectedID = photo.localIdentifier } label: {
             PhotoAssetImageView(localIdentifier: photo.localIdentifier, catBoundingBox: photo.catBoundingBox,
                                 targetPixelSize: CGSize(width: 240, height: 240), networkAccessAllowed: false)
@@ -957,8 +967,8 @@ private struct OnboardingWidgetSample: View {
 /// sentence, one button into the 写真 tab. Plus is not offered here; the
 /// person has not met their cat on the Home Screen yet.
 private struct OnboardingWidgetPlacedPage: View {
-    /// 11/22: the first found cat, in the Widget's shape, under the Widget's
-    /// 「くもり」 that clears once. Nil (or a photo that cannot load): the check.
+    /// Reprise only an explicitly chosen, still-available sample. A direct
+    /// trip to the guide or an unavailable choice gets the checkmark.
     let photo: PhotoPresentation?
     let close: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

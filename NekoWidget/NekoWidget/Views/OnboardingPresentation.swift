@@ -92,13 +92,10 @@ enum WidgetInstallationState: Equatable, Sendable {
 /// privacy variant. Keeping it outside the SwiftUI view makes both modes
 /// independently verifiable.
 enum OnboardingPresentationCopy {
-    /// Page one has one job: the Photos permission. People come from the
-    /// site knowing what the app is, so it says what happens next, answers
-    /// the one worry (the photos stay on the iPhone), and asks. No feature list.
-    static let purposeTitle = "iPhoneの中の猫の写真を、ぜんぶ見つけます。"
+    /// Show what the search is for before asking for access.
+    static let purposeTitle = "撮りためた猫の写真を、\n毎日1枚、ホーム画面に。"
     static let purposeBody = "写真はiPhoneの中だけで探します。外には送りません。"
     static let purposeAction = "猫を探す"
-    static let purposeFootnote = ""
     /// 11/14 (family journey A1): people who installed from an invitation
     /// land here with nothing about it. One quiet line, not a button: the
     /// link itself opens the join screen over this page.
@@ -107,10 +104,8 @@ enum OnboardingPresentationCopy {
     /// was 設定 → 自動保存. One quiet button opens that same screen.
     static let purposeRestoreAction = "前のiPhoneから戻す"
 
-    // The promise is said once, on page one (and on Home's card for anyone
-    // who skipped). Page two is the windows and the Photos dialog only: its
-    // own title repeated page one (11/10).
-    static let permissionAction = "写真へのアクセスを許可"
+    // iOS offers more than one choice, including limited access.
+    static let permissionAction = "写真へのアクセスを選ぶ"
     static let permissionSkipAction = "あとで"
 
     /// Page three shows the cats as they are found: a grid that fills, a count,
@@ -127,7 +122,7 @@ enum OnboardingPresentationCopy {
     /// Said under the count until the scan is final, once a cat was found
     /// and the title already says so (11/12).
     static let scanStillSearching = "まだ探しています"
-    static let scanWidgetAction = "ウィジェットを置く"
+    static let scanWidgetAction = "ウィジェットの置き方を見る"
     /// The quiet way past the Widget: straight into the 写真 tab.
     static let scanContinueAction = "あとで"
 
@@ -288,7 +283,7 @@ struct OnboardingPresentationState: Equatable, Sendable {
     /// action the user cannot verify. Home is the persistent recovery point for
     /// granting access later.
     mutating func skipPhotoPermission() {
-        guard mode == .firstRun, currentPage == .photoPermission else { return }
+        guard mode == .firstRun, currentPage == .purpose || currentPage == .photoPermission else { return }
         completedVersion = OnboardingPresentationPersistence.currentCompletedVersion
         self.currentPage = nil
     }

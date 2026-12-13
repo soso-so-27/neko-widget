@@ -193,6 +193,17 @@ enum OnboardingPresentationVerifier {
         try require(!widgetLater.isPresented && widgetLater.isFirstRunComplete,
                     "Widget later led to the Plus page instead of the app")
 
+        var earlySkip = OnboardingPresentationState(offersPlus: true)
+        earlySkip.skipPhotoPermission()
+        try require(!earlySkip.isPresented && earlySkip.isFirstRunComplete,
+                    "skipping on the welcome page must enter the app directly")
+        let relaunched = OnboardingPresentationState(persistedResumePageIndex: earlySkip.resumePageIndex,
+                                                     persistedCompletedVersion: earlySkip.completedVersion)
+        try require(!relaunched.isPresented, "the welcome page returned after skipping")
+        var scanning = OnboardingPresentationState(persistedResumePageIndex: 2, offersPlus: true)
+        scanning.skipPhotoPermission()
+        try require(scanning.currentPage == .scanResult, "a stale skip dismissed the scan")
+
         var permissionSkip = OnboardingPresentationState(persistedResumePageIndex: 1, offersPlus: true)
         permissionSkip.skipPhotoPermission()
         try require(!permissionSkip.isPresented && permissionSkip.isFirstRunComplete,
@@ -221,17 +232,13 @@ enum OnboardingPresentationVerifier {
 
     private static func verifiesApprovedJapaneseCopy() throws {
         try require(
-            OnboardingPresentationCopy.purposeTitle == "iPhoneの中の猫の写真を、ぜんぶ見つけます。"
+            OnboardingPresentationCopy.purposeTitle == "撮りためた猫の写真を、\n毎日1枚、ホーム画面に。"
                 && OnboardingPresentationCopy.purposeBody == "写真はiPhoneの中だけで探します。外には送りません。",
             "page-one promise changed"
         )
         try require(
             OnboardingPresentationCopy.purposeAction == "猫を探す",
             "page-one action changed"
-        )
-        try require(
-            OnboardingPresentationCopy.purposeFootnote.isEmpty,
-            "page-one grew a footnote again"
         )
         // 11/14 (family journey A1): one quiet line for invited people.
         try require(
@@ -252,7 +259,7 @@ enum OnboardingPresentationVerifier {
             "the one Photos privacy promise disappeared"
         )
         try require(
-            OnboardingPresentationCopy.permissionAction == "写真へのアクセスを許可",
+            OnboardingPresentationCopy.permissionAction == "写真へのアクセスを選ぶ",
             "Photos permission action changed"
         )
         try require(
@@ -281,7 +288,7 @@ enum OnboardingPresentationVerifier {
             "the no-cat result blamed Photos access again"
         )
         try require(
-            OnboardingPresentationCopy.scanWidgetAction == "ウィジェットを置く",
+            OnboardingPresentationCopy.scanWidgetAction == "ウィジェットの置き方を見る",
             "scan page stopped offering Widget placement"
         )
         try require(

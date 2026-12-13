@@ -169,7 +169,7 @@ FULL_SCREENS = (
     "plus_features",
     "24_settings_top", "24_settings_bottom", "25_settings_photos", "26_autosave", "27_family_notebook",
     "28_onboarding_1", "28_onboarding_2", "28_onboarding_2b_photos_prompt", "28_onboarding_3_scan_found", "28_onboarding_4_scan_zero",
-    "28_onboarding_5_widget_guide", "28b_widget_sample_selected",
+    "28_onboarding_5_widget_guide", "28b_widget_sample_selected", "28c_onboarding_later",
     "29_widget_guide_1", "29_widget_guide_2", "29_widget_guide_3", "29_widget_guide_4", "29_widget_guide_5",
     "90_error_vet_field_page", "90_error_vet_row", "91_error_plus_product_unavailable",
 ) + STRESS_SCREENS + FAMILY_LINK_SCREENS + RECOVERY_SCREENS + FAMILY_REPORT_SCREENS + SETTINGS_TREE_SCREENS \

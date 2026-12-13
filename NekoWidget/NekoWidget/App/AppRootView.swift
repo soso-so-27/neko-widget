@@ -1609,8 +1609,7 @@ struct AppRootView: View {
     }
 
     /// Joined a まど or the family notebook from a link during the first run.
-    /// skipPhotoPermission only acts on the Photos page, and a link opened
-    /// right after installing arrives on the first page (11/6).
+    /// An invitation can arrive on any page, including during the scan.
     private func completeOnboardingForInvitation() {
         var state = onboardingState
         state.finishForInvitation()

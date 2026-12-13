@@ -1082,6 +1082,9 @@ final class ReviewScreenshotUITests: XCTestCase {
             guard anyIdentifier(permission, ["onboarding-photo-permission-skip", "onboarding-photo-permission-allow"])
                     .waitForExistence(timeout: 20) else { return "Photos permission page did not appear" }
             settle(1)
+            guard !permission.staticTexts["mainline-action-request"].exists else {
+                return "resuming an undecided permission page triggered a request"
+            }
             return nil
         }
         permission.terminate()
@@ -1094,17 +1097,19 @@ final class ReviewScreenshotUITests: XCTestCase {
             return nil
         }
         shot("28b_widget_sample_selected", found) {
-            let mode = found.segmentedControls["initial-scan-display"]
-            guard mode.waitForExistence(timeout: 5) else { return "sample picker missing" }
-            mode.buttons["ホーム画面の見本"].tap()
-            let first = found.buttons.matching(identifier: "initial-widget-sample-photo").firstMatch
-            guard first.waitForExistence(timeout: 5), first.isHittable, !first.isSelected else {
-                return "no unselected photo in reach"
+            let grid = found.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "initial-scan-photo-"))
+            guard grid.firstMatch.isHittable, !found.buttons["initial-sample-back"].exists else {
+                return "expected an unselected photo grid"
             }
-            first.tap()
+            grid.firstMatch.tap()
+            let first = found.buttons.matching(identifier: "initial-widget-sample-photo").firstMatch
+            guard first.waitForExistence(timeout: 5), first.isSelected else {
+                return "one tap on the grid did not select that photo in the sample"
+            }
             settle(1)
-            guard first.isSelected, found.buttons["initial-scan-widget-guide"].isHittable else {
-                return "photo could not be selected or guide became unreachable"
+            guard found.buttons["initial-sample-back"].isHittable, found.buttons["initial-sample-open"].isHittable,
+                  found.buttons["initial-scan-widget-guide"].isHittable, found.buttons["initial-scan-continue"].isHittable else {
+                return "a sample action became unreachable"
             }
             return nil
         }
@@ -1130,6 +1135,20 @@ final class ReviewScreenshotUITests: XCTestCase {
             return nil
         }
         one.terminate()
+
+        XCUIApplication().resetAuthorizationStatus(for: .photos)
+        let later = launch([], environment: ["NEKO_RESET_ONBOARDING_FOR_UI_TESTS": "1"])
+        shot("28c_onboarding_later", later) {
+            let skip = later.buttons["onboarding-purpose-skip"]
+            guard skip.waitForExistence(timeout: 20), skip.isHittable else { return "welcome skip unavailable" }
+            skip.tap()
+            guard later.buttons["home-photo-permission"].waitForExistence(timeout: 15),
+                  !later.buttons["onboarding-photo-permission-allow"].exists,
+                  !later.buttons["initial-scan-widget-guide"].exists else { return "skip did not lead to Photos" }
+            settle(1)
+            return nil
+        }
+        later.terminate()
     }
 
     // MARK: - Where things go wrong

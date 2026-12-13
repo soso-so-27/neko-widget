@@ -33,7 +33,7 @@ class RestoreEntryTests(unittest.TestCase):
         self.assertIn('OnboardingPresentationCopy.purposeRestoreAction == "前のiPhoneから戻す"', VERIFY)
 
     def test_quiet_button_under_the_main_button_and_above_the_invitation_line(self):
-        purpose = section(ONBOARDING, "private struct OnboardingPurposePage: View", "struct OnboardingWindowMosaic: View")
+        purpose = section(ONBOARDING, "private struct OnboardingPurposePage: View", "private struct OnboardingIntroduction: View")
         self.assertIn("var restoreAction: (() -> Void)? = nil", purpose)
         button = section(purpose, "if let restoreAction {", '.accessibilityIdentifier("onboarding-purpose-restore")')
         self.assertIn("Button(OnboardingPresentationCopy.purposeRestoreAction, action: restoreAction)", button)
@@ -44,14 +44,15 @@ class RestoreEntryTests(unittest.TestCase):
         self.assertNotIn("borderedProminent", button)
         self.assertLess(purpose.index('"onboarding-purpose-start"'), purpose.index('"onboarding-purpose-restore"'))
         # The invitation line stays, still a line, under the restore button.
-        self.assertLess(purpose.index('"onboarding-purpose-restore"'),
+        self.assertLess(purpose.index("HStack(spacing: 24) { secondaryActions }"),
                         purpose.index("Text(OnboardingPresentationCopy.purposeInvitationLine)"))
         self.assertIn("if SharingAPIConfiguration.current.isReviewVisible {", purpose)
 
     def test_onboarding_passes_the_action_to_page_one(self):
         self.assertIn("var openRestore: (() -> Void)? = nil", ONBOARDING)
-        self.assertIn("OnboardingPurposePage(continueAction: { page = .photoPermission },\n"
-                      "                                      restoreAction: openRestore)", ONBOARDING)
+        call = section(ONBOARDING, "OnboardingPurposePage(continueAction:", "case .photoPermission:")
+        self.assertIn("page = .photoPermission", call)
+        self.assertIn("skip: skipPhotoAccess, restoreAction: openRestore)", call)
 
     def test_shown_only_where_auto_save_exists_like_settings(self):
         self.assertIn("if ManagedPreservationConfiguration.current.isEnabled {", SETTINGS)

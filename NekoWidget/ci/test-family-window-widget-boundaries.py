@@ -71,11 +71,13 @@ class FirstLaunchAndPlusLook1112Tests(unittest.TestCase):
 
     def test_first_page_fits_and_bars_match_the_page(self) -> None:
         onboarding = source("NekoWidget/Views/OnboardingView.swift")
-        purpose = section(onboarding, "private struct OnboardingPurposePage: View", "struct OnboardingWindowMosaic: View")
-        # The windows shrink first; the page scrolls only when the words alone do not fit.
-        self.assertIn("ViewThatFits(in: .vertical) {\n            fittedPage", purpose)
-        self.assertIn(".frame(width: OnboardingWindowMosaic.width(fitting: proxy.size))", purpose)
-        self.assertIn("max(0, min(size.width, (size.height - 2) * 3 / 4))", onboarding)
+        intro = section(onboarding, "private struct OnboardingIntroduction: View", "private struct OnboardingPhotoPermissionPage: View")
+        # Let the phone shrink before scrolling the privacy text. The example
+        # before Photos permission uses only the bundled illustration.
+        self.assertIn("ViewThatFits(in: .vertical) {\n            fittedPage", intro)
+        self.assertIn("min(proxy.size.width, proxy.size.height * HomeWidgetSample.largeAspectRatio)", intro)
+        self.assertIn("HomeWidgetSample(localIdentifier: nil, showsLargeWidget: true, showsMascot: true)", intro)
+        self.assertNotIn("PhotoAssetImageView", intro)
         guide = source("NekoWidget/Views/WidgetPlacementGuideView.swift")
         for text in (onboarding, guide):
             self.assertNotIn(".background(.bar)", text)
@@ -1214,7 +1216,7 @@ try MomentSharingStateStore.verifyPrivateAlias()
 
         self.assertIn('Text("ホーム画面にウィジェットを置く").font(.headline)', home)
         self.assertIn("showWidgetPlacementGuide", home)
-        self.assertIn("iPhoneの中の猫の写真を、ぜんぶ見つけます。", onboarding)
+        self.assertIn("毎日1枚、ホーム画面に。", onboarding)
         self.assertIn("外には送りません。", onboarding)
         self.assertIn("TodayPhotoSelectionPolicy.resolve(", model)
         self.assertIn("UIApplication.significantTimeChangeNotification", model)
@@ -3011,7 +3013,7 @@ try MomentSharingStateStore.verifyPrivateAlias()
         self.assertNotIn("advance()", installed)
         self.assertIn("isWidgetPlaced: widgetInstallationChecker.isInstalled,", app_root)
         onboarding_view = source("NekoWidget/Views/OnboardingView.swift")
-        self.assertIn("if isWidgetPlaced {\n                    OnboardingWidgetPlacedPage(photo: resultPhotos.first, close: finish)", onboarding_view)
+        self.assertIn("if isWidgetPlaced {\n                    OnboardingWidgetPlacedPage(photo: selectedSample, close: finish)", onboarding_view)
         self.assertNotIn("(.widgetGuide, .plusOffer)", app_root)
         # The cloudy images are prepared when the guide opens, before the
         # person reaches the Home Screen (11/10).
@@ -6201,7 +6203,7 @@ class FirstLaunchInvitationTests(unittest.TestCase):
         self.assertNotIn("OnboardingInvitationHelpView", root_view)
         onboarding = source("NekoWidget/Views/OnboardingView.swift")
         self.assertNotIn("showsInvitationHint", onboarding)
-        purpose = section(onboarding, "private struct OnboardingPurposePage: View", "struct OnboardingWindowMosaic: View")
+        purpose = section(onboarding, "private struct OnboardingPurposePage: View", "private struct OnboardingIntroduction: View")
         self.assertNotIn("届いた招待リンク", purpose)
         self.assertIn("Text(OnboardingPresentationCopy.purposeInvitationLine)", purpose)
         self.assertNotIn('"onboarding-purpose-join-hint"', purpose)
