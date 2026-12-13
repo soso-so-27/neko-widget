@@ -1,5 +1,9 @@
 export const contexts = ['onboarding','widget-resume','monthly-summary','new-memo','create-window','continue-window','create-family','continue-family','preservation','settings'];
 export const events = new Set(('onboarding_completed photo_access_granted cats_found widget_guide_opened album_work_opened seasonal_movie_opened nine_exported showcase_opened photo_favorited photo_memo_written related_photos_opened mado_opened mado_photo_sent mado_heart mado_cloudy_cleared official_window_started cat_care_edited tool_care_handoff tool_vet_visit tool_lost_cat tool_evacuation mado_created mado_invite_shared mado_joined family_created family_invite_shared family_joined app_recommended plus_restored autosave_started').split(' ').concat(contexts.flatMap(c=>['plus_offer_shown.'+c,'plus_purchased.'+c])));
+// Preserve the deployed November allowlist on every other version.
+// This is a rollout filter on an untrusted build string, not authentication.
+const previousEvents = new Set(events);
+const trialBuild = '1.0.4 (448)';
 for (const event of ['mado_tab_empty', 'mado_tab_populated', 'mado_create_opened', 'mado_create_submitted', 'nowa_opened',
                      'mado_camera_tapped', 'mado_library_tapped', 'mado_camera_delivered', 'mado_library_delivered']) {
  events.add(event);
@@ -20,7 +24,9 @@ export function validate(x, now=Date.now()) {
  if(!Number.isFinite(day)||new Date(day).toISOString().slice(0,10)!==x.day||day<today-7*DAY||day>today+DAY)throw Error('invalid');
  if(typeof x.batch!=='string'||!(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(x.batch)))throw Error('invalid');
  if(typeof x.app!=='string'||!/^\d{1,2}\.\d{1,2}(?:\.\d{1,2})? \([1-9]\d{0,5}\)$/.test(x.app)||typeof x.os!=='string'||!/^\d{1,2}$/.test(x.os))throw Error('invalid');
+  const pilot = x.app === trialBuild;
   if (x.schema === 2) {
+    if (!pilot) throw Error('invalid');
     // No state, user key, initial date or free-form event attributes.
     const keys = ['schema','day','batch','app','os','counts'];
     if (Object.keys(x).some(key=>!keys.includes(key)) || !object(x.counts)) throw Error('invalid');
@@ -32,7 +38,8 @@ export function validate(x, now=Date.now()) {
   }
  if(!object(x.counts)||Object.keys(x.counts).length>100||!object(x.state))throw Error('invalid');
  const counts={};
- for(const [k,v] of Object.entries(x.counts)){if(!events.has(k))continue;if(!Number.isSafeInteger(v)||v<0||v>10000)throw Error('invalid');if(v>0)counts[k]=v;}
+ const accepted = pilot ? events : previousEvents;
+ for(const [k,v] of Object.entries(x.counts)){if(!accepted.has(k))continue;if(!Number.isSafeInteger(v)||v<0||v>10000)throw Error('invalid');if(v>0)counts[k]=v;}
  const state={};
  for(const k of ['plus','widget','family']){if(typeof x.state[k]!=='boolean')throw Error('invalid');state[k]=String(x.state[k]);}
  for(const [k,allowed] of Object.entries({cats:['0','1','2','3+'],windows:['0','1-2','3+'],photoAccess:['full','limited','none']})){if(!allowed.includes(x.state[k]))throw Error('invalid');state[k]=x.state[k];}

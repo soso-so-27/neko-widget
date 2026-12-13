@@ -3,7 +3,20 @@ import {test} from 'node:test';import assert from 'node:assert/strict';import {r
 import {Miniflare,convertV4MiniflareOptions} from '../NekoWidget/SharingService/node_modules/miniflare/dist/src/index.js';
 import worker,{validate,digest,store} from './worker.mjs';
 const now=Date.now(),day=new Date(now-86400000).toISOString().slice(0,10);
-const sample=()=>({schema:1,day,batch:crypto.randomUUID(),app:'1.0 (343)',os:'18',state:{plus:true,widget:false,cats:'2',windows:'1-2',family:true,photoAccess:'limited'},counts:{mado_opened:3,mado_cloudy_cleared:2,'plus_offer_shown.create-family':1,'plus_purchased.settings':1,unknown_private_text:900}});
+const sample=()=>({schema:1,day,batch:crypto.randomUUID(),app:'1.0.4 (448)',os:'18',state:{plus:true,widget:false,cats:'2',windows:'1-2',family:true,photoAccess:'limited'},counts:{mado_opened:3,mado_cloudy_cleared:2,'plus_offer_shown.create-family':1,'plus_purchased.settings':1,unknown_private_text:900}});
+test('only 1.0.4 build 448 adds counters or accepts the new summary',()=>{
+ const base = sample();
+ const original={mado_opened:1,photo_access_granted:2,'plus_offer_shown.settings':3};
+ const extra={mado_camera_tapped:1,nowa_opened:1,'plus_purchase_tapped.settings':1,first_open:1,trial_ready:1,trial_tapped:1,trial_verified:1};
+ const counts={...original,...extra};
+ assert.deepEqual(validate({...base,counts}).counts,counts);
+ for(const app of ['1.0.3 (447)','1.0.3 (448)','1.0.4 (447)','1.0.4 (449)','1.0.4 (1448)']){
+   assert.deepEqual(validate({...base,app,counts}).counts,original);
+   assert.deepEqual(validate({...base,app,counts:{...original,trial_verified:'ignored'}}).counts,original);
+   const {state,...old}=base;
+   assert.throws(()=>validate({...old,app,schema:2,counts:{first_open:1}}));
+ }
+});
 test('window creation counters accept only fixed entries and outcomes',()=>{
  const counts={mado_camera_tapped:3,mado_library_tapped:2,mado_camera_delivered:1,mado_library_delivered:2,mado_opened:3,mado_tab_empty:1,mado_tab_populated:2,mado_create_opened:1,mado_create_submitted:1,nowa_opened:2};
  for (const action of ['tapped','completed','cancelled','pending','failed']) counts['plus_purchase_'+action+'.create-window']=1;
@@ -35,7 +48,8 @@ test('opening stages stay anonymous and never inflate device-days, even on overl
    assert.equal(await send({...first,...extra}),400);
   }
   assert.deepEqual(await Promise.all([send(first),send(offer),send(offer)]),[204,204,204]);
-  assert.equal(await send({...offer,app:'1.1 (400)'}),204);
+  assert.equal(await send({...offer,app:'1.0.3 (447)'}),400);
+  assert.equal(await send(offer),204);
   const q=queries(day,day);
   const report=()=>db.prepare(q.first_day.sql).first();
   const step=await report();
