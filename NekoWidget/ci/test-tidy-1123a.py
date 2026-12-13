@@ -31,14 +31,17 @@ NOTEBOOK = read("NekoWidget/Views/FamilyNotebookView.swift")
 
 
 class AlbumTests(unittest.TestCase):
-    def test_one_shelf_of_four_and_a_link_to_the_complete_archive(self):
+    def test_scroll_all_months_and_keep_the_complete_archive(self):
         shelf = section(ALBUM, "    private var yearShelf: some View {", "    private func smallBook(")
         self.assertIn('Text("本棚")', shelf)
         self.assertIn('Text("すべて見る")', shelf)
         self.assertIn("if !letters.isEmpty || !years.isEmpty || !movies.isEmpty", shelf)
         self.assertIn("PastWorksView(letters: letters, years: years, movies: movies,", shelf)
-        self.assertIn("count: 4", shelf)
-        self.assertLess(shelf.index("pendingSlot(next)"), shelf.index("ForEach(letters.prefix(3))"))
+        self.assertIn("ScrollView(.horizontal", shelf)
+        self.assertIn("LazyHStack(alignment: .top", shelf)
+        self.assertLess(shelf.index("pendingSlot(next)"), shelf.index("ForEach(letters)"))
+        self.assertNotIn("letters.prefix(", shelf)
+        self.assertIn(".scrollTargetBehavior(.viewAligned)", shelf)
         self.assertNotIn("monthInProgress(", ALBUM)
         self.assertIn('.accessibilityIdentifier("album-prototype-shelf")', shelf)
 
@@ -51,9 +54,18 @@ class AlbumTests(unittest.TestCase):
         self.assertIn("networkAccessAllowed: false", window)
         self.assertIn("onLoadResult: { loaded = $0 }", window)
         self.assertIn(".opacity(loaded ? 1 : 0)", window)
-        self.assertEqual(ALBUM.count("fullBleedCover: true"), 2)
-        self.assertIn("if position == 0 && parent.fullBleedCover", ALBUM)
+    def test_full_screen_pages_share_edge_to_edge_paper_but_inset_the_print(self):
+        self.assertEqual(ALBUM.count("BookPages(leaves: leaves, index: $index"), 2)
+        self.assertEqual(ALBUM.count("BookPrint(photo: photo, caption:"), 2)
+        reader = section(ALBUM, "private struct BookPages<", "private struct BookPrint:")
+        self.assertIn(".padding(position == 0 ? EdgeInsets() : viewport.safeAreaInsets)", reader)
+        self.assertIn(".background { if position != 0 { AlbumPaper() } }", reader)
+        self.assertIn("fullBleed: true", reader)
+        self.assertIn("if parent.fullBleed", ALBUM)
         self.assertIn("host.safeAreaRegions = []", ALBUM)
+        single = section(ALBUM, "private struct BookPrint:", "private extension View {")
+        self.assertIn("LivePhotoHold(", single)
+        self.assertNotIn("maxHeight: .infinity", single)
 
     def test_a_book_has_no_title_or_page_count_on_top_of_its_cover(self):
         self.assertNotIn('Text(verbatim: "\\(letter.monthNumber)月の作品")\n                        .font(.system(.footnote', ALBUM)

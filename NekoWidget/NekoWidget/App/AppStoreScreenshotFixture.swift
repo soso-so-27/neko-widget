@@ -151,7 +151,7 @@ enum AppStoreScreenshotFixture {
         // with distinct IDs, leaving store captures and the owner's photos alone.
         if !OwnerStoreCaptureFixture.isRequested,
            ProcessInfo.processInfo.environment["NEKO_UX_RECOVERY_CASE"] == "album-shelf" {
-            for (group, offset) in [-1, 1, 2].enumerated() {
+            for (group, offset) in [-1, 1, 2, 3, 4, 5].enumerated() {
                 let ids = (1...6).map { "app-store-screenshot-fixture-page-\(group * 6 + $0)" }
                 datesAndPhotos.append((offset, ids))
             }

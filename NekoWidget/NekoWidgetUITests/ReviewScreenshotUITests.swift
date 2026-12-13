@@ -12,6 +12,7 @@ import XCTest
 final class ReviewScreenshotUITests: XCTestCase {
     /// Layout-critical screens also captured on the small iPhone SE.
     static let seScreens: Set<String> = [
+        "07c_album_scrolled", "09b_album_print", "09c_album_month_print", "09d_album_pair",
         "vaccine_proof_full", "vaccine_proof_menu", "detached_vaccine_full", "detached_vaccine_menu",
         "detached_vet_full", "detached_vet_menu",
         "purchase_expired",
@@ -512,7 +513,9 @@ final class ReviewScreenshotUITests: XCTestCase {
 
     @MainActor
     func test03Albums() {
-        let app = launch(fixture + ["--app-store-screenshot-album"])
+        let year = Calendar(identifier: .gregorian).component(.year, from: Date())
+        let app = launch(fixture + ["--app-store-screenshot-album", "-debug.albumPrototype.opened.v1", "Y\(year)"],
+                         environment: ["NEKO_UX_RECOVERY_CASE": "album-shelf"])
         let latest = anyIdentifier(app, ["album-prototype-latest", "album-prototype-year"])
         shot("07_album_shelf_plus", app) {
             _ = tapTab(app, "main-tab-memories", "アルバム")
@@ -540,11 +543,49 @@ final class ReviewScreenshotUITests: XCTestCase {
             settle(1.5)
             return nil
         }
+        shot("09b_album_print", app) {
+            guard anyIdentifier(app, ["monthly-book", "year-book"]).exists else { return "no book to turn" }
+            app.swipeLeft()
+            settle(1.2)
+            return nil
+        }
+        closeTop(app)
+        // Six delivered months in this fixture. The oldest must be reachable
+        // by scrolling the shelf alone, including across a year boundary.
+        let calendar = Calendar(identifier: .gregorian)
+        let oldest = calendar.date(byAdding: .month, value: -6, to: Date())!
+        let target = String(format: "shelf-%04d-%02d", calendar.component(.year, from: oldest),
+                            calendar.component(.month, from: oldest))
+        let olderBook = app.buttons[target]
+        shot("07c_album_scrolled", app) {
+            let shelf = app.scrollViews["album-month-shelf"]
+            guard shelf.waitForExistence(timeout: 8) else { return "monthly shelf missing" }
+            if !shelf.isHittable { app.swipeUp() }
+            for _ in 0..<3 {
+                if olderBook.isHittable { break }
+                shelf.swipeLeft()
+                settle(0.7)
+            }
+            return olderBook.isHittable ? nil : "could not reach the sixth delivered book"
+        }
+        shot("09c_album_month_print", app) {
+            guard olderBook.isHittable else { return "older book missing" }
+            olderBook.tap()
+            guard anyIdentifier(app, ["monthly-book"]).waitForExistence(timeout: 12) else { return "no monthly reader" }
+            settle(1.2)
+            app.swipeLeft()
+            settle(1.2)
+            return nil
+        }
+        shot("09d_album_pair", app) {
+            guard anyIdentifier(app, ["monthly-book"]).exists else { return "monthly reader missing" }
+            for _ in 0..<2 { app.swipeLeft(); settle(1.2) }
+            return nil
+        }
         app.terminate()
 
         // Non-member: the membership-access fixture pushes the same screens
         // with an inactive membership.
-        let year = Calendar(identifier: .gregorian).component(.year, from: Date())
         let member = launch(["--membership-access-ui-fixture", "--photo-window-ui-fixture",
                              "--app-store-screenshot-album", "-debug.albumPrototype.opened.v1", "Y\(year)"],
                             environment: ["NEKO_UX_RECOVERY_CASE": "album-shelf"])
