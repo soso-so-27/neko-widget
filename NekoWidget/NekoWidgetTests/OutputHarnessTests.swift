@@ -4,21 +4,40 @@ import UIKit
 
 final class OutputHarnessTests: XCTestCase {
     @MainActor
-    func testSampleOnlyPairsTheCoverWithItsFirstPhotoPage() throws {
-        let cover = PhotoPresentation(localIdentifier: "cover")
-        let first = PhotoPresentation(localIdentifier: "first")
-        let later = PhotoPresentation(localIdentifier: "later")
+    func testClothCoverMovesItsPhotoInsideWithoutDroppingTheExistingFirstPage() throws {
+        let lead = PhotoPresentation(localIdentifier: "lead")
+        let next = PhotoPresentation(localIdentifier: "next")
         let pages: [MonthlyStoryView.Page] = [
-            .cover(cover, ""), .single(first), .pair(later, cover),
-            .stats(count: 3, companion: nil), .card([cover, first, later], "")
+            .cover(lead, "むぎ"), .single(next), .stats(count: 2, companion: nil), .card([lead, next], "むぎ")
         ]
-        let sample = try XCTUnwrap(MonthlyFirstSpread(pages: pages, month: 11))
-        XCTAssertEqual(sample.cover, cover)
-        XCTAssertEqual(sample.photo, first)
-        XCTAssertNil(sample.date)
-        XCTAssertNil(MonthlyFirstSpread(pages: [], month: 11))
-        XCTAssertNil(MonthlyFirstSpread(pages: [.cover(cover, ""), .single(cover)], month: 11))
-        XCTAssertNil(MonthlyFirstSpread(pages: [.cover(cover, ""), .card([cover, first], "")], month: 11))
+        let leaves = MonthlyBookView.leaves(from: pages, month: 11)
+        XCTAssertEqual(leaves, [.cover("むぎ"), .photo(lead, nil), .photo(next, nil),
+                                .nine([lead, next], "むぎ"), .colophon(count: 2, names: "むぎ")])
+        let sample = try XCTUnwrap(AlbumFirstSpread(pages: pages, year: 2026, month: 11))
+        XCTAssertEqual(sample.names, "むぎ")
+        XCTAssertEqual(sample.photo, lead)
+        XCTAssertNil(sample.caption)
+        XCTAssertNil(AlbumFirstSpread(pages: [], year: 2026, month: 11))
+        XCTAssertNil(AlbumFirstSpread(pages: [.single(next)], year: 2026, month: 11))
+    }
+
+    @MainActor
+    func testAnnualSampleUsesFirstEligibleMonthInReaderOrder() throws {
+        func shot(_ year: Int, _ month: Int, confident: Bool = true) -> PhotoPresentation {
+            PhotoPresentation(localIdentifier: "\(year)-\(month)",
+                              creationDate: Calendar.nekoGregorian.date(from: DateComponents(year: year, month: month, day: 8)),
+                              isConfidentCat: confident)
+        }
+        let march = shot(2026, 3)
+        let photos = [shot(2026, 11), shot(2025, 1), shot(2026, 2, confident: false), march]
+        let months = AlbumPrototype.yearPages(2026, photos: photos)
+        XCTAssertEqual(months.map { $0.month }, [3, 11])
+        let key = YearStoryPreparationKey(year: 2026, catPhotos: photos, assignments: [:], profileNames: [:])
+        let sample = try XCTUnwrap(AlbumFirstSpread(year: key))
+        XCTAssertEqual(sample.photo, march)
+        XCTAssertEqual(sample.caption, "3月")
+        XCTAssertNil(sample.month)
+        XCTAssertNil(AlbumFirstSpread(year: .init(year: 2024, catPhotos: photos, assignments: [:], profileNames: [:])))
     }
 
     @MainActor
