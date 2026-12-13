@@ -7706,7 +7706,8 @@ class LostCatRoundTwoTests(unittest.TestCase):
     def test_offices_are_marked_in_step_two_of_the_guide(self) -> None:
         step2 = section(self.guide, 'Section("2  届け出て、保護されていないか確かめる")', 'Section("3  写真で周囲に知らせる")')
         self.assertIn('Section("連絡したところ") {', step2)
-        self.assertIn("ForEach(LostCatOffice.allCases) { office in officeRow(office) }", step2)
+        self.assertIn("ForEach(LostCatOffice.allCases) { office in", step2)
+        self.assertIn("officeRow(office)", step2)
         self.assertIn("nextCheckRow", step2)
         self.assertIn(".disabled(!editable)", step2)
         self.assertLess(step2.index('Section("連絡したところ")'), step2.index("report()"))

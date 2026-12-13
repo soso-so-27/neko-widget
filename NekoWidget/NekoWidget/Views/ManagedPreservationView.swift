@@ -442,6 +442,13 @@ struct ManagedPreservationView: View {
                 if let email = contact.email {
                     Text(email).textSelection(.enabled)
                         .accessibilityIdentifier("preservation-notice-contact-email")
+                    if let language = contact.language, language == "en" || language == "ja" {
+                        LabeledContent("お知らせメールの言語") {
+                            Text(verbatim: language == "en" ? "English" : "日本語")
+                        }
+                        Text("最後にサインインまたは認証を更新した端末のアプリ言語が反映されます。")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
                 } else {
                     Text("お知らせ用のメールアドレスを確認できません")
                         .accessibilityIdentifier("preservation-notice-contact-missing")

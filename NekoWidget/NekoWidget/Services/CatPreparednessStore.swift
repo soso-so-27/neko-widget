@@ -514,7 +514,7 @@ enum LostCatFlyerRenderer {
     private typealias Format = LostCatOutput
     private static let socialSize = CGSize(width: 1080, height: 1350)
     private static let storySize = LostCatOutput.story.canvas
-    private static let paperSize = LostCatOutput.paper.canvas
+    private static var paperSize: CGSize { LostCatOutput.paper.canvas }
 
     private struct TextBlock {
         let value: String

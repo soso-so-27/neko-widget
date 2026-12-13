@@ -1297,6 +1297,8 @@ struct LostCatPhotoCropView: View {
 /// the cat's 届け出の情報 with まとめてコピー (11/8).
 private struct LostCatGuideView<Report: View>: View {
     /// Round 2 (11/8): the offices contacted and the next day to check, saved with the draft.
+    @AppStorage("LostCatSearchRegion") private var searchRegion = "auto"
+    private var region: String { searchRegion == "auto" ? Locale.current.region?.identifier ?? "" : searchRegion }
     @Binding var log: LostCatIncidentLog
     let editable: Bool
     @ViewBuilder let report: () -> Report
@@ -1308,9 +1310,15 @@ private struct LostCatGuideView<Report: View>: View {
                     Text("家の中の隠れ場所と、家のまわりの狭くて暗い場所を探します。")
                 }
                 Section("2  届け出て、保護されていないか確かめる") {
-                    if !NekoDisplayLocale.inJapan {
+                    Picker("探している地域", selection: $searchRegion) {
+                        Text("端末の地域を使う").tag("auto")
+                        Text("日本").tag("JP")
+                        Text("米国").tag("US")
+                        Text("その他の地域").tag("other")
+                    }
+                    if region != "JP" {
                         Text("地域の保護施設や動物病院に連絡し、届け出の方法を確認してください。")
-                        if NekoDisplayLocale.inUS {
+                        if region == "US" {
                             Link("近くの動物保護施設を探す", destination: URL(string: "https://www.petfinder.com/animal-shelters-and-rescues/search/")!)
                         }
                     } else {
@@ -1321,7 +1329,15 @@ private struct LostCatGuideView<Report: View>: View {
                     Text("マイクロチップの登録の連絡先が今のものか確かめます。")
                 }
                 Section("連絡したところ") {
-                    ForEach(LostCatOffice.allCases) { office in officeRow(office) }
+                    ForEach(LostCatOffice.allCases) { office in
+                        if region != "JP" && (office == .healthCenter || office == .police) {
+                            DisclosureGroup { officeRow(office) } label: {
+                                Label(office.title, systemImage: log.contactedAt(office) == nil ? "circle" : "checkmark.circle.fill")
+                            }
+                        } else {
+                            officeRow(office)
+                        }
+                    }
                     nextCheckRow
                 }
                 .disabled(!editable)
@@ -1330,7 +1346,7 @@ private struct LostCatGuideView<Report: View>: View {
                     ToolImportantInformation(text: NSLocalizedString("チラシを貼るときは、その場所の管理者に確かめてください。", comment: ""))
                         .quietRow()
                 }
-                if NekoDisplayLocale.inJapan { Section {
+                if region == "JP" { Section {
                     Link("環境省の詳しい案内", destination: URL(string: "https://www.env.go.jp/nature/dobutsu/aigo/shuyo/if.html")!)
                 }
                 }
@@ -1412,6 +1428,7 @@ private struct LostCatPreviewView: View {
     @Environment(\.lostCatFixtureVerification) private var fixtureVerification
     #endif
     @Environment(\.dismiss) private var dismiss
+    @AppStorage(LostCatOutput.paperKey) private var paperChoice = "auto"
     @State private var format: LostCatOutput = NekoDisplayLocale.usesEnglish ? .paper : .social
     @State private var payload: LostCatSharePayload?
     @State private var exportError = false
@@ -1428,6 +1445,18 @@ private struct LostCatPreviewView: View {
             Picker("使い方", selection: $format) {
                 ForEach(LostCatOutput.allCases) { Text($0.title).tag($0) }
             }.pickerStyle(.segmented).padding()
+            if format.isPDF {
+                Picker("用紙サイズ", selection: $paperChoice) {
+                    Text("端末の地域を使う").tag("auto")
+                    Text(verbatim: "US Letter").tag("letter")
+                    Text(verbatim: "A4").tag("a4")
+                }
+                .onChange(of: paperChoice) { _, _ in
+                    previews[.paper] = nil
+                    previews[.smallPaper] = nil
+                    if issues.isEmpty { previews[format] = LostCatFlyerRenderer.previewImage(draft, output: format) }
+                }
+            }
             ScrollView {
                 if !issues.isEmpty {
                     VStack(alignment: .leading, spacing: 12) {

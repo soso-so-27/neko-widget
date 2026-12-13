@@ -194,7 +194,7 @@ export async function route(request: Request, services: Services, context?: Pick
     return response(await services.ownerDeletion.request(token, input.receipt), 202);
   }
   if (request.method === 'GET' && path === '/v1/notice-contact') {
-    return response({ version: 1, ...await services.auth.noticeContact(token) });
+    return response({ version: 1, ...await services.auth.noticeContact(token, request.headers.get('X-Neko-Include-Language') === '1') });
   }
   if (request.method === 'GET' && path === '/v1/retention') {
     if (!services.membership || !services.retention) throw new ServiceError('RETENTION_UNAVAILABLE', 503);

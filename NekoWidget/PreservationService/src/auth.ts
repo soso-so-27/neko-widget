@@ -234,17 +234,17 @@ export class DurableAuth {
   }
 
   /** Read for the signed-in owner only. An Apple claim is not a delivery receipt. */
-  async noticeContact(token: string): Promise<{ email: string | null; source: 'apple' | null }> {
+  async noticeContact(token: string, includeLanguage = false): Promise<{ email: string | null; source: 'apple' | null; language?: 'ja' | 'en' }> {
     const session = await this.requireSession(token);
     try {
-      const row = await this.dependencies.db.prepare(`SELECT c.sealed_email,c.source,c.updated_at FROM pa_notice_contacts c
+      const row = await this.dependencies.db.prepare(`SELECT c.sealed_email,c.source,c.updated_at,c.notice_language FROM pa_notice_contacts c
         JOIN pa_sessions s ON s.owner_id=c.owner_id JOIN pa_owners o ON o.owner_id=c.owner_id
         WHERE s.session_hash=? AND s.owner_id=? AND s.expires_at>? AND o.disabled=0 AND o.epoch=s.owner_epoch`)
         .bind(session.sessionHash, session.ownerId, this.now()).first<ContactRow>();
       const email = row ? await this.openNoticeContact(row, session.ownerId) : null;
       const current = await this.requireSession(token);
       if (current.ownerId !== session.ownerId || current.sessionHash !== session.sessionHash) throw denied();
-      return { email, source: row ? 'apple' : null };
+      return { email, source: row ? 'apple' : null, ...(includeLanguage && row ? { language: row.notice_language } : {}) };
     } catch (error) { throw safeError(error); }
   }
 

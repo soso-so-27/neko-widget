@@ -220,6 +220,14 @@ enum LostCatText {
 
 /// What the できあがり screen makes. Images are in pixels, PDFs in points.
 enum LostCatOutput: Int, CaseIterable, Identifiable, Hashable, Sendable {
+    static let paperKey = "LostCatFlyerPaper"
+    static var usesLetter: Bool {
+        switch UserDefaults.standard.string(forKey: paperKey) {
+        case "letter": return true
+        case "a4": return false
+        default: return NekoDisplayLocale.inUS
+        }
+    }
     case social, story, paper, smallPaper
     var id: Int { rawValue }
 
@@ -227,7 +235,7 @@ enum LostCatOutput: Int, CaseIterable, Identifiable, Hashable, Sendable {
         switch self {
         case .social: return NSLocalizedString("SNS・LINE", comment: "")
         case .story: return NSLocalizedString("ストーリー", comment: "")
-        case .paper: return NekoDisplayLocale.inUS ? NSLocalizedString("レターサイズのチラシ", comment: "") : NSLocalizedString("A4判のチラシ", comment: "")
+        case .paper: return Self.usesLetter ? NSLocalizedString("レターサイズのチラシ", comment: "") : NSLocalizedString("A4判のチラシ", comment: "")
         case .smallPaper: return NSLocalizedString("小さいチラシ", comment: "")
         }
     }
@@ -270,7 +278,7 @@ enum LostCatOutput: Int, CaseIterable, Identifiable, Hashable, Sendable {
         case .social: return CGSize(width: 1080, height: 1350)
         case .story: return CGSize(width: 1080, height: 1920)
         case .paper, .smallPaper:
-            return NekoDisplayLocale.inUS ? CGSize(width: 612, height: 792) : CGSize(width: 595.2, height: 841.8)
+            return Self.usesLetter ? CGSize(width: 612, height: 792) : CGSize(width: 595.2, height: 841.8)
         }
     }
 

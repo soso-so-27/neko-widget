@@ -483,6 +483,12 @@ struct ToolOutputVerifier {
         try check(LostCatOutput.story.canvas == CGSize(width: 1080, height: 1920), "the story is 1080 x 1920 (9:16)")
         try check(LostCatOutput.paper.canvas == LostCatOutput.smallPaper.canvas, "both flyers use the same page")
         try check(abs(ratio(LostCatOutput.paper.canvas) - (NekoDisplayLocale.inUS ? 8.5 / 11.0 : 210.0 / 297.0)) < 0.001, "regional paper size")
+        let saved = UserDefaults.standard.string(forKey: LostCatOutput.paperKey)
+        defer { UserDefaults.standard.set(saved, forKey: LostCatOutput.paperKey) }
+        for (choice, size) in [("letter", CGSize(width: 612, height: 792)), ("a4", CGSize(width: 595.2, height: 841.8))] {
+            UserDefaults.standard.set(choice, forKey: LostCatOutput.paperKey)
+            try check(LostCatOutput.paper.canvas == size && LostCatOutput.smallPaper.canvas == size, "explicit paper size")
+        }
         let insets = LostCatOutput.story.safeInsets
         try check(LostCatOutput.story.canvas.height - insets.top - insets.bottom >= LostCatOutput.social.canvas.height + 200,
                   "the story has more room for the photo than the SNS image")

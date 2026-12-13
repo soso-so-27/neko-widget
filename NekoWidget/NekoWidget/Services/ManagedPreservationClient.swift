@@ -307,6 +307,7 @@ struct ManagedPreservationMembership: Codable, Equatable, Sendable {
 }
 
 struct ManagedPreservationNoticeContact: Decodable, Equatable, Sendable {
+    var language: String? = nil
     let version: Int
     let email: String?
     let source: String?
@@ -1653,6 +1654,9 @@ actor ManagedPreservationClient {
         guard let url = parts.url else { throw ManagedPreservationError.disabled }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData, timeoutInterval: 60)
         request.httpMethod = method; request.httpBody = body
+        if method == "GET", path == "/v1/notice-contact" {
+            request.setValue("1", forHTTPHeaderField: "X-Neko-Include-Language")
+        }
         if method == "POST", path == "/v1/auth/sessions" || path == "/v1/auth/session-renewals" {
             request.setValue(NekoDisplayLocale.usesEnglish ? "en" : "ja", forHTTPHeaderField: "X-Neko-Notice-Language")
         }
