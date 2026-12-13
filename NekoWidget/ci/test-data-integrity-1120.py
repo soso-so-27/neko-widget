@@ -210,7 +210,10 @@ class StoredFieldTests(unittest.TestCase):
                 # 11/21: expirySetAt (when the 期限 was set) only places a
                 # late notice; an older build dropping it loses that notice.
                 "id", "title", "quantity", "location", "catID", "isNeeded", "expiresAt", "expiresOn",
-                "expirySetAt"],
+                # Optional provenance only. If an older app drops it, keep the
+                # stored text and checks and never infer automatic ownership.
+                "expirySetAt", "generatedTitle", "generatedQuantity", "recommendationKey",
+                "automaticCount", "medicineNames"],
         }
         for (text, header), expected in pins.items():
             fields = stored_fields(text, header)

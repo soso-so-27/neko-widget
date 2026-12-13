@@ -307,7 +307,7 @@ class SendingFailures(unittest.TestCase):
         # The code only when asked: the line held, or もう一度 did not get it sent.
         self.assertIn(".onLongPressGesture { showsSendCode = true }", section)
         self.assertIn("if sharing.showsUnsentLine { showsSendCode = true }", section)
-        self.assertIn('Text("コード：" + sharing.sendCode)', section)
+        self.assertIn('Text(NSLocalizedString("コード：", comment: "") + sharing.sendCode)', section)
         self.assertIn("FamilyNotebookSendFailure.code(kind: sendHealth.last?.kind, unsent: unsentCount)", SHARING)
 
     def test_own_writing_not_sent_has_a_mark_without_words(self):

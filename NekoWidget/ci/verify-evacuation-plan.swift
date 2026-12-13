@@ -46,6 +46,11 @@ struct VerifyEvacuationPlan {
         """
         let plan = try JSONDecoder().decode(EvacuationPlan.self, from: Data(json.utf8))
         try plan.validate()
+        var legacy = plan
+        legacy.cats.append(EvacuationCat())
+        legacy.followCatCount()
+        try check(legacy.supplies == plan.supplies && legacy.carriedIDs == plan.carriedIDs,
+                  "older supplies without provenance are never overwritten")
         try check(plan.createdAt == nil && plan.lastCheckedAt == nil, "old plan has no new dates")
         try check(plan.destinations[0].address == nil && plan.destinations[0].kind == nil, "old place has no address or kind")
         try check(plan.supplies[0].expiresAt == nil, "old item has no 期限 (round 2)")
@@ -153,6 +158,12 @@ struct VerifyEvacuationPlan {
         plan.carriedIDs.insert(item!.id)
         plan.followMedicines([mugi.id: ["D"]])
         try check(plan.supplies[index].title == "Medication: personal note" && plan.carriedIDs.contains(item!.id), "preserve custom prefix and checkmark")
+        plan.supplies[index].generatedTitle = nil
+        plan.supplies[index].medicineNames = []
+        var restored = try JSONDecoder().decode(EvacuationPlan.self, from: JSONEncoder().encode(plan))
+        restored.followMedicines([mugi.id: ["New"]])
+        try check(restored.supplies == plan.supplies && restored.carriedIDs == plan.carriedIDs,
+                  "preserve edited medication and checks after restore")
         plan.supplies[index].title = "薬（冷蔵庫）"
         plan.followMedicines([mugi.id: ["C錠"]])
         try check(plan.supplies[index].title == "薬（冷蔵庫）", "a renamed item stays")
