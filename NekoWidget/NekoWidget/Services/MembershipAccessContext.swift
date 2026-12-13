@@ -402,7 +402,11 @@ struct MembershipAccessFixture: View {
     ].map { CatProfilePresentation(identifier: $0.0, name: $0.1, coverPhoto: nil,
         confirmedPhotos: [], lifeReference: nil) }
     private var context: MembershipAccessContext {
-        .init(enforcementEnabled: !beta, personal: state)
+        // Only the synthetic album review represents a confirmed non-member.
+        // Missing history intentionally continues to mean "verification required".
+        let reviewed = CommandLine.arguments.contains("--app-store-screenshot-album")
+        return .init(enforcementEnabled: !beta, personal: state,
+                     workHistory: reviewed ? PlusWorkHistory(periods: [], complete: true) : nil)
     }
 
     var body: some View {

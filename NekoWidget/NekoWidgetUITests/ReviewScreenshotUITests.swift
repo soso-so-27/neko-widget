@@ -521,6 +521,16 @@ final class ReviewScreenshotUITests: XCTestCase {
             _ = waitForAnyFixturePhoto(app, Array(19...24))
             return nil
         }
+        let progress = anyIdentifier(app, ["album-month-progress"])
+        shot("07b_album_closed_month", app) {
+            let next = anyIdentifier(app, ["album-prototype-this-month"])
+            guard next.waitForExistence(timeout: 8) else { return "no closed book on shelf" }
+            if !next.isHittable { app.swipeUp() }
+            next.tap()
+            guard progress.waitForExistence(timeout: 8) else { return "closed book did not open" }
+            return nil
+        }
+        if progress.exists { closeTop(app) }
         shot("09_album_work_open", app) {
             guard latest.exists else { return "newest work not on the shelf" }
             latest.tap()
@@ -534,8 +544,10 @@ final class ReviewScreenshotUITests: XCTestCase {
 
         // Non-member: the membership-access fixture pushes the same screens
         // with an inactive membership.
+        let year = Calendar(identifier: .gregorian).component(.year, from: Date())
         let member = launch(["--membership-access-ui-fixture", "--photo-window-ui-fixture",
-                             "--app-store-screenshot-album"])
+                             "--app-store-screenshot-album", "-debug.albumPrototype.opened.v1", "Y\(year)"],
+                            environment: ["NEKO_UX_RECOVERY_CASE": "album-shelf"])
         let memberLatest = anyIdentifier(member, ["album-prototype-latest", "album-prototype-year"])
         shot("08_album_nonmember", member) {
             let tools = member.buttons["membership-tools"]
@@ -550,9 +562,13 @@ final class ReviewScreenshotUITests: XCTestCase {
         shot("08b_album_nonmember_work_gate", member) {
             guard memberLatest.exists else { return "newest work not on the shelf" }
             memberLatest.tap()
-            guard anyIdentifier(member, ["album-work-plus-gate", "membership-offer-heading", "membership-offer-purchase",
-                                         "monthly-story", "monthly-book"]).waitForExistence(timeout: 15) else {
-                return "nothing appeared after opening the work"
+            // A parent SwiftUI accessibility identifier can replace the button's
+            // identifier. Both labels below only occur with the inside page up.
+            let firstPage = member.descendants(matching: .any).matching(
+                NSPredicate(format: "label CONTAINS %@ OR label BEGINSWITH %@", "表紙に戻る", "1ページ目、")
+            ).firstMatch
+            guard firstPage.waitForExistence(timeout: 20) else {
+                return "did not reach the first sample page"
             }
             settle(2)
             return nil

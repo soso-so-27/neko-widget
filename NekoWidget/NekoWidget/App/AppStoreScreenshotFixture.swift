@@ -144,12 +144,22 @@ enum AppStoreScreenshotFixture {
         guard let thisMonth = calendar.dateInterval(of: .month, for: Date())?.start,
               let lastMonth = calendar.date(byAdding: .month, value: -1, to: thisMonth) else { return [] }
         let latest = Array(identifiers[18...23])
-        let datesAndPhotos = OwnerStoreCaptureFixture.isRequested && OwnerStoreCaptureFixture.screen == "album-refresh"
+        var datesAndPhotos = OwnerStoreCaptureFixture.isRequested && OwnerStoreCaptureFixture.screen == "album-refresh"
             ? [(0, latest), (2, [1, 4, 5, 6, 7, 8].map { "\(identifierPrefix)\($0)" })]
             : [(0, latest)]
+        // A design review needs a full shelf. Reuse synthetic paging images
+        // with distinct IDs, leaving store captures and the owner's photos alone.
+        if !OwnerStoreCaptureFixture.isRequested,
+           ProcessInfo.processInfo.environment["NEKO_UX_RECOVERY_CASE"] == "album-shelf" {
+            for (group, offset) in [-1, 1, 2].enumerated() {
+                let ids = (1...6).map { "app-store-screenshot-fixture-page-\(group * 6 + $0)" }
+                datesAndPhotos.append((offset, ids))
+            }
+        }
         return datesAndPhotos.flatMap { offset, photos -> [PhotoPresentation] in
             guard let start = calendar.date(byAdding: .month, value: -offset, to: lastMonth) else { return [] }
-            return zip(photos, [2, 5, 9, 14, 20, 26]).enumerated().map { index, pair in
+            let days = offset == -1 ? [1, 2, 3, 4, 5, 6] : [2, 5, 9, 14, 20, 26]
+            return zip(photos, days).enumerated().map { index, pair in
                 let (identifier, day) = pair
                 return PhotoPresentation(
                     localIdentifier: identifier,

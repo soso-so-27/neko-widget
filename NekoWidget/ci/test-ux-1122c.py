@@ -3,8 +3,8 @@
 
 A1 the first-run Widget guide walks through every step with 「つぎへ」 and then
    waits for the Widget (no button that seemed to place it).
-A2 the album's year strip: this month's tile opens the 写真 tab at this month;
-   months without a work are only a faint label.
+A2 the closed month offers a separate jump to 写真. Empty months in the
+   archive cannot be opened.
 A3 「まどに届ける」 is always the blue main action.
 B1 no faint question in the empty memo box.
 B2 no 「テーマ」 heading over the 写真 tab's theme row.
@@ -88,10 +88,13 @@ class WidgetGuideTests(unittest.TestCase):
 
 
 class AlbumStripTests(unittest.TestCase):
-    def test_this_month_opens_the_photos_tab_at_this_month(self):
+    def test_pending_book_offers_a_separate_jump_to_this_month(self):
         self.assertIn("var openPhotosMonth: ((Date) -> Void)? = nil", ALBUM)
-        slot = section(ALBUM, "} else if month == thisMonth, let next {", "} else {\n            // 11/22")
-        self.assertIn("Button { openPhotosMonth?(next.start) } label: {", slot)
+        slot = section(ALBUM, "private func pendingSlot(", "/// The year's work, as large")
+        self.assertIn("Button { showsPendingBook = true }", slot)
+        self.assertIn('Button("今月の写真を見る")', slot)
+        self.assertIn("requestedPhotoMonth = next.start", slot)
+        self.assertIn("if hasPhotoAccess { openPhotosMonth?(month) }", slot)
         self.assertIn('.accessibilityIdentifier("album-prototype-this-month")', slot)
         self.assertIn("openPhotosMonth: openPhotos(atMonthOf:)", MAIN)
         jump = section(MAIN, "private func openPhotos(atMonthOf date: Date) {", "\n    }\n")
@@ -104,12 +107,14 @@ class AlbumStripTests(unittest.TestCase):
         self.assertIn("photoLibrarySelection.select(.all)", jump)
         self.assertIn("selectedTab = .photos", jump)
 
-    def test_months_without_a_work_are_only_a_label(self):
-        empty = section(ALBUM, "} else {\n            // 11/22", "/// The year's work")
-        self.assertNotIn("shape.fill", empty)
-        self.assertNotIn("tertiarySystemFill", empty)
+    def test_unfinished_month_never_shows_photos_or_promises_a_book_while_loading(self):
+        shelf = section(ALBUM, "private var yearShelf:", "/// The year's work, as large")
+        self.assertNotIn("PhotoAssetImageView(", shelf)
+        self.assertNotIn("window:", shelf)
+        self.assertIn('lettersAreFinal ? next.shelfLabel : "準備中"', shelf)
+        self.assertIn('lettersAreFinal ? next.status : "準備中"', shelf)
+        empty = section(ALBUM, "private func emptyPlace(", "private func yearRow(")
         self.assertNotIn("Button", empty)
-        self.assertIn("Color.clear\n                .frame(width: Self.slotSize.width, height: Self.slotSize.height)", empty)
         self.assertIn('Text(verbatim: "\\(month)月")', empty)
 
 
