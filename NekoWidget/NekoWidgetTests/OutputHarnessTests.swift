@@ -4,6 +4,24 @@ import UIKit
 
 final class OutputHarnessTests: XCTestCase {
     @MainActor
+    func testSampleOnlyPairsTheCoverWithItsFirstPhotoPage() throws {
+        let cover = PhotoPresentation(localIdentifier: "cover")
+        let first = PhotoPresentation(localIdentifier: "first")
+        let later = PhotoPresentation(localIdentifier: "later")
+        let pages: [MonthlyStoryView.Page] = [
+            .cover(cover, ""), .single(first), .pair(later, cover),
+            .stats(count: 3, companion: nil), .card([cover, first, later], "")
+        ]
+        let sample = try XCTUnwrap(MonthlyFirstSpread(pages: pages, month: 11))
+        XCTAssertEqual(sample.cover, cover)
+        XCTAssertEqual(sample.photo, first)
+        XCTAssertNil(sample.date)
+        XCTAssertNil(MonthlyFirstSpread(pages: [], month: 11))
+        XCTAssertNil(MonthlyFirstSpread(pages: [.cover(cover, ""), .single(cover)], month: 11))
+        XCTAssertNil(MonthlyFirstSpread(pages: [.cover(cover, ""), .card([cover, first], "")], month: 11))
+    }
+
+    @MainActor
     func testRetainedWorkExceptionDoesNotGrantCurrentPlus() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let arrival = now.addingTimeInterval(-100)

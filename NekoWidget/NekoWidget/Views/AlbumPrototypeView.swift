@@ -390,7 +390,9 @@ struct AlbumPrototypeView: View {
             _ = await MonthlyStoryView.prepare(key)
         }
         .fullScreenCover(item: $story) { letter in
-            AlbumWorkGate(month: letter.monthNumber, arrival: letter.workArrivalDate, cover: letter.coverPhoto) {
+            AlbumWorkGate(month: letter.monthNumber, arrival: letter.workArrivalDate, cover: letter.coverPhoto,
+                          sample: .init(letter: letter, catPhotos: catPhotos, assignments: assignments,
+                                        profileNames: profileNames)) {
                 MonthlyStoryView(letter: letter, catPhotos: catPhotos,
                                  assignments: assignments, profileNames: profileNames)
             }
@@ -521,7 +523,7 @@ struct AlbumPrototypeView: View {
                     .zoomSource(source, in: zoom)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(book.accessibilityTitle + (workNeedsPlus ? "、Plusでひらく" : ""))
+            .accessibilityLabel(book.accessibilityTitle + (workNeedsPlus ? "、表紙と最初の1ページを見る" : ""))
         } else if month == thisMonth, let next {
             // This month's book in the making: its photos so far, nine places.
             let photos = AlbumPrototype.pick(AlbumPrototype.photos(in: next.start, from: catPhotos), count: 9)
@@ -641,7 +643,7 @@ struct AlbumPrototypeView: View {
                     title: "\(letter.monthNumber)月", titleSize: 34,
                     names: AlbumPrototype.names(for: AlbumPrototype.photos(in: letter.monthStart, from: catPhotos),
                                                 assignments: assignments, profileNames: profileNames),
-                    accessibilityTitle: letter.accessibilityTitle) { open(letter) }
+                    accessibilityTitle: letter.accessibilityTitle, previewsMonth: true) { open(letter) }
             .accessibilityIdentifier("album-prototype-latest")
     }
 
@@ -651,7 +653,7 @@ struct AlbumPrototypeView: View {
     /// 「くもり」; the one tap clears it with the Widget's timing, then opens.
     private func arrivalCard(arrival: Date, id: String, wrapped: Bool, cover: PhotoPresentation?, caption: String?,
                              title: String, titleSize: CGFloat, names: String, accessibilityTitle: String,
-                             open: @escaping () -> Void) -> some View {
+                             previewsMonth: Bool = false, open: @escaping () -> Void) -> some View {
         let workNeedsPlus = self.workNeedsPlus(arrival)
         let frosted = wrapped && cover != nil && !clearedCovers.contains(id)
         return Button { clearThenOpen(id: id, frosted: frosted, open: open) } label: {
@@ -688,7 +690,7 @@ struct AlbumPrototypeView: View {
             .overlay(alignment: .topTrailing) {
                 if workNeedsPlus {
                     // 11/12 (review 15): what a tap does, not only a label.
-                    Text("Plusでひらく").font(.caption.bold())
+                    Text(previewsMonth ? "試し読み" : "Plusでひらく").font(.caption.bold())
                         .padding(.horizontal, 10).padding(.vertical, 5)
                         .background(.thinMaterial, in: Capsule())
                         .padding(12)
@@ -701,7 +703,7 @@ struct AlbumPrototypeView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel((wrapped ? "\(accessibilityTitle)、とどきました" : accessibilityTitle)
-                            + (workNeedsPlus ? "、Plusでひらく" : ""))
+                            + (workNeedsPlus ? (previewsMonth ? "、表紙と最初の1ページを見る" : "、Plusでひらく") : ""))
     }
 
     /// One tap: a frosted cover clears (the Widget's 1.9 s), then the work
@@ -804,12 +806,93 @@ struct AlbumPlusMark: View {
     }
 }
 
-/// Opening a month's or the year's work is Plus; the shelf and the covers
-/// stay free (ADR-027: lists free, opening a summary or movie is Plus). In
-/// place of the work: the one Plus screen for that month, over that month's
-/// cover, or the notice when the purchase state cannot be confirmed. After
-/// joining, the work opens. Closing the Plus screen without Plus closes this
-/// too, so one × goes back to the album (11/12, review 7).
+/// Only the cover and the first single-photo page are available here.
+/// No pager, Live Photo, share action, review request or "book opened" flag.
+@MainActor
+struct MonthlyFirstSpread {
+    let cover: PhotoPresentation
+    let photo: PhotoPresentation
+    let date: String?
+
+    init?(pages: [MonthlyStoryView.Page], month: Int) {
+        let leaves = MonthlyBookView.leaves(from: Array(pages.prefix(2)), month: month)
+        guard leaves.count >= 2,
+              case let .cover(cover, _) = leaves[0],
+              case let .photo(photo, date) = leaves[1],
+              cover.localIdentifier != photo.localIdentifier else { return nil }
+        self.cover = cover
+        self.photo = photo
+        self.date = date
+    }
+}
+
+private struct MonthlyFirstSpreadView: View {
+    let key: MonthlyStoryPreparationKey
+    @State private var spread: MonthlyFirstSpread?
+    @State private var finished = false
+    @State private var failed = false
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Text(key.letter.title)
+                .font(.system(.title, design: .serif).bold())
+                .accessibilityAddTraits(.isHeader)
+            if let spread, !failed {
+                Text("表紙と最初の1ページ").font(.subheadline).foregroundStyle(.secondary)
+                HStack(alignment: .top, spacing: 0) {
+                    page(spread.cover, caption: "\(key.letter.monthNumber)月", cover: true)
+                    page(spread.photo, caption: spread.date, cover: false)
+                }
+                .foregroundStyle(MonthlyBookView.ink)
+                .background(MonthlyBookView.paper)
+                .overlay {
+                    LinearGradient(colors: [.clear, .black.opacity(0.10), .clear],
+                                   startPoint: .leading, endPoint: .trailing)
+                        .frame(width: 16)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 5))
+                .shadow(color: .black.opacity(0.14), radius: 9, y: 5)
+                .padding(.vertical, 12)
+            } else if finished {
+                Text("今は見本を表示できません。")
+                    .font(.subheadline).foregroundStyle(.secondary)
+            } else {
+                ProgressView("見本を準備しています…")
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 20)
+        .accessibilityIdentifier("monthly-first-spread")
+        .task(id: key) {
+            let prepared = await MonthlyStoryView.prepare(key)
+            guard !Task.isCancelled else { return }
+            spread = prepared.flatMap { MonthlyFirstSpread(pages: $0.pages, month: key.letter.monthNumber) }
+            finished = true
+        }
+    }
+
+    private func page(_ photo: PhotoPresentation, caption: String?, cover: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Color.clear.aspectRatio(0.8, contentMode: .fit)
+                .overlay {
+                    PhotoAssetImageView(localIdentifier: photo.localIdentifier, catBoundingBox: photo.catBoundingBox,
+                                        targetPixelSize: CGSize(width: 600, height: 750), targetAspectRatio: 0.8,
+                                        showsFullImage: !cover, networkAccessAllowed: false,
+                                        onLoadResult: { if !$0 { failed = true } })
+                }
+                .clipped()
+            if let caption {
+                Text(verbatim: caption).font(.system(cover ? .headline : .caption, design: .serif))
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// Existing access, including owned back issues, always opens the full work.
+/// A locked month waits for an explicit Plus tap. Years and verification
+/// notices retain their original presentation.
 struct AlbumWorkGate<Content: View>: View {
     let month: Int?
     let arrival: Date
@@ -817,6 +900,7 @@ struct AlbumWorkGate<Content: View>: View {
     var year: Int? = nil
     /// The work's cover, shown at the top of the Plus screen.
     var cover: PhotoPresentation? = nil
+    var sample: MonthlyStoryPreparationKey? = nil
     @ViewBuilder let content: () -> Content
     @Environment(\.membershipAccess) private var access
     @Environment(\.dismiss) private var dismiss
@@ -837,9 +921,28 @@ struct AlbumWorkGate<Content: View>: View {
             content()
         } else {
             NavigationStack {
-                PlusOfferPrompt(context: .monthlySummary(month: month), decision: decision,
-                                reasonOverride: yearReason, onDeclined: { dismiss() })
-                    .environment(\.plusOfferPhoto, coverPhoto)
+                Group {
+                    let prompt = PlusOfferPrompt(context: .monthlySummary(month: month), decision: decision,
+                                                 presentsImmediately: sample == nil,
+                                                 isBookSample: sample != nil,
+                                                 reasonOverride: yearReason, onDeclined: { dismiss() })
+                        .environment(\.plusOfferPhoto, coverPhoto)
+                    if let sample {
+                        ScrollView {
+                            VStack(spacing: 0) {
+                                if decision == .membershipRequired {
+                                    MonthlyFirstSpreadView(key: sample).id(sample)
+                                }
+                                prompt
+                            }
+                            .frame(maxWidth: 520)
+                            .frame(maxWidth: .infinity)
+                        }
+                        .scrollBounceBehavior(.basedOnSize)
+                    } else {
+                        prompt
+                    }
+                }
                     // 11/22 (⑦): the cover led here, so the work notices come again.
                     .onAppear { AlbumArrivalNotice.noteOpened() }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -924,7 +1027,7 @@ struct PastWorksView: View {
                                         .zoomSource(letter.periodIdentifier, in: zoom)
                                 }
                                 .buttonStyle(.plain)
-                                .accessibilityLabel(letter.accessibilityTitle + plusSuffix(letter.workArrivalDate))
+                                .accessibilityLabel(letter.accessibilityTitle + (workNeedsPlus(letter.workArrivalDate) ? "、表紙と最初の1ページを見る" : ""))
                             } else {
                                 emptyPlace(month, isAhead: isAhead(year: year, month: month))
                             }
@@ -955,7 +1058,9 @@ struct PastWorksView: View {
         .navigationTitle("これまでの作品")
         .navigationBarTitleDisplayMode(.inline)
         .fullScreenCover(item: $story) { letter in
-            AlbumWorkGate(month: letter.monthNumber, arrival: letter.workArrivalDate, cover: letter.coverPhoto) {
+            AlbumWorkGate(month: letter.monthNumber, arrival: letter.workArrivalDate, cover: letter.coverPhoto,
+                          sample: .init(letter: letter, catPhotos: catPhotos, assignments: assignments,
+                                        profileNames: profileNames)) {
                 MonthlyStoryView(letter: letter, catPhotos: catPhotos,
                                  assignments: assignments, profileNames: profileNames)
             }

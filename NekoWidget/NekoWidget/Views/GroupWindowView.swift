@@ -2687,6 +2687,7 @@ private struct GroupHeartBurst: View {
 /// 「まどに届ける」 from the 写真 tab or an album: choose a group window (not
 /// asked when there is only one), then the same confirmation as in the window.
 struct GroupLibraryDeliverySheet: View {
+    @Environment(\.membershipAccess) private var access
     let client: any GroupWindowMediaClient
     let localIdentifier: String
     @Environment(\.dismiss) private var dismiss
@@ -2753,23 +2754,50 @@ struct GroupLibraryDeliverySheet: View {
                     }
                     .accessibilityIdentifier("group-library-delivery-failed")
                 } else if windows.isEmpty {
-                    // 11/7 (W7): the way on, not only words. Back here, the
-                    // list reads again so a window just made can be chosen.
-                    ContentUnavailableView {
-                        Label("まだまどがありません", systemImage: "window.vertical.closed")
-                    } description: {
-                        Text("まどを作るか、招待リンクから参加すると届けられます。")
-                    } actions: {
-                        NavigationLink {
-                            GroupWindowCreateScreen(client: client)
-                        } label: {
-                            Label("まどを作る", systemImage: "plus")
+                    // No photo upload, new permission or offer until the existing actions.
+                    ScrollView {
+                        VStack(spacing: 18) {
+                            HomeWidgetSample(localIdentifier: localIdentifier)
+                            Text("この1枚を、家族のホーム画面に。")
+                                .font(.title3.bold())
+                                .accessibilityAddTraits(.isHeader)
+                            Text("家族がまどに参加してウィジェットを置くと、届けた写真をホーム画面で見られます。")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                            NavigationLink {
+                                GroupWindowCreateScreen(client: client)
+                            } label: {
+                                HStack(spacing: 8) {
+                                    Text("まどを作る")
+                                    FamilyNotebookPlusMark()
+                                }
                                 .font(.headline)
-                                .frame(minHeight: 44)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .buttonBorderShape(.capsule)
+                            .accessibilityLabel(FamilyNotebookPlusMark.isShown(for: access)
+                                ? "まどを作る、Plus" : "まどを作る")
+                            .accessibilityIdentifier("group-library-delivery-create")
+                            VStack(spacing: 6) {
+                                if FamilyNotebookPlusMark.isShown(for: access) {
+                                    Text("Plusが必要なのは、まどを作る人だけです。")
+                                        .fontWeight(.semibold)
+                                }
+                                Text("招待リンクからの参加は無料です。")
+                                Text("この画面では写真は送られません。")
+                                    .foregroundStyle(.secondary)
+                            }
+                            .font(.footnote)
                         }
-                        .buttonStyle(.borderedProminent)
-                        .accessibilityIdentifier("group-library-delivery-create")
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: 480)
+                        .padding(20)
+                        .frame(maxWidth: .infinity)
                     }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("group-library-delivery-sample")
                     .onAppear { Task { await list.load() } }
                 } else {
                     // 11/7: rows that look like rows to press (›), and the

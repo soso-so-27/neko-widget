@@ -491,6 +491,7 @@ private struct OnboardingPhotoPermissionPage: View {
 /// step. Zero photos keeps the recovery actions; a partial failure keeps the
 /// photos found so far and says so.
 private struct OnboardingScanPage: View {
+    @State private var showingWidgetSample = false
     let scan: ScanPresentation
     let previewPhotos: [PhotoPresentation]
     let isLimitedAccess: Bool
@@ -549,7 +550,19 @@ private struct OnboardingScanPage: View {
                         LimitedAccessBanner(chooseMorePhotos: chooseMorePhotos)
                             .accessibilityIdentifier("onboarding-limited-access")
                     }
-                    photoGrid
+                    if scan.displayedCatCount > 0, !shownPhotos.isEmpty {
+                        Picker("表示", selection: $showingWidgetSample) {
+                            Text("写真一覧").tag(false)
+                            Text("ホーム画面の見本").tag(true)
+                        }
+                        .pickerStyle(.segmented)
+                        .accessibilityIdentifier("initial-scan-display")
+                    }
+                    if showingWidgetSample, scan.displayedCatCount > 0, !shownPhotos.isEmpty {
+                        OnboardingWidgetSample(photos: shownPhotos)
+                    } else {
+                        photoGrid
+                    }
 
                     if showsProgress {
                         ProgressView(value: scan.totalAssets > 0 ? scan.progress : nil)
@@ -774,6 +787,110 @@ private struct OnboardingScanPage: View {
         .accessibilityHint("写真を開きます")
         .accessibilityIdentifier("initial-scan-photo-\(photo.localIdentifier)")
         .transition(reduceMotion ? AnyTransition.opacity : .opacity.combined(with: .scale(scale: 0.9)))
+    }
+}
+
+/// A local illustration. No WidgetKit writes, no choice of tomorrow's photo.
+struct HomeWidgetSample: View {
+    let localIdentifier: String?
+    var catBoundingBox: CGRect? = nil
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 18) {
+            VStack(spacing: 5) {
+                Group {
+                    if let localIdentifier {
+                        PhotoAssetImageView(localIdentifier: localIdentifier, catBoundingBox: catBoundingBox,
+                                            targetPixelSize: CGSize(width: 480, height: 480),
+                                            networkAccessAllowed: false)
+                            .id(localIdentifier)
+                    } else {
+                        RoundedRectangle(cornerRadius: NekoRadius.hero, style: .continuous)
+                            .fill(Color(uiColor: .systemBackground).opacity(0.7))
+                            .overlay { Image(systemName: "photo").font(.largeTitle).foregroundStyle(.secondary) }
+                            .accessibilityHidden(true)
+                    }
+                }
+                .frame(width: 136, height: 136)
+                .clipShape(RoundedRectangle(cornerRadius: NekoRadius.hero, style: .continuous))
+                Text("ねこのまど").font(.caption.weight(.medium))
+            }
+            // Quiet placeholders give the small widget a scale without a wallpaper.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 16) {
+                    appColumn(["clock", "camera"])
+                    appColumn(["envelope", "music.note"])
+                }
+                appColumn(["clock", "camera"])
+                Color.clear.frame(width: 0, height: 0)
+            }
+            .accessibilityHidden(true)
+        }
+        .padding(.vertical, 16)
+        .frame(maxWidth: .infinity)
+        .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 20))
+    }
+
+    private func appColumn(_ symbols: [String]) -> some View {
+        VStack(spacing: 28) {
+            ForEach(symbols, id: \.self) { symbol in
+                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                    .fill(Color(uiColor: .systemBackground).opacity(0.7))
+                    .frame(width: 54, height: 54)
+                    .overlay {
+                        Image(systemName: symbol).font(.system(size: 23, weight: .medium))
+                            .foregroundStyle(Color.secondary.opacity(0.5))
+                    }
+            }
+        }
+    }
+}
+
+/// Keep only the choice's ID. Replacing the scan results or narrowing permission
+/// must not keep showing an old photo, or silently substitute another cat.
+private struct OnboardingWidgetSample: View {
+    let photos: [PhotoPresentation]
+    @State private var selectedID: String?
+
+    var body: some View {
+        let picked = photos.first { $0.localIdentifier == selectedID }
+        VStack(alignment: .leading, spacing: 12) {
+            HomeWidgetSample(localIdentifier: picked?.localIdentifier, catBoundingBox: picked?.catBoundingBox)
+            Text(picked == nil ? "下の写真を1枚選んで、見え方を試せます。"
+                               : "選んだ写真はこの見本だけに使います。実際の写真は毎日替わります。")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 56, maximum: 84), spacing: 8)], spacing: 8) {
+                ForEach(photos) { photo in
+                    let selected = picked?.localIdentifier == photo.localIdentifier
+                    Button { selectedID = photo.localIdentifier } label: {
+                        PhotoAssetImageView(localIdentifier: photo.localIdentifier, catBoundingBox: photo.catBoundingBox,
+                                            targetPixelSize: CGSize(width: 240, height: 240), networkAccessAllowed: false)
+                            .aspectRatio(1, contentMode: .fit)
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                            .overlay {
+                                if selected {
+                                    RoundedRectangle(cornerRadius: 10).strokeBorder(Color.accentColor, lineWidth: 3)
+                                }
+                            }
+                            .overlay(alignment: .bottomTrailing) {
+                                if selected {
+                                    Image(systemName: "checkmark.circle.fill").symbolRenderingMode(.palette)
+                                        .foregroundStyle(.white, Color.accentColor).padding(4)
+                                        .accessibilityHidden(true)
+                                }
+                            }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("ホーム画面の見本に表示します")
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .accessibilityIdentifier("initial-widget-sample-photo")
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("initial-widget-sample")
     }
 }
 

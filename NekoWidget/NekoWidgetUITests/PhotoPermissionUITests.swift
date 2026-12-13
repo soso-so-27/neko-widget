@@ -1454,6 +1454,20 @@ final class PhotoPermissionUITests: XCTestCase {
                 app.launch()
                 let widgetGuide = app.buttons["initial-scan-widget-guide"]
                 XCTAssertTrue(widgetGuide.waitForExistence(timeout: 15))
+                if scenario == "three" {
+                    let mode = app.segmentedControls["initial-scan-display"]
+                    XCTAssertTrue(mode.waitForExistence(timeout: 5))
+                    mode.buttons["ホーム画面の見本"].tap()
+                    let sample = app.buttons.matching(identifier: "initial-widget-sample-photo").firstMatch
+                    XCTAssertTrue(sample.waitForExistence(timeout: 5))
+                    XCTAssertFalse(sample.isSelected)
+                    sample.tap()
+                    XCTAssertTrue(sample.isSelected)
+                    XCTAssertFalse(app.buttons["first-run-photo-close"].exists)
+                    XCTAssertTrue(widgetGuide.isHittable)
+                    mode.buttons["写真一覧"].tap()
+                    XCTAssertFalse(sample.exists)
+                }
                 widgetGuide.tap()
                 let skipWidget = app.buttons["widget-placement-skip"]
                 XCTAssertTrue(skipWidget.waitForExistence(timeout: 15))
@@ -1465,6 +1479,7 @@ final class PhotoPermissionUITests: XCTestCase {
             case "limited-zero":
                 XCTAssertTrue(app.staticTexts["猫の写真は見つかりませんでした"].waitForExistence(timeout: 15))
                 XCTAssertFalse(app.buttons["initial-scan-widget-guide"].exists)
+                XCTAssertFalse(app.segmentedControls["initial-scan-display"].exists)
                 XCTAssertFalse(app.buttons["first-run-photo-close"].exists)
                 captureMainlineScreen(scenario)
                 // 10/30 plain-Japanese copy: 「写真を追加で選ぶ」. 11/24: no

@@ -938,7 +938,10 @@ struct MainTabView: View {
         .fullScreenCover(item: $arrivalStory) { letter in
             if Version1.isOn, hasPhotoAccess,
                let current = currentMonthlyWindowCollection?.letters.first(where: { $0.periodIdentifier == letter.periodIdentifier }) {
-                AlbumWorkGate(month: current.monthNumber, arrival: current.workArrivalDate, cover: current.coverPhoto) {
+                AlbumWorkGate(month: current.monthNumber, arrival: current.workArrivalDate, cover: current.coverPhoto,
+                              sample: .init(letter: current, catPhotos: albumWorkPhotos,
+                                            assignments: currentPhotoLibraryAssignments,
+                                            profileNames: currentPhotoLibraryProfileNames)) {
                     // 11/21: own works use own photos only (まど photos stay out).
                     MonthlyStoryView(letter: current, catPhotos: albumWorkPhotos,
                         assignments: currentPhotoLibraryAssignments, profileNames: currentPhotoLibraryProfileNames)
