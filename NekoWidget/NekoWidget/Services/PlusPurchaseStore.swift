@@ -664,6 +664,7 @@ final class PlusPurchaseStore: ObservableObject {
                         )
                         return .verificationFailed
                     }
+                    if Self.isFreeTrial(transaction) { UsageCounter.shared.countFirstTime(.trialVerified) }
                     await refreshWorkHistory()
                     await refreshRenewal()
                     do {
@@ -1091,6 +1092,9 @@ final class PlusPurchaseStore: ObservableObject {
                 )
                 await transaction.finish()
                 if pendingProductID == transaction.productID {
+                    if isEligibleStoreKitTransaction(transaction), Self.isFreeTrial(transaction) {
+                        UsageCounter.shared.countFirstTime(.trialVerified)
+                    }
                     pendingProductID = nil
                 }
                 _ = await refreshServerAuthority()

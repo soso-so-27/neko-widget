@@ -53,7 +53,12 @@ class UsageReportBoundaryTests(unittest.TestCase):
         self.assertEqual(stored_properties(record), {"day", "batch", "counts", "state"})
         ledger = block(report, "struct UsageLedger: Codable, Equatable, Sendable {")
         # 11/23: the くもりのまど mark stays on the iPhone (the payload's fields are pinned above).
-        self.assertEqual(stored_properties(ledger), {"days", "cloudyClearedThrough"})
+        self.assertEqual(stored_properties(ledger), {"days", "cloudyClearedThrough", "firstReaches"})
+        reach = block(report, "struct UsageReachPayload: Encodable, Equatable, Sendable {")
+        self.assertEqual(stored_properties(reach), {"schema", "day", "batch", "app", "os", "counts"})
+        self.assertNotIn("CodingKeys", reach)
+        self.assertNotIn("func encode(", reach)
+        self.assertIn("UsageReachPayload.allowed.contains($0.key)", ledger)
         self.assertIn("record(.madoCloudyCleared, day: UsageDayKey.string(for: time, calendar: calendar))", report)
         self.assertIn("$0 > mark && $0 <= now", report)
         # Counts are keyed only by the closed event list.

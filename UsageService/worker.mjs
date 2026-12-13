@@ -9,14 +9,27 @@ for (const entry of contexts) {
   events.add('plus_purchase_' + action + '.' + entry);
  }
 }
+for (const name of ['first_open','trial_ready','trial_tapped','trial_verified']) events.add(name);
+const reaches = new Set(['first_open','photo_access_granted','cats_found','widget_guide_opened',
+  'widget_placed','onboarding_completed','returned','offer_seen','trial_ready','trial_tapped','trial_verified']);
 const DAY=86400000;
 const object=x=>x!==null && typeof x==='object' && !Array.isArray(x);
 export function validate(x, now=Date.now()) {
- if(!object(x)||x.schema!==1||typeof x.day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(x.day))throw Error('invalid');
+ if(!object(x)||![1,2].includes(x.schema)||typeof x.day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(x.day))throw Error('invalid');
  const day=Date.parse(x.day+'T00:00:00Z'), today=Math.floor(now/DAY)*DAY;
  if(!Number.isFinite(day)||new Date(day).toISOString().slice(0,10)!==x.day||day<today-7*DAY||day>today+DAY)throw Error('invalid');
  if(typeof x.batch!=='string'||!(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(x.batch)))throw Error('invalid');
  if(typeof x.app!=='string'||!/^\d{1,2}\.\d{1,2}(?:\.\d{1,2})? \([1-9]\d{0,5}\)$/.test(x.app)||typeof x.os!=='string'||!/^\d{1,2}$/.test(x.os))throw Error('invalid');
+  if (x.schema === 2) {
+    // No state, user key, initial date or free-form event attributes.
+    const keys = ['schema','day','batch','app','os','counts'];
+    if (Object.keys(x).some(key=>!keys.includes(key)) || !object(x.counts)) throw Error('invalid');
+    const names = Object.keys(x.counts);
+    if (!names.length || names.some(name=>!reaches.has(name) || x.counts[name] !== 1)) throw Error('invalid');
+    if (names.includes('first_open') && names.includes('returned')) throw Error('invalid');
+    return {day:x.day,batch:x.batch.toLowerCase(),app:x.app,names,
+      expires:Math.min(day+8*DAY,now+7*DAY+23*3600000)};
+  }
  if(!object(x.counts)||Object.keys(x.counts).length>100||!object(x.state))throw Error('invalid');
  const counts={};
  for(const [k,v] of Object.entries(x.counts)){if(!events.has(k))continue;if(!Number.isSafeInteger(v)||v<0||v>10000)throw Error('invalid');if(v>0)counts[k]=v;}
@@ -50,6 +63,31 @@ export async function store(db,r,hash,now=Date.now()){
  await db.batch(statements); // D1 batch is transactional; a failed statement rolls everything back.
  return await db.prepare('SELECT 1 FROM usage_dedup WHERE day=? AND digest=?').bind(r.day,hash).first()?204:429;
 }
+// Schema 2 can be enlarged during the day. A per-stage digest makes
+// overlapping snapshots commute, including a retry from a later build.
+// No regular device-day or state counter is touched.
+async function storeReaches(db, r, key, now=Date.now()) {
+  const hashes = await Promise.all(r.names.map(name => digest(key,r.day,r.batch+'\nreach.'+name)));
+  const slots = hashes.map(()=>'?').join(',');
+  const lookup = 'SELECT COUNT(*) AS n FROM usage_dedup WHERE day=? AND digest IN ('+slots+') AND expires>?';
+  const complete = async () => (await db.prepare(lookup).bind(r.day,...hashes,now).first()).n === hashes.length;
+  if (await complete()) return 204;
+  const prefix = r.names.includes('first_open') ? 'opening.' : 'later.';
+  const marker = crypto.randomUUID(), today = new Date(now).toISOString().slice(0,10);
+  const statements = [db.prepare('DELETE FROM usage_dedup WHERE expires<=?').bind(now)];
+  for (const [index,hash] of hashes.entries()) {
+    statements.push(db.prepare('INSERT OR IGNORE INTO usage_dedup(day,digest,marker,expires) SELECT ?,?,?,? WHERE COALESCE((SELECT accepted FROM usage_quota WHERE day=?),0)<5000')
+      .bind(r.day,hash,marker,r.expires,today));
+    statements.push(db.prepare('INSERT INTO usage_events(day,app,name,total,devices) SELECT ?,?,?,1,1 WHERE EXISTS(SELECT 1 FROM usage_dedup WHERE day=? AND digest=? AND marker=?) ON CONFLICT(day,app,name) DO UPDATE SET total=total+1,devices=devices+1')
+      .bind(r.day,r.app,prefix+r.names[index],r.day,hash,marker));
+  }
+  const added = 'day=? AND digest IN ('+slots+') AND marker=?';
+  statements.push(db.prepare('INSERT INTO usage_quota(day,accepted) SELECT ?,1 WHERE EXISTS(SELECT 1 FROM usage_dedup WHERE '+added+') ON CONFLICT(day) DO UPDATE SET accepted=accepted+1')
+    .bind(today,r.day,...hashes,marker));
+  statements.push(db.prepare('UPDATE usage_dedup SET marker=NULL WHERE '+added).bind(r.day,...hashes,marker));
+  await db.batch(statements);
+  return await complete() ? 204 : 429;
+}
 export default {
  async fetch(request,env){
   if(new URL(request.url).pathname!=='/v1/usage')return reply(404);
@@ -58,7 +96,10 @@ export default {
   // A constant key: neither IP nor User-Agent enters storage or limiter keys.
   if(!(await env.LIMIT.limit({key:'all-reports'})).success)return reply(429);
   let r;try{if(!request.headers.get('content-type')?.startsWith('application/json'))return reply(415);r=validate(await boundedBody(request));}catch{return reply(400);}
-  try{return reply(await store(env.DB,r,await digest(env.HMAC_KEY,r.day,r.batch)));}catch{return reply(503);}
+    try {
+      if (r.names) return reply(await storeReaches(env.DB,r,env.HMAC_KEY));
+      return reply(await store(env.DB,r,await digest(env.HMAC_KEY,r.day,r.batch)));
+    } catch { return reply(503); }
  },
  async scheduled(event,env){
   await env.DB.batch([env.DB.prepare('DELETE FROM usage_dedup WHERE expires<=?').bind(Date.now()),env.DB.prepare('DELETE FROM usage_quota WHERE day<?').bind(new Date(Date.now()-2*DAY).toISOString().slice(0,10))]);

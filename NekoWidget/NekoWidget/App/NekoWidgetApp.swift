@@ -3,6 +3,32 @@ import SwiftUI
 import WidgetKit
 import UIKit
 
+/// A short, cancellable grace period for the first-reach aggregate only.
+/// Never hold a background assertion when reporting is disabled.
+@MainActor
+private final class UsageExitTask {
+    private var identifier: UIBackgroundTaskIdentifier = .invalid
+    private var task: Task<Void, Never>?
+
+    func start(_ send: @escaping @Sendable () async -> Void) {
+        identifier = UIApplication.shared.beginBackgroundTask(withName: "Usage summary") { [weak self] in
+            self?.finish()
+        }
+        task = Task {
+            await send()
+            finish()
+        }
+    }
+
+    private func finish() {
+        task?.cancel()
+        task = nil
+        guard identifier != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(identifier)
+        identifier = .invalid
+    }
+}
+
 @main
 @MainActor
 struct NekoWidgetApp: App {
@@ -229,15 +255,24 @@ struct ProductionAppRootView: View {
                 // In memory only: the first Plus offer waits for an opening
                 // later than the one that ended the first run (11/10).
                 FirstPlusOfferPolicy.activeSince = .now
+                // Do this before noteActive writes today's entry. An upgrade
+                // with prior activity or an existing onboarding is not new.
+                let defaults = UserDefaults.standard
+                if defaults.object(forKey: ReviewPromptPolicy.usedDaysKey) == nil,
+                   defaults.integer(forKey: OnboardingPresentationPersistence.completedVersionKey) == 0,
+                   defaults.integer(forKey: OnboardingPresentationPersistence.resumePageIndexKey) == 0 {
+                    UsageCounter.shared.countFirstTime(.firstOpen)
+                }
                 // One small write at most once a day, for the review prompt's 3 days.
                 ReviewPromptPolicy.noteActive()
                 await UsageCounter.shared.appBecameActive(viewModel: viewModel,
                     plus: plusPurchases.entitlementState.permitsPersonalPlus)
             }
             .onChange(of: scenePhase) { _, newPhase in
-                if newPhase == .background {
-                    UsageCounter.shared.appEnteredBackground(viewModel: viewModel,
-                        plus: plusPurchases.entitlementState.permitsPersonalPlus)
+                if newPhase == .background,
+                   let send = UsageCounter.shared.appEnteredBackground(viewModel: viewModel,
+                       plus: plusPurchases.entitlementState.permitsPersonalPlus) {
+                    UsageExitTask().start(send)
                 }
                 guard newPhase == .active else { return }
                 Task {

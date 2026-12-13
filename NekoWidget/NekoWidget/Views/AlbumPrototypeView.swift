@@ -260,6 +260,50 @@ enum AlbumPrototype {
     }
 }
 
+/// Local library only. These are glimpses of the month, not promised pages.
+struct AlbumMonthProgress {
+    let start: Date
+    let arrives: Date
+    let month: Int
+    let scenes: [PhotoPresentation]
+    let prompt: String
+
+    init?(photos: [PhotoPresentation], now: Date, calendar: Calendar = .nekoGregorian) {
+        guard let interval = calendar.dateInterval(of: .month, for: now) else { return nil }
+        start = interval.start
+        arrives = interval.end
+        month = calendar.component(.month, from: now)
+        // Limit the extra grouping work on the main thread to this month's photos.
+        let candidates = photos.filter { photo in
+            guard let date = photo.creationDate else { return false }
+            return date >= interval.start && date < interval.end
+        }
+        scenes = MonthlyWindowBuilder(timeZone: calendar.timeZone).scenes(from: candidates, in: interval)
+        let ideas = [
+            "いつもの席で、今日はどんな顔？", "ちょこんとそろった前足を一枚。",
+            "名前を呼んで、振り向いた瞬間に。", "お気に入りの箱には、まだ入れる？",
+            "日なたで伸びた、長い影も一緒に。", "眠る直前の、とろんとした目。",
+            "後ろ姿だけでも、うちの子ってわかる？", "いつもの寝場所を、少し引いて一枚。",
+            "今日は、しっぽが主役の一枚を。"
+        ]
+        prompt = ideas[(calendar.component(.day, from: now) - 1) % ideas.count]
+    }
+
+    var ready: Bool {
+        scenes.count >= MonthlyWindowBuilder.minimumSceneCount && scenes.contains(where: \.isConfidentCat)
+    }
+
+    var status: String {
+        if ready { return AlbumPrototype.noWorkLine(thisMonthPhotoCount: scenes.count, now: start) }
+        if !scenes.isEmpty && !scenes.contains(where: \.isConfidentCat) {
+            return "猫の姿がはっきり写った一枚を含めて、5つの場面で一冊に。"
+        }
+        let remaining = MonthlyWindowBuilder.minimumSceneCount - scenes.count
+        if scenes.isEmpty { return "今月の一枚目は、どんな顔？" }
+        return "あと\(remaining)つの場面で、一冊分に。"
+    }
+}
+
 /// Album, prototype A: the newest work (wrapped until opened), when the next
 /// one arrives, then every earlier work as a small cover.
 struct AlbumPrototypeView: View {
@@ -337,11 +381,8 @@ struct AlbumPrototypeView: View {
         return monthEnd.timeIntervalSince1970 > enabledAt
     }
 
-    /// This month's summary arrives on the 1st of next month; nothing to do meanwhile.
-    private var nextDelivery: (month: Int, start: Date, arrives: Date, photoCount: Int)? {
-        guard let interval = calendar.dateInterval(of: .month, for: Date()) else { return nil }
-        return (calendar.component(.month, from: interval.start), interval.start, interval.end,
-                AlbumPrototype.photos(in: interval.start, from: catPhotos).count)
+    private var nextDelivery: AlbumMonthProgress? {
+        AlbumMonthProgress(photos: catPhotos, now: Date(), calendar: calendar)
     }
 
 
@@ -432,13 +473,12 @@ struct AlbumPrototypeView: View {
                 if catPhotos.isEmpty {
                     Text("まだ作品はありません")
                         .font(.headline)
-                    Text("猫の写真がひと月に5枚ほどたまると、その月の作品がとどきます。")
+                    Text(AlbumPrototype.noWorkLine(thisMonthPhotoCount: 0))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 } else {
-                    Text(AlbumPrototype.noWorkLine(thisMonthPhotoCount: nextDelivery?.photoCount ?? 0))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                    Text("最初の一冊を、少しずつ。")
+                        .font(.system(.headline, design: .serif))
                         .accessibilityIdentifier("album-prototype-no-work")
                 }
             }
@@ -448,6 +488,49 @@ struct AlbumPrototypeView: View {
         }
         .background(Color(.secondarySystemGroupedBackground))
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+
+    /// Five small prints gradually fill in. After five, show the latest
+    /// moments, even when the work itself will choose different pages.
+    private func monthInProgress(_ progress: AlbumMonthProgress) -> some View {
+        let prints = Array(progress.scenes.suffix(MonthlyWindowBuilder.minimumSceneCount))
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("\(progress.month)月の一冊")
+                .font(.system(.headline, design: .serif))
+                .accessibilityAddTraits(.isHeader)
+            HStack(spacing: 6) {
+                ForEach(0..<MonthlyWindowBuilder.minimumSceneCount, id: \.self) { index in
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(Color(.tertiarySystemFill))
+                        .aspectRatio(0.86, contentMode: .fit)
+                        .overlay {
+                            if prints.indices.contains(index) {
+                                let photo = prints[index]
+                                PhotoAssetImageView(localIdentifier: photo.localIdentifier,
+                                                    catBoundingBox: photo.catBoundingBox,
+                                                    targetPixelSize: CGSize(width: 200, height: 232),
+                                                    targetAspectRatio: 0.86)
+                                    .id(photo.localIdentifier)
+                            } else {
+                                Image(systemName: "pawprint.fill").font(.caption)
+                                    .foregroundStyle(.tertiary)
+                            }
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                }
+            }
+            .accessibilityHidden(true)
+            Text(progress.status).font(.subheadline)
+            if !progress.scenes.isEmpty && !progress.ready {
+                Text("よく似た連写は、ひとつの場面にまとめます。").font(.caption).foregroundStyle(.secondary)
+            }
+            Label(progress.prompt, systemImage: "camera")
+                .font(.footnote).foregroundStyle(.secondary)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("album-month-progress")
     }
 
     /// This year's twelve books in one row (案 A, 10/27), January first, like
@@ -467,6 +550,10 @@ struct AlbumPrototypeView: View {
         // shelf do not show (an earlier year's, a year's work, a movie).
         let hasPastWorks = letters.contains { $0.yearNumber != year } || !pastYears.isEmpty || !movies.isEmpty
         return VStack(alignment: .leading, spacing: 10) {
+            if lettersAreFinal, let next {
+                monthInProgress(next)
+                Divider()
+            }
             // 11/7: the year is a heading; the link says what it opens (was 「2026 ›」).
             HStack(alignment: .firstTextBaseline) {
                 Text(verbatim: String(year)).font(.system(.title3, design: .serif).weight(.bold))
@@ -520,7 +607,7 @@ struct AlbumPrototypeView: View {
 
     @ViewBuilder
     private func shelfSlot(month: Int, thisMonth: Int, book: MonthlyWindowPresentation?,
-                           next: (month: Int, start: Date, arrives: Date, photoCount: Int)?) -> some View {
+                           next: AlbumMonthProgress?) -> some View {
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         if let book {
             let workNeedsPlus = self.workNeedsPlus(book.workArrivalDate)
@@ -570,9 +657,7 @@ struct AlbumPrototypeView: View {
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(next.photoCount < MonthlyWindowBuilder.minimumSceneCount
-                ? "\(month)月の作品、いま \(next.photoCount) 枚"
-                : "\(month)月の作品、\(next.arrives.formatted(.dateTime.month(.defaultDigits).day()))にとどきます")
+            .accessibilityLabel("\(month)月、\(next.status)")
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("album-prototype-this-month")
         } else {

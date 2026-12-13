@@ -71,6 +71,11 @@ struct MembershipOfferView: View {
     /// row goes last, after what Plus already does today. Same rows, same words.
     static func values(worksFirst: Bool, context: PlusOfferContext = .onboarding) -> [(String, String)] {
         if context == .createWindow { return [values[1], values[0]] + values.dropFirst(2) }
+        if context == .createFamily || context == .continueFamily {
+            return [values[2], values[1], values[0], values[3]]
+        }
+        if context == .preservation { return [values[3]] + values.dropLast() }
+        if context == .continueWindow { return [values[1], values[0]] + values.dropFirst(2) }
         return worksFirst ? values : Array(values.dropFirst()) + values.prefix(1)
     }
     static let reassurances = [
@@ -212,17 +217,64 @@ struct MembershipOfferView: View {
             .accessibilityIdentifier("membership-offer-stays-free")
     }
 
-    /// What Plus does: six rows, regular weight; only the heading is bold.
+    /// Lead with the action the person came here to try. The product
+    /// price and eligibility still come only from the displayed offer.
+    private var featuredBenefit: String {
+        switch context {
+        case .monthlySummary:
+            if !isMember, !purchaseRestores, canPurchase, offer?.trialPeriod != nil {
+                return "無料期間中に、この一冊を最後まで読めます。"
+            }
+            return "ページをめくって、あの日の続きを。"
+        case .createFamily, .continueFamily:
+            return "「ごはん、もうあげた？」を、ひと目で。"
+        case .preservation:
+            return "機種を変えても、お世話の記録を手元に。"
+        case .createWindow, .continueWindow:
+            return "招待した家族は、無料で参加できます。"
+        case .onboarding, .settings:
+            return worksFirst ? "撮りためた写真が、月ごとに一冊の本に。" : "家族のホーム画面に、今日の一枚を。"
+        }
+    }
+
     private var valueRows: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        let lead = Self.values(worksFirst: worksFirst, context: context).first?.0
+        return VStack(alignment: .leading, spacing: 12) {
             ForEach(Self.values(worksFirst: worksFirst, context: context), id: \.0) { value in
-                Label {
-                    Text(value.0).font(.subheadline)
+                if value.0 == lead {
+                    HStack(spacing: 12) {
+                        if value.1 == "rectangle.stack" {
+                            ZStack {
+                                Image("album-year-linen").resizable().scaledToFit()
+                                    .rotationEffect(.degrees(-9)).offset(x: -6, y: -2)
+                                Image("album-month-linen").resizable().scaledToFit()
+                                    .rotationEffect(.degrees(6)).offset(x: 5, y: 2)
+                            }
+                            .frame(width: 37, height: 48).padding(.horizontal, 6)
+                            .shadow(color: .black.opacity(0.15), radius: 2, y: 1)
+                            .accessibilityHidden(true)
+                        } else {
+                            Image(systemName: value.1).font(.title2).foregroundStyle(.tint)
+                                .accessibilityHidden(true)
+                        }
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(featuredBenefit).font(.system(.body, design: .serif)).fontWeight(.medium)
+                            Text(value.0).font(.subheadline).foregroundStyle(.secondary)
+                        }
                         .fixedSize(horizontal: false, vertical: true)
-                } icon: {
-                    Image(systemName: value.1)
-                        .foregroundStyle(.tint)
-                        .frame(width: featureIconWidth)
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.accentColor.opacity(0.07), in: RoundedRectangle(cornerRadius: 14))
+                } else {
+                    Label {
+                        Text(value.0).font(.subheadline)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } icon: {
+                        Image(systemName: value.1)
+                            .foregroundStyle(.tint)
+                            .frame(width: featureIconWidth)
+                    }
                 }
             }
         }
@@ -448,6 +500,8 @@ struct MembershipOfferView: View {
             if !isMember, !purchaseRestores, let offer {
                 Text(offer.billingLine)
                     .font(.headline)
+                    .fontWeight(.bold)
+                    .monospacedDigit()
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("membership-offer-price")

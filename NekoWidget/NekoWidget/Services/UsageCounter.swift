@@ -22,6 +22,7 @@ final class UsageCounter: @unchecked Sendable {
     private var lastDay: String?
     private var sending = false
     private var widgetPlaced = false
+    private var deliveredReach: UsageReachPayload?
     private let calendar = UsageDayKey.calendar()
 
     private init() {
@@ -78,10 +79,16 @@ final class UsageCounter: @unchecked Sendable {
 
     /// Counts `event` the first time it ever happens on this iPhone (cats_found).
     func countFirstTime(_ event: UsageEvent) {
-        let key = "usageReporting.first." + event.name
-        guard !UserDefaults.standard.bool(forKey: key) else { return }
-        UserDefaults.standard.set(true, forKey: key)
-        count(event)
+        locked {
+            guard enabled else { return }
+            let key = "usageReporting.first." + event.name
+            guard !UserDefaults.standard.bool(forKey: key) else { return }
+            UserDefaults.standard.set(true, forKey: key)
+            let today = UsageDayKey.string(for: .now, calendar: calendar)
+            loadLocked()
+            ledger?.record(event, day: today)
+            noteDayLocked(today)
+        }
     }
 
     /// Settings calls this when the toggle changes. Off deletes the kept days.
@@ -89,6 +96,7 @@ final class UsageCounter: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         enabled = value
         guard !value else { return }
+        deliveredReach = nil
         ledger = UsageLedger()
         UserDefaults.standard.removeObject(forKey: Self.pendingPhotoSources)
         lastDay = nil
@@ -136,6 +144,11 @@ final class UsageCounter: @unchecked Sendable {
             let payload = UsageReportPayload(record: record, fallbackState: state,
                                              app: Self.appVersion(), os: Self.osVersion())
             guard let body = try? payload.body(), await sender.post(body) else { continue }
+            // If iOS suspended the first exit early, retry those same reaches
+            // with their original batch. A normal report remains independent.
+            if let snapshot = locked({ enabled ? ledger?.snapshot(for: record, app: payload.app, os: payload.os) : nil }) {
+                guard let data = try? snapshot.body(), await sender.post(data) else { continue }
+            }
             // Kept in memory until the next background write; a resend before
             // then carries the same batch, which the server counts once.
             locked { ledger?.remove(day: record.day, batch: record.batch) }
@@ -144,14 +157,28 @@ final class UsageCounter: @unchecked Sendable {
         locked { sending = false }
     }
 
+    /// Count an exit even when there is no second launch. Unchanged stages
+    /// do not start a new request. No activity is recorded per photo or tap.
     @MainActor
-    func appEnteredBackground(viewModel: AppViewModel, plus: Bool) {
+    func appEnteredBackground(viewModel: AppViewModel, plus: Bool) -> (@Sendable () async -> Void)? {
         lock.lock(); defer { lock.unlock() }
-        guard enabled, ledger != nil else { return }
+        guard enabled, ledger != nil else { return nil }
         let today = UsageDayKey.string(for: .now, calendar: calendar)
         ledger?.setState(Self.state(viewModel: viewModel, plus: plus, widget: widgetPlaced), day: today)
         ledger?.prune(today: today, calendar: calendar)
         writeLocked()
+        guard let endpoint = Self.endpoint(),
+              let record = ledger?.days.first(where: { $0.day == today }),
+              let snapshot = ledger?.snapshot(for: record, app: Self.appVersion(), os: Self.osVersion()),
+              snapshot != deliveredReach else { return nil }
+        return { [weak self] in
+            guard let self, self.isEnabled, !Task.isCancelled, let data = try? snapshot.body() else { return }
+            let sender = UsageReportSender(endpoint: endpoint)
+            defer { sender.finish() }
+            if await sender.post(data) {
+                self.locked { if self.enabled { self.deliveredReach = snapshot } }
+            }
+        }
     }
 
     private var isEnabled: Bool { locked { enabled } }

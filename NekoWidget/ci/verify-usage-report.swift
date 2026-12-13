@@ -12,6 +12,7 @@ private struct UsageReportVerifier {
     static func main() throws {
         // Names: exactly the spec's list plus app_opened, one per Plus entry.
         let fixed: Set<String> = [
+            "first_open", "trial_ready", "trial_tapped", "trial_verified",
             "app_opened", "onboarding_completed", "photo_access_granted", "cats_found", "widget_guide_opened",
             "album_work_opened", "seasonal_movie_opened", "nine_exported", "showcase_opened",
             "photo_favorited", "photo_memo_written", "related_photos_opened",
@@ -134,6 +135,38 @@ private struct UsageReportVerifier {
         let cloudyPayload = UsagePayloadCheck.payload(cloudy.days.first { $0.day == "2026-11-08" }!, state: state)
         let cloudyJSON = try JSONSerialization.jsonObject(with: try cloudyPayload.body()) as! [String: Any]
         require((cloudyJSON["counts"] as! [String: Int]) == ["mado_cloudy_cleared": 2], "only the count leaves")
+
+        // First reaches: exclude upgrades, repeated impressions and restores.
+        var path = UsageLedger()
+        path.record(.plusOfferShown(.settings), day: today)
+        require(path.snapshot(for: path.days[0], app: "1.0 (343)", os: "18") == nil, "existing install")
+        path = UsageLedger()
+        path.record(.firstOpen, day: today)
+        path.markOpened(day: today)
+        path.record(.onboardingCompleted, day: today)
+        path.record(.trialVerified, day: today)
+        let opening = path.snapshot(for: path.days[0], app: "1.0 (343)", os: "18")!
+        let openingJSON = try JSONSerialization.jsonObject(with: try opening.body()) as! [String: Any]
+        require(Set(openingJSON.keys) == ["schema", "day", "batch", "app", "os", "counts"], "no state or install key")
+        require(opening.counts == ["first_open": 1, "onboarding_completed": 1], "no tap, no funnel conversion")
+        path = try JSONDecoder().decode(UsageLedger.self, from: try JSONEncoder().encode(path))
+        path.remove(day: today, batch: path.days[0].batch)
+        let second = "2026-11-08"
+        path.markOpened(day: second)
+        path.record(.onboardingCompleted, day: second)
+        path.record(.plusOfferShown(.settings), day: second)
+        path.record(.plusOfferShown(.monthlySummary), day: second)
+        path.record(.trialReady, day: second)
+        path.record(.trialTapped, day: second)
+        let tap = path.snapshot(for: path.days[0], app: "1.0 (343)", os: "18")!
+        require(tap.batch != opening.batch && tap.counts == ["returned": 1, "offer_seen": 1,
+                "trial_ready": 1, "trial_tapped": 1], "distinct day, first reaches only")
+        path.record(.trialVerified, day: second)
+        require(path.snapshot(for: path.days[0], app: "1.0 (343)", os: "18")!.counts["trial_verified"] == 1,
+                "a confirmed trial follows its tap")
+        path.prune(today: "2026-12-01", calendar: tokyo)
+        path.record(.trialTapped, day: "2026-12-01")
+        require(path.snapshot(for: path.days[0], app: "1.0 (343)", os: "18") == nil, "no repeated stage after pruning")
 
         // Review prompt (11/10): 3 西暦 days kept, then once; free users reach it.
         var japanese = Calendar(identifier: .japanese); japanese.timeZone = TimeZone(identifier: "Asia/Tokyo")!

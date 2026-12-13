@@ -182,7 +182,7 @@ struct MembershipOfferPresentation: Equatable {
                         afterTrialText: nil, isPreview: isPreview)
         }
         return Self(priceText: price,
-                    renewalText: trialEnd.map { "\(PlusRenewalPresentation.monthDay($0, calendar: .nekoGregorian))まで無料。そのあと 月額\(displayPrice)で、1か月ごとに自動で更新されます。次の更新日の24時間前までに解約すれば、次の料金はかかりません。" } ?? "無料期間が終わると、1か月ごとに自動で更新されます。無料期間が終わる24時間前までに解約すれば、料金はかかりません。",
+                    renewalText: trialEnd.map { "\(PlusRenewalPresentation.monthDay($0, calendar: .nekoGregorian))まで無料。以降は1か月ごとに自動更新されます。無料期間が終わる24時間前までに解約すれば、料金はかかりません。" } ?? "無料期間が終わると、1か月ごとに自動で更新されます。無料期間が終わる24時間前までに解約すれば、料金はかかりません。",
                     trialText: "\(trialPeriod)無料", purchaseTitle: "\(trialPeriod)無料で試す",
                     afterTrialText: "その後 \(price)（自動更新）", isPreview: isPreview,
                     trialPeriod: trialPeriod)
@@ -1114,6 +1114,11 @@ struct MembershipOfferSheet: View {
     /// The cat photo the screen opened with, kept while it is open: a new
     /// best candidate behind the sheet must not reload the header (11/10).
     @State private var heldPhoto: PlusOfferPhoto?
+    @State private var recordedTrial = false
+    private var showsTrial: Bool {
+        !model.isPreview && !showsStarted && !model.restoresInsteadOfPurchase
+            && model.canPurchase && model.displayedOffer?.trialPeriod != nil
+    }
     let context: PlusOfferContext
     let photo: UIImage?
     /// False only where the screen is a page with its own 「あとで」 (onboarding, 11/7).
@@ -1153,6 +1158,11 @@ struct MembershipOfferSheet: View {
         .onAppear {
             if heldPhoto == nil { heldPhoto = placePhoto }
             if !model.isPreview { UsageCounter.shared.count(.plusOfferShown(.init(context))) }
+        }
+        .onChange(of: showsTrial, initial: true) { _, visible in
+            guard visible, !recordedTrial else { return }
+            recordedTrial = true
+            UsageCounter.shared.count(.trialReady)
         }
         .manageSubscriptionsSheet(isPresented: $showsSubscriptionManagement)
         .onChange(of: showsSubscriptionManagement) { _, isPresented in
@@ -1227,6 +1237,7 @@ struct MembershipOfferSheet: View {
     private func purchase() {
         let entry = UsagePlusEntry(context)
         if !model.isPreview { UsageCounter.shared.count(.plusPurchaseTapped(entry)) }
+        if showsTrial { UsageCounter.shared.count(.trialTapped) }
         Task {
             let result = await model.purchase()
             if !model.isPreview { UsageCounter.shared.count(.plusPurchaseResult(entry, result.usageOutcome)) }

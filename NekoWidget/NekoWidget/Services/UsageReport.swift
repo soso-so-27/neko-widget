@@ -4,9 +4,9 @@ import Foundation
 // ci/verify-usage-report.swift compiles this file alone. The app side
 // (counting, the file, sending) is UsageCounter.swift.
 //
-// What leaves the iPhone is only UsageReportPayload: a day, one random batch
-// ID made for that day, the app and iOS versions, a few bucketed states and
-// counts keyed by UsageEvent names. No photo, text, name, window ID, place,
+// The complete day and the smaller first-reach summary use the same day,
+// random daily batch, app and iOS versions. Only the full day has bucketed
+// state. Both use closed names only. No photo, text, name, window ID, place,
 // advertising ID or device ID exists in these types.
 
 /// Where the one Plus screen was opened from (`PlusOfferContext`), as a short
@@ -40,7 +40,7 @@ enum UsagePurchaseOutcome: String, CaseIterable, Sendable {
 /// Exactly the spec's names, plus `app_opened` (once a day, so the days a
 /// device was used can be counted even when nothing else happened).
 enum UsageEvent: Hashable, Sendable {
-    case appOpened
+    case appOpened, firstOpen, trialReady, trialTapped, trialVerified
     // 始める
     case onboardingCompleted, photoAccessGranted, catsFound, widgetGuideOpened
     // 楽しむ
@@ -65,6 +65,10 @@ enum UsageEvent: Hashable, Sendable {
     var name: String {
         switch self {
         case .appOpened: "app_opened"
+        case .firstOpen: "first_open"
+        case .trialReady: "trial_ready"
+        case .trialTapped: "trial_tapped"
+        case .trialVerified: "trial_verified"
         case .onboardingCompleted: "onboarding_completed"
         case .photoAccessGranted: "photo_access_granted"
         case .catsFound: "cats_found"
@@ -112,7 +116,7 @@ enum UsageEvent: Hashable, Sendable {
     }
 
     static let all: [UsageEvent] = [
-        .appOpened,
+        .appOpened, .firstOpen, .trialReady, .trialTapped, .trialVerified,
         .onboardingCompleted, .photoAccessGranted, .catsFound, .widgetGuideOpened,
         .albumWorkOpened, .seasonalMovieOpened, .nineExported, .showcaseOpened,
         .photoFavorited, .photoMemoWritten, .relatedPhotosOpened,
@@ -192,6 +196,27 @@ struct UsageDayRecord: Codable, Equatable, Sendable {
     var state: UsageState?
 }
 
+/// Anonymous first reaches, separate from the full daily totals. Reuse the
+/// same daily batch, but never include a join key for any other day.
+struct UsageReachPayload: Encodable, Equatable, Sendable {
+    let schema: Int = 2
+    let day: String
+    let batch: String
+    let app: String
+    let os: String
+    let counts: [String: Int]
+
+    static let allowed: Set<String> = [
+        "first_open", "photo_access_granted", "cats_found", "widget_guide_opened",
+        "widget_placed", "onboarding_completed", "returned", "offer_seen",
+        "trial_ready", "trial_tapped", "trial_verified"
+    ]
+
+    func body() throws -> Data {
+        try JSONEncoder().encode(self)
+    }
+}
+
 /// Exactly the spec's version 1 body. Nothing else is encoded.
 struct UsageReportPayload: Encodable, Equatable {
     let schema: Int
@@ -259,6 +284,10 @@ struct UsageLedger: Codable, Equatable, Sendable {
     /// saved (or lost) together. Never part of the payload.
     private(set) var cloudyClearedThrough: Date?
 
+    // A day is retained only while its random batch is pending. An empty
+    // string thereafter is a local "already reached" flag, never sent.
+    private(set) var firstReaches: [String: String] = [:]
+
     init() { }
 
     init(from decoder: Decoder) throws {
@@ -272,13 +301,51 @@ struct UsageLedger: Codable, Equatable, Sendable {
             return record
         }
         cloudyClearedThrough = try container.decodeIfPresent(Date.self, forKey: .cloudyClearedThrough)
+        let marks = try container.decodeIfPresent([String: String].self, forKey: .firstReaches) ?? [:]
+        firstReaches = marks.filter { UsageReachPayload.allowed.contains($0.key) }
+        forgetOldDates()
     }
 
-    var isEmpty: Bool { days.isEmpty && cloudyClearedThrough == nil }
+    var isEmpty: Bool { days.isEmpty && cloudyClearedThrough == nil && firstReaches.isEmpty }
+
+    private mutating func forgetOldDates() {
+        let pending = Set(days.map(\.day))
+        firstReaches = firstReaches.mapValues { pending.contains($0) ? $0 : "" }
+    }
+
+    private mutating func reach(_ name: String, day: String) {
+        guard firstReaches[name] == nil,
+              firstReaches["first_open"] != nil || name == "first_open" else { return }
+        firstReaches[name] = day
+    }
+
+    func snapshot(for record: UsageDayRecord, app: String, os: String) -> UsageReachPayload? {
+        guard days.contains(where: { $0.day == record.day && $0.batch == record.batch }) else { return nil }
+        let counts = firstReaches.filter { $0.value == record.day }.mapValues { _ in 1 }
+        guard !counts.isEmpty else { return nil }
+        return UsageReachPayload(day: record.day, batch: record.batch.uuidString.lowercased(),
+                                 app: app, os: os, counts: counts)
+    }
 
     mutating func record(_ event: UsageEvent, day: String) {
         let position = slot(for: day)
         days[position].counts[event.name, default: 0] &+= 1
+        switch event {
+        case .firstOpen, .photoAccessGranted, .catsFound, .widgetGuideOpened, .onboardingCompleted:
+            reach(event.name, day: day)
+        case .plusOfferShown:
+            reach("offer_seen", day: day)
+        case .trialReady:
+            reach("offer_seen", day: day)
+            reach(event.name, day: day)
+        case .trialTapped:
+            reach("offer_seen", day: day)
+            reach("trial_ready", day: day)
+            reach(event.name, day: day)
+        case .trialVerified where firstReaches["trial_tapped"] != nil:
+            reach(event.name, day: day)
+        default: break
+        }
     }
 
     /// 11/23 `mado_cloudy_cleared`: every clear time (`revealedAt`, never
@@ -302,11 +369,14 @@ struct UsageLedger: Codable, Equatable, Sendable {
     mutating func markOpened(day: String) {
         let position = slot(for: day)
         days[position].counts[UsageEvent.appOpened.name] = 1
+        if let start = firstReaches["first_open"], start != day { reach("returned", day: day) }
     }
 
     mutating func setState(_ state: UsageState, day: String) {
         let position = slot(for: day)
         days[position].state = state
+        if state.widget { reach("widget_placed", day: day) }
+        if state.photoAccess != UsagePhotoAccess.none.rawValue { reach("photo_access_granted", day: day) }
     }
 
     /// Drops days more than `retentionDays` before today (and malformed keys).
@@ -315,6 +385,7 @@ struct UsageLedger: Codable, Equatable, Sendable {
             guard let age = UsageDayKey.days(from: record.day, to: today, calendar: calendar) else { return true }
             return age > Self.retentionDays
         }
+        forgetOldDates()
     }
 
     /// Days before today and within the retention window, oldest first.
@@ -329,6 +400,7 @@ struct UsageLedger: Codable, Equatable, Sendable {
     /// cleared by turning the setting off and on is never removed by mistake.
     mutating func remove(day: String, batch: UUID) {
         days.removeAll { $0.day == day && $0.batch == batch }
+        forgetOldDates()
     }
 
     private mutating func slot(for day: String) -> Int {

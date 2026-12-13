@@ -234,9 +234,8 @@ class PlusPurchaseFoundationTests(unittest.TestCase):
         self.assertNotIn("expirationDate > Date.now", self.store)
         self.assertNotIn("expirationDate.map", self.store)
         self.assertNotIn(".distantFuture", self.store)
-        # 1112e: iOS 17.1 needs the signed payload's free-trial metadata
-        # for display. It must stay inside the verified display-only helper;
-        # it is still forbidden everywhere that builds current authority.
+        # Only StoreKit-verified trial metadata can drive renewal copy and the
+        # first trial count. It must never decide any membership entitlement.
         trial_metadata = section(self.store, "    private static func isFreeTrial(",
                                  "    private func refreshWorkHistory()")
         self.assertEqual(self.store.count("jsonRepresentation"), 1)
@@ -250,7 +249,14 @@ class PlusPurchaseFoundationTests(unittest.TestCase):
         self.assertLess(renewal.index("guard case let .verified(transaction)"),
                         renewal.index("Self.isFreeTrial(transaction)"))
         self.assertIn("trialEndsAt: Self.isFreeTrial(transaction) ? transaction.expirationDate : nil,", renewal)
-        self.assertEqual(self.store.count("Self.isFreeTrial(transaction)"), 1)
+        # Besides renewal copy, only verified purchases and verified pending
+        # updates may produce a trial count. A restore/history scan cannot.
+        self.assertEqual(self.store.count("Self.isFreeTrial(transaction)"), 3)
+        self.assertEqual(self.store.count("UsageCounter.shared.countFirstTime(.trialVerified)"), 2)
+        purchase = self.store.split("let result = try await product.purchase(", 1)[1].split("await refreshWorkHistory()", 1)[0]
+        self.assertRegex(purchase, r"(?s)case let \.verified\(transaction\):.*?guard isEligibleStoreKitTransaction\(transaction\),\s+transaction.appAccountToken == billingAccountID.rawValue.*?if Self\.isFreeTrial\(transaction\) \{ UsageCounter.shared.countFirstTime\(\.trialVerified\)")
+        update = self.store.split("private func handleTransactionUpdate(", 1)[1].split("case let .unverified", 1)[0]
+        self.assertRegex(update, r"(?s)case let \.verified\(transaction\):.*?if pendingProductID == transaction.productID \{\s+if isEligibleStoreKitTransaction\(transaction\), Self\.isFreeTrial\(transaction\) \{\s+UsageCounter.shared.countFirstTime\(\.trialVerified\)")
         self.assertNotIn("UserDefaults", self.store)
         self.assertNotIn("@AppStorage", self.store)
         self.assertNotIn("PairingCredential", self.store)

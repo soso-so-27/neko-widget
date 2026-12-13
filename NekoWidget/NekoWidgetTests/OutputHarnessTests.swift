@@ -4,6 +4,36 @@ import UIKit
 
 final class OutputHarnessTests: XCTestCase {
     @MainActor
+    func testMonthProgressUsesBookScenesAndDoesNotPromiseAnUnconfirmedBook() throws {
+        let calendar = Calendar.nekoGregorian
+        let now = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 18)))
+        func photo(_ index: Int, confident: Bool = true) -> PhotoPresentation {
+            PhotoPresentation(localIdentifier: "\(index)", creationDate: now.addingTimeInterval(Double(index * 60)),
+                              isConfidentCat: confident)
+        }
+        let rapidPair = [0, 1].map { index in
+            PhotoPresentation(localIdentifier: "burst-\(index)",
+                              creationDate: now.addingTimeInterval(Double(index)),
+                              catBoundingBox: CGRect(x: 0.2, y: 0.2, width: 0.4, height: 0.4),
+                              largestCatAreaRatio: 0.16, hasCurrentAlbumAnalysis: true)
+        }
+        XCTAssertEqual(AlbumMonthProgress(photos: rapidPair, now: now)?.scenes.count, 1)
+        let four = (0..<4).map { photo($0) }
+        let partial = try XCTUnwrap(AlbumMonthProgress(photos: four + [photo(0), PhotoPresentation(localIdentifier: "unknown")], now: now))
+        XCTAssertEqual(partial.scenes.count, 4)
+        XCTAssertFalse(partial.ready)
+        XCTAssertTrue(partial.status.contains("あと1つ"))
+        let nextYear = PhotoPresentation(localIdentifier: "new", creationDate: partial.arrives)
+        let ready = try XCTUnwrap(AlbumMonthProgress(photos: four + [photo(4), nextYear], now: now))
+        XCTAssertTrue(ready.ready)
+        XCTAssertEqual(ready.scenes.count, 5)
+        XCTAssertEqual(ready.status, "12月の作品は、1月1日にとどきます。")
+        let unsure = try XCTUnwrap(AlbumMonthProgress(photos: (0..<5).map { photo($0, confident: false) }, now: now))
+        XCTAssertFalse(unsure.ready)
+        XCTAssertFalse(unsure.status.contains("とどきます"))
+        XCTAssertNotEqual(ready.prompt, AlbumMonthProgress(photos: four, now: now.addingTimeInterval(86400))?.prompt)
+    }
+    @MainActor
     func testClothCoverMovesItsPhotoInsideWithoutDroppingTheExistingFirstPage() throws {
         let lead = PhotoPresentation(localIdentifier: "lead")
         let next = PhotoPresentation(localIdentifier: "next")
@@ -70,7 +100,7 @@ final class OutputHarnessTests: XCTestCase {
         let end = calendar.date(from: DateComponents(year: 2027, month: 1, day: 8))!
         let eligible = MembershipOfferPresentation.monthly(displayPrice: "¥980", trialPeriod: "14日間",
             isPreview: true, trialEnd: end)
-        XCTAssertEqual(eligible.renewalText, "1月8日まで無料。そのあと 月額¥980で、1か月ごとに自動で更新されます。次の更新日の24時間前までに解約すれば、次の料金はかかりません。")
+        XCTAssertEqual(eligible.renewalText, "1月8日まで無料。以降は1か月ごとに自動更新されます。無料期間が終わる24時間前までに解約すれば、料金はかかりません。")
         XCTAssertEqual(eligible.purchaseTitle, "14日間無料で試す")
         XCTAssertEqual(eligible.afterTrialText, "その後 月額¥980（自動更新）")
         let ineligible = MembershipOfferPresentation.monthly(displayPrice: "¥980", trialPeriod: nil,
