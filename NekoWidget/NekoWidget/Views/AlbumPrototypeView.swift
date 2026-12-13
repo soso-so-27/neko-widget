@@ -323,7 +323,7 @@ struct AlbumMonthProgress {
     }
 }
 
-/// The latest delivered work above the current binding and three recent books.
+/// The featured work above this month's binding and the complete monthly shelf.
 struct AlbumPrototypeView: View {
     let letters: [MonthlyWindowPresentation]
     let movies: [SeasonalMovieArchiveRecord]
@@ -514,6 +514,8 @@ struct AlbumPrototypeView: View {
     private var yearShelf: some View {
         let years = arrivedYears
         let next = nextDelivery
+        let hasReadableBook = letters.contains { !workNeedsPlus($0.workArrivalDate) }
+        let bookCount = letters.count + (next == nil ? 0 : 1)
         return VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
                 Text("本棚").font(.title3.bold())
@@ -539,32 +541,40 @@ struct AlbumPrototypeView: View {
                 }
             }
             .frame(minHeight: 44)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: 4)) {
-                if let next {
-                    pendingSlot(next)
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: 10) {
+                    if let next {
+                        pendingSlot(next).shelfWidth(bookCount: bookCount)
+                    }
+                    ForEach(letters) { book in
+                        shelfSlot(book, hasReadableBook: hasReadableBook)
+                            .shelfWidth(bookCount: bookCount)
+                    }
                 }
-                ForEach(letters.prefix(3)) { book in
-                    shelfSlot(book)
-                }
+                .scrollTargetLayout()
+                .padding(.bottom, 6)
             }
+            .scrollTargetBehavior(.viewAligned)
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            .accessibilityIdentifier("album-month-shelf")
         }
     }
 
     private func smallBook(year: Int, month: Int) -> some View {
         Color.clear.aspectRatio(0.75, contentMode: .fit)
-            .overlay { AlbumJacket(year: year, month: month, names: "", compact: true) }
+            .overlay { AlbumJacket(year: year, month: month, names: "", placement: .compact) }
             .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
             .shadow(color: .black.opacity(0.18), radius: 2, y: 3)
     }
 
-    private func shelfSlot(_ book: MonthlyWindowPresentation) -> some View {
+    private func shelfSlot(_ book: MonthlyWindowPresentation, hasReadableBook: Bool) -> some View {
         let workNeedsPlus = self.workNeedsPlus(book.workArrivalDate)
         let source = "shelf-" + book.periodIdentifier
         return Button { open(book, from: source) } label: {
             smallBook(year: book.yearNumber, month: book.monthNumber)
                 .overlay(alignment: .topTrailing) {
                     // A former subscriber can own some, but not all, books.
-                    if workNeedsPlus && letters.prefix(3).contains(where: { !self.workNeedsPlus($0.workArrivalDate) }) {
+                    if workNeedsPlus && hasReadableBook {
                         AlbumPlusMark(compact: true)
                     }
                 }
@@ -613,7 +623,7 @@ struct AlbumPrototypeView: View {
             ScrollView {
                 VStack(spacing: 22) {
                     Color.clear.aspectRatio(900.0 / 1168, contentMode: .fit)
-                        .overlay { AlbumJacket(year: next.year, month: next.month, names: names, reader: true) }
+                        .overlay { AlbumJacket(year: next.year, month: next.month, names: names, placement: .pending) }
                         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                         .shadow(color: .black.opacity(0.2), radius: 8, y: 7)
                         .frame(maxWidth: 290)
@@ -882,15 +892,17 @@ private struct AlbumCoverWindow: View {
 /// The tabletop belongs to the shelf and stays still around the preview.
 /// Only the cloth or paper itself is ever inside the system page curl.
 private struct AlbumJacket: View {
+    enum Placement { case desk, compact, pending, reader }
+
     let year: Int
     let month: Int?
     let names: String
-    var compact = false
-    var reader = false
+    var placement: Placement = .desk
     var window: PhotoPresentation? = nil
 
     static let gold = Color(red: 0.98, green: 0.85, blue: 0.64)
     static let navy = Color(red: 0.11, green: 0.20, blue: 0.31)
+    private var compact: Bool { placement == .compact }
     private var annual: Bool { month == nil }
     private var asset: String { annual ? "album-year-linen" : "album-month-linen" }
     private var title: String { month.map { "\($0)月" } ?? String(year) }
@@ -924,13 +936,22 @@ private struct AlbumJacket: View {
         GeometryReader { proxy in
             let w = proxy.size.width
             let h = proxy.size.height
-            let s = max(w / 900, h / 1168)
+            // On the desk the binding shifts the print axis 18 artwork units
+            // right. In the reader crop equally around the embroidered window.
+            let reader = placement == .reader
+            let spine: CGFloat = 18
+            let s = max(w / (reader ? 900 - 2 * spine : 900), h / 1168)
             let u = min(w / 900, h / 1168)
-            let center = w / 2 + 18 * s
+            let center = w / 2 + (reader ? 0 : spine * s)
+            // Tracking includes a trailing gap. Balance it around the visible
+            // letters, plus the generous right side bearing of the final 月.
+            let tracking: CGFloat = annual ? 9 : 4
+            let titleInset: CGFloat = annual ? 0 : 9
             ZStack(alignment: .topLeading) {
                 linen
                     .frame(width: 1122 * s, height: 1402 * s)
-                    .position(x: w / 2 + 11 * s, y: h / 2 + 12 * s)
+                    // The arch in both 1122-wide originals is at x = 568.
+                    .position(x: center - 7 * s, y: h / 2 + 12 * s)
                     .accessibilityHidden(true)
                 if let window {
                     AlbumCoverWindow(photo: window, annual: annual, unit: u)
@@ -940,11 +961,13 @@ private struct AlbumJacket: View {
                 if !annual && (!compact || year != Calendar.nekoGregorian.component(.year, from: Date())) {
                     Text(verbatim: String(year))
                         .font(.system(size: (compact ? 104 : 47) * u, design: .serif)).tracking(11 * u)
+                        .offset(x: reader ? 5.5 * u : 0)
                         .position(x: center, y: h * (window == nil ? 0.16 : 0.09))
                 }
                 Text(verbatim: title)
                     .font(.system(size: (compact ? 158 : window == nil ? 125 : 106) * u, design: .serif))
-                    .tracking((annual ? 9 : 4) * u)
+                    .tracking(tracking * u)
+                    .offset(x: reader ? (tracking / 2 + titleInset) * u : 0)
                     .position(x: center, y: h * (compact ? 0.31 : window != nil ? 0.185 : annual ? 0.245 : 0.275))
                 if !compact {
                     Text(verbatim: subtitle)
@@ -952,8 +975,9 @@ private struct AlbumJacket: View {
                         .tracking(5 * u)
                         .minimumScaleFactor(0.7)
                         .frame(width: w * 0.8)
+                        .offset(x: reader ? 2.5 * u : 0)
                         .position(x: center, y: h * 0.79)
-                    if !reader {
+                    if placement == .desk {
                         Text("ねこのまど")
                             .font(.system(size: 31 * u, design: .serif)).tracking(7 * u)
                             .position(x: center, y: h * 0.914)
@@ -1284,7 +1308,7 @@ struct PastWorksView: View {
                             if let letter = books.first(where: { $0.monthNumber == month }) {
                                 Button { story = letter } label: {
                                     Color.clear.aspectRatio(0.75, contentMode: .fit)
-                                        .overlay { AlbumJacket(year: year, month: month, names: "", compact: true) }
+                                        .overlay { AlbumJacket(year: year, month: month, names: "", placement: .compact) }
                                         .overlay(alignment: .topTrailing) {
                                             if workNeedsPlus(letter.workArrivalDate) { AlbumPlusMark(compact: true) }
                                         }
@@ -1372,7 +1396,7 @@ struct PastWorksView: View {
     private func yearRow(_ year: Int) -> some View {
         let workNeedsPlus = self.workNeedsPlus(AlbumPrototype.yearArrivalDate(year) ?? .distantFuture)
         return HStack(spacing: 12) {
-            AlbumJacket(year: year, month: nil, names: "", compact: true)
+            AlbumJacket(year: year, month: nil, names: "", placement: .compact)
                 .frame(width: 44, height: 56)
                 .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
             Text(verbatim: "\(year)年の作品").font(.system(.subheadline, design: .serif).weight(.bold))
@@ -2140,12 +2164,7 @@ private struct YearBookView: View {
             if !isBuilt {
                 ProgressView()
             } else if !leaves.isEmpty {
-                PageCurlView(pages: leaves.enumerated().map { position, leaf in
-                    leafView(leaf, shown: position == index)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background { if position != 0 { AlbumPaper() } }
-                }, index: $index, fullBleedCover: true)
-                .ignoresSafeArea()
+                BookPages(leaves: leaves, index: $index, content: leafView)
                 .sensoryFeedback(.selection, trigger: index)
                 .onAppear { AlbumPrototype.markOpened(YearStoryView.periodIdentifier(year)) }
             } else {
@@ -2212,16 +2231,9 @@ private struct YearBookView: View {
     @ViewBuilder private func leafView(_ leaf: Leaf, shown: Bool) -> some View {
         switch leaf {
         case .cover:
-            AlbumJacket(year: year, month: nil, names: names, reader: true)
+            AlbumJacket(year: year, month: nil, names: names, placement: .reader)
         case let .month(month, photo):
-            VStack(alignment: .leading, spacing: 10) {
-                BookPhotoView(localIdentifier: photo.localIdentifier)
-                    .modifier(LivePhotoHold(localIdentifier: photo.localIdentifier, shown: shown))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                Text(verbatim: "\(month)月")
-                    .font(.system(.title3, design: .serif))
-            }
-            .leafMargins()
+            BookPrint(photo: photo, caption: "\(month)月", shown: shown)
         case .nine:
             VStack(alignment: .leading, spacing: 14) {
                 Spacer(minLength: 0)
@@ -2239,7 +2251,7 @@ private struct YearBookView: View {
                     .foregroundStyle(ink.opacity(0.6))
                 Spacer(minLength: 0)
             }
-            .leafMargins(bottom: 120)
+            .leafMargins()
         case .colophon:
             VStack(alignment: .leading, spacing: 0) {
                 Spacer()
@@ -2650,12 +2662,7 @@ struct MonthlyBookView: View {
         ZStack {
             Self.paper.ignoresSafeArea()
             if showsLeaves {
-                PageCurlView(pages: leaves.enumerated().map { position, leaf in
-                    leafView(leaf, shown: position == index)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background { if position != 0 { AlbumPaper() } }
-                }, index: $index, fullBleedCover: true)
-                .ignoresSafeArea()
+                BookPages(leaves: leaves, index: $index, content: leafView)
                 .sensoryFeedback(.selection, trigger: index)
                 .onAppear { AlbumPrototype.markOpened(letter.periodIdentifier) }
                 .task(id: index) {
@@ -2787,22 +2794,13 @@ struct MonthlyBookView: View {
     @ViewBuilder private func leafView(_ leaf: Leaf, shown: Bool) -> some View {
         switch leaf {
         case let .cover(names):
-            AlbumJacket(year: letter.yearNumber, month: letter.monthNumber, names: names, reader: true)
+            AlbumJacket(year: letter.yearNumber, month: letter.monthNumber, names: names, placement: .reader)
         case let .photo(photo, caption):
-            VStack(alignment: .leading, spacing: 10) {
-                BookPhotoView(localIdentifier: photo.localIdentifier)
-                    .modifier(LivePhotoHold(localIdentifier: photo.localIdentifier, shown: shown))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                captionText(caption)
-            }
-            .leafMargins()
+            BookPrint(photo: photo, caption: caption, shown: shown)
         case let .pair(first, firstCaption, second, secondCaption):
-            VStack(alignment: .leading, spacing: 8) {
-                Color.clear.overlay { crop(first, aspect: 1.25, pixels: 900) }.clipped()
-                captionText(firstCaption)
-                Spacer(minLength: 10)
-                Color.clear.overlay { crop(second, aspect: 1.25, pixels: 900) }.clipped()
-                captionText(secondCaption)
+            VStack(spacing: 20) {
+                pairedPrint(first, caption: firstCaption)
+                pairedPrint(second, caption: secondCaption)
             }
             .leafMargins()
         case let .nine(photos, names):
@@ -2822,7 +2820,7 @@ struct MonthlyBookView: View {
                     .foregroundStyle(Self.ink.opacity(0.6))
                 Spacer(minLength: 0)
             }
-            .leafMargins(bottom: 120)
+            .leafMargins()
         case let .colophon(count, names):
             // Like a printed book's last page: title, then the facts in two columns.
             VStack(alignment: .leading, spacing: 0) {
@@ -2870,19 +2868,74 @@ struct MonthlyBookView: View {
                             targetPixelSize: CGSize(width: pixels, height: pixels), targetAspectRatio: aspect)
     }
 
-    @ViewBuilder private func captionText(_ caption: String?) -> some View {
-        if let caption {
-            Text(verbatim: caption)
-                .font(.system(.caption, design: .serif))
-                .foregroundStyle(Self.ink.opacity(0.6))
+    private func pairedPrint(_ photo: PhotoPresentation, caption: String?) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Color.clear.aspectRatio(1.25, contentMode: .fit)
+                .overlay { crop(photo, aspect: 1.25, pixels: 900) }
+                .clipped()
+            if let caption {
+                Text(verbatim: caption)
+                    .font(.system(.caption, design: .serif))
+                    .foregroundStyle(AlbumJacket.navy)
+                    .layoutPriority(1)
+            }
         }
     }
 }
 
+/// Measure the controls' safe area once outside UIKit. Paper goes to the edge
+/// of every turning leaf, while the print stays below the close/share buttons.
+private struct BookPages<Leaf, Content: View>: View {
+    let leaves: [Leaf]
+    @Binding var index: Int
+    let content: (Leaf, Bool) -> Content
+
+    var body: some View {
+        GeometryReader { viewport in
+            PageCurlView(pages: leaves.enumerated().map { position, leaf in
+                content(leaf, position == index)
+                    .padding(position == 0 ? EdgeInsets() : viewport.safeAreaInsets)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background { if position != 0 { AlbumPaper() } }
+            }, index: $index, fullBleed: true)
+            .ignoresSafeArea()
+        }
+    }
+}
+
+/// A caption belongs to the fitted print, including for wide and tall originals.
+private struct BookPrint: View {
+    let photo: PhotoPresentation
+    let caption: String?
+    let shown: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            BookPhotoView(localIdentifier: photo.localIdentifier)
+                .modifier(LivePhotoHold(localIdentifier: photo.localIdentifier, shown: shown))
+            if let caption {
+                Text(verbatim: caption)
+                    .font(.system(.body, design: .serif))
+                    .tracking(1)
+                    .foregroundStyle(AlbumJacket.navy)
+                    .layoutPriority(1)
+            }
+        }
+        .leafMargins()
+    }
+}
+
 private extension View {
-    /// The same margins on every page, like a printed book.
-    func leafMargins(bottom: CGFloat = 60) -> some View {
-        padding(.horizontal, 28).padding(.top, 64).padding(.bottom, bottom)
+    /// Expose part of the next spine only if the row continues off screen.
+    func shelfWidth(bookCount: Int) -> some View {
+        containerRelativeFrame(.horizontal) { width, _ in
+            let columns: CGFloat = bookCount > 4 ? 3.55 : 4
+            return min(112, max(1, (width - 30) / columns))
+        }
+    }
+
+    func leafMargins(bottom: CGFloat = 42) -> some View {
+        padding(.leading, 23).padding(.trailing, 19).padding(.top, 52).padding(.bottom, bottom)
     }
 }
 
@@ -2940,7 +2993,7 @@ struct BookPageNumber: View {
 struct PageCurlView<Page: View>: UIViewControllerRepresentable {
     let pages: [Page]
     @Binding var index: Int
-    var fullBleedCover = false
+    var fullBleed = false
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -2978,11 +3031,11 @@ struct PageCurlView<Page: View>: UIViewControllerRepresentable {
         init(_ parent: PageCurlView) { self.parent = parent }
 
         func rebuild(_ views: [Page]) {
-            pages = views.enumerated().map { position, view in
+            pages = views.map { view in
                 let host = UIHostingController(rootView: view)
-                // Each leaf has its own safe area inside the curl. Only the full-screen
-                // linen cover reaches the edges. Controls are outside the page host.
-                if position == 0 && parent.fullBleedCover {
+                // The desk preview keeps its own bounds. BookPages supplies
+                // the actual device insets to the print, never to the paper.
+                if parent.fullBleed {
                     host.safeAreaRegions = []
                 }
                 host.view.backgroundColor = UIColor(MonthlyBookView.paper)
