@@ -24,8 +24,12 @@ import Foundation
         precondition(state.isRequired && dispatched == 0, "Retries must stop before network dispatch")
         precondition(AppStoreListing.pageURL == nil, "Pre-release must not offer a missing store page")
         precondition(AppStoreListing.pageURL(isPublished: false) == nil, "Ordinary builds hide the store link")
-        precondition(AppStoreListing.pageURL(isPublished: true)?.absoluteString == "https://apps.apple.com/jp/app/id6801962436",
+        precondition(AppStoreListing.pageURL(isPublished: true, region: "JP")?.absoluteString == "https://apps.apple.com/jp/app/id6801962436",
                      "Submission builds must use the fixed Japan store page")
-        print("Client upgrade: exact response, local retry stop, Japan store link opt-in PASS")
+        for region in ["US", "GB", nil] {
+            precondition(AppStoreListing.pageURL(isPublished: true, region: region)?.absoluteString == "https://apps.apple.com/app/id6801962436")
+            precondition(AppStoreListing.pageURL(isPublished: false, region: region) == nil)
+        }
+        print("Client upgrade: exact response, local retry stop, regional store link opt-in PASS")
     }
 }

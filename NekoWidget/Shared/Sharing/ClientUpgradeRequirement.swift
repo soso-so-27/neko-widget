@@ -52,9 +52,9 @@ enum AppStoreListing {
     static let isPagePublished = Bundle.main.object(forInfoDictionaryKey: "AppStorePagePublished") as? String == "YES"
     static var pageURL: URL? { pageURL(isPublished: isPagePublished) }
 
-    static func pageURL(isPublished: Bool) -> URL? {
+    static func pageURL(isPublished: Bool, region: String? = Locale.current.region?.identifier) -> URL? {
         guard isPublished else { return nil }
-        return URL(string: Locale.current.region?.identifier == "JP" ? "https://apps.apple.com/jp/app/id6801962436" : "https://apps.apple.com/app/id6801962436")
+        return URL(string: region == "JP" ? "https://apps.apple.com/jp/app/id6801962436" : "https://apps.apple.com/app/id6801962436")
     }
     static let recommendMessage = NSLocalizedString("うちの猫の写真が、ホーム画面に。ねこのまど", comment: "")
 }

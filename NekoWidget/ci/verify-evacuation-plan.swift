@@ -115,11 +115,17 @@ struct VerifyEvacuationPlan {
         try check(plan.supplies[food].quantity == "7日分", "the owner's amount stays")
         try check(plan.carriedIDs.contains(plan.supplies[food].id), "an unchanged item stays checked")
         try check(plan.supplies[litter].quantity == "5日分以上", "amounts that do not scale stay")
+        // Matching a recommendation by hand must not reactivate automatic quantities.
         plan.supplies[food].quantity = "5日分以上×2匹"
+        plan.supplies[food].generatedQuantity = nil
         plan.cats.append(EvacuationCat())
         plan.followCatCount()
         try check(plan.supplies[carrier].quantity == "3個（1匹に1つ）", "three carriers")
-        try check(plan.supplies[food].quantity == "5日分以上×3匹", "food for three")
+        try check(plan.supplies[food].quantity == "5日分以上×2匹", "a custom quantity stays manual")
+        var automatic = EvacuationPlan()
+        automatic.cats = plan.cats
+        automatic.followCatCount()
+        try check(automatic.supplies[food].quantity == "5日分以上×3匹", "automatic food for three")
         let removed = plan.cats[2].id
         plan.removeCat(removed)
         try check(plan.supplies[carrier].quantity == "2個（1匹に1つ）", "removing a cat follows too")
