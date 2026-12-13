@@ -783,7 +783,6 @@ struct CloudyFrostPhoto<Photo: View>: View {
 /// movies, so every cover that opens with Plus says so before a tap.
 struct AlbumPlusMark: View {
     var compact = false
-    var reader = false
 
     var body: some View {
         Text("Plus").font(.caption2.bold())
@@ -801,6 +800,7 @@ private struct AlbumJacket: View {
     let month: Int?
     let names: String
     var compact = false
+    var reader = false
 
     static let gold = Color(red: 0.98, green: 0.85, blue: 0.64)
     static let navy = Color(red: 0.11, green: 0.20, blue: 0.31)

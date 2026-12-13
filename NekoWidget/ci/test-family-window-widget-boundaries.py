@@ -7680,7 +7680,12 @@ class ScreenTextTrimTests(unittest.TestCase):
         no_work = section(album, "private var noWorkYet: some View {", "/// This year's twelve books")
         self.assertIn("if catPhotos.isEmpty {", no_work)
         self.assertEqual(album.count('"まだ作品はありません"'), 1)
-        self.assertIn("if letters.isEmpty && lettersAreFinal {\n                        noWorkYet", album)
+        # Show the first-volume illustration only after album discovery is final,
+        # and only if neither a year nor a monthly work can be displayed.
+        hero = section(album, "if let heroYear {", "                    yearShelf")
+        self.assertRegex(hero, r"yearCard\(heroYear\)\s*\} else if let latest = letters\.first \{\s*latestCard\(latest\)\s*\} else if lettersAreFinal \{\s*noWorkYet")
+        self.assertIn('Image("album-first-volume")', no_work)
+        self.assertIn("AlbumPrototype.noWorkLine(thisMonthPhotoCount:", no_work)
         self.assertIn('return "\(month)月の作品は、\(nextMonth)月1日にとどきます。"', album)
         self.assertIn("Calendar(identifier: .gregorian)", section(album, "static func noWorkLine(", "static func cover("))
         self.assertIn('"この月は写真が少なく、作品はありません。"', album)
@@ -8637,7 +8642,14 @@ class PlusMomentOfBuying1112Tests(unittest.TestCase):
         gate = section(album, "struct AlbumWorkGate<Content: View>: View {", "private extension View {")
         self.assertIn("reasonOverride: yearReason, onDeclined: { dismiss() })", gate)
         self.assertIn(".environment(\\.plusOfferPhoto, coverPhoto)", gate)
-        self.assertEqual(album.count("AlbumWorkGate(month: letter.monthNumber, arrival: letter.workArrivalDate, cover: letter.coverPhoto) {"), 2)
+        # Both the current shelf and past works offer the same first page.
+        self.assertEqual(album.count("AlbumWorkGate(month: letter.monthNumber, arrival: letter.workArrivalDate, cover: letter.coverPhoto,"), 2)
+        self.assertEqual(album.count("sample: .init(letter: letter, catPhotos: catPhotos, assignments: assignments,"), 2)
+        self.assertEqual(album.count("year: story.year, sample: .annual(.init(year: story.year, catPhotos: catPhotos,"), 2)
+        self.assertIn("presentsImmediately: sample == nil", gate)
+        self.assertIn("isBookSample: sample != nil", gate)
+        self.assertRegex(gate, r"if decision == \.allowed \{\s*content\(\)\s*\} else")
+        self.assertRegex(gate, r"if decision == \.membershipRequired \{\s*AlbumFirstSpreadView\(key: sample\)\.id\(sample\)\s*\}\s*prompt")
 
     def test_memo_is_free_with_no_plus_mark_or_offer(self) -> None:
         # 11/13: a new memo is free, so the 「メモ」 button carries no Plus mark
@@ -9088,8 +9100,8 @@ class MainTabsLook1112Tests(unittest.TestCase):
         self.assertNotIn('Image(systemName: "person.2.fill")', intro)
         album = source("NekoWidget/Views/AlbumPrototypeView.swift")
         card = section(album, "private func arrivalCard(", "struct AlbumPlusMark: View {")
-        self.assertIn('Text("Plusでひらく")', card)
-        self.assertIn('"、Plusでひらく"', card)
+        self.assertIn('Text("試し読み")', card)
+        self.assertIn('workNeedsPlus ? "、表紙と最初の1ページを見る" : ""', card)
         self.assertIn('.accessibilityIdentifier("album-prototype-plus-mark")', card)
         for banned in ("ずっと無料", "永久に"):
             for text in (self.window, self.browser, album):

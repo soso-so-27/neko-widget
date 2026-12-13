@@ -106,12 +106,15 @@ class AlbumArrivalFrostTests(unittest.TestCase):
 
     def test_only_an_unopened_cover_is_frosted_and_one_tap_clears_then_opens(self):
         card = section(ALBUM, "private func arrivalCard(", "/// One tap: a frosted cover clears")
-        self.assertIn("let frosted = wrapped && cover != nil && !clearedCovers.contains(id)", card)
+        # Every book now has a cloth jacket, including books without a cover photo.
+        self.assertIn("let frosted = wrapped && !clearedCovers.contains(id)", card)
+        self.assertIn("jacket.onDesk {", card)
         self.assertIn("Button { clearThenOpen(id: id, frosted: frosted, open: open) } label: {", card)
         self.assertIn("CloudyFrostPhoto(isCloudy: frosted, reduceMotion: reduceMotion) {", card)
-        # 「とどきました」 and the Plus mark are drawn over the photo, as before.
+        # Both labels are drawn over the jacket, outside the frosted layer.
         self.assertLess(card.index("CloudyFrostPhoto("), card.index('Text("とどきました")'))
-        self.assertIn('Text("Plusでひらく")', card)
+        self.assertLess(card.index("CloudyFrostPhoto("), card.index('Text("試し読み")'))
+        self.assertIn("if workNeedsPlus {", card)
         # 「opened once」 is the existing key, not a new one.
         self.assertIn("@AppStorage(AlbumPrototype.openedKey) private var openedJSON", ALBUM)
         self.assertIn("guard !opened.contains(letter.periodIdentifier), enabledAt > 0,", ALBUM)

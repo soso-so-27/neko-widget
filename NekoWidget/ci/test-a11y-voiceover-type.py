@@ -73,7 +73,9 @@ class Books(unittest.TestCase):
 
     def test_plus_on_the_shelf_reads_as_its_button(self):
         self.assertNotIn("Plusで見られます", ALBUM)
-        self.assertIn('(workNeedsPlus ? "、Plusでひらく" : "")', ALBUM)
+        slot = block(ALBUM, "private func shelfSlot(")
+        self.assertIn('book.accessibilityTitle + (workNeedsPlus ? "、表紙と最初の1ページを見る" : "")', slot)
+        self.assertIn('(workNeedsPlus ? "、Plusでひらく" : "")', ALBUM)  # Movies still open with Plus.
 
 
 class CatPages(unittest.TestCase):
