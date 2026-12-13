@@ -12,6 +12,8 @@
 
 ## First reach counts
 
+The internal rollout accepts the extra day counters and schema 2 only for the exact version and build `1.0.4 (448)`. Other builds keep the November event list, including when the server is updated ahead of the next app. The version string is untrusted and cannot establish a tester's identity. Review the allowlist explicitly before a later rollout.
+
 Schema 2 on the same endpoint is a separate, bounded aggregate of first reaches, using the day's existing random batch and only allowlisted 1s. No state, start date on later days, persistent identifier, transaction details or content. The iPhone keeps already-reached flags locally. Only new installations with no prior activity or onboarding progress enter this series. The app sends on background when stages change and retries with the daily report, within seven days. Force quits, offline exits without another launch and OS suspension can all cause undercounts. Reinstallation can count again.
 
 The Worker deduplicates each stage via a separate day-scoped HMAC in the existing table. One new snapshot costs one quota unit. Raw keys and stage combinations are not retained. The original daily totals, devices and states are separate. Deploy the backward-compatible Worker before enabling measurement in a new build. No D1 migration.
