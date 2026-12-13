@@ -609,31 +609,33 @@ struct AlbumPrototypeView: View {
 
     private func pendingBook(_ next: AlbumMonthProgress) -> some View {
         let names = AlbumPrototype.names(for: [], assignments: assignments, profileNames: profileNames)
-        return ScrollView {
-            VStack(spacing: 22) {
-                Color.clear.aspectRatio(900.0 / 1168, contentMode: .fit)
-                    .overlay { AlbumJacket(year: next.year, month: next.month, names: names, reader: true) }
-                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    .shadow(color: .black.opacity(0.2), radius: 8, y: 7)
-                    .frame(maxWidth: 290)
-                Text(lettersAreFinal ? next.status : "準備中")
-                    .font(.headline)
-                    .multilineTextAlignment(.center)
-                    .accessibilityIdentifier("album-month-progress")
-                if next.sceneCount > 0 && openPhotosMonth != nil {
-                    Button("今月の写真を見る") {
-                        requestedPhotoMonth = next.start
-                        showsPendingBook = false
+        return GeometryReader { area in
+            ScrollView {
+                VStack(spacing: 22) {
+                    Color.clear.aspectRatio(900.0 / 1168, contentMode: .fit)
+                        .overlay { AlbumJacket(year: next.year, month: next.month, names: names, reader: true) }
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .shadow(color: .black.opacity(0.2), radius: 8, y: 7)
+                        .frame(maxWidth: 290)
+                    Text(lettersAreFinal ? next.status : "準備中")
+                        .font(.headline)
+                        .multilineTextAlignment(.center)
+                        .accessibilityIdentifier("album-month-progress")
+                    if next.sceneCount > 0 && openPhotosMonth != nil {
+                        Button("今月の写真を見る") {
+                            requestedPhotoMonth = next.start
+                            showsPendingBook = false
+                        }
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier("album-open-month-photos")
                     }
-                    .frame(minHeight: 44)
-                    .accessibilityIdentifier("album-open-month-photos")
                 }
+                .padding(.horizontal, 44)
+                .padding(.vertical, 24)
+                .frame(maxWidth: .infinity, minHeight: area.size.height)
             }
-            .padding(.horizontal, 44)
-            .padding(.vertical, 24)
-            .frame(maxWidth: .infinity)
+            .scrollBounceBehavior(.basedOnSize)
         }
-        .scrollBounceBehavior(.basedOnSize)
         .background(Color(.systemGroupedBackground))
     }
 

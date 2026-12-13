@@ -562,7 +562,12 @@ final class ReviewScreenshotUITests: XCTestCase {
         shot("08b_album_nonmember_work_gate", member) {
             guard memberLatest.exists else { return "newest work not on the shelf" }
             memberLatest.tap()
-            guard anyIdentifier(member, ["album-preview-turn"]).waitForExistence(timeout: 20) else {
+            // A parent SwiftUI accessibility identifier can replace the button's
+            // identifier. Both labels below only occur with the inside page up.
+            let firstPage = member.descendants(matching: .any).matching(
+                NSPredicate(format: "label CONTAINS %@ OR label BEGINSWITH %@", "表紙に戻る", "1ページ目、")
+            ).firstMatch
+            guard firstPage.waitForExistence(timeout: 20) else {
                 return "did not reach the first sample page"
             }
             settle(2)
