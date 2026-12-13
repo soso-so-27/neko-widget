@@ -807,7 +807,8 @@ struct AlbumPlusMark: View {
 }
 
 /// Only the cover and the first single-photo page are available here.
-/// No pager, Live Photo, share action, review request or "book opened" flag.
+/// Turning these two leaves never activates Live Photos, sharing, a review
+/// request or the full book’s "opened" flag.
 @MainActor
 struct MonthlyFirstSpread {
     let cover: PhotoPresentation
@@ -828,40 +829,49 @@ struct MonthlyFirstSpread {
 
 private struct MonthlyFirstSpreadView: View {
     let key: MonthlyStoryPreparationKey
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var spread: MonthlyFirstSpread?
     @State private var finished = false
     @State private var failed = false
+    @State private var index = 0
 
     var body: some View {
-        VStack(spacing: 16) {
-            Text(key.letter.title)
-                .font(.system(.title, design: .serif).bold())
-                .accessibilityAddTraits(.isHeader)
+        VStack(spacing: 0) {
             if let spread, !failed {
-                Text("表紙と最初の1ページ").font(.subheadline).foregroundStyle(.secondary)
-                HStack(alignment: .top, spacing: 0) {
-                    page(spread.cover, caption: "\(key.letter.monthNumber)月", cover: true)
-                    page(spread.photo, caption: spread.date, cover: false)
+                Color.clear.aspectRatio(1122.0 / 1402.0, contentMode: .fit)
+                    .overlay {
+                        if reduceMotion {
+                            leaf(spread, cover: index == 0)
+                        } else {
+                            PageCurlView(pages: [leaf(spread, cover: true), leaf(spread, cover: false)],
+                                         index: $index)
+                        }
+                    }
+                    .clipped()
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(index == 0 ? key.letter.title + "の表紙" : "1ページ目、" + (spread.date ?? "猫の写真"))
+                Button {
+                    index = index == 0 ? 1 : 0
+                } label: {
+                    HStack(spacing: 12) {
+                        if index == 1 { Image(systemName: "arrow.left") }
+                        Text(index == 0 ? "1ページ目を開く" : "表紙に戻る")
+                        if index == 0 { Image(systemName: "arrow.right") }
+                    }
+                    .font(.body.weight(.medium))
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .contentShape(Rectangle())
                 }
-                .foregroundStyle(MonthlyBookView.ink)
-                .background(MonthlyBookView.paper)
-                .overlay {
-                    LinearGradient(colors: [.clear, .black.opacity(0.10), .clear],
-                                   startPoint: .leading, endPoint: .trailing)
-                        .frame(width: 16)
-                }
-                .clipShape(RoundedRectangle(cornerRadius: 5))
-                .shadow(color: .black.opacity(0.14), radius: 9, y: 5)
-                .padding(.vertical, 12)
+                .padding(.vertical, 8)
+                .accessibilityIdentifier("monthly-preview-turn")
+                Divider().padding(.horizontal, 18)
             } else if finished {
                 Text("今は見本を表示できません。")
-                    .font(.subheadline).foregroundStyle(.secondary)
+                    .font(.subheadline).foregroundStyle(.secondary).padding()
             } else {
-                ProgressView("見本を準備しています…")
+                ProgressView("見本を準備しています…").padding()
             }
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 20)
         .accessibilityIdentifier("monthly-first-spread")
         .task(id: key) {
             let prepared = await MonthlyStoryView.prepare(key)
@@ -871,22 +881,55 @@ private struct MonthlyFirstSpreadView: View {
         }
     }
 
-    private func page(_ photo: PhotoPresentation, caption: String?, cover: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Color.clear.aspectRatio(0.8, contentMode: .fit)
-                .overlay {
-                    PhotoAssetImageView(localIdentifier: photo.localIdentifier, catBoundingBox: photo.catBoundingBox,
-                                        targetPixelSize: CGSize(width: 600, height: 750), targetAspectRatio: 0.8,
-                                        showsFullImage: !cover, networkAccessAllowed: false,
-                                        onLoadResult: { if !$0 { failed = true } })
+    // Coordinates on the two blank 1122 × 1402 plates. Only the paper and
+    // binding are artwork. Photos, year, month and dates come from the book.
+    private func leaf(_ spread: MonthlyFirstSpread, cover: Bool) -> some View {
+        let photo = cover ? spread.cover : spread.photo
+        return GeometryReader { proxy in
+            let u = proxy.size.width / 1122
+            let width: CGFloat = cover ? 724 : 770
+            let height: CGFloat = cover ? 742 : 970
+            ZStack(alignment: .topLeading) {
+                Image(cover ? "monthly-preview-cloth" : "monthly-preview-paper")
+                    .resizable()
+                    .frame(width: proxy.size.width, height: 1402 * u)
+                if cover {
+                    Rectangle().fill(Color(red: 0.99, green: 0.98, blue: 0.95))
+                        .frame(width: 744 * u, height: 762 * u)
+                        .shadow(color: .black.opacity(0.22), radius: 6 * u, y: 4 * u)
+                        .position(x: 575 * u, y: 582 * u)
                 }
-                .clipped()
-            if let caption {
-                Text(verbatim: caption).font(.system(cover ? .headline : .caption, design: .serif))
+                PhotoAssetImageView(localIdentifier: photo.localIdentifier, catBoundingBox: photo.catBoundingBox,
+                                    targetPixelSize: CGSize(width: 1024, height: 1280), targetAspectRatio: width / height,
+                                    showsFullImage: !cover, networkAccessAllowed: false, backdrop: .clear,
+                                    onLoadResult: { if !$0 { failed = true } })
+                    .id(photo.localIdentifier)
+                    .frame(width: width * u, height: height * u)
+                    .clipped()
+                    .position(x: (cover ? 575 : 566) * u, y: (cover ? 582 : 664) * u)
+                if cover {
+                    HStack(spacing: 42 * u) {
+                        Text(verbatim: "\(key.letter.monthNumber)月")
+                            .font(.system(size: 106 * u, design: .serif))
+                        Rectangle().frame(height: 2.6 * u).opacity(0.8)
+                        Text(verbatim: String(key.letter.yearNumber))
+                            .font(.system(size: 55 * u, design: .serif)).tracking(12 * u)
+                    }
+                    .frame(width: 725 * u).position(x: 575 * u, y: 1104 * u)
+                } else {
+                    HStack(spacing: 45 * u) {
+                        if let date = spread.date {
+                            Text(verbatim: date).font(.system(size: 43 * u, design: .serif))
+                        }
+                        Rectangle().frame(height: 2 * u).opacity(0.45)
+                        Text(verbatim: "01").font(.system(size: 40 * u, design: .serif))
+                    }
+                    .frame(width: 727 * u).position(x: 561 * u, y: 1196 * u)
+                }
             }
+            .lineLimit(1)
+            .foregroundStyle(Color(red: 0.12, green: 0.20, blue: 0.29))
         }
-        .padding(12)
-        .frame(maxWidth: .infinity)
     }
 }
 
@@ -939,6 +982,8 @@ struct AlbumWorkGate<Content: View>: View {
                             .frame(maxWidth: .infinity)
                         }
                         .scrollBounceBehavior(.basedOnSize)
+                        .navigationTitle(decision == .membershipRequired ? "試し読み" : "")
+                        .navigationBarTitleDisplayMode(.inline)
                     } else {
                         prompt
                     }

@@ -796,44 +796,49 @@ struct HomeWidgetSample: View {
     let localIdentifier: String?
     var catBoundingBox: CGRect? = nil
     var family = false
+    var showsLargeWidget = false
     @State private var loadedID: String?
 
-    // Design coordinates of the two 1254px square assets. Crop the photograph
-    // to the phone's top and first app row. The widget is 819:390 (medium).
+    // Both plates share the same 1254-wide design grid and widget origin.
+    // Keep the photo's aspect ratio identical to that of the widget renderer.
+    private var size: WidgetImageVariant { showsLargeWidget ? .large : .medium }
+    private var photoHeight: CGFloat { 819 * CGFloat(size.pixelHeight) / CGFloat(size.pixelWidth) }
+    private var plateHeight: CGFloat { showsLargeWidget ? 1672 : 1254 }
+    private var sampleHeight: CGFloat { 280 + photoHeight + 340 }
+
     var body: some View {
         Color.clear
-            .aspectRatio(1152.0 / 1010.0, contentMode: .fit)
+            .aspectRatio(1152 / sampleHeight, contentMode: .fit)
             .overlay {
                 GeometryReader { proxy in
                     let unit = proxy.size.width / 1152
                     ZStack {
-                        Image("onboarding-home-device").resizable()
-                        Image("onboarding-home-interface").resizable()
+                        Image(showsLargeWidget ? "onboarding-home-large" : "onboarding-home-device").resizable()
+                        Image(showsLargeWidget ? "onboarding-home-large-interface" : "onboarding-home-interface").resizable()
                     }
-                    .frame(width: 1254 * unit, height: 1254 * unit)
-                    .position(x: 576 * unit, y: 627 * unit)
+                    .frame(width: 1254 * unit, height: plateHeight * unit)
+                    .position(x: 576 * unit, y: plateHeight * unit / 2)
                     .accessibilityHidden(true)
 
                     sample(unit)
-                        .frame(width: 819 * unit, height: 390 * unit)
+                        .frame(width: 819 * unit, height: photoHeight * unit)
                         .clipShape(RoundedRectangle(cornerRadius: 62 * unit, style: .continuous))
                         .shadow(color: .black.opacity(0.16), radius: 5, y: 2)
-                        .position(x: 576 * unit, y: 475 * unit)
+                        .position(x: 576 * unit, y: (280 + photoHeight / 2) * unit)
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .frame(maxWidth: 430)
+            .frame(maxWidth: showsLargeWidget ? 272 : 430)
             .frame(maxWidth: .infinity)
             .allowsHitTesting(false)
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(family ? "家族のホーム画面の表示例" : "ホーム画面の表示例")
+            .accessibilityLabel(family ? "家族のホーム画面の表示例" : "ホーム画面の大きなウィジェットの表示例")
             .accessibilityIdentifier("home-widget-sample")
     }
 
     @ViewBuilder
     private func sample(_ unit: CGFloat) -> some View {
         if let localIdentifier {
-            let size = WidgetImageVariant.medium
             PhotoAssetImageView(localIdentifier: localIdentifier, catBoundingBox: catBoundingBox,
                                 targetPixelSize: CGSize(width: CGFloat(size.pixelWidth), height: CGFloat(size.pixelHeight)),
                                 targetAspectRatio: CGFloat(size.pixelWidth) / CGFloat(size.pixelHeight),
@@ -897,7 +902,8 @@ private struct OnboardingWidgetSample: View {
     var body: some View {
         let picked = photos.first { $0.localIdentifier == selectedID }
         VStack(alignment: .leading, spacing: 12) {
-            HomeWidgetSample(localIdentifier: picked?.localIdentifier, catBoundingBox: picked?.catBoundingBox)
+            HomeWidgetSample(localIdentifier: picked?.localIdentifier, catBoundingBox: picked?.catBoundingBox,
+                             showsLargeWidget: true)
             Text(picked == nil ? "下の写真を1枚選んで、見え方を試せます。"
                                : "選んだ写真はこの見本だけに使います。実際の写真は毎日替わります。")
                 .font(.subheadline)

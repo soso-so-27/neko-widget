@@ -88,6 +88,7 @@ struct PhotoAssetImageView: View {
     var showsFullImage: Bool
     var allowsZoom: Bool
     var networkAccessAllowed: Bool
+    var backdrop: Color
     var onLoadResult: (Bool) -> Void
     var onZoomChange: (Bool) -> Void
 
@@ -102,6 +103,7 @@ struct PhotoAssetImageView: View {
         showsFullImage: Bool = false,
         allowsZoom: Bool = false,
         networkAccessAllowed: Bool = true,
+        backdrop: Color = Color.secondary.opacity(0.12),
         onLoadResult: @escaping (Bool) -> Void = { _ in },
         onZoomChange: @escaping (Bool) -> Void = { _ in }
     ) {
@@ -112,6 +114,7 @@ struct PhotoAssetImageView: View {
         self.showsFullImage = showsFullImage
         self.allowsZoom = allowsZoom
         self.networkAccessAllowed = networkAccessAllowed
+        self.backdrop = backdrop
         self.onLoadResult = onLoadResult
         self.onZoomChange = onZoomChange
     }
@@ -140,7 +143,7 @@ struct PhotoAssetImageView: View {
 
     var body: some View {
         ZStack {
-            Color.secondary.opacity(0.12)
+            backdrop
 
             switch displayedState {
             case let .loaded(image):

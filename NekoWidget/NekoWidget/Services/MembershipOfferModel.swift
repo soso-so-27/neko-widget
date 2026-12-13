@@ -1344,7 +1344,16 @@ struct PlusOfferPrompt: View {
                         .font(.subheadline).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Button(isBookSample ? "Plusの内容と料金を見る" : context.entryTitle) { showsOffer = true }
+                Group {
+                    if isBookSample {
+                        Button("Plusの内容と料金を見る") { showsOffer = true }
+                            .buttonBorderShape(.capsule)
+                            .controlSize(.large)
+                            .tint(Color(red: 0.20, green: 0.32, blue: 0.42))
+                    } else {
+                        Button(context.entryTitle) { showsOffer = true }
+                    }
+                }
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("plus-offer-entry-\(context.identifier)")
             }
