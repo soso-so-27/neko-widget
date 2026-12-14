@@ -28,6 +28,17 @@ enum AlbumPrototype {
         return calendar.monthSymbols[month - 1]
     }
 
+    // The 76-point shelf tiles need short labels. Keep full months for the
+    // large cover, VoiceOver and the arrival messages.
+    static func shelfMonthTitle(_ month: Int) -> String {
+        guard NekoDisplayLocale.usesEnglish, (1...12).contains(month) else {
+            return String(format: NSLocalizedString("%@月", comment: ""), monthName(month))
+        }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = Locale(identifier: "en_US")
+        return calendar.shortMonthSymbols[month - 1]
+    }
+
     /// Reading a PHAsset before access is granted shows the system prompt.
     /// The works only ever use photos the app was already allowed to read.
     static var canReadPhotos: Bool {
@@ -513,8 +524,9 @@ struct AlbumPrototypeView: View {
                         }
                     }
                     .overlay(alignment: .bottomLeading) {
-                        Text(verbatim: String(format: NSLocalizedString("%@月", comment: ""), AlbumPrototype.monthName(month)))
+                        Text(verbatim: AlbumPrototype.shelfMonthTitle(month))
                             .font(.system(.footnote, design: .serif).weight(.bold))
+                            .lineLimit(1).minimumScaleFactor(0.7)
                             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                             .foregroundStyle(.white)
                             .padding(6)
@@ -551,7 +563,8 @@ struct AlbumPrototypeView: View {
                                 .clipped()
                         }
                     }
-                    Text(verbatim: String(format: NSLocalizedString("%@月", comment: ""), AlbumPrototype.monthName(month))).font(.system(.footnote, design: .serif).weight(.bold))
+                    Text(verbatim: AlbumPrototype.shelfMonthTitle(month))
+                        .font(.system(.footnote, design: .serif).weight(.bold))
                         .lineLimit(1).minimumScaleFactor(0.7)
                         // The box is a fixed size: the month stays inside it at large text (11/11).
                         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
@@ -575,8 +588,9 @@ struct AlbumPrototypeView: View {
             Color.clear
                 .frame(width: Self.slotSize.width, height: Self.slotSize.height)
                 .overlay(alignment: .bottomLeading) {
-                    Text(verbatim: String(format: NSLocalizedString("%@月", comment: ""), AlbumPrototype.monthName(month)))
+                    Text(verbatim: AlbumPrototype.shelfMonthTitle(month))
                         .font(.system(.footnote, design: .serif).weight(.bold))
+                        .lineLimit(1).minimumScaleFactor(0.7)
                         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                         .foregroundStyle(.tertiary)
                         .padding(6)

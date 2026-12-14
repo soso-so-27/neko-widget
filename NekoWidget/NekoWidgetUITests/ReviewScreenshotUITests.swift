@@ -137,6 +137,12 @@ final class ReviewScreenshotUITests: XCTestCase {
                   cover.waitForExistence(timeout: 15),
                   waitForAnyFixturePhoto(album, Array(19...24)) else { return "Album cover missing" }
             guard cover.label.contains("10/2026") else { return "Unexpected cover: " + cover.label }
+            // The SE tab bar covers the narrow month tiles at the initial offset.
+            if reviewSet == "se" {
+                let start = album.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.62))
+                let end = album.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.36))
+                start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+            }
             return nil
         }
         album.terminate()
