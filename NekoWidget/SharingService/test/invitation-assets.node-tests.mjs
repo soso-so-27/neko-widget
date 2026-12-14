@@ -9,13 +9,13 @@ test('packs both exact invitation paths from docs with hash-scoped active conten
   const parent = await mkdtemp(join(tmpdir(), 'neko-invitation-'));
   const out=join(parent,'assets');
   await preparePublicDocuments(out);
-  assert.deepEqual((await readdir(out)).sort(), ['.well-known','_headers','_redirects','assets','community','family-join','guide','index.html','join','privacy','sitemap.xml','support','tokushoho']);
+  assert.deepEqual((await readdir(out)).sort(), ['.well-known','_headers','_redirects','assets','community','family-join','guide','index.html','join','press','privacy','sitemap.xml','support','tokushoho']);
   for (const path of policyPaths) {
     const file = policyFile(path);
     assert.equal(await readFile(join(out,file),'utf8'), (await readFile(new URL('../../../docs/'+file,import.meta.url),'utf8')).replace(/\r\n/g,'\n'));
   }
   const redirects = await readFile(join(out,'_redirects'),'utf8');
-  assert.equal(redirects, '/ /index.html 200\n/privacy/ /privacy/index.html 200\n/privacy /privacy/ 301\n/support/ /support/index.html 200\n/support /support/ 301\n/community/ /community/index.html 200\n/community /community/ 301\n/guide/ /guide/index.html 200\n/guide /guide/ 301\n/tokushoho/ /tokushoho/index.html 200\n/tokushoho /tokushoho/ 301\n/guide/first-week/ /guide/first-week/index.html 200\n/guide/first-week /guide/first-week/ 301\n/guide/vet-visit/ /guide/vet-visit/index.html 200\n/guide/vet-visit /guide/vet-visit/ 301\n');
+  assert.equal(redirects, '/ /index.html 200\n/privacy/ /privacy/index.html 200\n/privacy /privacy/ 301\n/support/ /support/index.html 200\n/support /support/ 301\n/community/ /community/index.html 200\n/community /community/ 301\n/guide/ /guide/index.html 200\n/guide /guide/ 301\n/tokushoho/ /tokushoho/index.html 200\n/tokushoho /tokushoho/ 301\n/guide/first-week/ /guide/first-week/index.html 200\n/guide/first-week /guide/first-week/ 301\n/guide/vet-visit/ /guide/vet-visit/index.html 200\n/guide/vet-visit /guide/vet-visit/ 301\n/press/ /press/index.html 200\n/press /press/ 301\n');
   const aasa=JSON.parse(await readFile(join(out,'.well-known/apple-app-site-association'),'utf8'));
   assert.deepEqual(aasa.applinks.details,[{appIDs:[applicationIdentifier],components:[{'/':'/join'},{'/':'/family-join'}]}]);
   for (const path of ['join','family-join']) {
@@ -41,7 +41,17 @@ test('packs both exact invitation paths from docs with hash-scoped active conten
   const articles = ['/guide/first-week/', '/guide/vet-visit/'];
   const sitemap = await readFile(join(out, 'sitemap.xml'), 'utf8');
   const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/gu)].map(m => m[1]);
-  assert.deepEqual(urls.sort(), [...policyPaths, ...articles].map(p => 'https://nekonomado.com' + p).sort());
+  assert.deepEqual(urls.sort(), [...policyPaths, ...articles, '/press/'].map(p => 'https://nekonomado.com' + p).sort());
+  const press = await readFile(join(out, 'press/index.html'), 'utf8');
+  assert.ok(press.includes('rel="canonical" href="https://nekonomado.com/press/"'));
+  assert.ok((await readFile(join(out, 'index.html'), 'utf8')).includes('href="press/"'));
+  assert.ok(press.includes('mailto:support@nekonomado.com'));
+  assert.doesNotMatch(press, /<script|<form|<iframe|noindex/iu);
+  await access(join(out, 'press/press.css'));
+  for (const target of ['/press/', '/press/index.html']) {
+    const rules = h.split('\n' + target + '\n')[1].split(/\n(?=\S)/)[0];
+    assert.match(rules, /default-src 'none'.*img-src 'self'/);
+  }
   await access(join(out, 'assets/reading.css'));
   for (const article of articles) {
     const html = await readFile(join(out, policyFile(article)), 'utf8');
@@ -89,7 +99,21 @@ test('packages exactly the landing page resources, and requires its private expo
     await writeFile(dest, file);
   }
   await writeFile(join(store, 'unused.webp'), 'private');
+  const pressNames = ['nekonomado-family.jpg', 'nekonomado-icon.png', 'nekonomado-photos.jpg', 'nekonomado-widget.jpg'];
+  await mkdir(join(store, 'press'));
+  await writeFile(join(store, 'press', 'unused.jpg'), 'private');
+  await assert.rejects(prepareInvitationAssets(out, store), {code: 'ENOENT'});
+  await assert.rejects(access(out), {code: 'ENOENT'});
+  for (const name of pressNames) await writeFile(join(store, 'press', name), name);
   await prepareInvitationAssets(out, store);
+  assert.deepEqual((await readdir(join(out, 'press/images'))).sort(), pressNames);
+  const press = await readFile(join(out, 'press/index.html'), 'utf8');
+  const downloads = [...press.matchAll(/<a download href="images\/([^"]+)"/g)].map(match => match[1]);
+  assert.deepEqual(downloads.sort(), pressNames);
+  for (const name of pressNames) {
+    assert.equal(await readFile(join(out, 'press/images', name), 'utf8'), name);
+    assert.ok(press.includes('<img src="images/' + name + '"'));
+  }
   assert.equal(await readFile(join(out, 'app/index.html'), 'utf8'), html);
   for (const file of references) {
     const expected = file.startsWith('images/store/') ? Buffer.from(file) : await readFile(new URL(file, source));

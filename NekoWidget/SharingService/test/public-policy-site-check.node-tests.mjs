@@ -131,17 +131,20 @@ test("requires the published media-staging privacy revision only on the approved
     /privacy is missing the visible policy revision/u);
 });
 
-test("only the official overview and guide may link to the two published articles", async () => {
+test("only the official overview links to press and both overview and guide may link to the articles", async () => {
   const site = { ...publicOne, siteBase: "https://nekonomado.com/" };
   const linked = (profile, name, links) => {
     const page = profile.definition.pages.find(entry => entry.name === name);
     const html = pageHtml(profile, page, { links: [...profileUrls(profile), ...links] });
     return check(profile, new Map([[name, html]]));
   };
-  await linked(site, "overview", ["guide/first-week/", "guide/vet-visit/"]);
+  await linked(site, "overview", ["guide/first-week/", "guide/vet-visit/", "press/"]);
   await linked(site, "guide", ["first-week/", "vet-visit/"]);
   for (const [profile, name, path] of [
     [site, "overview", "guide/other/"],
+    [site, "overview", "press/other/"],
+    [site, "guide", "../press/"],
+    [publicOne, "overview", "press/"],
     [site, "guide", "first-week/private/"],
     [site, "privacy", "../guide/first-week/"],
     [publicOne, "guide", "vet-visit/"],
