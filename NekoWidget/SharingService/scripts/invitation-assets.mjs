@@ -7,6 +7,8 @@ const repository = fileURLToPath(new URL('../../../', import.meta.url));
 export const applicationIdentifier = 'FF96XYPPH2.jp.nekowidget.app';
 export const invitationPaths = ['/join', '/family-join'];
 export const policyPaths = ['/', '/privacy/', '/support/', '/community/', '/guide/', '/tokushoho/'];
+// These pages live on the official static host only. Keep legacy GitHub redirects unchanged.
+export const readingPaths = ['/guide/first-week/', '/guide/vet-visit/'];
 export const policyFile = path => path === '/' ? 'index.html' : path.slice(1) + 'index.html';
 const baseHeaders = `/*
   Referrer-Policy: no-referrer
@@ -45,20 +47,35 @@ export async function preparePublicDocuments(output) {
   await writeFile(join(output, '.well-known/apple-app-site-association'), aasa);
   for (let i=0;i<pages.length;i++) await writeFile(join(output, invitationPaths[i].slice(1)), pages[i]);
   let redirects = '';
-  for (const path of policyPaths) {
+  for (const path of [...policyPaths, ...readingPaths]) {
+    const reading = readingPaths.includes(path);
     const file = policyFile(path);
     const html = (await readFile(join(repository, 'docs', file), 'utf8')).replace(/\r\n/g, '\n');
-    if (/<(?:script|form|input|iframe|img|style)\b|\bon\w+\s*=/iu.test(html)) throw Error('Unexpected active policy content');
-    if (path !== '/') await mkdir(join(output, path.slice(1)));
+    if (/<(?:script|form|input|iframe|style)\b|\bon\w+\s*=/iu.test(html) || (!reading && /<img\b/iu.test(html))) {
+      throw Error('Unexpected active policy content');
+    }
+    // Only reference the public, already packaged images; never read new photo files.
+    if (reading) {
+      for (const [tag] of html.matchAll(/<img\b[^>]*>/giu)) {
+        const name = /^<img src="\/app\/images\/store\/([\w.-]+)"/u.exec(tag)?.[1];
+        if (!storeImages.includes(name) || /\bsrcset\s*=/iu.test(tag)) throw Error('Unapproved guide image');
+      }
+    }
+    if (path !== '/') await mkdir(join(output, path.slice(1)), { recursive: true });
     await writeFile(join(output, file), html);
     redirects += path + ' /' + file + ' 200\n';
     if (path !== '/') redirects += path.slice(0, -1) + ' ' + path + ' 301\n';
     // The deployed rules map sorts "/" before "/*", so a path-only root
     // detach runs too early. A host-qualified root sorts after the wildcard.
-    for (const target of [path === '/' ? 'https://nekonomado.com/' : path, '/' + file]) headers += target + "\n  Content-Type: text/html; charset=utf-8\n  ! Content-Security-Policy\n  Content-Security-Policy: default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; style-src 'self'\n";
+    for (const target of [path === '/' ? 'https://nekonomado.com/' : path, '/' + file]) headers += target + "\n  Content-Type: text/html; charset=utf-8\n  ! Content-Security-Policy\n  Content-Security-Policy: default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; style-src 'self'" + (reading ? "; img-src 'self'" : "") + "\n";
   }
   await mkdir(join(output, 'assets'));
   await writeFile(join(output, 'assets/site.css'), css);
+  for (const file of ['assets/reading.css', 'sitemap.xml']) {
+    const text = await readFile(join(repository, 'docs', file), 'utf8');
+    await writeFile(join(output, file), text.replace(/\r\n/g, '\n'));
+  }
+  headers += "/sitemap.xml\n  Content-Type: application/xml; charset=utf-8\n";
   await writeFile(join(output, '_redirects'), redirects);
   await writeFile(join(output, '_headers'), headers);
 }
