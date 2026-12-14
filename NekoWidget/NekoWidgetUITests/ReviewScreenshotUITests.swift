@@ -24,6 +24,7 @@ final class ReviewScreenshotUITests: XCTestCase {
         "entry_photo_dark", "entry_plain_dark", "entry_photo_ax5_dark", "entry_plain_ax5_dark",
         "23_plus_offer_top", "23_plus_offer_bottom", "24_settings_top", "28_onboarding_1",
         "28b_widget_sample_selected", "28d_book_trial", "28e_book_standard",
+        "28f_settings_replay", "28g_replay_book",
         // この子 under stress: every capture on iPhone SE too.
         "40_home_name_1", "40_home_name_2", "40_home_name_4", "40_home_name_6",
         "40_home_name_9", "40_home_name_14", "40_home_name_30", "41_home_menu_open",
@@ -1217,6 +1218,46 @@ final class ReviewScreenshotUITests: XCTestCase {
         let later = launch([], environment: ["NEKO_RESET_ONBOARDING_FOR_UI_TESTS": "1"])
         if let problem = skipToPhotos(later) { XCTFail("after interrupted request: \(problem)") }
         later.terminate()
+        checkOnboardingReplay()
+    }
+
+    @MainActor
+    private func checkOnboardingReplay() {
+        let app = launch(fixture + ["--seasonal-movie-hidden"], tools: true)
+        if let reason = openSettings(app) { XCTFail(reason); return }
+        let guide = app.buttons["settings-guide"]
+        guard reveal(guide, app, maximumSwipes: 14) else { XCTFail("missing 使い方"); return }
+        guide.tap()
+        let replay = app.buttons["settings-onboarding-replay"]
+        guard replay.waitForExistence(timeout: 10) else { XCTFail("missing replay"); return }
+        shot("28f_settings_replay", app) { nil }
+        replay.tap()
+        let start = app.buttons["onboarding-purpose-start"]
+        guard start.waitForExistence(timeout: 10) else { XCTFail("missing first page"); return }
+        start.tap()
+        let tile = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "initial-scan-photo-")).firstMatch
+        guard tile.waitForExistence(timeout: 10), tile.isHittable else { XCTFail("missing available photo"); return }
+        tile.tap()
+        let book = app.buttons["initial-sample-book"]
+        guard book.waitForExistence(timeout: 10) else { XCTFail("missing preview"); return }
+        book.tap()
+        let exit = app.buttons["membership-offer-stays-free"]
+        guard exit.waitForExistence(timeout: 10) else { XCTFail("missing exit"); return }
+        XCTAssertTrue(app.staticTexts["onboarding-read-only"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["initial-book-sample"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["membership-offer-purchase"].exists)
+        XCTAssertFalse(app.buttons["membership-offer-restore"].exists)
+        shot("28g_replay_book", app) { nil }
+        exit.tap()
+        let skip = app.buttons["widget-placement-skip"]
+        guard skip.waitForExistence(timeout: 10) else { XCTFail("missing widget guide"); return }
+        skip.tap()
+        guard replay.waitForExistence(timeout: 10) else { XCTFail("did not return to settings"); return }
+        replay.tap()
+        let close = app.buttons["onboarding-purpose-skip"]
+        guard close.waitForExistence(timeout: 10) else { XCTFail("did not reset replay"); return }
+        close.tap()
+        XCTAssertTrue(replay.waitForExistence(timeout: 10))
     }
 
     // MARK: - Where things go wrong

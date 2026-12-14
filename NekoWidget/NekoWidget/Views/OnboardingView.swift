@@ -320,13 +320,14 @@ private struct OnboardingPurposePage: View {
     let continueAction: () -> Void
     let skip: () -> Void
     var restoreAction: (() -> Void)? = nil
+    var isReplay = false
 
     var body: some View {
         OnboardingIntroduction()
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 8) {
                     Button(action: continueAction) {
-                        Text(OnboardingPresentationCopy.purposeAction)
+                        Text(isReplay ? "写真を選ぶ" : OnboardingPresentationCopy.purposeAction)
                             .font(.headline).frame(maxWidth: .infinity)
                             .padding(.vertical, 5)
                     }
@@ -356,7 +357,7 @@ private struct OnboardingPurposePage: View {
 
     @ViewBuilder
     private var secondaryActions: some View {
-        Button("写真はあとで", action: skip)
+        Button(isReplay ? "閉じる" : "写真はあとで", action: skip)
             .buttonStyle(.plain)
             .font(.subheadline)
             .foregroundStyle(.secondary)
@@ -514,10 +515,12 @@ private struct OnboardingScanPage: View {
     let showAlbumOffer: (() -> Void)?
     let placeWidget: () -> Void
     let continueToApp: () -> Void
+    var isReplay = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// From the first cat on, the title says it was found (11/12).
     private var title: String {
+        if isReplay { return "写真を選ぶ" }
         if isFinalZero { return OnboardingPresentationCopy.scanZeroTitle }
         // 11/21: never 「見つかりました」 over 0 cats (a final 0 while the
         // search is still finishing flashed it).
@@ -571,7 +574,7 @@ private struct OnboardingScanPage: View {
                             .font(.title2.bold())
                             .accessibilityAddTraits(.isHeader)
                         Spacer(minLength: 8)
-                        if OnboardingPartialScanRecovery.showsCount(
+                        if !isReplay, OnboardingPartialScanRecovery.showsCount(
                             hasPreliminaryResult: scan.hasPreliminaryResult,
                             displayedCount: scan.displayedCatCount), !isFinalZero {
                             countLabel
@@ -678,7 +681,8 @@ private struct OnboardingScanPage: View {
     }
 
     private var continueButton: some View {
-        labeledContinueButton(scan.displayedCatCount > 0 ? "先に写真を見る" : OnboardingPresentationCopy.scanContinueAction)
+        labeledContinueButton(isReplay ? "閉じる" :
+            (scan.displayedCatCount > 0 ? "先に写真を見る" : OnboardingPresentationCopy.scanContinueAction))
     }
 
     private func labeledContinueButton(_ title: String) -> some View {
@@ -1137,3 +1141,104 @@ private struct OnboardingPlusOfferPage: View {
     }
 }
 
+
+private struct OnboardingReplayPhotosKey: EnvironmentKey {
+    static let defaultValue: [PhotoPresentation] = []
+}
+
+extension EnvironmentValues {
+    var onboardingReplayPhotos: [PhotoPresentation] {
+        get { self[OnboardingReplayPhotosKey.self] }
+        set { self[OnboardingReplayPhotosKey.self] = newValue }
+    }
+}
+
+/// A local route through the same pages. No AppState, persisted first-run
+/// flags, permission prompts, purchase handlers, or first-day milestones.
+struct OnboardingGuideReplay: View {
+    private enum Stage { case intro, photos, book, guide }
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.onboardingReplayPhotos) private var photos
+    @State private var stage = Stage.intro
+    @State private var sampleID: String?
+    @State private var enlarged = false
+    @State private var quote: MembershipOfferPresentation?
+
+    private var selected: PhotoPresentation? {
+        photos.first { $0.localIdentifier == sampleID }
+    }
+
+    private var openBook: (() -> Void)? {
+        guard selected?.creationDate != nil else { return nil }
+        return { stage = .book }
+    }
+
+    var body: some View {
+        Group {
+            switch stage {
+            case .intro:
+                OnboardingPurposePage(continueAction: { stage = .photos },
+                                      skip: { dismiss() }, isReplay: true)
+            case .photos, .book:
+                if photos.isEmpty {
+                    ContentUnavailableView {
+                        Label("見本に使える写真がありません", systemImage: "photo")
+                    } description: {
+                        Text("「写真」に猫の写真が表示されると、ここで試せます。")
+                    } actions: {
+                        Button("ウィジェットの置き方を見る") { stage = .guide }
+                            .buttonStyle(.borderedProminent)
+                        Button("閉じる") { dismiss() }.frame(minHeight: 44)
+                    }
+                } else if stage == .book, let selected, selected.creationDate != nil {
+                    NavigationStack {
+                        MembershipOfferView(
+                            context: .onboarding, offer: quote, isWorking: false,
+                            canPurchase: false, canRestore: false, message: nil,
+                            onPurchase: {}, onRestore: {}, onClose: { stage = .guide },
+                            onboardingPhoto: selected, isGuideReplay: true
+                        )
+                    }
+                    .task {
+                        quote = await MembershipOfferModel.guideQuote()
+                    }
+                } else {
+                    OnboardingScanPage(
+                        sampleID: $sampleID,
+                        scan: ScanPresentation(scannedAssets: photos.count, totalAssets: photos.count,
+                                               finalCatAssets: photos.count),
+                        previewPhotos: photos, isLimitedAccess: false, scanErrorMessage: nil,
+                        chooseMorePhotos: {}, rescan: {},
+                        openPreviewPhoto: { _ in enlarged = true },
+                        showAlbumOffer: openBook, placeWidget: { stage = .guide },
+                        continueToApp: { dismiss() }, isReplay: true
+                    )
+                }
+            case .guide:
+                WidgetPlacementGuideView(onComplete: { dismiss() }, onSkip: { dismiss() },
+                                         countsOpening: false)
+            }
+        }
+        .background(Color(.systemBackground).ignoresSafeArea())
+        .sheet(isPresented: $enlarged) {
+            NavigationStack {
+                if let selected {
+                    PhotoAssetImageView(localIdentifier: selected.localIdentifier,
+                                        showsFullImage: true, allowsZoom: true,
+                                        networkAccessAllowed: false)
+                        .toolbar {
+                            ToolbarItem(placement: .topBarTrailing) {
+                                SheetCloseButton(action: { enlarged = false })
+                            }
+                        }
+                }
+            }
+        }
+        .onChange(of: photos) { _, _ in
+            guard selected == nil else { return }
+            enlarged = false
+            sampleID = nil
+            if stage == .book { stage = .photos }
+        }
+    }
+}

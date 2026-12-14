@@ -44,6 +44,7 @@ struct MembershipOfferView: View {
     /// False on the first offer when no work can be opened yet (11/22, ④).
     let worksFirst: Bool
     let onboardingPhoto: PhotoPresentation?
+    let isGuideReplay: Bool
     /// 「購入を復元」 was pressed, so its spinner sits on that link, not on the
     /// purchase button (11/6). Cleared when the work ends.
     @State private var running: String?
@@ -127,6 +128,7 @@ struct MembershipOfferView: View {
         reasonOverride: String? = nil,
         supportURL: URL? = nil,
         onboardingPhoto: PhotoPresentation? = nil,
+        isGuideReplay: Bool = false,
         worksFirst: Bool = true
     ) {
         self.context = context
@@ -155,6 +157,7 @@ struct MembershipOfferView: View {
         self.supportURL = supportURL
         self.worksFirst = worksFirst
         self.onboardingPhoto = onboardingPhoto
+        self.isGuideReplay = isGuideReplay
     }
 
     var body: some View {
@@ -165,8 +168,10 @@ struct MembershipOfferView: View {
                 // At the largest text sizes a pinned bar would cover most of
                 // the screen, so the purchase block scrolls with the rows there.
                 if !pinsPurchase { purchaseBlock }
-                reassurance
-                footerLinks
+                if !isGuideReplay {
+                    reassurance
+                    footerLinks
+                }
             }
             .frame(maxWidth: 440)
             .padding(.horizontal, 24)
@@ -317,8 +322,20 @@ struct MembershipOfferView: View {
     /// The trial or member line, the button, the price and the renewal sentence.
     private var purchaseBlock: some View {
         VStack(spacing: isShortScreen ? 4 : 8) {
-            offerDetails
-            actions
+            if isGuideReplay {
+                Text("初回案内の見本です。ここでは申し込めません。")
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("onboarding-read-only")
+                if !isMember, let quote = offer {
+                    if let trial = quote.trialText { Text(trial).font(.headline) }
+                    Text(quote.billingLine).font(.subheadline)
+                    Text(quote.renewalText).font(.footnote).foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                }
+            } else {
+                offerDetails
+                actions
+            }
             if showsStaysFreeLine { staysFree }
         }
     }

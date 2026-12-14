@@ -170,7 +170,7 @@ FULL_SCREENS = (
     "24_settings_top", "24_settings_bottom", "25_settings_photos", "26_autosave", "27_family_notebook",
     "28_onboarding_1", "28_onboarding_2", "28_onboarding_2b_photos_prompt", "28_onboarding_3_scan_found", "28_onboarding_4_scan_zero",
     "28_onboarding_5_widget_guide", "28b_widget_sample_selected", "28c_onboarding_later",
-    "28d_book_trial", "28e_book_standard",
+    "28d_book_trial", "28e_book_standard", "28f_settings_replay", "28g_replay_book",
     "29_widget_guide_1", "29_widget_guide_2", "29_widget_guide_3", "29_widget_guide_4", "29_widget_guide_5",
     "90_error_vet_field_page", "90_error_vet_row", "91_error_plus_product_unavailable",
 ) + STRESS_SCREENS + FAMILY_LINK_SCREENS + RECOVERY_SCREENS + FAMILY_REPORT_SCREENS + SETTINGS_TREE_SCREENS \
@@ -183,6 +183,7 @@ SE_SCREENS = (
     "purchase_expired",
     "23_plus_offer_top", "23_plus_offer_bottom", "24_settings_top", "28_onboarding_1",
     "28b_widget_sample_selected", "28d_book_trial", "28e_book_standard",
+        "28f_settings_replay", "28g_replay_book",
     "plus_features",
 ) + STRESS_SCREENS + ENTRY_SCREENS + SE_DARK_ENTRY_CARDS + REMOVAL_SCREENS
 EXPECTED = {"light": FULL_SCREENS, "dark": FULL_SCREENS, "se": SE_SCREENS}

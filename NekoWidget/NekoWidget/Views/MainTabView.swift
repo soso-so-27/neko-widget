@@ -1814,6 +1814,17 @@ struct MainTabView: View {
                 }
             )
         }
+        .environment(\.onboardingReplayPhotos, onboardingReplayPhotos)
+    }
+
+    private var onboardingReplayPhotos: [PhotoPresentation] {
+        guard hasPhotoAccess, photoPresentationVersion.canPresent,
+              photoSourceStatus != .unavailable, !savedPhotoStateReadFailed else { return [] }
+        let excluded = excludedCatCandidateIdentifiers
+        let received = receivedPhotoIdentifiers
+        return Array(catPhotos.lazy.filter {
+            !excluded.contains($0.localIdentifier) && !received.contains($0.localIdentifier)
+        }.prefix(9))
     }
 
     @ViewBuilder
