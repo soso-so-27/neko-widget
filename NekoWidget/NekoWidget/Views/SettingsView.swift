@@ -59,6 +59,8 @@ struct AccountDeletionChoicesView: View {
 /// 設定 → 使い方 (11/24): the widget guide first, then the full guide on the web.
 @MainActor
 struct SettingsGuidePage: View {
+    @State private var showsOnboardingReplay = false
+
     var body: some View {
         List {
             NavigationLink {
@@ -67,12 +69,19 @@ struct SettingsGuidePage: View {
                 Label("ウィジェットの置き方", systemImage: "rectangle.on.rectangle.angled")
             }
             .accessibilityIdentifier("settings-widget-placement-guide")
+            Button { showsOnboardingReplay = true } label: {
+                Label("初回案内をもう一度見る", systemImage: "arrow.counterclockwise")
+            }
+            .accessibilityIdentifier("settings-onboarding-replay")
             if let url = AppPublicLinksConfiguration.current.guideURL {
                 Link(destination: url) {
                     ExternalLinkRow("ほかの使い方", systemImage: "book")
                 }
                 .accessibilityIdentifier("settings-guide-page")
             }
+        }
+        .fullScreenCover(isPresented: $showsOnboardingReplay) {
+            OnboardingGuideReplay()
         }
         .navigationTitle("使い方")
         .navigationBarTitleDisplayMode(.inline)

@@ -131,6 +131,13 @@ class LaunchWork(unittest.TestCase):
         self.assertLess(save.index("try AtomicJSON.write(value, to: snapshotURL)"), save.index("lastSaved = snapshot"))
         self.assertIn("encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]", ATOMIC)
 
+    def test_album_preferences_cannot_start_a_widget_rebuild_without_readable_photos(self):
+        refresh = block(MODEL, "func refreshCloudyWindow()")
+        check = refresh.index("guard model.catIdentityLoadState == .ready, model.canPresentPhotoCandidates")
+        self.assertLess(refresh.index("await enqueueManagedOutputMutation"), check)
+        self.assertLess(check, refresh.index("await model.performRebuildWidgetCache(reportErrors: true)"))
+        self.assertIn("canReadPhotos && readablePhotoProjection.isResolved", MODEL)
+
     def test_widget_refill_waits_and_reloads_once(self):
         rebuild = block(MODEL, "private func performRebuildWidgetCache(")
         self.assertIn("personalReplenishmentTask = Task(priority: .utility)", rebuild)

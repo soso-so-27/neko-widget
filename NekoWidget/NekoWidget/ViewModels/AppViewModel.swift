@@ -3958,7 +3958,13 @@ final class AppViewModel: ObservableObject {
     }
 
     func refreshCloudyWindow() async {
-        await rebuildWidgetCache(reportErrors: true)
+        // The first visit to Photos can publish an album preference even
+        // after 「写真はあとで」. Recheck when the queued work actually runs.
+        // Only the normal permission/scan paths revoke or establish access.
+        await enqueueManagedOutputMutation { model in
+            guard model.catIdentityLoadState == .ready, model.canPresentPhotoCandidates else { return }
+            await model.performRebuildWidgetCache(reportErrors: true)
+        }
     }
 
     func refreshInstalledCloudyWindows() async {

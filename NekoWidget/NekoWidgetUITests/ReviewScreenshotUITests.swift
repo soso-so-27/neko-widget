@@ -23,6 +23,8 @@ final class ReviewScreenshotUITests: XCTestCase {
         "entry_photo", "entry_plain", "entry_photo_ax5", "entry_plain_ax5", "entry_create_member", "entry_create_free", "entry_plus", "entry_plus_ax5",
         "entry_photo_dark", "entry_plain_dark", "entry_photo_ax5_dark", "entry_plain_ax5_dark",
         "23_plus_offer_top", "23_plus_offer_bottom", "24_settings_top", "28_onboarding_1",
+        "28b_widget_sample_selected", "28d_book_trial", "28e_book_standard",
+        "28f_settings_replay", "28g_replay_book",
         // この子 under stress: every capture on iPhone SE too.
         "40_home_name_1", "40_home_name_2", "40_home_name_4", "40_home_name_6",
         "40_home_name_9", "40_home_name_14", "40_home_name_30", "41_home_menu_open",
@@ -904,7 +906,7 @@ final class ReviewScreenshotUITests: XCTestCase {
     @MainActor
     func test08PlusOffer() {
         func openOffer(_ arguments: [String], entry: String) -> XCUIApplication {
-            let app = launch(["--membership-offer-ui-fixture"] + arguments)
+            let app = launch(["--membership-offer-ui-fixture", "--seasonal-movie-hidden"] + arguments)
             let open = app.buttons[entry]
             if open.waitForExistence(timeout: 15), reveal(open, app) { open.tap() }
             return app
@@ -943,6 +945,7 @@ final class ReviewScreenshotUITests: XCTestCase {
             }
             settle(1.5)
             guard app.buttons["membership-offer-stays-free"].isHittable,
+                  app.buttons["membership-offer-stays-free"].label == "今は見送る",
                   app.staticTexts["membership-offer-price"].isHittable,
                   app.staticTexts["membership-offer-renewal"].isHittable else { return "free exit or billing not in view" }
             return nil
@@ -1050,6 +1053,31 @@ final class ReviewScreenshotUITests: XCTestCase {
 
     @MainActor
     func test12Onboarding() {
+        // Exercise a fresh opt-out before presenting or interrupting a system
+        // sheet. A button behind an alert is not a usable Photos destination.
+        func skipToPhotos(_ app: XCUIApplication) -> String? {
+            let skip = app.buttons["onboarding-purpose-skip"]
+            guard skip.waitForExistence(timeout: 20), skip.isHittable else { return "welcome skip unavailable" }
+            skip.tap()
+            let entry = app.buttons["home-photo-permission"]
+            guard entry.waitForExistence(timeout: 15),
+                  !app.buttons["onboarding-photo-permission-allow"].exists,
+                  !app.buttons["initial-scan-widget-guide"].exists else { return "skip did not lead to Photos" }
+            settle(1.6)
+            guard !app.alerts.firstMatch.exists, entry.isHittable, entry.isEnabled else {
+                return "Photos blocked after skipping"
+            }
+            return nil
+        }
+        XCUIApplication().resetAuthorizationStatus(for: .photos)
+        let fresh = launch([], environment: ["NEKO_RESET_ONBOARDING_FOR_UI_TESTS": "1"])
+        shot("28c_onboarding_later", fresh) {
+            let problem = skipToPhotos(fresh)
+            if let problem { XCTFail("fresh launch: \(problem)") }
+            return problem
+        }
+        fresh.terminate()
+
         // Pages one and two are the real first launch (no fixture root).
         // Earlier tests may have declined Photos; page two needs it undecided.
         XCUIApplication().resetAuthorizationStatus(for: .photos)
@@ -1075,13 +1103,18 @@ final class ReviewScreenshotUITests: XCTestCase {
 
         // The scan pages use the onboarding fixture with synthetic results.
         func scan(_ scenario: String) -> XCUIApplication {
-            launch(["--app-store-screenshot-fixture"], environment: ["NEKO_MAINLINE_ACCEPTANCE_CASE": scenario])
+            // Match the App Store candidate’s Plus rows, including for the selected photo.
+            launch(["--app-store-screenshot-fixture", "--seasonal-movie-hidden"],
+                   environment: ["NEKO_MAINLINE_ACCEPTANCE_CASE": scenario])
         }
         let permission = scan("skip")
         shot("28_onboarding_2", permission) {
             guard anyIdentifier(permission, ["onboarding-photo-permission-skip", "onboarding-photo-permission-allow"])
                     .waitForExistence(timeout: 20) else { return "Photos permission page did not appear" }
             settle(1)
+            guard !permission.staticTexts["mainline-action-request"].exists else {
+                return "resuming an undecided permission page triggered a request"
+            }
             return nil
         }
         permission.terminate()
@@ -1094,21 +1127,70 @@ final class ReviewScreenshotUITests: XCTestCase {
             return nil
         }
         shot("28b_widget_sample_selected", found) {
-            let mode = found.segmentedControls["initial-scan-display"]
-            guard mode.waitForExistence(timeout: 5) else { return "sample picker missing" }
-            mode.buttons["ホーム画面の見本"].tap()
-            let first = found.buttons.matching(identifier: "initial-widget-sample-photo").firstMatch
-            guard first.waitForExistence(timeout: 5), first.isHittable, !first.isSelected else {
-                return "no unselected photo in reach"
+            let grid = found.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "initial-scan-photo-"))
+            guard grid.firstMatch.isHittable, !found.buttons["initial-sample-back"].exists else {
+                return "expected an unselected photo grid"
             }
-            first.tap()
+            grid.element(boundBy: 1).tap()
+            let chosen = found.buttons.matching(identifier: "initial-widget-sample-photo").element(boundBy: 1)
+            guard chosen.waitForExistence(timeout: 5), chosen.isSelected else {
+                return "one tap on the grid did not select that photo in the sample"
+            }
             settle(1)
-            guard first.isSelected, found.buttons["initial-scan-widget-guide"].isHittable else {
-                return "photo could not be selected or guide became unreachable"
+            guard found.buttons["initial-sample-back"].isHittable, found.buttons["initial-sample-open"].isHittable,
+                  found.buttons["initial-scan-widget-guide"].isHittable, found.buttons["initial-sample-book"].isHittable else {
+                return "a sample action became unreachable"
             }
             return nil
         }
+        func openSample(_ app: XCUIApplication, trial: Bool) -> String? {
+            let sample = app.buttons["initial-sample-book"]
+            guard sample.waitForExistence(timeout: 6), sample.isHittable else { return "missing album action" }
+            sample.tap()
+            let purchase = app.buttons["membership-offer-purchase"]
+            let price = app.staticTexts["membership-offer-price"]
+            let exit = app.buttons["membership-offer-stays-free"]
+            guard price.waitForExistence(timeout: 10), exit.isHittable, exit.isEnabled, purchase.isHittable else {
+                return "price, primary action or free exit out of reach"
+            }
+            let page = app.descendants(matching: .any)["initial-book-sample"].firstMatch
+            settle(1)
+            XCTAssertEqual(exit.label, "今は見送る")
+            let rows = app.descendants(matching: .any)["membership-offer-values"].firstMatch
+            XCTAssertTrue(rows.label.contains("1年の作品"))
+            XCTAssertFalse(rows.label.contains("季節のムービー"))
+            guard page.exists, page.label.contains(trial ? "8月4日" : "12月18日"), price.label.contains("980"),
+                  price.label.contains("自動更新") else { return "missing personal sample or renewal terms" }
+            if trial {
+                guard purchase.label.contains("14日間無料") else { return "eligible trial missing" }
+            } else {
+                guard !purchase.label.contains("無料"), !price.label.contains("その後") else {
+                    return "ineligible offer advertised a free trial"
+                }
+            }
+            return nil
+        }
+        shot("28d_book_trial", found) { openSample(found, trial: true) }
+        let free = found.buttons["membership-offer-stays-free"]
+        if free.isHittable {
+            free.tap()
+            XCTAssertTrue(found.buttons["widget-placement-skip"].waitForExistence(timeout: 10))
+            XCTAssertFalse(found.buttons["membership-offer-purchase"].exists)
+        } else {
+            XCTFail("missing free route to the widget guide")
+        }
         found.terminate()
+
+        let standard = scan("one")
+        shot("28e_book_standard", standard) {
+            let tile = standard.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "initial-scan-photo-")).firstMatch
+            guard tile.waitForExistence(timeout: 15), !standard.buttons["initial-sample-book"].exists else {
+                return "album offer shown without a choice"
+            }
+            tile.tap()
+            return openSample(standard, trial: false)
+        }
+        standard.terminate()
 
         let zero = scan("zero")
         shot("28_onboarding_4_scan_zero", zero) {
@@ -1126,10 +1208,56 @@ final class ReviewScreenshotUITests: XCTestCase {
             guard guide.waitForExistence(timeout: 20) else { return "widget guide entry not on the scan page" }
             guide.tap()
             guard one.buttons["widget-placement-skip"].waitForExistence(timeout: 15) else { return "widget guide did not open" }
+            XCTAssertFalse(one.buttons["membership-offer-purchase"].exists)
             settle(1.5)
             return nil
         }
         one.terminate()
+
+        XCUIApplication().resetAuthorizationStatus(for: .photos)
+        let later = launch([], environment: ["NEKO_RESET_ONBOARDING_FOR_UI_TESTS": "1"])
+        if let problem = skipToPhotos(later) { XCTFail("after interrupted request: \(problem)") }
+        later.terminate()
+        checkOnboardingReplay()
+    }
+
+    @MainActor
+    private func checkOnboardingReplay() {
+        let app = launch(fixture + ["--seasonal-movie-hidden"], tools: true)
+        if let reason = openSettings(app) { XCTFail(reason); return }
+        let guide = app.buttons["settings-guide"]
+        guard reveal(guide, app, maximumSwipes: 14) else { XCTFail("missing 使い方"); return }
+        guide.tap()
+        let replay = app.buttons["settings-onboarding-replay"]
+        guard replay.waitForExistence(timeout: 10) else { XCTFail("missing replay"); return }
+        shot("28f_settings_replay", app) { nil }
+        replay.tap()
+        let start = app.buttons["onboarding-purpose-start"]
+        guard start.waitForExistence(timeout: 10) else { XCTFail("missing first page"); return }
+        start.tap()
+        let tile = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "initial-scan-photo-")).firstMatch
+        guard tile.waitForExistence(timeout: 10), tile.isHittable else { XCTFail("missing available photo"); return }
+        tile.tap()
+        let book = app.buttons["initial-sample-book"]
+        guard book.waitForExistence(timeout: 10) else { XCTFail("missing preview"); return }
+        book.tap()
+        let exit = app.buttons["membership-offer-stays-free"]
+        guard exit.waitForExistence(timeout: 10) else { XCTFail("missing exit"); return }
+        XCTAssertTrue(app.staticTexts["onboarding-read-only"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["initial-book-sample"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["membership-offer-purchase"].exists)
+        XCTAssertFalse(app.buttons["membership-offer-restore"].exists)
+        shot("28g_replay_book", app) { nil }
+        exit.tap()
+        let skip = app.buttons["widget-placement-skip"]
+        guard skip.waitForExistence(timeout: 10) else { XCTFail("missing widget guide"); return }
+        skip.tap()
+        guard replay.waitForExistence(timeout: 10) else { XCTFail("did not return to settings"); return }
+        replay.tap()
+        let close = app.buttons["onboarding-purpose-skip"]
+        guard close.waitForExistence(timeout: 10) else { XCTFail("did not reset replay"); return }
+        close.tap()
+        XCTAssertTrue(replay.waitForExistence(timeout: 10))
     }
 
     // MARK: - Where things go wrong

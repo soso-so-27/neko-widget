@@ -902,7 +902,8 @@ private struct MainlineAcceptanceFixtureRootView: View {
                         guard page == .scanResult, !finished,
                               firstRunPhoto == nil else { return }
                         firstRunPhoto = photo
-                    }
+                    },
+                    makeAlbumOffer: { .preview(eligibleForIntroOffer: scenario == "three") }
                 )
             }
         }

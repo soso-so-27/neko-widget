@@ -53,7 +53,7 @@ class InvitationLineTests(unittest.TestCase):
     def test_first_screen_has_one_quiet_line(self):
         self.assertIn('static let purposeInvitationLine = "招待を受けた方は、届いたリンクをもう一度開いてください。"',
                       ONBOARDING_COPY)
-        purpose = section(ONBOARDING, "private struct OnboardingPurposePage: View", "struct OnboardingWindowMosaic: View")
+        purpose = section(ONBOARDING, "private struct OnboardingPurposePage: View", "private struct OnboardingIntroduction: View")
         line = section(purpose, "Text(OnboardingPresentationCopy.purposeInvitationLine)",
                        '.accessibilityIdentifier("onboarding-purpose-invitation-line")')
         self.assertIn(".foregroundStyle(.secondary)", line)

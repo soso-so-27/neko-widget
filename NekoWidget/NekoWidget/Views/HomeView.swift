@@ -758,7 +758,7 @@ struct HomeView: View {
 
     private var photoAccessCard: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Label("猫の写真を見つけるには、写真へのアクセスを許可してください", systemImage: "photo.on.rectangle.angled")
+            Label("猫の写真は、ここから探せます", systemImage: "photo.on.rectangle.angled")
                 .font(.headline)
 
             Text(OnboardingPresentationCopy.purposeBody)
@@ -766,7 +766,7 @@ struct HomeView: View {
                 .foregroundStyle(.secondary)
 
             Button(action: requestPhotoAccess) {
-                Text("写真へのアクセスを許可").frame(maxWidth: .infinity)
+                Text(OnboardingPresentationCopy.permissionAction).frame(maxWidth: .infinity)
             }
             .nekoPrimaryButton()
             .accessibilityIdentifier("home-photo-permission")

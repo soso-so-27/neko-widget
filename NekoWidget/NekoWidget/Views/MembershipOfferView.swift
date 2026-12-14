@@ -43,6 +43,8 @@ struct MembershipOfferView: View {
     let supportURL: URL?
     /// False on the first offer when no work can be opened yet (11/22, ④).
     let worksFirst: Bool
+    let onboardingPhoto: PhotoPresentation?
+    let isGuideReplay: Bool
     /// 「購入を復元」 was pressed, so its spinner sits on that link, not on the
     /// purchase button (11/6). Cleared when the work ends.
     @State private var running: String?
@@ -125,6 +127,8 @@ struct MembershipOfferView: View {
         showsClose: Bool = true,
         reasonOverride: String? = nil,
         supportURL: URL? = nil,
+        onboardingPhoto: PhotoPresentation? = nil,
+        isGuideReplay: Bool = false,
         worksFirst: Bool = true
     ) {
         self.context = context
@@ -152,6 +156,8 @@ struct MembershipOfferView: View {
         self.reasonOverride = reasonOverride
         self.supportURL = supportURL
         self.worksFirst = worksFirst
+        self.onboardingPhoto = onboardingPhoto
+        self.isGuideReplay = isGuideReplay
     }
 
     var body: some View {
@@ -162,8 +168,10 @@ struct MembershipOfferView: View {
                 // At the largest text sizes a pinned bar would cover most of
                 // the screen, so the purchase block scrolls with the rows there.
                 if !pinsPurchase { purchaseBlock }
-                reassurance
-                footerLinks
+                if !isGuideReplay {
+                    reassurance
+                    footerLinks
+                }
             }
             .frame(maxWidth: 440)
             .padding(.horizontal, 24)
@@ -188,7 +196,7 @@ struct MembershipOfferView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 if showsClose {
                     SheetCloseButton(action: onClose)
-                        .disabled(isWorking)
+                        .disabled(blocksExit)
                         .accessibilityIdentifier("membership-offer-close")
                 }
             }
@@ -203,17 +211,25 @@ struct MembershipOfferView: View {
     /// running under it fades instead of being sliced at the edge.
     private static let fadeHeight: CGFloat = 36
 
-    /// Only on the first offer that opened by itself (no reason line there).
+    /// The first offer, whether opened from the sample or on a later visit.
     private var showsStaysFreeLine: Bool { context == .onboarding && showsClose && !isMember }
+
+    // The initial price lookup must not hold up free Widget setup. Keep both
+    // exits locked during a purchase or a restore, including Apple's sheet.
+    private var blocksExit: Bool {
+        isWorking && (onboardingPhoto == nil || running != nil)
+    }
 
     private var staysFree: some View {
         Button(action: onClose) {
-            Text("無料のまま続ける")
-                .font(.subheadline.weight(.medium))
+            Text("今は見送る")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .contentShape(Rectangle())
         }
-        .disabled(isWorking)
+        .buttonStyle(.plain)
+        .disabled(blocksExit)
         .accessibilityHint(Self.staysFreeLine)
         .accessibilityIdentifier("membership-offer-stays-free")
     }
@@ -306,8 +322,20 @@ struct MembershipOfferView: View {
     /// The trial or member line, the button, the price and the renewal sentence.
     private var purchaseBlock: some View {
         VStack(spacing: isShortScreen ? 4 : 8) {
-            offerDetails
-            actions
+            if isGuideReplay {
+                Text("初回案内の見本です。ここでは申し込めません。")
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("onboarding-read-only")
+                if !isMember, let quote = offer {
+                    if let trial = quote.trialText { Text(trial).font(.headline) }
+                    Text(quote.billingLine).font(.subheadline)
+                    Text(quote.renewalText).font(.footnote).foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                }
+            } else {
+                offerDetails
+                actions
+            }
             if showsStaysFreeLine { staysFree }
         }
     }
@@ -342,7 +370,9 @@ struct MembershipOfferView: View {
             // itself, a scaledToFill photo wider than the screen made the
             // whole stack wider, so the rows, the button and the box below
             // ran past both edges (TestFlight 354).
-            if let photo {
+            if let onboardingPhoto, let date = onboardingPhoto.creationDate {
+                OnboardingAlbumSample(photo: onboardingPhoto, date: date)
+            } else if let photo {
                 Self.photoBox {
                     Image(uiImage: photo)
                         .resizable()

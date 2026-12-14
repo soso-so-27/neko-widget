@@ -8,7 +8,7 @@ A. The birthday and the day a cat came home: on the day, the この子 hero's
 B. A newly delivered work's cover is under the Widget's 「くもり」 until it is
    opened once (the existing AlbumPrototype.openedKey); one tap clears it with
    the Widget's 1.9 s and then opens it (or the Plus screen) as before.
-C. 「置けました」: the first found cat in the Widget's shape, frosted, clears
+C. 「置けました」: the chosen cat in the Widget's shape, frosted, clears
    once; Reduce Motion shows it clear; no photo: the check as before.
 """
 import unittest
@@ -129,8 +129,11 @@ class AlbumArrivalFrostTests(unittest.TestCase):
 
 
 class PlacedPhotoTests(unittest.TestCase):
-    def test_the_first_found_cat_in_the_widgets_shape(self):
-        self.assertIn("OnboardingWidgetPlacedPage(photo: resultPhotos.first, close: finish)", ONBOARDING)
+    def test_only_the_still_visible_chosen_cat_in_the_widgets_shape(self):
+        self.assertIn("OnboardingWidgetPlacedPage(photo: selectedSample, close: finish)", ONBOARDING)
+        self.assertIn("resultPhotos.first { $0.localIdentifier == sampleID }", ONBOARDING)
+        self.assertIn("!visible.contains(sampleID) { self.sampleID = nil }", ONBOARDING)
+        self.assertNotIn("photo: resultPhotos.first,", ONBOARDING)
         page = section(ONBOARDING, "private struct OnboardingWidgetPlacedPage: View {", "/// The optional Plus page")
         self.assertIn("CloudyFrostPhoto(isCloudy: !cleared && !reduceMotion, reduceMotion: reduceMotion) {", page)
         self.assertIn(".clipShape(RoundedRectangle(cornerRadius: NekoRadius.hero, style: .continuous))", page)

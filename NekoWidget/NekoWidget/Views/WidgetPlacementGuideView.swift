@@ -19,6 +19,7 @@ struct WidgetPlacementGuideView: View {
     /// An official window just received: the last line says to choose it in
     /// the Widget (11/7: one guide for every place, not a second one).
     var windowName: String? = nil
+    var countsOpening = true
     @State private var page = 0
 
     /// One picture per step: the iOS screens the person will see, in order.
@@ -102,7 +103,7 @@ struct WidgetPlacementGuideView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(.systemBackground))
-        .onAppear { UsageCounter.shared.count(.widgetGuideOpened) }  // Usage (11/7)
+        .onAppear { if countsOpening { UsageCounter.shared.count(.widgetGuideOpened) } }  // Usage (11/7)
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 10) {
                 if closeTitle != nil && !showsCloseButton {

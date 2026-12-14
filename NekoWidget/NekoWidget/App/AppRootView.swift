@@ -570,13 +570,24 @@ struct AppRootView: View {
             openNowaWindow: openNowaWindowFromOnboarding,
             // The same condition as 設定's 自動保存 row.
             openRestore: ManagedPreservationConfiguration.current.isEnabled
-                ? { showsOnboardingRestore = true } : nil
+                ? { showsOnboardingRestore = true } : nil,
+            receivedPhotoIDs: viewModel.receivedPhotoIdentifiers,
+            makeAlbumOffer: firstAlbumOffer
         )
         // A first run saved on the Plus page resumes it over the person's own
         // cat, as everywhere else, never the cat symbol (11/10).
         .environment(\.plusOfferPhoto, hasPhotoAccess ? viewModel.catAssets.first.map {
             PlusOfferPhoto(localIdentifier: $0.localIdentifier, catBoundingBox: $0.cat.boundingBox?.cgRect)
         } : nil)
+    }
+
+    /// Do not load the catalog until the person actually chooses the sample.
+    /// The example uses only their selected local photo, never a received copy.
+    private var firstAlbumOffer: (() -> MembershipOfferModel)? {
+        guard Version1.isOn, PlusOfferAvailability.isConfigured, !membershipAccess.hasPersonalPlus(),
+              !UserDefaults.standard.bool(forKey: FirstPlusOfferPolicy.shownKey),
+              hasPhotoAccess, !viewModel.savedPhotoStateReadFailed else { return nil }
+        return { .live() }
     }
 
     /// No cat found on the scan page (11/12): のわのまど opens over it, through
@@ -1609,8 +1620,7 @@ struct AppRootView: View {
     }
 
     /// Joined a まど or the family notebook from a link during the first run.
-    /// skipPhotoPermission only acts on the Photos page, and a link opened
-    /// right after installing arrives on the first page (11/6).
+    /// An invitation can arrive on any page, including during the scan.
     private func completeOnboardingForInvitation() {
         var state = onboardingState
         state.finishForInvitation()

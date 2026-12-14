@@ -486,6 +486,16 @@ final class MembershipOfferModel: ObservableObject {
         if let actionResult { message = actionResult }
     }
 
+    /// Use the already loaded catalog only. A walkthrough never starts
+    /// a billing session, refreshes a receipt or presents a live offer.
+    static func guideQuote() async -> MembershipOfferPresentation? {
+        guard PlusOfferAvailability.isConfigured else { return nil }
+        let store = PlusPurchaseStore.productionShared
+        guard store.canStartNewPurchase else { return nil }
+        let quote = await MembershipStoreKitClient(purchases: store).currentQuote()
+        return store.canStartNewPurchase ? quote : nil
+    }
+
     static func live(presentsOffer: Bool = true) -> MembershipOfferModel {
         let store = PlusPurchaseStore.productionShared
         let client = MembershipStoreKitClient(purchases: store)
@@ -858,6 +868,12 @@ private final class MembershipStoreKitClient {
         guard configuration.isConfigured, session != nil,
               AppPublicLinksConfiguration.current.privacyURL != nil else { return nil }
         await purchases.start()
+        return await currentQuote()
+    }
+
+    func currentQuote() async -> MembershipOfferPresentation? {
+        guard configuration.isConfigured, session != nil,
+              AppPublicLinksConfiguration.current.privacyURL != nil else { return nil }
         let revision = purchases.productCatalogRevision
         guard purchases.productAvailability == .available else { return nil }
         guard let product = purchases.products.first(where: {
@@ -1127,10 +1143,12 @@ struct MembershipOfferSheet: View {
     let reasonOverride: String?
     /// False on the first offer when no work can be opened yet (11/22, ④).
     let worksFirst: Bool
+    let onboardingPhoto: PhotoPresentation?
     let onFinish: (MembershipOfferActionResult) -> Void
 
     init(model: MembershipOfferModel, context: PlusOfferContext, photo: UIImage? = nil,
          showsClose: Bool = true, reasonOverride: String? = nil, worksFirst: Bool = true,
+         onboardingPhoto: PhotoPresentation? = nil,
          onFinish: @escaping (MembershipOfferActionResult) -> Void) {
         _model = StateObject(wrappedValue: model)
         self.context = context
@@ -1138,6 +1156,7 @@ struct MembershipOfferSheet: View {
         self.showsClose = showsClose
         self.reasonOverride = reasonOverride
         self.worksFirst = worksFirst
+        self.onboardingPhoto = onboardingPhoto
         self.onFinish = onFinish
     }
 
@@ -1220,6 +1239,7 @@ struct MembershipOfferSheet: View {
             reasonOverride: reasonOverride,
             supportURL: model.offersContact && !model.isMember
                 ? AppPublicLinksConfiguration.current.supportURL : nil,
+            onboardingPhoto: onboardingPhoto,
             worksFirst: worksFirst
         )
     }

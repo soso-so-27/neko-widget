@@ -1455,18 +1455,21 @@ final class PhotoPermissionUITests: XCTestCase {
                 let widgetGuide = app.buttons["initial-scan-widget-guide"]
                 XCTAssertTrue(widgetGuide.waitForExistence(timeout: 15))
                 if scenario == "three" {
-                    let mode = app.segmentedControls["initial-scan-display"]
-                    XCTAssertTrue(mode.waitForExistence(timeout: 5))
-                    mode.buttons["ホーム画面の見本"].tap()
-                    let sample = app.buttons.matching(identifier: "initial-widget-sample-photo").firstMatch
-                    XCTAssertTrue(sample.waitForExistence(timeout: 5))
-                    XCTAssertFalse(sample.isSelected)
-                    sample.tap()
-                    XCTAssertTrue(sample.isSelected)
+                    let grid = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "initial-scan-photo-"))
+                    let samples = app.buttons.matching(identifier: "initial-widget-sample-photo")
+                    XCTAssertFalse(samples.firstMatch.exists)
+                    grid.element(boundBy: 1).tap()
+                    XCTAssertTrue(samples.firstMatch.waitForExistence(timeout: 5))
+                    XCTAssertTrue(samples.element(boundBy: 1).isSelected)
+                    XCTAssertFalse(samples.firstMatch.isSelected)
+                    samples.firstMatch.tap()
+                    XCTAssertTrue(samples.firstMatch.isSelected)
+                    XCTAssertFalse(samples.element(boundBy: 1).isSelected)
                     XCTAssertFalse(app.buttons["first-run-photo-close"].exists)
                     XCTAssertTrue(widgetGuide.isHittable)
-                    mode.buttons["写真一覧"].tap()
-                    XCTAssertFalse(sample.exists)
+                    app.buttons["initial-sample-back"].tap()
+                    XCTAssertTrue(grid.firstMatch.waitForExistence(timeout: 5))
+                    XCTAssertFalse(samples.firstMatch.exists)
                 }
                 widgetGuide.tap()
                 let skipWidget = app.buttons["widget-placement-skip"]
@@ -1479,7 +1482,7 @@ final class PhotoPermissionUITests: XCTestCase {
             case "limited-zero":
                 XCTAssertTrue(app.staticTexts["猫の写真は見つかりませんでした"].waitForExistence(timeout: 15))
                 XCTAssertFalse(app.buttons["initial-scan-widget-guide"].exists)
-                XCTAssertFalse(app.segmentedControls["initial-scan-display"].exists)
+                XCTAssertFalse(app.buttons["initial-sample-open"].exists)
                 XCTAssertFalse(app.buttons["first-run-photo-close"].exists)
                 captureMainlineScreen(scenario)
                 // 10/30 plain-Japanese copy: 「写真を追加で選ぶ」. 11/24: no
@@ -1492,6 +1495,7 @@ final class PhotoPermissionUITests: XCTestCase {
             case "skip":
                 let skip = app.buttons["onboarding-photo-permission-skip"]
                 XCTAssertTrue(skip.waitForExistence(timeout: 15))
+                XCTAssertFalse(app.staticTexts["mainline-action-request"].exists)
                 captureMainlineScreen(scenario)
                 skip.tap()
                 XCTAssertTrue(app.staticTexts["mainline-fixture-finished"].waitForExistence(timeout: 10))
@@ -4176,7 +4180,7 @@ final class SoloMemoriesUITests: XCTestCase {
             let staysFree = app.buttons["membership-offer-stays-free"]
             if identifier == "onboarding" {
                 XCTAssertTrue(staysFree.isHittable)
-                XCTAssertEqual(staysFree.label, "無料のまま続ける")
+                XCTAssertEqual(staysFree.label, "今は見送る")
                 staysFree.tap()
             } else {
                 XCTAssertFalse(staysFree.exists, identifier)
@@ -5098,6 +5102,9 @@ final class SoloMemoriesUITests: XCTestCase {
         XCTAssertTrue(app.buttons["initial-scan-continue"].isHittable)
         capture("initial-scan-unavailable-accessible-preview")
         preview.tap()
+        let open = app.buttons["initial-sample-open"]
+        XCTAssertTrue(open.waitForExistence(timeout: 5))
+        open.tap()
         let close = app.buttons["first-run-photo-close"]
         XCTAssertTrue(close.waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["photo-memory-note-open"].exists)
