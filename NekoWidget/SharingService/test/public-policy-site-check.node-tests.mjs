@@ -131,6 +131,26 @@ test("requires the published media-staging privacy revision only on the approved
     /privacy is missing the visible policy revision/u);
 });
 
+test("only the official overview and guide may link to the two published articles", async () => {
+  const site = { ...publicOne, siteBase: "https://nekonomado.com/" };
+  const linked = (profile, name, links) => {
+    const page = profile.definition.pages.find(entry => entry.name === name);
+    const html = pageHtml(profile, page, { links: [...profileUrls(profile), ...links] });
+    return check(profile, new Map([[name, html]]));
+  };
+  await linked(site, "overview", ["guide/first-week/", "guide/vet-visit/"]);
+  await linked(site, "guide", ["first-week/", "vet-visit/"]);
+  for (const [profile, name, path] of [
+    [site, "overview", "guide/other/"],
+    [site, "guide", "first-week/private/"],
+    [site, "privacy", "../guide/first-week/"],
+    [publicOne, "guide", "vet-visit/"],
+  ]) {
+    await assert.rejects(linked(profile, name, [path]), /unresolved internal policy link/u);
+  }
+  await assert.rejects(linked(site, "guide", ["vet-visit/?id=1"]), /outside the policy site/u);
+});
+
 test("accepts the complete sharing-beta policy profile", async () => {
   const result = await check();
   assert.equal(result.profile, "sharing-beta");
