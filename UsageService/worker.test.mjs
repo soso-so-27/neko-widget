@@ -4,20 +4,21 @@ import {Miniflare,convertV4MiniflareOptions} from '../NekoWidget/SharingService/
 import worker,{validate,digest,store} from './worker.mjs';
 const now=Date.now(),day=new Date(now-86400000).toISOString().slice(0,10);
 const sample=()=>({schema:1,day,batch:crypto.randomUUID(),app:'1.0.4 (448)',os:'18',state:{plus:true,widget:false,cats:'2',windows:'1-2',family:true,photoAccess:'limited'},counts:{mado_opened:3,mado_cloudy_cleared:2,'plus_offer_shown.create-family':1,'plus_purchased.settings':1,unknown_private_text:900}});
-test('only 448 adds daily counters, 451 also admits anonymous first reaches',()=>{
+test('only 448 adds daily counters, 451 and 452 also admit anonymous first reaches',()=>{
  const base = sample();
  const original={mado_opened:1,photo_access_granted:2,'plus_offer_shown.settings':3};
  const extra={mado_camera_tapped:1,nowa_opened:1,'plus_purchase_tapped.settings':1,first_open:1,trial_ready:1,trial_tapped:1,trial_verified:1};
  const counts={...original,...extra};
  assert.deepEqual(validate({...base,counts}).counts,counts);
- const app451='1.0.4 (451)';
- assert.deepEqual(validate({...base,app:app451,counts}).counts,original);
- const {state,...prior}=base;
- for(const counts of [{first_open:1,trial_ready:1},{first_open:1,offer_seen:1,trial_tapped:1},
-                     {first_open:1,trial_verified:1},{first_open:1,photo_id:1}]){
-   assert.throws(()=>validate({...prior,app:app451,schema:2,counts}));
+ for(const app of ['1.0.4 (451)','1.0.4 (452)']){
+   assert.deepEqual(validate({...base,app,counts}).counts,original);
+   const {state,...prior}=base;
+   for(const counts of [{first_open:1,trial_ready:1},{first_open:1,offer_seen:1,trial_tapped:1},
+                       {first_open:1,trial_verified:1},{first_open:1,photo_id:1}]){
+     assert.throws(()=>validate({...prior,app,schema:2,counts}));
+   }
  }
- for(const app of ['1.0.3 (447)','1.0.3 (448)','1.0.4 (447)','1.0.4 (449)','1.0.4 (450)','1.0.4 (452)','1.0.5 (451)','1.0.4 (1448)']){
+ for(const app of ['1.0.3 (447)','1.0.3 (448)','1.0.4 (447)','1.0.4 (449)','1.0.4 (450)','1.0.4 (453)','1.0.5 (452)','1.0.4 (1448)']){
    assert.deepEqual(validate({...base,app,counts}).counts,original);
    assert.deepEqual(validate({...base,app,counts:{...original,trial_verified:'ignored'}}).counts,original);
    const {state,...old}=base;
@@ -83,17 +84,19 @@ test('opening stages stay anonymous and never inflate device-days, even on overl
   const reached={...first,app:'1.0.4 (451)',batch:crypto.randomUUID(),counts:{first_open:1}};
   const ordered={...reached,counts:{...tap.counts,trial_verified:1}};
   assert.deepEqual(await Promise.all([send(reached),send(ordered),send(ordered)]),[204,204,204]);
+  const release={...ordered,app:'1.0.4 (452)',batch:crypto.randomUUID()};
+  assert.deepEqual(await Promise.all([send(release),send(release)]),[204,204]);
   const byBuild=(await db.prepare(q.first_day_by_build.sql).all()).results;
   assert.deepEqual(byBuild.map(r=>[r.app,r.first_open,r.trial_verified,r.unconfirmed]),[
-    ['1.0.4 (448)',1,0,1],['1.0.4 (451)',1,1,0]]);
-  assert.equal((await report()).first_open,2);
+    ['1.0.4 (448)',1,0,1],['1.0.4 (451)',1,1,0],['1.0.4 (452)',1,1,0]]);
+  assert.equal((await report()).first_open,3);
   assert.equal((await db.prepare(q.days.sql).first()).devices,1);
   assert.equal(await send({...reached,batch:crypto.randomUUID(),counts:{returned:1,offer_seen:1}}),204);
   assert.equal((await db.prepare(q.first_day_by_build.sql).all()).results[1].offer_seen,1);
   await db.exec('UPDATE usage_quota SET accepted=5000;');
   assert.equal(await send(tap),204);
   assert.equal(await send({...tap,counts:{...tap.counts,trial_verified:1}}),429);
-  assert.equal((await report()).trial_verified,1);
+  assert.equal((await report()).trial_verified,2);
   assert.equal((await db.prepare(q.first_day_by_build.sql).first()).trial_verified,0);
  } finally {await mf.dispose();}
 });

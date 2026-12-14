@@ -6,7 +6,7 @@ const previousEvents = new Set(events);
 const trialBuild = '1.0.4 (448)';
 // Only the existing anonymous first-reach payload is added for this build.
 // The wider camera, purchase-outcome and window counters stay on 448.
-const reachOnlyBuild = '1.0.4 (451)';
+const reachOnlyBuilds = new Set(['1.0.4 (451)', '1.0.4 (452)']);
 for (const event of ['mado_tab_empty', 'mado_tab_populated', 'mado_create_opened', 'mado_create_submitted', 'nowa_opened',
                      'mado_camera_tapped', 'mado_library_tapped', 'mado_camera_delivered', 'mado_library_delivered']) {
  events.add(event);
@@ -29,7 +29,7 @@ export function validate(x, now=Date.now()) {
  if(typeof x.app!=='string'||!/^\d{1,2}\.\d{1,2}(?:\.\d{1,2})? \([1-9]\d{0,5}\)$/.test(x.app)||typeof x.os!=='string'||!/^\d{1,2}$/.test(x.os))throw Error('invalid');
   const pilot = x.app === trialBuild;
   if (x.schema === 2) {
-    if (!pilot && x.app !== reachOnlyBuild) throw Error('invalid');
+    if (!pilot && !reachOnlyBuilds.has(x.app)) throw Error('invalid');
     // No state, user key, initial date or free-form event attributes.
     const keys = ['schema','day','batch','app','os','counts'];
     if (Object.keys(x).some(key=>!keys.includes(key)) || !object(x.counts)) throw Error('invalid');
