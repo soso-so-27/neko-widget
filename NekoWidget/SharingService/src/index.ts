@@ -722,7 +722,10 @@ export default {
       if (error instanceof ApiError && ['daily_limit', 'report_daily_quota_exceeded'].includes(error.code)
           && new URL(request.url).pathname.startsWith('/v3/')) {
         try {
-          const end = await quotaResetAt(env, Math.floor(Date.now() / 1000));
+          const path = new URL(request.url).pathname;
+          const photo = path.endsWith('/moments/reserve') || path.endsWith('/commit');
+          const end = await quotaResetAt(env, Math.floor(Date.now() / 1000), photo);
+          if (photo) failure.headers.set('X-Window-Photos-Left', '0');
           failure.headers.set('X-Window-Reset-At', String(end));
         } catch { /* Legacy policy unavailable: keep the original quota refusal. */ }
       }

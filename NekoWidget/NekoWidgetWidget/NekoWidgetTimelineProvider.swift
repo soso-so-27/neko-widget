@@ -187,13 +187,13 @@ struct NekoWidgetTimelineProvider: AppIntentTimelineProvider {
             if refreshFailed || keptEarlier { refresh = date.addingTimeInterval(15 * 60) }
             if windowID == "black-cats", Version1.isOn {
                 let cutover = OfficialWindowCatalog.nextBlackCatCutover(after: date)
-            refresh = min(refresh, cutover)
-            if state.catalog?.upcomingWidgetPhoto(after: date) == nil {
-                // Re-request when tomorrow first fits the 24h prefetch window on a 25h day.
-                let eligible = cutover.addingTimeInterval(-OfficialWindowCatalog.prefetchWindow)
-                let retry = eligible > date ? eligible.addingTimeInterval(5) : date.addingTimeInterval(15 * 60)
-                refresh = min(refresh, retry)
-            }
+                refresh = min(refresh, cutover)
+                if state.catalog?.upcomingWidgetPhoto(after: date) == nil {
+                    // Re-request when tomorrow first fits the 24h prefetch window on a 25h day.
+                    let eligible = cutover.addingTimeInterval(-OfficialWindowCatalog.prefetchWindow)
+                    let retry = eligible > date ? eligible.addingTimeInterval(5) : date.addingTimeInterval(15 * 60)
+                    refresh = min(refresh, retry)
+                }
                 if let deadline = state.catalog?.validUntil, deadline > date {
                     refresh = min(refresh, deadline)
                 }

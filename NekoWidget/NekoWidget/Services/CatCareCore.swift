@@ -71,8 +71,8 @@ struct CatCareStamped<Value: Codable & Equatable & Sendable>: Codable, Equatable
 enum CatCareTriState: String, Codable, Equatable, Sendable { case unknown, yes, no }
 enum CatCareSex: String, Codable, Equatable, Sendable { case unknown, male, female }
 
-/// Presentation/editing state derived from the existing string. Do not add a
-/// second persisted flag: an older app can edit the string without updating it.
+/// Old clients edit the string alone. Only an exact matching edit can
+/// authorize localizing the negative answer on the new client.
 enum CatCareConditionsStatus: String, CaseIterable, Sendable {
     case unknown, none, recorded
 

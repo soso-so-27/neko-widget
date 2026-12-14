@@ -380,7 +380,11 @@ enum FamilyNotebookCatCareBridge {
         case .coat: record.coat = try stamp(text(value))
         case .marks: record.marks = try stamp(text(value))
         case .microchip: record.microchip = try stamp(text(value))
-        case .conditions: record.conditions = try stamp(text(value))
+        case .conditions:
+            // Family v1 has one reserved negative answer. Keep the wire value,
+            // including on older devices, and bind its meaning to this edit.
+            record.conditions = try stamp(text(value))
+            record.conditionsNoneEdit = record.conditions?.value == CatCareConditionsStatus.noneText ? record.conditions : nil
         case .specialDiet: record.specialDiet = try stamp(text(value))
         case .water: record.water = try stamp(text(value))
         case .litter: record.litter = try stamp(text(value))

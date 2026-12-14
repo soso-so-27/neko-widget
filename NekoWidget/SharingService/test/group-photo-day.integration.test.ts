@@ -1,3 +1,4 @@
+import {withPhotoQuota} from '../src/daily-quota-day';
 import {describe,expect,it} from 'vitest';
 import {plusOwner} from './group-billing-fixture';
 import {create,db} from './group-fixture';
@@ -25,7 +26,7 @@ async function fixture() {
       db.prepare("UPDATE group_moments SET state='committed',committed_at=? WHERE id=?").bind(time,id),
     ]);
   }
-  return {boundary,reserve,commit,window};
+  return {boundary,reserve,commit,window,owner};
 }
 
 describe('group photo product day: next JST midnight cutover',()=>{
@@ -91,4 +92,15 @@ describe('group photo product day: next JST midnight cutover',()=>{
     for(let i=0;i<5;i++)await f.reserve(start+86400);
     expect((await db.prepare('PRAGMA foreign_key_check').all()).results).toEqual([]);
   },20000); // Rebuild the real pre-0071 schema before testing its upgrade.
+});
+
+it('shows remaining photos from the reservation ledger and never counts an expired reservation',async()=>{
+  const f=await fixture(), now=f.boundary+60;
+  const read=(t:number)=>withPhotoQuota(new Response('{}'),db,f.owner.id,t);
+  expect((await read(now)).headers.get('X-Window-Photos-Left')).toBe('5');
+  await f.reserve(now);
+  const response=await read(now+1);
+  expect(response.headers.get('X-Window-Photos-Left')).toBe('4');
+  expect(response.headers.get('X-Window-Reset-At')).toBe(String((Math.floor((now+32400)/86400)+1)*86400-32400));
+  expect((await read(now+1800)).headers.get('X-Window-Photos-Left')).toBe('5');
 });

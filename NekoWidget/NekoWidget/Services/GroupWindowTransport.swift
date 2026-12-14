@@ -425,12 +425,17 @@ final class GroupURLSessionTransport: GroupHTTPTransport, Sendable {
                 guard data.count < maximumBytes else { throw GroupClientError.invalidResponse }
                 data.append(byte)
             }
-            if [409, 429].contains(http.statusCode),
-           let raw = http.value(forHTTPHeaderField: "X-Window-Reset-At"), let end = Int(raw),
-           end > 0, (1.0...90000.0).contains(Double(end) - Date().timeIntervalSince1970) {
-            UserDefaults.standard.set(end, forKey: "sharedQuotaResetAt")
-        }
-        replied(http.statusCode, http.value(forHTTPHeaderField: "Retry-After"))
+            if let raw = http.value(forHTTPHeaderField: "X-Window-Reset-At"), let end = Int(raw),
+               end > 0, (1.0...90000.0).contains(Double(end) - Date().timeIntervalSince1970) {
+                if [409, 429].contains(http.statusCode) {
+                    UserDefaults.standard.set(end, forKey: "sharedQuotaResetAt")
+                }
+                if let device = request.value(forHTTPHeaderField: "Neko-Device-Id"),
+                   let left = http.value(forHTTPHeaderField: "X-Window-Photos-Left"), let count = Int(left) {
+                    GroupPhotoAllowance.shared.receive(device: device, count: count, reset: Date(timeIntervalSince1970: Double(end)))
+                }
+            }
+            replied(http.statusCode, http.value(forHTTPHeaderField: "Retry-After"))
             try ClientUpgradeRequirement.shared.checkResponse(status: http.statusCode, data: data)
             let reply = GroupHTTPReply(status: http.statusCode, data: data,
                                        serverDate: GroupClockSkew.date(http.value(forHTTPHeaderField: "Date")))

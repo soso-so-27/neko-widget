@@ -870,6 +870,7 @@ struct GroupWindowMembersView: View {
                 }
             }
             .padding(.vertical, 6)
+            if showsInviteSeat(window) { InvitationLanguagePicker().disabled(preparingInvitation) }
             invitationLine(window)
         } header: {
             Text(GroupWindowPresentation.memberSeatsText(window))

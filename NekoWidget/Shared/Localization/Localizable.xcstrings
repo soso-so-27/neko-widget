@@ -56440,6 +56440,23 @@
           }
         }
       }
+    },
+    "確認時の残り%@枚 · %@に更新": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos left at last check: %@ · Resets %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "確認時の残り%@枚 · %@に更新"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

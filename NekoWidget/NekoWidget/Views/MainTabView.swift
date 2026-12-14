@@ -958,9 +958,20 @@ struct MainTabView: View {
             }
     }
 
-    var body: some View {
-        let _ = LaunchWork.count("mainTabBody")
+    private var tabsFollowingLocalTime: some View {
         routedTabContentOfferingFirstPlus
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+            guard scenePhase == .active else { return }
+            Task { await refreshLocalPresentation() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification)) { _ in
+            guard scenePhase == .active else { return }
+            Task { await refreshLocalPresentation() }
+        }
+    }
+
+    private var tabsFollowingArrivals: some View {
+        tabsFollowingLocalTime
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active {
                 consumeShowcaseLaunchRequest()
@@ -1003,6 +1014,11 @@ struct MainTabView: View {
         .onReceive(NotificationCenter.default.publisher(for: .photoLibraryContentDidChange)) { _ in
             photoLibraryChangeCount &+= 1
         }
+    }
+
+    var body: some View {
+        let _ = LaunchWork.count("mainTabBody")
+        tabsFollowingArrivals
         .onChange(of: selectedTab) { oldTab, tab in
             if tab != .windows { groupWindowOpenInbox.dismissCreatePrompt() }
             if oldTab == .windows && tab != .windows { rememberMadoVisit() }
@@ -1054,17 +1070,6 @@ struct MainTabView: View {
             // 11/15: notifications turned on in Settings set a waiting work's
             // notice now. New photos already set it after they are read.
             await refreshLocalPresentation()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
-            guard scenePhase == .active else { return }
-            Task { await refreshLocalPresentation() }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification)) { _ in
-            guard scenePhase == .active else { return }
-            Task { await refreshLocalPresentation() }
-        }
-        .task(id: scenePhase) {
-            guard scenePhase == .active else { return }
             // 11/22: 1.0 has no seasonal movie; its stored records stay unread.
             if SeasonalMovieRelease.isAvailable { await seasonalMovieArchive.load() }
         }

@@ -1718,7 +1718,6 @@ struct OutputPreferences: View {
 
 private struct DisplayPreferencesView: View {
     @AppStorage("album.catDays") private var catDays = "auto"
-    @AppStorage("invite.language") private var invite = "auto"
     @AppStorage(ReportUnits.weightKey) private var weight: String?
     @AppStorage(ReportUnits.temperatureKey) private var temperature: String?
     var body: some View {
@@ -1733,11 +1732,7 @@ private struct DisplayPreferencesView: View {
                     Text("米国の猫の日（10月29日）").tag("US")
                     Text("日本と米国の両方").tag("both")
                 }
-                Picker("招待文の言語", selection: $invite) {
-                    Text("アプリに合わせる").tag("auto")
-                    Text(verbatim: "日本語").tag("ja")
-                    Text(verbatim: "English").tag("en")
-                }
+                InvitationLanguagePicker()
             } footer: { Text("世界猫の日（8月8日）はどの地域でも対象です。") }
             Section {
                 Picker("体重", selection: $weight) {
@@ -1755,5 +1750,16 @@ private struct DisplayPreferencesView: View {
                 Text("資料の設定は次回も使います。名前や入力した文章は翻訳されません。")
             }
         }.navigationTitle("表示と単位")
+    }
+}
+
+struct InvitationLanguagePicker: View {
+    @AppStorage("invite.language") private var invite = "auto"
+    var body: some View {
+        Picker("招待文の言語", selection: $invite) {
+            Text("アプリに合わせる").tag("auto")
+            Text(verbatim: "日本語").tag("ja")
+            Text(verbatim: "English").tag("en")
+        }
     }
 }

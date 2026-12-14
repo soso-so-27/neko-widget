@@ -857,7 +857,11 @@ final class FamilyNotebookPrototype: ObservableObject {
         case .coat: record.coat = stamp(text)
         case .marks: record.marks = stamp(text)
         case .microchip: record.microchip = stamp(text)
-        case .conditions: record.conditions = stamp(text)
+        case .conditions:
+            // Family v1 has one reserved negative answer. Keep the wire value,
+            // including on older devices, and bind its meaning to this edit.
+            record.conditions = stamp(text)
+            record.conditionsNoneEdit = record.conditions?.value == CatCareConditionsStatus.noneText ? record.conditions : nil
         case .specialDiet: record.specialDiet = stamp(text)
         case .water: record.water = stamp(text)
         case .litter: record.litter = stamp(text)
@@ -2308,6 +2312,7 @@ struct FamilyNotebookInviteView: View {
                 FamilyNotebookInvitationCard(from: NSLocalizedString("あなた", comment: ""), cats: model.catNames)
                     .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                 Spacer()
+                InvitationLanguagePicker().disabled(creating)
                 Button(action: send) {
                     Group {
                         if creating { ProgressView() } else {

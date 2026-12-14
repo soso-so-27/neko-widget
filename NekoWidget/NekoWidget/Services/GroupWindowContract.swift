@@ -514,3 +514,27 @@ enum GroupQuotaClock {
             reset.formatted(date: .abbreviated, time: .shortened))
     }
 }
+
+/// Ephemeral, per signed-in device. No photo IDs or account data on disk.
+/// Only show the server's recent observation, never block a send locally.
+final class GroupPhotoAllowance: @unchecked Sendable {
+    static let shared = GroupPhotoAllowance()
+    private let lock = NSLock()
+    private var snapshot: (device: String, count: Int, reset: Date, fetched: Date)?
+    func receive(device: String, count: Int, reset: Date, now: Date = Date()) {
+        guard !device.isEmpty, (0...5).contains(count), reset > now,
+              reset.timeIntervalSince(now) <= 90000 else { return }
+        lock.lock(); defer { lock.unlock() }
+        snapshot = (device, count, reset, now)
+    }
+
+    func message(for window: GroupWindow?, now: Date = Date()) -> String? {
+        guard let window, let member = window.members.first(where: { $0.id == window.myParticipantID }),
+              let device = member.devices.first(where: { $0.isThisDevice }) else { return nil }
+        lock.lock(); let value = snapshot; lock.unlock()
+        guard let value, value.device == device.id, value.reset > now,
+              (0.0..<300.0).contains(now.timeIntervalSince(value.fetched)) else { return nil }
+        return String(format: NSLocalizedString("確認時の残り%@枚 · %@に更新", comment: ""),
+                      String(value.count), value.reset.formatted(date: .abbreviated, time: .shortened))
+    }
+}

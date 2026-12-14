@@ -1599,6 +1599,9 @@ struct GroupWindowScreen: View {
 
     private var sendBar: some View {
         VStack(spacing: 6) {
+            if let allowance = GroupPhotoAllowance.shared.message(for: model.window) {
+                Text(allowance).font(.caption).foregroundStyle(.secondary)
+            }
             if model.isPreparing || model.isSending {
                 HStack(spacing: 8) {
                     ProgressView()

@@ -183,6 +183,9 @@ struct GroupShareComposer: View {
                 } else if let selected = model.selected {
                     Form {
                         Text(selected.name).font(.headline)
+                        if let allowance = GroupPhotoAllowance.shared.message(for: selected) {
+                            Text(allowance).font(.caption).foregroundStyle(.secondary)
+                        }
                         if let image = UIImage(data: model.jpeg) {
                             Image(uiImage: image).resizable().scaledToFit()
                                 .accessibilityLabel("選んだ写真")
