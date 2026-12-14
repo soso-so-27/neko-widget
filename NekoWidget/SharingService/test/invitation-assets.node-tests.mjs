@@ -9,13 +9,13 @@ test('packs both exact invitation paths from docs with hash-scoped active conten
   const parent = await mkdtemp(join(tmpdir(), 'neko-invitation-'));
   const out=join(parent,'assets');
   await preparePublicDocuments(out);
-  assert.deepEqual((await readdir(out)).sort(), ['.well-known','_headers','_redirects','assets','community','family-join','guide','index.html','join','privacy','support','tokushoho']);
+  assert.deepEqual((await readdir(out)).sort(), ['.well-known','_headers','_redirects','assets','community','family-join','guide','index.html','join','privacy','sitemap.xml','support','tokushoho']);
   for (const path of policyPaths) {
     const file = policyFile(path);
     assert.equal(await readFile(join(out,file),'utf8'), (await readFile(new URL('../../../docs/'+file,import.meta.url),'utf8')).replace(/\r\n/g,'\n'));
   }
   const redirects = await readFile(join(out,'_redirects'),'utf8');
-  assert.equal(redirects, '/ /index.html 200\n/privacy/ /privacy/index.html 200\n/privacy /privacy/ 301\n/support/ /support/index.html 200\n/support /support/ 301\n/community/ /community/index.html 200\n/community /community/ 301\n/guide/ /guide/index.html 200\n/guide /guide/ 301\n/tokushoho/ /tokushoho/index.html 200\n/tokushoho /tokushoho/ 301\n');
+  assert.equal(redirects, '/ /index.html 200\n/privacy/ /privacy/index.html 200\n/privacy /privacy/ 301\n/support/ /support/index.html 200\n/support /support/ 301\n/community/ /community/index.html 200\n/community /community/ 301\n/guide/ /guide/index.html 200\n/guide /guide/ 301\n/tokushoho/ /tokushoho/index.html 200\n/tokushoho /tokushoho/ 301\n/guide/first-week/ /guide/first-week/index.html 200\n/guide/first-week /guide/first-week/ 301\n/guide/vet-visit/ /guide/vet-visit/index.html 200\n/guide/vet-visit /guide/vet-visit/ 301\n');
   const aasa=JSON.parse(await readFile(join(out,'.well-known/apple-app-site-association'),'utf8'));
   assert.deepEqual(aasa.applinks.details,[{appIDs:[applicationIdentifier],components:[{'/':'/join'},{'/':'/family-join'}]}]);
   for (const path of ['join','family-join']) {
@@ -38,6 +38,22 @@ test('packs both exact invitation paths from docs with hash-scoped active conten
   // Host-qualify the root so its restrictive default is removed after it is set.
   assert.match(h, /\nhttps:\/\/nekonomado\.com\/\n/u);
   assert.doesNotMatch(h, /\n\/\n/u);
+  const articles = ['/guide/first-week/', '/guide/vet-visit/'];
+  const sitemap = await readFile(join(out, 'sitemap.xml'), 'utf8');
+  const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/gu)].map(m => m[1]);
+  assert.deepEqual(urls.sort(), [...policyPaths, ...articles].map(p => 'https://nekonomado.com' + p).sort());
+  await access(join(out, 'assets/reading.css'));
+  for (const article of articles) {
+    const html = await readFile(join(out, policyFile(article)), 'utf8');
+    assert.ok(html.includes('rel="canonical" href="https://nekonomado.com' + article + '"'));
+    assert.ok(html.includes('../../assets/reading.css'));
+    assert.doesNotMatch(html, /<script|<form|<iframe|noindex/iu);
+    for (const target of [article, '/' + policyFile(article)]) {
+      const rules = h.split('\n' + target + '\n')[1].split(/\n(?=\S)/)[0];
+      assert.match(rules, /default-src 'none'.*img-src 'self'/);
+    }
+  }
+  assert.match(h, /Content-Type: application\/xml/u);
   assert.match(h, /Content-Type: application\/json/u);
   assert.match(h, /default-src 'none'/u);
   assert.match(h, /script-src 'sha256-/u);
