@@ -2977,7 +2977,7 @@ final class SoloMemoriesUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["できあがり"].exists)
         capture("lost-cat-social-one-photo")
         for action in ["lost-cat-share-image", "lost-cat-share-pdf"] {
-            if action == "lost-cat-share-pdf" { app.buttons["A4チラシ"].tap() }
+            if action == "lost-cat-share-pdf" { app.segmentedControls.buttons["チラシ"].firstMatch.tap() }
             capture("lost-cat-layout-\(action)")
             let button = app.buttons[action]
             XCTAssertTrue(button.isHittable, action)
@@ -3034,7 +3034,7 @@ final class SoloMemoriesUITests: XCTestCase {
         makeFlyer()
         XCTAssertTrue(app.buttons["共有する迷子の猫の画像"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["lost-cat-share-image"].isEnabled)
-        app.buttons["A4チラシ"].tap()
+        app.segmentedControls.buttons["チラシ"].firstMatch.tap()
         XCTAssertTrue(app.buttons["lost-cat-share-pdf"].isEnabled)
         app.terminate()
         // Exercise the production saved-cat entry and real editable candidates,
@@ -3157,7 +3157,7 @@ final class SoloMemoriesUITests: XCTestCase {
         XCTAssertTrue(app.buttons["共有する迷子の猫の画像"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["lost-cat-share-image"].isEnabled)
         capture("lost-cat-two-aspect-social")
-        app.buttons["A4チラシ"].tap()
+        app.segmentedControls.buttons["チラシ"].firstMatch.tap()
         XCTAssertTrue(app.buttons["lost-cat-share-pdf"].isEnabled)
         capture("lost-cat-two-aspect-paper")
         app.navigationBars.buttons.element(boundBy: 0).tap()

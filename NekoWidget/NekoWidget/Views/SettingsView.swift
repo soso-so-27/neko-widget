@@ -379,6 +379,7 @@ struct SettingsView: View {
                 NavigationLink { DisplayPreferencesView() } label: {
                     Label("表示と単位", systemImage: "globe")
                 }
+                .accessibilityIdentifier("settings-display-units")
                 AppAppearanceRow()
                 notificationSettingsRow
             } header: {
@@ -1718,6 +1719,11 @@ struct OutputPreferences: View {
 
 private struct DisplayPreferencesView: View {
     @AppStorage("album.catDays") private var catDays = "auto"
+    private var automaticCatDay: String {
+        if NekoDisplayLocale.inJapan { return NSLocalizedString("自動（2月22日）", comment: "") }
+        if NekoDisplayLocale.inUS { return NSLocalizedString("自動（10月29日）", comment: "") }
+        return NSLocalizedString("自動（世界猫の日のみ）", comment: "")
+    }
     @AppStorage(ReportUnits.weightKey) private var weight: String?
     @AppStorage(ReportUnits.temperatureKey) private var temperature: String?
     var body: some View {
@@ -1727,7 +1733,7 @@ private struct DisplayPreferencesView: View {
                     Link("アプリの言語", destination: url)
                 }
                 Picker("猫の日", selection: $catDays) {
-                    Text("端末の地域を使う").tag("auto")
+                    Text(automaticCatDay).tag("auto")
                     Text("猫の日（2月22日）").tag("JP")
                     Text("米国の猫の日（10月29日）").tag("US")
                     Text("日本と米国の両方").tag("both")
@@ -1736,17 +1742,17 @@ private struct DisplayPreferencesView: View {
             } footer: { Text("世界猫の日（8月8日）はどの地域でも対象です。") }
             Section {
                 Picker("体重", selection: $weight) {
-                    Text("端末に合わせる").tag(String?.none)
+                    Text(String(format: NSLocalizedString("自動（%@）", comment: ""), ReportUnits.deviceWeight)).tag(String?.none)
                     Text(verbatim: "kg").tag(Optional("kg"))
                     Text(verbatim: "lb").tag(Optional("lb"))
                 }
                 Picker("体温", selection: $temperature) {
-                    Text("端末に合わせる").tag(String?.none)
+                    Text(String(format: NSLocalizedString("自動（%@）", comment: ""), ReportUnits.deviceTemperature)).tag(String?.none)
                     Text(verbatim: "°C").tag(Optional("°C"))
                     Text(verbatim: "°F").tag(Optional("°F"))
                 }
             } footer: { Text("入力時に選んだ単位は次回も使います。記録の値は変わりません。") }
-            Section { OutputPreferences() } footer: {
+            Section { OutputPreferences() } header: { Text("資料の設定") } footer: {
                 Text("資料の設定は次回も使います。名前や入力した文章は翻訳されません。")
             }
         }.navigationTitle("表示と単位")

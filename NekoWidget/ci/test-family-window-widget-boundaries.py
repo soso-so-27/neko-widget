@@ -7795,7 +7795,7 @@ class LostCatRoundTwoTests(unittest.TestCase):
 
     def test_small_flyer_and_story(self) -> None:
         preview = section(self.view, "private struct LostCatPreviewView", "private struct LostCatActivitySheet")
-        self.assertIn("ForEach(LostCatOutput.allCases) { Text($0.title).tag($0) }", preview)
+        self.assertIn("ForEach(LostCatOutput.allCases) { output in\n                    Text(output.shortTitle).tag(output)", preview)
         self.assertIn("LostCatFlyerRenderer.create(draft, output: format)", preview)
         self.assertIn("LostCatFlyerRenderer.createFixture(draft, output: format, verify: verify)", preview)
         self.assertIn(".accessibilityIdentifier(format.accessibilityIdentifier)", preview)

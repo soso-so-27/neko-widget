@@ -1460,15 +1460,18 @@ private struct LostCatPreviewView: View {
                 Text(verbatim: NekoDisplayLocale.usesEnglish ? "English" : "日本語")
                 Text(verbatim: draft.contact).textSelection(.enabled)
             }.font(.footnote).padding(.horizontal)
-            Picker("使い方", selection: $format) {
-                ForEach(LostCatOutput.allCases) { Text($0.title).tag($0) }
-            }.pickerStyle(.segmented).padding()
+            Picker("出力形式", selection: $format) {
+                ForEach(LostCatOutput.allCases) { output in
+                    Text(output.shortTitle).tag(output)
+                }
+            }.pickerStyle(.segmented).padding(.horizontal).padding(.vertical, 8)
             if format.isPDF {
                 Picker("用紙サイズ", selection: $paperChoice) {
-                    Text("端末の地域を使う").tag("auto")
+                    Text(String(format: NSLocalizedString("自動（%@）", comment: ""), NekoDisplayLocale.inUS ? "US Letter" : "A4")).tag("auto")
                     Text(verbatim: "US Letter").tag("letter")
                     Text(verbatim: "A4").tag("a4")
                 }
+                .pickerStyle(.menu)
                 .onChange(of: paperChoice) { _, _ in
                     previews[.paper] = nil
                     previews[.smallPaper] = nil

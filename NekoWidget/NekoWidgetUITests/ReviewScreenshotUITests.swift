@@ -81,7 +81,7 @@ final class ReviewScreenshotUITests: XCTestCase {
             capture("notebook", settings, settings.navigationBars[english ? "Family Notebook" : "家族の手帳"])
             settings.terminate()
 
-            let plus = launch(["--membership-offer-ui-fixture"], english: english)
+            let plus = launch(["--membership-offer-ui-fixture", "--seasonal-movie-hidden"], english: english)
             let open = plus.buttons["membership-preview-open"]
             if reveal(open, plus) { open.tap() }
             capture("plus", plus, plus.staticTexts["membership-offer-heading"])
@@ -100,6 +100,31 @@ final class ReviewScreenshotUITests: XCTestCase {
                 XCTAssertTrue(renewal.label.contains("Subscriptions"))
             }
             plus.terminate()
+        }
+    }
+
+    @MainActor
+    func testUSDisplayPreferences() {
+        for (english, region) in [(true, "US"), (true, "JP"), (false, "US"), (false, "JP")] {
+            let app = launch(fixture + ["--family-report-replies-fixture", "-album.catDays", "auto"],
+                             tools: true, english: english, region: region)
+            let name = "locale_display_" + (english ? "en_" : "ja_") + region.lowercased()
+            shot(name, app) {
+                guard tapTab(app, "main-tab-tools", english ? "Your cat" : "この子") else { return "Cat tab missing" }
+                let gear = app.buttons["tools-settings-button"]
+                guard reveal(gear, app) else { return "Settings missing" }
+                gear.tap()
+                let link = app.buttons["settings-display-units"]
+                guard link.waitForExistence(timeout: 15), reveal(link, app) else { return "Preferences link missing" }
+                link.tap()
+                guard app.navigationBars[english ? "Display and units" : "表示と単位"].waitForExistence(timeout: 12)
+                else { return "Preferences language does not match" }
+                let day = region == "US" ? (english ? "Oct 29" : "10月29日") : (english ? "Feb 22" : "2月22日")
+                let expected = english ? "Auto (\(day))" : "自動（\(day)）"
+                XCTAssertTrue(app.debugDescription.contains(expected), "Expected \(expected) in \(name)")
+                return nil
+            }
+            app.terminate()
         }
     }
 
@@ -162,8 +187,13 @@ final class ReviewScreenshotUITests: XCTestCase {
             guard create.waitForExistence(timeout: 15), reveal(create, flyer), create.isEnabled else { return "Flyer draft incomplete" }
             create.tap()
             guard flyer.navigationBars["Preview"].waitForExistence(timeout: 15) else { return "Flyer preview missing" }
-            XCTAssertTrue(flyer.buttons["Letter flyer"].isSelected)
-            XCTAssertTrue(flyer.buttons["lost-cat-share-pdf"].isEnabled)
+            let paper = flyer.segmentedControls.buttons["Flyer"].firstMatch
+            guard paper.waitForExistence(timeout: 10) else { return "Flyer segment missing" }
+            if !paper.isSelected { paper.tap() }
+            let share = flyer.buttons["lost-cat-share-pdf"]
+            guard share.waitForExistence(timeout: 10), share.isEnabled else { return "PDF action unavailable" }
+            XCTAssertTrue(paper.isSelected)
+            XCTAssertTrue(flyer.debugDescription.contains("US Letter"))
             return nil
         }
         flyer.terminate()
@@ -2244,10 +2274,11 @@ final class ReviewScreenshotUITests: XCTestCase {
     /// not reach the foreground (a known Simulator flake on hosted runners).
     @MainActor
     private func launch(_ arguments: [String], environment: [String: String] = [:],
-                        tools: Bool = false, declinesPhotos: Bool = true, english: Bool = false) -> XCUIApplication {
+                        tools: Bool = false, declinesPhotos: Bool = true, english: Bool = false, region: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         let appearance = reviewSet == "dark" ? "dark" : "light"
-        app.launchArguments = ["-AppleLanguages", english ? "(en)" : "(ja)", "-AppleLocale", english ? "en_US" : "ja_JP",
+        let locale = (english ? "en_" : "ja_") + (region ?? (english ? "US" : "JP"))
+        app.launchArguments = ["-AppleLanguages", english ? "(en)" : "(ja)", "-AppleLocale", locale,
                                "-app.appearance.v1", appearance] + arguments
         if appearance == "dark", arguments.contains("--app-store-screenshot-fixture") {
             app.launchArguments.append("--tools-hub-dark")

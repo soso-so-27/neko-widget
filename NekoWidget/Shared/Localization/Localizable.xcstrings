@@ -1112,7 +1112,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Make sitter notes for %@"
+            "value": "Create care notes for %@"
           }
         },
         "ja": {
@@ -1129,7 +1129,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn’t create sitter notes for %@. Try again."
+            "value": "Couldn’t create care notes for %@. Try again."
           }
         },
         "ja": {
@@ -3696,7 +3696,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "One photo a day of Nowa"
+            "value": "Today’s photo of Nowa"
           }
         },
         "ja": {
@@ -6195,7 +6195,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Some cats from the sitter notes or evacuation plan couldn’t be loaded."
+            "value": "Some cats couldn’t be loaded from your care instructions or evacuation plan."
           }
         },
         "ja": {
@@ -8099,7 +8099,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sitter notes"
+            "value": "Care instructions"
           }
         },
         "ja": {
@@ -8252,7 +8252,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn’t open the sitter notes. Your entries are safe."
+            "value": "Couldn’t open your care notes. Your entries are safe."
           }
         },
         "ja": {
@@ -10190,7 +10190,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delete these sitter notes"
+            "value": "Delete these care notes"
           }
         },
         "ja": {
@@ -15375,7 +15375,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Join me in Whisker Window’s Family Notebook to keep notes about %@. Use this link to join."
+            "value": "Let’s keep notes about %@ together. Tap the link to join my Family Notebook in Whisker Window."
           }
         },
         "ja": {
@@ -54373,7 +54373,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn’t open evacuation preparations"
+            "value": "Couldn’t open your evacuation plan"
           }
         },
         "ja": {
@@ -56090,7 +56090,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "International Cat Day (Aug 8) is included in every region."
+            "value": "International Cat Day (Aug 8) is included everywhere."
           }
         },
         "ja": {
@@ -56158,7 +56158,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Document headings"
+            "value": "Heading language"
           }
         },
         "ja": {
@@ -56175,7 +56175,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Document temperature"
+            "value": "Temperature unit"
           }
         },
         "ja": {
@@ -56192,7 +56192,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Document weight"
+            "value": "Weight unit"
           }
         },
         "ja": {
@@ -56243,7 +56243,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "These settings apply to future documents too. Names and your own notes stay as written."
+            "value": "We’ll use these settings for future documents. Names and notes stay as you wrote them."
           }
         },
         "ja": {
@@ -56454,6 +56454,125 @@
           "stringUnit": {
             "state": "translated",
             "value": "確認時の残り%@枚 · %@に更新"
+          }
+        }
+      }
+    },
+    "自動（2月22日）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto (Feb 22)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動（2月22日）"
+          }
+        }
+      }
+    },
+    "自動（10月29日）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto (Oct 29)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動（10月29日）"
+          }
+        }
+      }
+    },
+    "自動（世界猫の日のみ）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto (Aug 8 only)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動（世界猫の日のみ）"
+          }
+        }
+      }
+    },
+    "自動（%@）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto (%@)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動（%@）"
+          }
+        }
+      }
+    },
+    "チラシ": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flyer"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "チラシ"
+          }
+        }
+      }
+    },
+    "ミニ版": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mini flyer"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ミニ版"
+          }
+        }
+      }
+    },
+    "出力形式": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Format"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "出力形式"
           }
         }
       }

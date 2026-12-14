@@ -257,6 +257,14 @@ enum LostCatOutput: Int, CaseIterable, Identifiable, Hashable, Sendable {
         }
     }
 
+    var shortTitle: String {
+        switch self {
+        case .paper: return NSLocalizedString("チラシ", comment: "")
+        case .smallPaper: return NSLocalizedString("ミニ版", comment: "")
+        default: return title
+        }
+    }
+
     var isPDF: Bool { self == .paper || self == .smallPaper }
     /// The post goes with the SNS image only. A story and the flyers are the file alone.
     var sharesPost: Bool { self == .social }

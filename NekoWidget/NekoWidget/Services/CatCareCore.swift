@@ -1189,11 +1189,17 @@ enum ReportUnits {
     static var weight: String {
         if ["kg", "lb"].contains(NekoOutput.weight) { return NekoOutput.weight }
         if let value = UserDefaults.standard.string(forKey: weightKey), ["kg","lb"].contains(value) { return value }
-        return Locale.current.measurementSystem == .us ? "lb" : "kg"
+        return deviceWeight
+    }
+    static var deviceWeight: String {
+        Locale.current.measurementSystem == .us ? "lb" : "kg"
     }
     static var temperature: String {
         if ["°C", "°F"].contains(NekoOutput.temperature) { return NekoOutput.temperature }
         if let value = UserDefaults.standard.string(forKey: temperatureKey), ["°C","°F"].contains(value) { return value }
+        return deviceTemperature
+    }
+    static var deviceTemperature: String {
         let formatter = MeasurementFormatter()
         formatter.locale = .current
         formatter.unitOptions = .naturalScale
