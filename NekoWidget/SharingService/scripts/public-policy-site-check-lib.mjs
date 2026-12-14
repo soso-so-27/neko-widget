@@ -734,6 +734,12 @@ export async function checkPublicPolicySite({
     ? MEDIA_STAGING_PUBLIC_PAGES : profileDefinition.pages;
   const pageUrls = expectedPages.map((page) => new URL(page.path, baseUrl));
   const expectedPageUrls = new Set(pageUrls.map((url) => url.href));
+  // The two editorial articles are linked from the official landing page and
+  // guide. They do not replace any of the required policy pages.
+  const readingLinks = profile === "public-1.0" && normalizedBase === "https://nekonomado.com/"
+    ? new Set([...expectedPageUrls, new URL("guide/first-week/", baseUrl).href,
+        new URL("guide/vet-visit/", baseUrl).href])
+    : expectedPageUrls;
   const corePageUrls = pageUrls.filter((_, index) => !expectedPages[index].auxiliary)
     .map((url) => url.href);
   const requiredSameOriginUrls = new Set(
@@ -743,7 +749,7 @@ export async function checkPublicPolicySite({
     page,
     pageUrl: pageUrls[index],
     baseUrl,
-    expectedPageUrls,
+    expectedPageUrls: page.name === "overview" || page.name === "guide" ? readingLinks : expectedPageUrls,
     requiredPageUrls: [
       ...corePageUrls,
       ...(page.requiredPageLinks ?? []).map((path) => new URL(path, baseUrl).href),
