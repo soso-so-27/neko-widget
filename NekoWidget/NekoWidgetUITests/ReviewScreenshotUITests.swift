@@ -905,7 +905,7 @@ final class ReviewScreenshotUITests: XCTestCase {
     @MainActor
     func test08PlusOffer() {
         func openOffer(_ arguments: [String], entry: String) -> XCUIApplication {
-            let app = launch(["--membership-offer-ui-fixture"] + arguments)
+            let app = launch(["--membership-offer-ui-fixture", "--seasonal-movie-hidden"] + arguments)
             let open = app.buttons[entry]
             if open.waitForExistence(timeout: 15), reveal(open, app) { open.tap() }
             return app
@@ -944,6 +944,7 @@ final class ReviewScreenshotUITests: XCTestCase {
             }
             settle(1.5)
             guard app.buttons["membership-offer-stays-free"].isHittable,
+                  app.buttons["membership-offer-stays-free"].label == "今は見送る",
                   app.staticTexts["membership-offer-price"].isHittable,
                   app.staticTexts["membership-offer-renewal"].isHittable else { return "free exit or billing not in view" }
             return nil
@@ -1101,7 +1102,9 @@ final class ReviewScreenshotUITests: XCTestCase {
 
         // The scan pages use the onboarding fixture with synthetic results.
         func scan(_ scenario: String) -> XCUIApplication {
-            launch(["--app-store-screenshot-fixture"], environment: ["NEKO_MAINLINE_ACCEPTANCE_CASE": scenario])
+            // Match the App Store candidate’s Plus rows, including for the selected photo.
+            launch(["--app-store-screenshot-fixture", "--seasonal-movie-hidden"],
+                   environment: ["NEKO_MAINLINE_ACCEPTANCE_CASE": scenario])
         }
         let permission = scan("skip")
         shot("28_onboarding_2", permission) {
@@ -1151,6 +1154,10 @@ final class ReviewScreenshotUITests: XCTestCase {
             }
             let page = app.descendants(matching: .any)["initial-book-sample"].firstMatch
             settle(1)
+            XCTAssertEqual(exit.label, "今は見送る")
+            let rows = app.descendants(matching: .any)["membership-offer-values"].firstMatch
+            XCTAssertTrue(rows.label.contains("1年の作品"))
+            XCTAssertFalse(rows.label.contains("季節のムービー"))
             guard page.exists, page.label.contains(trial ? "8月4日" : "12月18日"), price.label.contains("980"),
                   price.label.contains("自動更新") else { return "missing personal sample or renewal terms" }
             if trial {

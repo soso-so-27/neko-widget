@@ -206,7 +206,7 @@ struct MembershipOfferView: View {
     /// running under it fades instead of being sliced at the edge.
     private static let fadeHeight: CGFloat = 36
 
-    /// Only on the first offer that opened by itself (no reason line there).
+    /// The first offer, whether opened from the sample or on a later visit.
     private var showsStaysFreeLine: Bool { context == .onboarding && showsClose && !isMember }
 
     // The initial price lookup must not hold up free Widget setup. Keep both
@@ -217,11 +217,13 @@ struct MembershipOfferView: View {
 
     private var staysFree: some View {
         Button(action: onClose) {
-            Text("無料のまま続ける")
-                .font(.subheadline.weight(.medium))
+            Text("今は見送る")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
         .disabled(blocksExit)
         .accessibilityHint(Self.staysFreeLine)
         .accessibilityIdentifier("membership-offer-stays-free")

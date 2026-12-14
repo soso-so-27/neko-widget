@@ -4180,7 +4180,7 @@ final class SoloMemoriesUITests: XCTestCase {
             let staysFree = app.buttons["membership-offer-stays-free"]
             if identifier == "onboarding" {
                 XCTAssertTrue(staysFree.isHittable)
-                XCTAssertEqual(staysFree.label, "無料のまま続ける")
+                XCTAssertEqual(staysFree.label, "今は見送る")
                 staysFree.tap()
             } else {
                 XCTAssertFalse(staysFree.exists, identifier)
