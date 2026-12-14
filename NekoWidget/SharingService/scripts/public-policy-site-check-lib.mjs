@@ -193,7 +193,7 @@ const LOCAL_ONLY_PAGES = Object.freeze([
 ]);
 
 const PUBLIC_1_0_PAGES = Object.freeze([
-  { name: "overview", path: "", h1: "撮りためた猫の写真に、毎日会える", visibleRevision: false,
+  { name: "overview", path: "", h1: "うちの猫の写真を、毎日1枚。", visibleRevision: false,
     requiredPhrases: ["アルバムとホーム画面のウィジェットに出すアプリ", "公開フィード、検索、フォロー、匿名の出会いはありません", "広告もありません"] },
   { name: "privacy", path: "privacy/", h1: "プライバシーポリシー", visibleRevision: true, visibleRevisionDate: "2026-11-23",
     requiredPhrases: ["1つのまどは6人まで", "エンドツーエンド暗号化してから送ります", "中身を読む鍵を持ちません", "確認用の画像は7日で消えます", "Appleが無効と返したときに削除対象", "購読の終わりから12か月", "知らせが届いてから少なくとも30日は待ちます", "参加する前に家族の手帳へ書かれた記録を読めます", "家族と共有している家族の手帳の内容は、自動保存の控えに含まれません", "出所が判別できない項目は、個人の記録として残します"] },
