@@ -23,7 +23,7 @@ spec.loader.exec_module(internal)
 def words():
     text = PRESENTATION.read_text(encoding="utf-8")
     block = text.split("enum GroupRecoveryWords {", 1)[1].split("\n}\n", 1)[0]
-    return dict(re.findall(r'static let (\w+) = "([^"]*)"', block)), block
+    return dict(re.findall(r'static let (\w+) = (?:NSLocalizedString\()?"([^"]*)"', block)), block
 
 
 class GroupRecoveryScreenTests(unittest.TestCase):

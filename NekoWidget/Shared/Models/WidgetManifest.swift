@@ -6,7 +6,7 @@ import Foundation
 /// All targets share this policy so a malformed App Group value falls back to
 /// a neutral name instead of entering Widget or Share Extension UI.
 enum PrivateWindowDisplayName {
-    static let fallback = "新しいまど"
+    static let fallback = NSLocalizedString("新しいまど", comment: "")
     static let maximumUTF8ByteCount = 64
 
     static func normalized(_ rawValue: String) -> String {
@@ -322,22 +322,22 @@ enum WidgetStuckState: Equatable, Sendable {
 
     var title: String {
         switch self {
-        case .preparing: return "写真を準備しています"
-        case .photoAccessNeeded: return "写真の許可が必要です"
-        case .noCatPhotos: return "猫の写真がまだありません"
-        case .unreadable: return "いまは出せません"
-        case .revealFailed: return "晴らせませんでした"
-        case .catRemoved: return "この子の写真は出せなくなりました"
+        case .preparing: return NSLocalizedString("写真を準備しています", comment: "")
+        case .photoAccessNeeded: return NSLocalizedString("写真の許可が必要です", comment: "")
+        case .noCatPhotos: return NSLocalizedString("猫の写真がまだありません", comment: "")
+        case .unreadable: return NSLocalizedString("いまは出せません", comment: "")
+        case .revealFailed: return NSLocalizedString("晴らせませんでした", comment: "")
+        case .catRemoved: return NSLocalizedString("この子の写真は出せなくなりました", comment: "")
         }
     }
 
     var subtitle: String {
         switch self {
-        case .preparing: return "アプリを開くと始まります"
-        case .photoAccessNeeded, .revealFailed: return "タップしてアプリを開く"
-        case .noCatPhotos: return "猫の写真を撮ると、ここに出ます"
-        case .unreadable: return "アプリを開くと、また出ます"
-        case .catRemoved: return "長押しして、別の写真を選んでください"
+        case .preparing: return NSLocalizedString("アプリを開くと始まります", comment: "")
+        case .photoAccessNeeded, .revealFailed: return NSLocalizedString("タップしてアプリを開く", comment: "")
+        case .noCatPhotos: return NSLocalizedString("猫の写真を撮ると、ここに出ます", comment: "")
+        case .unreadable: return NSLocalizedString("アプリを開くと、また出ます", comment: "")
+        case .catRemoved: return NSLocalizedString("長押しして、別の写真を選んでください", comment: "")
         }
     }
 }

@@ -44,7 +44,7 @@ class ReviewEyeTests(unittest.TestCase):
         self.assertIn("AppPublicLinksConfiguration.current.supportURL", alert)
         for word in ("operation", "author", "displayName", "URLQueryItem", "appending", "mailto"):
             self.assertNotIn(word, alert)
-        self.assertIn('static let reportEntry = "お問い合わせから、気になった書き込みのことを知らせてください。"', notebook)
+        self.assertIn('static let reportEntry = NSLocalizedString("お問い合わせから、気になった書き込みのことを知らせてください。", comment: "")', notebook)
 
     def test_deletion_row_is_named_for_deleting(self) -> None:
         choices = section(source("NekoWidget/Views/SettingsView.swift"),
@@ -52,7 +52,7 @@ class ReviewEyeTests(unittest.TestCase):
         self.assertIn(f'Label("{DELETE_NAME}", systemImage: "person.2.slash")', choices)
         window = source("NekoWidget/Views/GroupWindowView.swift")
         view = section(window, "struct GroupIdentityDeletionView: View {", "private func refresh() async {")
-        self.assertIn(f'WorkingLabel(title: "{DELETE_NAME}", workingTitle: "消しています…"', view)
+        self.assertIn(f'WorkingLabel(title: NSLocalizedString("{DELETE_NAME}", comment: ""), workingTitle: NSLocalizedString("消しています…", comment: ""), working: working)', view)
         self.assertIn(f'.navigationTitle("{DELETE_NAME}")', view)
         self.assertIn(f'.confirmationDialog("{DELETE_NAME[:-1]}しますか？"', view)
         self.assertIn('Button("消す", role: .destructive)', view)

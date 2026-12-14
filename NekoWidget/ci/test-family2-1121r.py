@@ -42,7 +42,7 @@ class SecondPassTests(unittest.TestCase):
 
     def test_invitation_while_new_member_waits(self):
         self.assertIn("case awaitingNewMember", CONTRACT)
-        self.assertIn('case .awaitingNewMember: "新しい家族がアプリを開くと、招待できます。"', CONTRACT)
+        self.assertIn('case .awaitingNewMember: NSLocalizedString("新しい家族がアプリを開くと、招待できます。", comment: "")', CONTRACT)
         invite = section(SERVICE, "func createInvitation(operationID: UUID)", "func previewInvitation(")
         self.assertIn("if prepared?.awaitsMember == true { throw FamilySharingError.awaitingNewMember }", invite)
 
@@ -140,7 +140,7 @@ class RequestsElsewhereTests(unittest.TestCase):
         self.assertIn("requestsElsewhere = result.elsewhere", SERVICE)
         self.assertIn("@Published private(set) var requestsElsewhere = false", SHARING)
         self.assertIn("} else if sharing.requestsElsewhere {", VIEW)
-        self.assertIn('static let requestElsewhere = "別のiPhoneで送った招待です。そのiPhoneで受け入れてください。"', VIEW)
+        self.assertIn('static let requestElsewhere = NSLocalizedString("別のiPhoneで送った招待です。そのiPhoneで受け入れてください。", comment: "")', VIEW)
 
 
 if __name__ == "__main__":

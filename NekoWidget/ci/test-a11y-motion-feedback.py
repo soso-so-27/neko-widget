@@ -94,15 +94,15 @@ class AssistiveTech(unittest.TestCase):
     def test_album_photo_names_its_cats_from_what_is_held(self):
         label = block(LIKED, "private func photoAccessibilityLabel(_ photo: PhotoPresentation) -> String {")
         self.assertIn("assignmentsByPhotoIdentifier[photo.localIdentifier]", label)
-        self.assertIn('"\\(names.joined(separator: "と"))、\\(date)の写真"', label)
-        self.assertIn('"\\(subject)、お気に入りの写真"', label)
+        self.assertIn('"\\(names.joined(separator: NSLocalizedString("と", comment: "")))", "\\(date)")', label)
+        self.assertIn('"\\(subject)")', label)
         self.assertNotIn("await", label)
 
     def test_support_code_has_a_voiceover_route(self):
-        self.assertIn('.accessibilityAction(named: "コード") { showsSendCode = true }', FAMILY)
+        self.assertIn('.accessibilityAction(named: NSLocalizedString("コード", comment: "")) { showsSendCode = true }', FAMILY)
 
     def test_red_values_are_spoken(self):
-        self.assertIn('.accessibilityHint(problem ? "15桁の数字にすると保存されます。" : "")', CARE)
+        self.assertIn('.accessibilityHint(problem ? NSLocalizedString("15桁の数字にすると保存されます。", comment: "") : "")', CARE)
         self.assertIn('Label("15桁の数字にすると保存されます。"', CARE)
         self.assertIn(".accessibilityHint(photoError ?? \"\")", PREPAREDNESS)
 
@@ -132,7 +132,7 @@ class Haptics(unittest.TestCase):
         step = block(WINDOW, "private struct GroupLibraryDeliveryStep: View {")
         self.assertNotIn(".sensoryFeedback(.success", step)
         self.assertIn("GroupSharePreviewTile(preview: item.preview)", WINDOW)
-        self.assertIn('case .sending: "届けています…"', WINDOW)
+        self.assertIn('case .sending: NSLocalizedString("届けています…", comment: "")', WINDOW)
 
     def test_delivery_gives_one_success(self):
         done = block(WINDOW, "private func delivered(_ id: UUID, photo:")
@@ -140,8 +140,8 @@ class Haptics(unittest.TestCase):
         self.assertLess(done.index("phase = .delivered"), done.index("UIApplication.shared.applicationState == .active"))
         self.assertLess(done.index("applicationState == .active"), done.index("notificationOccurred(.success)"))
         self.assertEqual(WINDOW.count("notificationOccurred(.success)"), 1)
-        self.assertIn('if UIAccessibility.isVoiceOverRunning { AccessibilityNotification.Announcement("届けました")', done)
-        self.assertIn('AccessibilityNotification.Announcement("届けています")', block(WINDOW, "static func announceSending()"))
+        self.assertIn('if UIAccessibility.isVoiceOverRunning { AccessibilityNotification.Announcement(NSLocalizedString("届けました", comment: ""))', done)
+        self.assertIn('AccessibilityNotification.Announcement(NSLocalizedString("届けています", comment: ""))', block(WINDOW, "static func announceSending()"))
         worker = block(WINDOW, "private func start(_ id: UUID")
         self.assertLess(worker.index("SendAfterLeaving.sendStaged(record"), worker.index("delivered(id, photo: sent"))
         self.assertLess(worker.index("delivered(id, photo: sent"), worker.index("} catch {"))

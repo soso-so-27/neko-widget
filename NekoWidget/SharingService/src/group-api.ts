@@ -1,3 +1,4 @@
+import { withPhotoQuota } from './daily-quota-day';
 import { ApiError } from './errors';
 import { storeAnchorReceipt } from './group-anchor-receipts';
 import { groupRecoveryCatalogAPI } from './group-recovery-catalog';
@@ -93,7 +94,7 @@ async function dispatchGroup(request:Request,env:Env):Promise<Response> {
     return connectGroupBilling(request,env,actor,bytes,body);
   }
   if(path==='/v3/group-windows' && body) return createGroupWindow(env,actor,body);
-  if(path==='/v3/group-windows/list' && body) return listGroupWindows(env,actor,body);
+  if(path==='/v3/group-windows/list' && body) return withPhotoQuota(await listGroupWindows(env,actor,body),env.DB,actor.personId,actor.now);
   const match=path.match(/^\/v3\/group-windows\/([A-Za-z0-9_-]{1,128})(?:\/(.*))?$/u);
   if(!match) throw new ApiError(404,'not_found','The endpoint was not found.');
   const windowId=groupId(match[1]!),suffix=match[2]??'';
@@ -114,13 +115,13 @@ async function dispatchGroup(request:Request,env:Env):Promise<Response> {
   if(suffix==='anchor-receipt')return storeAnchorReceipt(env,actor,windowId,body);
   if(suffix==='name')return manageGroupWindow(env,actor,windowId,body);
   if(suffix==='close')return manageGroupWindow(env,actor,windowId,body,true);
-  if(suffix==='join-push-subscription')return registerGroupJoinPush(env,actor,windowId,body);
+  if(suffix==='join-push-subscription')return registerGroupJoinPush(env,actor,windowId,body,false,request.headers.get('X-Neko-Language')==='en'?'en':undefined);
   if(suffix==='join-push-subscription/remove')return registerGroupJoinPush(env,actor,windowId,body,true);
-  if(suffix==='push-subscription')return registerGroupPush(env,actor,windowId,body);
+  if(suffix==='push-subscription')return registerGroupPush(env,actor,windowId,body,false,request.headers.get('X-Neko-Language')==='en'?'en':undefined);
   if(suffix==='push-subscription/remove')return registerGroupPush(env,actor,windowId,body,true);
-  if(suffix==='moments/reserve')return reserveGroupPhoto(env,actor,windowId,body);
-  if(suffix==='moments/list')return listGroupPhotos(env,actor,windowId,body);
-  if(photo && photo[2]==='commit')return commitGroupPhoto(env,actor,windowId,photo[1]!,body);
+  if(suffix==='moments/reserve')return withPhotoQuota(await reserveGroupPhoto(env,actor,windowId,body),env.DB,actor.personId,actor.now);
+  if(suffix==='moments/list')return withPhotoQuota(await listGroupPhotos(env,actor,windowId,body),env.DB,actor.personId,actor.now);
+  if(photo && photo[2]==='commit')return withPhotoQuota(await commitGroupPhoto(env,actor,windowId,photo[1]!,body),env.DB,actor.personId,actor.now);
   if(photo && photo[2]==='ack')return acknowledgeGroupPhoto(env,actor,windowId,photo[1]!,body);
   if(photo && photo[2]==='hearts') {
     if(env.REACTION_RUNTIME_ENABLED!=='YES')throw new ApiError(503,'reactions_disabled','Hearts are unavailable.');

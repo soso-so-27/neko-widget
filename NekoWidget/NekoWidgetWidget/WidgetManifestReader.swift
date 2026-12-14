@@ -128,7 +128,7 @@ enum WidgetManifestReader {
            !PrivateWindowCatalogStore.widgetEntries().contains(where: {
                $0.localWindowID == localWindowID
            }) {
-            return "前のまど"
+            return NSLocalizedString("前のまど", comment: "")
         }
         return SharedContainer.familyWidgetWindowDisplayName(localWindowID: localWindowID)
     }

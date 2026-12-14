@@ -85,14 +85,14 @@ struct CatHomeCareCard: View {
             }
             if showsWeight && rows?.weight == nil {
                 if !shown.isEmpty { Divider().padding(.leading, 16) }
-                Button { addsWeight = true } label: { CatHomeCareRow(title: "体重", value: nil) }
+                Button { addsWeight = true } label: { CatHomeCareRow(title: NSLocalizedString("体重", comment: ""), value: nil) }
                     .buttonStyle(CatHomeCarePressStyle())
                     .accessibilityIdentifier("cat-home-care-weight")
             }
             // 11/14: the last row, the same row as the others (was a box of
             // its own under the card); it opens the cat's page, as before.
             if !shown.isEmpty || (showsWeight && rows?.weight == nil) { Divider().padding(.leading, 16) }
-            NavigationLink(value: links.about) { CatHomeCareRow(title: "この子のこと", value: nil) }
+            NavigationLink(value: links.about) { CatHomeCareRow(title: NSLocalizedString("この子のこと", comment: ""), value: nil) }
                 .buttonStyle(CatHomeCarePressStyle())
                 .accessibilityIdentifier(links.cat.profile != nil ? "tools-cat-\(links.cat.id)"
                                                                    : "tools-family-cat-\(links.cat.id)")
@@ -129,10 +129,10 @@ struct CatHomeCareCard: View {
     private var entries: [Entry] {
         guard let rows else { return [] }
         var result: [Entry] = []
-        if let value = rows.birthday { result.append(Entry(id: "birthday", title: "誕生日", value: value)) }
-        if let value = rows.vaccination { result.append(Entry(id: "vaccine", title: "ワクチン", value: value)) }
-        if let value = rows.vet { result.append(Entry(id: "vet", title: "病院", value: value)) }
-        if let value = rows.weight { result.append(Entry(id: "weight", title: "体重", value: value)) }
+        if let value = rows.birthday { result.append(Entry(id: "birthday", title: NSLocalizedString("誕生日", comment: ""), value: value)) }
+        if let value = rows.vaccination { result.append(Entry(id: "vaccine", title: NSLocalizedString("ワクチン", comment: ""), value: value)) }
+        if let value = rows.vet { result.append(Entry(id: "vet", title: NSLocalizedString("病院", comment: ""), value: value)) }
+        if let value = rows.weight { result.append(Entry(id: "weight", title: NSLocalizedString("体重", comment: ""), value: value)) }
         return result
     }
 
@@ -194,7 +194,7 @@ private struct CatHomeFamilyNotebookRow: View {
     var body: some View {
         if Version1.familyNotebook || model.hasFamily || awaitsApproval {
             Divider().padding(.leading, 16)
-            Button { shows = true } label: { CatHomeCareRow(title: "家族の手帳", value: value) }
+            Button { shows = true } label: { CatHomeCareRow(title: NSLocalizedString("家族の手帳", comment: ""), value: value) }
                 .buttonStyle(CatHomeCarePressStyle())
                 .accessibilityIdentifier("cat-home-care-family-notebook")
                 .sheet(isPresented: $shows) { FamilyNotebookView(startingCat: subject) }
@@ -205,11 +205,11 @@ private struct CatHomeFamilyNotebookRow: View {
     /// button marked before, 11/7); waiting to be let in.
     private var value: CatHomeCareCore.Value? {
         if model.hasFamily {
-            if sharing.pause != nil { return CatHomeCareCore.Value(text: "止まっています", tone: .unfinished) }
-            if model.hasNewFromFamily { return CatHomeCareCore.Value(text: "新しい書き込み", tone: .soon) }
+            if sharing.pause != nil { return CatHomeCareCore.Value(text: NSLocalizedString("止まっています", comment: ""), tone: .unfinished) }
+            if model.hasNewFromFamily { return CatHomeCareCore.Value(text: NSLocalizedString("新しい書き込み", comment: ""), tone: .soon) }
             return nil
         }
-        return awaitsApproval ? CatHomeCareCore.Value(text: "待っています") : nil
+        return awaitsApproval ? CatHomeCareCore.Value(text: NSLocalizedString("待っています", comment: "")) : nil
     }
 
     private var subject: CatCareSubject {
@@ -227,6 +227,11 @@ private struct CatHomeCareRow: View {
     let title: String
     let value: CatHomeCareCore.Value?
     @Environment(\.dynamicTypeSize) private var typeSize
+
+    init(title: String, value: CatHomeCareCore.Value?) {
+        self.title = NSLocalizedString(title, comment: "")
+        self.value = value
+    }
 
     var body: some View {
         HStack(spacing: 8) {

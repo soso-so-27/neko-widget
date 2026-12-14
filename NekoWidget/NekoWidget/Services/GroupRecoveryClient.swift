@@ -265,7 +265,7 @@ actor GroupRecoveryClient {
             material = try .init(previous: oldPacket, anchor: anchor, packet: packet,
                 envelopes: [GroupHPKE.wrap(roomKey: roomKey, for: device.id, roster: verified, signerID: device.id, signingKey: identity.signingKey)],
                 encryptedName: GroupNameCrypto.seal(name, slot: "window", key: roomKey, roster: verified, signerID: device.id, signingKey: identity.signingKey),
-                encryptedMemberNames: [member.participantID: GroupNameCrypto.seal("自分", slot: "member:" + member.participantID,
+                encryptedMemberNames: [member.participantID: GroupNameCrypto.seal(NSLocalizedString("自分", comment: ""), slot: "member:" + member.participantID,
                     key: roomKey, roster: verified, signerID: device.id, signingKey: identity.signingKey)], nameDigest: GroupCanonical.hash(Data(name.utf8)), requestedName: name)
             try Task.checkCancellation()
             try journal.write(GroupWire.encode(material), account: key, createOnly: true)

@@ -567,7 +567,8 @@ struct OfficialWindowChecks {
     }
 
     static func verifyProgramme(root: URL, endpoint: URL, photo: OfficialCatPhoto) async throws {
-        let iso = ISO8601DateFormatter(), cutover = iso.date(from: "2026-10-22T09:00:00Z")!
+        let iso = ISO8601DateFormatter()
+        let cutover = Calendar.current.startOfDay(for: iso.date(from: "2026-10-22T09:00:00Z")!).addingTimeInterval(9 * 3600)
         func posted(_ at: Date, _ id: String) -> OfficialCatPhoto {
             OfficialCatPhoto(id: id, catID: photo.catID, catName: photo.catName, credit: photo.credit,
                 caption: nil, photographedOn: nil, publishedAt: at, expiresAt: at.addingTimeInterval(7 * 86400),
@@ -590,8 +591,8 @@ struct OfficialWindowChecks {
               "Black-cat daily deadline escaped the internal gate")
         check(black.widgetPhotos(at: cutover, blackCatDailyEnabled: true).map(\.id) == ["today"], "Black-cat Widget rotated through history")
         check(black.widgetPhotos(at: cutover.addingTimeInterval(86400), blackCatDailyEnabled: true).isEmpty, "Black-cat Widget retained yesterday")
-        check(black.widgetDeadline(for: today, blackCatDailyEnabled: true) == iso.date(from: "2026-10-22T15:00:00Z")!, "Black-cat Widget missed JST midnight")
-        let midnight = iso.date(from: "2026-10-22T15:00:00Z")!
+        check(black.widgetDeadline(for: today, blackCatDailyEnabled: true) == Calendar.current.dateInterval(of: .day, for: cutover)!.end, "Black-cat Widget missed local midnight")
+        let midnight = Calendar.current.dateInterval(of: .day, for: cutover)!.end
         let midnightPhoto = posted(midnight, "midnight")
         let midnightCatalog = OfficialWindowCatalog(schemaVersion: 1, channelID: "black-cats", enabled: true,
             generatedAt: midnight, validUntil: midnight.addingTimeInterval(86400), photos: [today, midnightPhoto])
@@ -599,10 +600,10 @@ struct OfficialWindowChecks {
         check(midnightCatalog.widgetPhotos(at: midnight.addingTimeInterval(86400), blackCatDailyEnabled: true).isEmpty, "Black-cat midnight edition outlived its day")
         check(midnightCatalog.widgetDeadline(for: midnightPhoto, blackCatDailyEnabled: true) == midnight.addingTimeInterval(86400), "Black-cat deadline assumes 18:00")
         check(OfficialWindowCatalog.nextBlackCatCutover(after: midnight.addingTimeInterval(-1)) == midnight,
-              "Black-cat refresh missed JST midnight")
-        check(black.widgetPhotos(at: iso.date(from: "2026-10-22T15:00:00Z")!, blackCatDailyEnabled: true).isEmpty,
-              "Black-cat Widget kept a previous-day image across JST midnight")
-        var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(secondsFromGMT: 9 * 3600)!
+              "Black-cat refresh missed local midnight")
+        check(black.widgetPhotos(at: Calendar.current.dateInterval(of: .day, for: cutover)!.end, blackCatDailyEnabled: true).isEmpty,
+              "Black-cat Widget kept a previous-day image across local midnight")
+        let calendar = OfficialWindowCatalog.blackCatCalendar
         let now = Date(), day = calendar.startOfDay(for: now)
         // Repeating JPEG bytes must arrive as a NEW daily publication. A cached
         // catalog from the previous cycle remains expired and cannot roll back
@@ -649,7 +650,7 @@ struct OfficialWindowChecks {
         CGImageDestinationAddImage(destination, context.makeImage()!, nil)
         check(CGImageDestinationFinalize(destination), "Could not encode the next-day JPEG")
         let nextImage = bytes as Data
-        var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(secondsFromGMT: 9 * 3600)!
+        let calendar = OfficialWindowCatalog.blackCatCalendar
         let now = Date(), day = calendar.startOfDay(for: now), tomorrow = day.addingTimeInterval(86400)
         func daily(_ id: String, _ start: Date, _ data: Data) -> OfficialCatPhoto {
             let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()

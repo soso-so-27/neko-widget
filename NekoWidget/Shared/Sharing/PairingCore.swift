@@ -659,68 +659,68 @@ enum PairingError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .apiNotConfigured:
-            return "このビルドには共有サーバーが設定されていません。"
+            return NSLocalizedString("このビルドには共有サーバーが設定されていません。", comment: "")
         case .invalidInvitationCode:
-            return "招待コードが正しくありません。コードを最後まで貼り付けてください。"
+            return NSLocalizedString("招待コードが正しくありません。コードを最後まで貼り付けてください。", comment: "")
         case .invalidDeviceRecoveryCode:
-            return "追加コードが正しくありません。NWR1.で始まるコードを最後まで貼り付けてください。"
+            return NSLocalizedString("追加コードが正しくありません。NWR1.で始まるコードを最後まで貼り付けてください。", comment: "")
         case .keychainUnavailable:
-            return "まどの設定を保存できませんでした。iPhoneを再起動して、もう一度お試しください。"
+            return NSLocalizedString("まどの設定を保存できませんでした。iPhoneを再起動して、もう一度お試しください。", comment: "")
         case .keychainAccessGroupUnavailable:
-            return "このバージョンでは使えません。アプリを最新にして、もう一度お試しください。"
+            return NSLocalizedString("このバージョンでは使えません。アプリを最新にして、もう一度お試しください。", comment: "")
         case .malformedCredential:
-            return "このまどの情報を読み込めませんでした。もう一度招待してください。"
+            return NSLocalizedString("このまどの情報を読み込めませんでした。もう一度招待してください。", comment: "")
         case .installationChanged:
-            return "アプリの入れ直しかiPhoneの機種変更があったため、もう一度招待からやり直してください。"
+            return NSLocalizedString("アプリの入れ直しかiPhoneの機種変更があったため、もう一度招待からやり直してください。", comment: "")
         case .invalidServerResponse:
-            return "うまくつながりませんでした。少し待ってから、もう一度お試しください。"
+            return NSLocalizedString("うまくつながりませんでした。少し待ってから、もう一度お試しください。", comment: "")
         case .transcriptMismatch:
-            return "相手の確認の言葉と一致しません。承認せずに、招待をやり直してください。"
+            return NSLocalizedString("相手の確認の言葉と一致しません。承認せずに、招待をやり直してください。", comment: "")
         case .unsupportedProtocol:
-            return "この招待を使うには、アプリを最新にしてください。"
+            return NSLocalizedString("この招待を使うには、アプリを最新にしてください。", comment: "")
         case let .requestRejected(status, code, _):
             switch code {
             case "enrollment_expired":
-                return "招待の期限が切れました。新しい招待コードで、もう一度お試しください。"
+                return NSLocalizedString("招待の期限が切れました。新しい招待コードで、もう一度お試しください。", comment: "")
             case "invitation_unavailable", "enrollment_unavailable":
-                return "この招待は使えません。新しい招待コードで、もう一度お試しください。"
+                return NSLocalizedString("この招待は使えません。新しい招待コードで、もう一度お試しください。", comment: "")
             case "pairing_cancelled", "sharing_revoked":
-                return "このまどは終わりました。また届け合うには、新しく招待してください。"
+                return NSLocalizedString("このまどは終わりました。また届け合うには、新しく招待してください。", comment: "")
             case "invalid_authentication":
-                return "いまはまどにつながりません（まどはそのままです）。少し待ってから、もう一度お試しください。"
+                return NSLocalizedString("いまはまどにつながりません（まどはそのままです）。少し待ってから、もう一度お試しください。", comment: "")
             case "invalid_enrollment_proof", "invitation_not_found":
-                return "この招待コードは使えません。新しいコードを相手に送ってもらってください。"
+                return NSLocalizedString("この招待コードは使えません。新しいコードを相手に送ってもらってください。", comment: "")
             case "invalid_recovery_proof", "invalid_recovery_signature",
                  "device_recovery_not_found", "recovery_already_claimed":
-                return "この追加コードは使えません。相手に新しいコードを作ってもらってください。"
+                return NSLocalizedString("この追加コードは使えません。相手に新しいコードを作ってもらってください。", comment: "")
             case "device_recovery_expired", "device_recovery_unavailable", "recovery_unavailable":
-                return "追加コードの期限が切れました。相手に新しいコードを作ってもらってください。"
+                return NSLocalizedString("追加コードの期限が切れました。相手に新しいコードを作ってもらってください。", comment: "")
             case "recovery_already_pending":
-                return "前に作った追加コードがまだ使えます。そのコードを使うか、期限が切れてから作り直してください。"
+                return NSLocalizedString("前に作った追加コードがまだ使えます。そのコードを使うか、期限が切れてから作り直してください。", comment: "")
             case "device_recovery_conflict", "recovery_conflict", "invalid_recovery_state",
                  "recovery_target_unavailable", "membership_changed", "key_epoch_changed":
-                return "まどに変更があったため、iPhoneの追加を止めました。まどはそのままです。"
+                return NSLocalizedString("まどに変更があったため、iPhoneの追加を止めました。まどはそのままです。", comment: "")
             case "invalid_pairing_state":
-                return "まどに変更がありました。読み込み直して、もう一度お試しください。"
+                return NSLocalizedString("まどに変更がありました。読み込み直して、もう一度お試しください。", comment: "")
             case "rate_limited":
-                return "操作が続いたため、少し待ってからもう一度お試しください。"
+                return NSLocalizedString("操作が続いたため、少し待ってからもう一度お試しください。", comment: "")
             default:
                 if status == 429 {
-                    return "操作が続いたため、少し待ってからもう一度お試しください。"
+                    return NSLocalizedString("操作が続いたため、少し待ってからもう一度お試しください。", comment: "")
                 }
                 if status >= 500 {
-                    return "いまはつながりにくくなっています。少し待ってから、もう一度お試しください。"
+                    return NSLocalizedString("いまはつながりにくくなっています。少し待ってから、もう一度お試しください。", comment: "")
                 }
-                return "うまくいきませんでした。少し待ってから、もう一度お試しください。"
+                return NSLocalizedString("うまくいきませんでした。少し待ってから、もう一度お試しください。", comment: "")
             }
         case .noPendingEnrollment:
-            return "まだ相手は参加していません。"
+            return NSLocalizedString("まだ相手は参加していません。", comment: "")
         case .approvalNotConfirmed:
-            return "両方の画面で、確認の言葉が同じか確かめてください。"
+            return NSLocalizedString("両方の画面で、確認の言葉が同じか確かめてください。", comment: "")
         case .invalidWindowDisplayName:
-            return "まどの名前が長すぎます。短くして、改行は入れないでください。"
+            return NSLocalizedString("まどの名前が長すぎます。短くして、改行は入れないでください。", comment: "")
         case .stateUnavailable:
-            return "まどを読み込めませんでした。"
+            return NSLocalizedString("まどを読み込めませんでした。", comment: "")
         }
     }
 }

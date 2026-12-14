@@ -21,6 +21,30 @@ extension Version1 {
 
 /// The album as "works that arrive" and the monthly story (Version1).
 enum AlbumPrototype {
+    static func coverTitle(year: Int, month: Int?) -> String {
+        let period = month.map { String(format: NSLocalizedString("%@年%@月", comment: ""), String(year), monthName($0)) }
+            ?? String(format: NSLocalizedString("%@年", comment: ""), String(year))
+        return String(format: NSLocalizedString("%@の表紙", comment: ""), period)
+    }
+
+    static func monthName(_ month: Int) -> String {
+        guard NekoDisplayLocale.usesEnglish, (1...12).contains(month) else { return String(month) }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = Locale(identifier: "en_US")
+        return calendar.monthSymbols[month - 1]
+    }
+
+    // The 76-point shelf tiles need short labels. Keep full months for the
+    // large cover, VoiceOver and the arrival messages.
+    static func shelfMonthTitle(_ month: Int) -> String {
+        guard NekoDisplayLocale.usesEnglish, (1...12).contains(month) else {
+            return String(format: NSLocalizedString("%@月", comment: ""), monthName(month))
+        }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = Locale(identifier: "en_US")
+        return calendar.shortMonthSymbols[month - 1]
+    }
+
     /// Reading a PHAsset before access is granted shows the system prompt.
     /// The works only ever use photos the app was already allowed to read.
     static var canReadPhotos: Bool {
@@ -123,7 +147,7 @@ enum AlbumPrototype {
     }
 
     /// A finished month whose photos were too few for a work.
-    static let fewPhotosLine = "この月は写真が少なく、作品はありません。"
+    static let fewPhotosLine = NSLocalizedString("この月は写真が少なく、作品はありません。", comment: "")
 
     static func cover(of letter: MonthlyWindowPresentation, from catPhotos: [PhotoPresentation]) -> PhotoPresentation? {
         pick(photos(in: letter.monthStart, from: catPhotos), count: 1).first ?? letter.coverPhoto
@@ -253,13 +277,13 @@ enum AlbumPrototype {
         let names = counts.sorted { $0.value > $1.value }
             .compactMap { profileNames[$0.key] }
             .prefix(2)
-        if !names.isEmpty { return names.joined(separator: "と") }
+        if !names.isEmpty { return names.joined(separator: NekoDisplayLocale.usesEnglish ? " and " : "と") }
         // No photo says which cat: name the household instead of 「うちの子」.
         let registered = profileNames.values.sorted()
         switch registered.count {
-        case 0: return "うちの子"
-        case 1, 2: return registered.joined(separator: "と")
-        default: return "うちの\(registered.count)匹"
+        case 0: return NSLocalizedString("うちの子", comment: "")
+        case 1, 2: return registered.joined(separator: NekoDisplayLocale.usesEnglish ? " and " : "と")
+        default: return String(format: NSLocalizedString("うちの%@匹", comment: ""), "\(registered.count)")
         }
     }
 }
@@ -308,26 +332,29 @@ struct AlbumMonthProgress {
 
     func photoIdea(offset: Int = 0) -> String {
         let index = month + dayInMonth + max(0, offset) % Self.ideas.count
-        return Self.ideas[index % Self.ideas.count]
+        return NSLocalizedString(Self.ideas[index % Self.ideas.count], comment: "")
     }
 
     var progressTitle: String {
         if ready { return status }
-        if sceneCount == 0 { return "\(MonthlyWindowBuilder.minimumSceneCount)つの場面で、今月の一冊に" }
-        if !hasConfidentCat { return "猫の姿がはっきり写った一枚を" }
+        if sceneCount == 0 { return String(format: NSLocalizedString("%dつの場面で、今月の一冊に", comment: ""), MonthlyWindowBuilder.minimumSceneCount) }
+        if !hasConfidentCat { return NSLocalizedString("猫の姿がはっきり写った一枚を", comment: "") }
         return status
     }
 
     var shelfLabel: String {
-        if ready { return "\(arrivalMonth)月1日お届け" }
-        return hasConfidentCat ? "あと\(remaining)場面" : "準備中"
+        if ready { return String(format: NSLocalizedString("%@月1日お届け", comment: ""), NekoDisplayLocale.monthName(arrivalMonth)) }
+        guard hasConfidentCat else { return NSLocalizedString("準備中", comment: "") }
+        if remaining == 1 { return NSLocalizedString("あと1場面", comment: "") }
+        return String(format: NSLocalizedString("あと%d場面", comment: ""), remaining)
     }
 
     var status: String {
-        if ready { return "\(arrivalMonth)月1日にお届け" }
-        if sceneCount == 0 { return "写真を待っています" }
-        if !hasConfidentCat { return "猫の姿がはっきり写った一枚を含めて、\(MonthlyWindowBuilder.minimumSceneCount)つの場面で一冊に。" }
-        return "あと\(remaining)場面で一冊に"
+        if ready { return String(format: NSLocalizedString("%@月1日にお届け", comment: ""), AlbumPrototype.monthName(arrivalMonth)) }
+        if sceneCount == 0 { return NSLocalizedString("写真を待っています", comment: "") }
+        if !hasConfidentCat { return String(format: NSLocalizedString("猫の姿がはっきり写った一枚を含めて、%dつの場面で一冊に。", comment: ""), MonthlyWindowBuilder.minimumSceneCount) }
+        if remaining == 1 { return NSLocalizedString("あと1場面で一冊に", comment: "") }
+        return String(format: NSLocalizedString("あと%d場面で一冊に", comment: ""), remaining)
     }
 }
 
@@ -577,7 +604,7 @@ struct AlbumPrototypeView: View {
                 .zoomSource(source, in: zoom)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(book.accessibilityTitle + (workNeedsPlus ? "、表紙と最初の1ページを見る" : ""))
+        .accessibilityLabel(book.accessibilityTitle + (workNeedsPlus ? NSLocalizedString("、表紙と最初の1ページを見る", comment: "") : ""))
         .accessibilityIdentifier(source)
     }
 
@@ -585,7 +612,7 @@ struct AlbumPrototypeView: View {
         Button { showsPendingBook = true } label: {
             VStack(spacing: 7) {
                 smallBook(year: next.year, month: next.month)
-                Text(lettersAreFinal ? next.shelfLabel : "準備中")
+                Text(lettersAreFinal ? next.shelfLabel : NSLocalizedString("準備中", comment: ""))
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -594,7 +621,8 @@ struct AlbumPrototypeView: View {
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(next.month)月、" + (lettersAreFinal ? next.status : "準備中"))
+        .accessibilityLabel(String(format: NSLocalizedString("%@月、", comment: ""), AlbumPrototype.monthName(next.month))
+                             + (lettersAreFinal ? next.status : NSLocalizedString("準備中", comment: "")))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("album-prototype-this-month")
         .sheet(isPresented: $showsPendingBook, onDismiss: {
@@ -655,7 +683,7 @@ struct AlbumPrototypeView: View {
                            wrapped: !opened.contains(id), year: year, month: nil,
                            names: AlbumPrototype.names(for: photos, assignments: assignments, profileNames: profileNames),
                            window: AlbumPrototype.windowPhoto(in: photos, assignments: assignments),
-                           accessibilityTitle: "\(String(year))年の作品") { yearStory = YearStory(year: year) }
+                           accessibilityTitle: String(format: NSLocalizedString("%@年の作品", comment: ""), "\(String(year))")) { yearStory = YearStory(year: year) }
             .accessibilityIdentifier("album-prototype-year")
     }
 
@@ -678,7 +706,7 @@ struct AlbumPrototypeView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text("とどきました").font(.caption.weight(.bold)).foregroundStyle(.secondary)
-                    Text("\(movie.periodTitle)の季節のムービー")
+                    Text(String(format: NSLocalizedString("%@の季節のムービー", comment: ""), "\(movie.periodTitle)"))
                         .font(.system(.subheadline, design: .serif).weight(.bold))
                         .foregroundStyle(.primary)
                 }
@@ -690,7 +718,7 @@ struct AlbumPrototypeView: View {
             .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(movie.periodTitle)の季節のムービー、とどきました" + (workNeedsPlus ? "、Plusでひらく" : ""))
+        .accessibilityLabel(String(format: NSLocalizedString("%@の季節のムービー、とどきました", comment: ""), "\(movie.periodTitle)") + (workNeedsPlus ? NSLocalizedString("、Plusでひらく", comment: "") : ""))
         .accessibilityIdentifier("album-prototype-new-movie")
     }
 
@@ -745,8 +773,8 @@ struct AlbumPrototypeView: View {
             .zoomSource(id, in: zoom)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel((wrapped ? "\(accessibilityTitle)、とどきました" : accessibilityTitle)
-                            + (workNeedsPlus ? "、表紙と最初の1ページを見る" : ""))
+        .accessibilityLabel((wrapped ? String(format: NSLocalizedString("%@、とどきました", comment: ""), "\(accessibilityTitle)") : accessibilityTitle)
+                            + (workNeedsPlus ? NSLocalizedString("、表紙と最初の1ページを見る", comment: "") : ""))
     }
 
     /// One tap: a frosted cover clears (the Widget's 1.9 s), then the work
@@ -951,8 +979,12 @@ private struct AlbumJacket: View {
     private var compact: Bool { placement == .compact }
     private var annual: Bool { month == nil }
     private var asset: String { annual ? "album-year-linen" : "album-month-linen" }
-    private var title: String { month.map { "\($0)月" } ?? String(year) }
-    private var subtitle: String { annual ? "\(names)の一年" : names }
+    private var title: String {
+        guard let month else { return String(year) }
+        return compact ? AlbumPrototype.shelfMonthTitle(month)
+            : String(format: NSLocalizedString("%@月", comment: ""), AlbumPrototype.monthName(month))
+    }
+    private var subtitle: String { annual ? String(format: NSLocalizedString("%@の一年", comment: ""), names) : names }
 
     // Tint only the cloth layer. Keep the desk, lettering and cats in their
     // own colors. The same month keeps its binding throughout the app.
@@ -992,7 +1024,7 @@ private struct AlbumJacket: View {
             // Tracking includes a trailing gap. Balance it around the visible
             // letters, plus the generous right side bearing of the final 月.
             let tracking: CGFloat = annual ? 9 : 4
-            let titleInset: CGFloat = annual ? 0 : 9
+            let titleInset: CGFloat = annual || NekoDisplayLocale.usesEnglish ? 0 : 9
             ZStack(alignment: .topLeading) {
                 linen
                     .frame(width: 1122 * s, height: 1402 * s)
@@ -1013,6 +1045,8 @@ private struct AlbumJacket: View {
                 Text(verbatim: title)
                     .font(.system(size: (compact ? 158 : window == nil ? 125 : 106) * u, design: .serif))
                     .tracking(tracking * u)
+                    .minimumScaleFactor(0.58)
+                    .frame(maxWidth: w * 0.83)
                     .offset(x: reader ? (tracking / 2 + titleInset) * u : 0)
                     .position(x: center, y: h * (compact ? 0.31 : window != nil ? 0.185 : annual ? 0.245 : 0.275))
                 if !compact {
@@ -1036,7 +1070,7 @@ private struct AlbumJacket: View {
             .clipped()
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: "\(year)年" + (month.map { "\($0)月" } ?? "") + "の表紙、" + subtitle))
+        .accessibilityLabel(Text(verbatim: AlbumPrototype.coverTitle(year: year, month: month) + NSLocalizedString("、", comment: "") + subtitle))
     }
 
     // Extend the tint to the sewn edge as well. The curling page stays inset
@@ -1115,7 +1149,8 @@ struct OnboardingAlbumSample: View {
                             .position(x: 459 * u, y: 524 * u)
                     }
                     HStack(spacing: 40 * u) {
-                        Text(verbatim: "\(month)月\(day)日")
+                        Text(verbatim: NekoDisplayLocale.usesEnglish ? NekoDisplayLocale.englishDay(month: month, day: day)
+                         : String(format: NSLocalizedString("%@月%@日", comment: ""), String(month), String(day)))
                         Rectangle().frame(height: 3 * u).opacity(0.4)
                         Text(verbatim: "01")
                     }
@@ -1134,7 +1169,9 @@ struct OnboardingAlbumSample: View {
         .aspectRatio(2100.0 / 1350.0, contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(unavailable ? "写真を読み込めませんでした" : "アルバムの見本、選んだ写真、\(month)月\(day)日")
+        .accessibilityLabel(unavailable ? NSLocalizedString("写真を読み込めませんでした", comment: "")
+                            : String(format: NSLocalizedString("アルバムの見本、選んだ写真、%@", comment: ""),
+                                     NekoDisplayLocale.usesEnglish ? NekoDisplayLocale.englishDay(month: month, day: day) : "\(month)月\(day)日"))
         .accessibilityIdentifier("initial-book-sample")
     }
 }
@@ -1189,7 +1226,7 @@ struct AlbumFirstSpread {
         names = AlbumPrototype.names(for: photos, assignments: key.library.assignments,
                                      profileNames: key.library.profileNames)
         photo = first.photo
-        caption = "\(first.month)月"
+        caption = String(format: NSLocalizedString("%@月", comment: ""), AlbumPrototype.monthName(first.month))
     }
 }
 
@@ -1216,14 +1253,14 @@ private struct AlbumFirstSpreadView: View {
                     }
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(index == 0 ? "\(spread.year)年" + (spread.month.map { "\($0)月" } ?? "") + "の表紙"
-                                               : "1ページ目、" + (spread.caption ?? "猫の写真"))
+                .accessibilityLabel(index == 0 ? AlbumPrototype.coverTitle(year: spread.year, month: spread.month)
+                                     : String(format: NSLocalizedString("1ページ目、%@", comment: ""), spread.caption ?? NSLocalizedString("猫の写真", comment: "")))
                 Button {
                     index = index == 0 ? 1 : 0
                 } label: {
                     HStack(spacing: 12) {
                         if index == 1 { Image(systemName: "arrow.left") }
-                        Text(index == 0 ? "1ページ目を開く" : "表紙に戻る")
+                        Text(index == 0 ? NSLocalizedString("1ページ目を開く", comment: "") : NSLocalizedString("表紙に戻る", comment: ""))
                         if index == 0 { Image(systemName: "arrow.right") }
                     }
                     .font(.body.weight(.medium))
@@ -1299,7 +1336,7 @@ struct AlbumWorkGate<Content: View>: View {
     }
 
     private var yearReason: String? {
-        year.map { "\(String($0))年の作品ができています。Plusで開けます。" }
+        year.map { String(format: NSLocalizedString("%@年の作品ができています。Plusで開けます。", comment: ""), "\(String($0))") }
     }
 
     var body: some View {
@@ -1326,7 +1363,7 @@ struct AlbumWorkGate<Content: View>: View {
                             .frame(maxWidth: .infinity)
                         }
                         .scrollBounceBehavior(.basedOnSize)
-                        .navigationTitle(decision == .membershipRequired ? "試し読み" : "")
+                        .navigationTitle(decision == .membershipRequired ? NSLocalizedString("試し読み", comment: "") : "")
                         .navigationBarTitleDisplayMode(.inline)
                     } else {
                         prompt
@@ -1382,7 +1419,10 @@ struct PastWorksView: View {
         membershipAccess.workDecision(arrival: arrival) == .membershipRequired
     }
 
-    private func plusSuffix(_ arrival: Date) -> String { workNeedsPlus(arrival) ? "、Plusでひらく" : "" }
+    private func previewSuffix(_ arrival: Date) -> String {
+        workNeedsPlus(arrival) ? NSLocalizedString("、表紙と最初の1ページを見る", comment: "") : ""
+    }
+    private func plusSuffix(_ arrival: Date) -> String { workNeedsPlus(arrival) ? NSLocalizedString("、Plusでひらく", comment: "") : "" }
 
     private var shelves: [Int] {
         Array(Set(letters.map(\.yearNumber)).union(years)).sorted(by: >)
@@ -1404,8 +1444,7 @@ struct PastWorksView: View {
                                 .zoomSource(YearStoryView.periodIdentifier(year), in: zoom)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(Text(verbatim: "\(year)年の作品" +
-                            (workNeedsPlus(AlbumPrototype.yearArrivalDate(year) ?? .distantFuture) ? "、表紙と最初の1ページを見る" : "")))
+                        .accessibilityLabel(Text(verbatim: String(format: NSLocalizedString("%@年の作品", comment: ""), "\(year)") + previewSuffix(AlbumPrototype.yearArrivalDate(year) ?? .distantFuture)))
                     }
                     // Twelve places, January first: months still to come and the
                     // ones without a book stay as empty places on the shelf.
@@ -1426,7 +1465,7 @@ struct PastWorksView: View {
                                         .zoomSource(letter.periodIdentifier, in: zoom)
                                 }
                                 .buttonStyle(.plain)
-                                .accessibilityLabel(letter.accessibilityTitle + (workNeedsPlus(letter.workArrivalDate) ? "、表紙と最初の1ページを見る" : ""))
+                                .accessibilityLabel(letter.accessibilityTitle + (workNeedsPlus(letter.workArrivalDate) ? NSLocalizedString("、表紙と最初の1ページを見る", comment: "") : ""))
                             } else {
                                 emptyPlace(month, isAhead: isAhead(year: year, month: month))
                             }
@@ -1446,7 +1485,7 @@ struct PastWorksView: View {
                                 }, title: movie.periodTitle, arrival: movie.quarterEnd, isMovie: true)
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel("\(movie.periodTitle)の季節のムービー" + plusSuffix(movie.quarterEnd))
+                            .accessibilityLabel(String(format: NSLocalizedString("%@の季節のムービー", comment: ""), "\(movie.periodTitle)") + plusSuffix(movie.quarterEnd))
                         }
                     }
                 }
@@ -1488,14 +1527,14 @@ struct PastWorksView: View {
             .fill(Color(.tertiarySystemFill))
             .aspectRatio(0.75, contentMode: .fit)
             .overlay(alignment: .bottomLeading) {
-                Text(verbatim: "\(month)月")
+                Text(verbatim: AlbumPrototype.shelfMonthTitle(month))
                     .font(.system(.headline, design: .serif).weight(.bold))
                     .foregroundStyle(.tertiary)
                     .padding(8)
             }
             .opacity(isAhead ? 0.5 : 1)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(isAhead ? "\(month)月、これから" : "\(month)月、作品はありません")
+            .accessibilityLabel(isAhead ? String(format: NSLocalizedString("%@月、これから", comment: ""), AlbumPrototype.monthName(month)) : String(format: NSLocalizedString("%@月、作品はありません", comment: ""), AlbumPrototype.monthName(month)))
     }
 
     /// The year's work above its shelf: one row, not a thirteenth book.
@@ -1505,7 +1544,7 @@ struct PastWorksView: View {
             AlbumJacket(year: year, month: nil, names: "", placement: .compact)
                 .frame(width: 44, height: 56)
                 .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-            Text(verbatim: "\(year)年の作品").font(.system(.subheadline, design: .serif).weight(.bold))
+            Text(verbatim: String(format: NSLocalizedString("%@年の作品", comment: ""), "\(year)")).font(.system(.subheadline, design: .serif).weight(.bold))
             Spacer()
             if workNeedsPlus { AlbumPlusMark(compact: true) }
             Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
@@ -1608,7 +1647,7 @@ struct MonthlyStoryView: View {
     }
 
     /// 「10月の9枚」: the app's nines are named by when, the user's own by 自慢.
-    private func cardTitle(_ count: Int) -> String { "\(letter.monthNumber)月の\(count)枚" }
+    private func cardTitle(_ count: Int) -> String { String(format: NSLocalizedString("%@月の%@枚", comment: ""), AlbumPrototype.monthName(letter.monthNumber), NekoDisplayLocale.photoQuantityArgument(String(count))) }
 
 #endif
     var body: some View {
@@ -1860,7 +1899,7 @@ struct MonthlyStoryView: View {
                     .padding(.horizontal, 26)
                 Spacer(minLength: 20)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(verbatim: "\(letter.monthNumber)月")
+                    Text(verbatim: String(format: NSLocalizedString("%@月", comment: ""), AlbumPrototype.monthName(letter.monthNumber)))
                         .font(.system(size: 56, weight: .bold, design: .serif))
                     Text(verbatim: "\(names)　\(letter.yearNumber)")
                         .font(.footnote.weight(.semibold)).tracking(2).opacity(0.9)
@@ -1960,6 +1999,7 @@ enum AlbumArrivalNotice {
     /// 11/15: the permission seen when a notice was last to be set. Turned
     /// on later in Settings, the notices are set on the next return to the
     /// app, not only after new photos are read.
+    @MainActor private static var scheduleGeneration = 0
     @MainActor private static var permissionWhenSet: UNAuthorizationStatus?
     /// 11/21: the album is on screen, so a notice found to be waiting now asks
     /// there, not only on the next visit to the tab.
@@ -2043,15 +2083,18 @@ enum AlbumArrivalNotice {
     @MainActor
     static func schedule(month: (start: Date, at: Date)?, year: (year: Int, at: Date)?) async {
         let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: [monthID, yearID])
+        scheduleGeneration &+= 1
+        let ticket = scheduleGeneration
         waitingForPermission = nil
         // 11/22 (⑦): resting, no work notice is set (nor asked for).
         let resting = restsAfterShownNotices()
         let month = resting ? nil : month
         // The year's work comes once a year: its notice is never rested.
-        if month == nil { notePending(nil) }
+        if month == nil { notePending(nil); center.removePendingNotificationRequests(withIdentifiers: [monthID]) }
+        if year == nil { center.removePendingNotificationRequests(withIdentifiers: [yearID]) }
         guard month != nil || year != nil else { permissionWhenSet = nil; return }
         let permission = await center.notificationSettings().authorizationStatus
+        guard ticket == scheduleGeneration else { return }
         permissionWhenSet = permission
         if permission == .notDetermined {
             notePending(nil)
@@ -2059,14 +2102,13 @@ enum AlbumArrivalNotice {
             if albumIsShown { Task { await askIfNeeded() } }
             return
         }
-        guard await isAllowed(center) else { notePending(nil); return }
+        guard [.authorized, .provisional, .ephemeral].contains(permission) else { notePending(nil); return }
         notePending(month?.at)
-        if let month {
-            let number = Calendar.nekoGregorian.component(.month, from: month.start)
-            await add(monthID, "\(number)月の作品がとどきました。", trigger: calendarTrigger(month.at))
+        if let month, month.at > Date() {
+            await add(monthID, monthNotice(month.start), trigger: calendarTrigger(month.at))
         }
-        if let year {
-            await add(yearID, "\(year.year)年の作品がとどきました。", trigger: calendarTrigger(year.at))
+        if ticket == scheduleGeneration, let year, year.at > Date() {
+            await add(yearID, String(format: NSLocalizedString("%d年の作品がとどきました。", comment: ""), year.year), trigger: calendarTrigger(year.at))
         }
     }
 
@@ -2124,7 +2166,7 @@ enum AlbumArrivalNotice {
         guard await isAllowed(center) else { return false }
         let calendar = Calendar.nekoGregorian
         let last = calendar.date(byAdding: .month, value: -1, to: Date()) ?? Date()
-        await add(tryID, "\(calendar.component(.month, from: last))月の作品がとどきました。",
+        await add(tryID, monthNotice(last),
                   trigger: UNTimeIntervalNotificationTrigger(timeInterval: 5, repeats: false))
         return true
     }
@@ -2133,6 +2175,13 @@ enum AlbumArrivalNotice {
     private static func isAllowed(_ center: UNUserNotificationCenter) async -> Bool {
         let status = await center.notificationSettings().authorizationStatus
         return [UNAuthorizationStatus.authorized, .provisional, .ephemeral].contains(status)
+    }
+
+    private static func monthNotice(_ date: Date) -> String {
+        let month = Calendar.nekoGregorian.component(.month, from: date)
+        let text = NekoDisplayLocale.usesEnglish
+            ? date.formatted(.dateTime.month(.wide).locale(Locale(identifier: "en_US"))) : String(month)
+        return String(format: NSLocalizedString("%@月の作品がとどきました。", comment: ""), text)
     }
 
     private static func calendarTrigger(_ date: Date) -> UNCalendarNotificationTrigger {
@@ -2148,7 +2197,7 @@ enum AlbumArrivalNotice {
     /// Text only, as the window notices: no photo, no cat's name.
     private static func add(_ id: String, _ body: String, trigger: UNNotificationTrigger) async {
         let content = UNMutableNotificationContent()
-        content.title = "ねこのまど"
+        content.title = NSLocalizedString("ねこのまど", comment: "")
         content.body = body
         content.userInfo = [userInfoKey: true]
         try? await UNUserNotificationCenter.current().add(
@@ -2204,7 +2253,7 @@ private struct YearBookView: View {
     @State private var leaves: [Leaf] = []
     @State private var index = 0
     @State private var nine: [PhotoPresentation] = []
-    @State private var names = "うちの子"
+    @State private var names = NSLocalizedString("うちの子", comment: "")
     @State private var photoCount = 0
     @State private var monthCount = 0
     @State private var isBuilt = false
@@ -2215,7 +2264,7 @@ private struct YearBookView: View {
 
     private var paper: Color { MonthlyBookView.paper }
     private var ink: Color { MonthlyBookView.ink }
-    private var cardTitle: String { "\(year)年の\(nine.count)枚" }
+    private var cardTitle: String { String(format: NSLocalizedString("%@年の%@枚", comment: ""), "\(year)", NekoDisplayLocale.photoQuantityArgument(String(nine.count))) }
 
     private var shareInput: StoryCardShareInput? {
         guard isBuilt, !nine.isEmpty else { return nil }
@@ -2339,7 +2388,7 @@ private struct YearBookView: View {
         case .cover:
             AlbumJacket(year: year, month: nil, names: names, placement: .reader)
         case let .month(month, photo):
-            BookPrint(photo: photo, caption: "\(month)月", shown: shown)
+            BookPrint(photo: photo, caption: String(format: NSLocalizedString("%@月", comment: ""), AlbumPrototype.monthName(month)), shown: shown)
         case .nine:
             VStack(alignment: .leading, spacing: 14) {
                 Spacer(minLength: 0)
@@ -2361,7 +2410,7 @@ private struct YearBookView: View {
         case .colophon:
             VStack(alignment: .leading, spacing: 0) {
                 Spacer()
-                Text(verbatim: "\(year)年の作品")
+                Text(verbatim: String(format: NSLocalizedString("%@年の作品", comment: ""), "\(year)"))
                     .font(.system(.title2, design: .serif))
                 Text(verbatim: names)
                     .font(.footnote)
@@ -2369,9 +2418,9 @@ private struct YearBookView: View {
                     .padding(.top, 4)
                 Rectangle().fill(ink.opacity(0.25)).frame(height: 0.5).padding(.vertical, 14)
                 Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 6) {
-                    colophonRow("写真", "\(photoCount)枚")
-                    colophonRow("月", "\(monthCount)か月")
-                    colophonRow("届いた日", "\(year)年\(AlbumPrototype.yearArrival.month)月\(AlbumPrototype.yearArrival.day)日")
+                    colophonRow(NSLocalizedString("写真", comment: ""), NekoDisplayLocale.photoCount(String(photoCount)))
+                    colophonRow(NSLocalizedString("月", comment: ""), NekoDisplayLocale.monthCount(monthCount))
+                    colophonRow(NSLocalizedString("届いた日", comment: ""), String(format: NSLocalizedString("%@年%@月%@日", comment: ""), "\(year)", "\(AlbumPrototype.yearArrival.month)", "\(AlbumPrototype.yearArrival.day)"))
                 }
                 .font(.system(.caption, design: .serif))
                 Rectangle().fill(ink.opacity(0.25)).frame(height: 0.5).padding(.vertical, 14)
@@ -2425,10 +2474,10 @@ private struct YearStoryContentView: View {
     @State private var cardShare = StoryCardShareState<UIImage>()
     @State private var pages: [Page] = []
     @State private var nine: [PhotoPresentation] = []
-    @State private var names = "うちの子"
+    @State private var names = NSLocalizedString("うちの子", comment: "")
     @State private var isBuilt = false
 
-    private var cardTitle: String { "\(year)年の\(nine.count)枚" }
+    private var cardTitle: String { String(format: NSLocalizedString("%@年の%@枚", comment: ""), "\(year)", NekoDisplayLocale.photoQuantityArgument(String(nine.count))) }
 
     private var cardShareInput: StoryCardShareInput? {
         guard isBuilt, !nine.isEmpty else { return nil }
@@ -2582,7 +2631,7 @@ private struct YearStoryContentView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(verbatim: String(year))
                         .font(.system(size: 72, weight: .bold, design: .serif))
-                    Text(verbatim: "\(names)の 1 年")
+                    Text(verbatim: String(format: NSLocalizedString("%@の 1 年", comment: ""), "\(names)"))
                         .font(.footnote.weight(.semibold)).tracking(2).opacity(0.9)
                 }
                 .foregroundStyle(.white)
@@ -2592,7 +2641,7 @@ private struct YearStoryContentView: View {
         case let .month(month, photo):
             KenBurnsPhoto(localIdentifier: photo.localIdentifier, reduceMotion: reduceMotion)
                 .overlay(alignment: .bottomLeading) {
-                    Text(verbatim: "\(month)月")
+                    Text(verbatim: AlbumPrototype.shelfMonthTitle(month))
                         .font(.system(size: 46, weight: .bold, design: .serif))
                         .foregroundStyle(.white)
                         .shadow(color: .black.opacity(0.6), radius: 4, y: 1)
@@ -2727,7 +2776,7 @@ struct MonthlyBookView: View {
         guard isShown, let nine = leaves.first(where: { if case .nine = $0 { return true } else { return false } }),
               case let .nine(photos, names) = nine else { return nil }
         return .init(library: key.library, periodIdentifier: letter.periodIdentifier, photos: photos,
-                     title: "\(names)　\(letter.monthNumber)月の\(photos.count)枚")
+                     title: String(format: NSLocalizedString("%@　%@月の%@枚", comment: ""), "\(names)", AlbumPrototype.monthName(letter.monthNumber), NekoDisplayLocale.photoQuantityArgument(String(photos.count))))
     }
 
     /// The story's pages as a book: a trio becomes a page and a spread, and
@@ -2735,7 +2784,7 @@ struct MonthlyBookView: View {
     static func leaves(from pages: [MonthlyStoryView.Page], month: Int) -> [Leaf] {
         var result: [Leaf] = []
         var count = 0
-        var names = "うちの子"
+        var names = NSLocalizedString("うちの子", comment: "")
         for page in pages {
             switch page {
             case let .cover(photo, coverNames):
@@ -2761,7 +2810,10 @@ struct MonthlyBookView: View {
     private static func date(_ photo: PhotoPresentation) -> String? {
         guard let date = photo.creationDate else { return nil }
         let parts = Calendar.nekoGregorian.dateComponents([.month, .day], from: date)
-        return "\(parts.month ?? 0)月\(parts.day ?? 0)日"
+        if NekoDisplayLocale.usesEnglish, let month = parts.month, let day = parts.day {
+            return NekoDisplayLocale.englishDay(month: month, day: day)
+        }
+        return String(format: NSLocalizedString("%@月%@日", comment: ""), "\(parts.month ?? 0)", "\(parts.day ?? 0)")
     }
 
     var body: some View {
@@ -2912,7 +2964,7 @@ struct MonthlyBookView: View {
         case let .nine(photos, names):
             VStack(alignment: .leading, spacing: 14) {
                 Spacer(minLength: 0)
-                Text(verbatim: "\(letter.monthNumber)月の\(photos.count)枚")
+                Text(verbatim: String(format: NSLocalizedString("%@月の%@枚", comment: ""), AlbumPrototype.monthName(letter.monthNumber), NekoDisplayLocale.photoQuantityArgument(String(photos.count))))
                     .font(.system(.title, design: .serif))
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 3), spacing: 3) {
                     ForEach(photos) { photo in
@@ -2931,7 +2983,7 @@ struct MonthlyBookView: View {
             // Like a printed book's last page: title, then the facts in two columns.
             VStack(alignment: .leading, spacing: 0) {
                 Spacer()
-                Text(verbatim: "\(letter.monthNumber)月の作品")
+                Text(verbatim: String(format: NSLocalizedString("%@月の作品", comment: ""), AlbumPrototype.monthName(letter.monthNumber)))
                     .font(.system(.title2, design: .serif))
                 Text(verbatim: names)
                     .font(.footnote)
@@ -2939,9 +2991,9 @@ struct MonthlyBookView: View {
                     .padding(.top, 4)
                 Rectangle().fill(Self.ink.opacity(0.25)).frame(height: 0.5).padding(.vertical, 14)
                 Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 6) {
-                    colophonRow("写真", "\(count)枚")
-                    colophonRow("撮った月", "\(letter.yearNumber)年\(letter.monthNumber)月")
-                    colophonRow("届いた日", arrivalDay)
+                    colophonRow(NSLocalizedString("写真", comment: ""), NekoDisplayLocale.photoCount(String(count)))
+                    colophonRow(NSLocalizedString("撮った月", comment: ""), String(format: NSLocalizedString("%@年%@月", comment: ""), "\(letter.yearNumber)", AlbumPrototype.monthName(letter.monthNumber)))
+                    colophonRow(NSLocalizedString("届いた日", comment: ""), arrivalDay)
                 }
                 .font(.system(.caption, design: .serif))
                 Rectangle().fill(Self.ink.opacity(0.25)).frame(height: 0.5).padding(.vertical, 14)
@@ -2966,7 +3018,7 @@ struct MonthlyBookView: View {
     private var arrivalDay: String {
         let next = Calendar.nekoGregorian.date(byAdding: .month, value: 1, to: letter.monthStart) ?? letter.monthStart
         let parts = Calendar.nekoGregorian.dateComponents([.year, .month, .day], from: next)
-        return "\(parts.year ?? 0)年\(parts.month ?? 0)月\(parts.day ?? 0)日"
+        return String(format: NSLocalizedString("%@年%@月%@日", comment: ""), "\(parts.year ?? 0)", "\(parts.month ?? 0)", "\(parts.day ?? 0)")
     }
 
     private func crop(_ photo: PhotoPresentation, aspect: CGFloat, pixels: CGFloat) -> some View {
@@ -3050,11 +3102,11 @@ private extension View {
 /// 「前のページ」, and the page turns; it reads 「8ページ中3ページ目」.
 /// Outside the UIKit pager, so its actions always reach SwiftUI.
 enum BookPageAccess {
-    static let label = "ページをめくる"
-    static let next = "次のページ"
-    static let previous = "前のページ"
+    static let label = NSLocalizedString("ページをめくる", comment: "")
+    static let next = NSLocalizedString("次のページ", comment: "")
+    static let previous = NSLocalizedString("前のページ", comment: "")
 
-    static func value(index: Int, count: Int) -> String { "\(count)ページ中\(index + 1)ページ目" }
+    static func value(index: Int, count: Int) -> String { String(format: NSLocalizedString("%@ページ中%@ページ目", comment: ""), "\(count)", "\(index + 1)") }
 
     /// The page after (or before) `index`, kept within the book.
     static func turned(_ index: Int, count: Int, forward: Bool) -> Int {
@@ -3214,7 +3266,7 @@ struct LivePhotoHold: ViewModifier {
                 }
             })
             .sensoryFeedback(.impact(weight: .light), trigger: playing) { _, style in style == .full }
-            .accessibilityAction(named: "動かす") {
+            .accessibilityAction(named: NSLocalizedString("動かす", comment: "")) {
                 guard isLive else { return }
                 Task {
                     if livePhoto == nil { livePhoto = await Self.livePhoto(localIdentifier) }

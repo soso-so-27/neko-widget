@@ -20,7 +20,7 @@ async function fixture(ageDays=0){
  await db.prepare('INSERT INTO family_photo_report_deliveries VALUES (?,?,?,?,?,unixepoch()+604800)')
  .bind(family,asset,reporter.id,reporter.deviceId,author.id).run();
  const bytes=new Uint8Array(100).fill(7),body={schemaVersion:1,operationId:crypto.randomUUID(),assetId:asset,
- reasonCode:'privacy',moderationKeyId:'moderation-v2',ciphertext:base64urlEncode(bytes),
+ language:'en',reasonCode:'privacy',moderationKeyId:'moderation-v2',ciphertext:base64urlEncode(bytes),
  ciphertextSHA256:await sha256Base64url(bytes),consentedAt:Math.floor(Date.now()/1000)};
  const path=`/v3/family-notebooks/${family}/representative-photos/reports`;
  let report:{reportId:string;committedAt:number};
@@ -91,6 +91,7 @@ describe('family photo reports and operator boundary',()=>{
   const prefix = '/operator/family-photo/v1';
   const queue = await f.prove(await f.issue(prefix+'/queue'));
   const {cases} = await queue.json() as {cases:{caseReference:string}[]};
+  expect(cases[0]).toMatchObject({englishReport:1});
   const current = prefix+'/cases/'+cases[0]!.caseReference;
   const opened = await f.prove(await f.issue(current+'/read'));
   expect((await f.prove(await f.issue(current+'/photo/'+opened.headers.get('X-Moderation-Read-Receipt')))).status).toBe(200);

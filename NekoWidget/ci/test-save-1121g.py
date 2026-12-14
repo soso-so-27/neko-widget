@@ -58,7 +58,7 @@ class BrokenItemDoesNotStopSavingTests(unittest.TestCase):
         self.assertIn("var pendingUnsaved: [String]? = nil", PERSISTENCE)
 
     def test_never_saved_while_something_is_left_out(self):
-        self.assertIn('static let partlySavedTitle = "一部を保存できませんでした"', PERSISTENCE)
+        self.assertIn('static let partlySavedTitle = NSLocalizedString("一部を保存できませんでした", comment: "")', PERSISTENCE)
         shown = between(PERSISTENCE, "    private func showSaved(_ value: Binding) {", "    /// Whether the last pass")
         self.assertIn("if let unsaved = value.unsaved, !unsaved.isEmpty {", shown)
         # Every saved state goes through showSaved; no bare 保存済み remains in a pass.
@@ -90,7 +90,7 @@ class AccountEndTurnsSavingOffTests(unittest.TestCase):
         ended = between(PERSISTENCE, "    func accountEnded() {", "    func retry() async")
         self.assertIn("guard enabled else { return }", ended)
         self.assertIn("pause()", ended)
-        self.assertIn('title = "自動保存はオフです"', ended)
+        self.assertIn('title = NSLocalizedString("自動保存はオフです", comment: "")', ended)
         self.assertNotIn("removeItem", ended)
 
 
@@ -111,7 +111,7 @@ class IrreversibleChoiceTests(unittest.TestCase):
 class SixCleanupsTests(unittest.TestCase):
     def test_capacity_wait_is_not_saved_and_does_not_poll(self):
         block = between(SYNC, "if (value.retiring ?? []).count >= 6 {", "            cleanup = false")
-        self.assertIn('title = "保存待ちの変更があります"; detail = nil', block)
+        self.assertIn('title = NSLocalizedString("保存待ちの変更があります", comment: ""); detail = nil', block)
         self.assertIn("if cleanupTask == nil { nextAttempt = max(Date().addingTimeInterval(5), cleanupNextAttempt) }", block)
 
 

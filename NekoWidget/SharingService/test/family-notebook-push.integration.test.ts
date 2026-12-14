@@ -69,22 +69,22 @@ async function setupPush() {
  const config:Env={...enabled,FAMILY_NOTEBOOK_APNS_RUNTIME_ENABLED:'YES',APNS_RUNTIME_ENABLED:'YES',
  APNS_PROVIDER_CREDENTIAL_JSON:JSON.stringify({keyId:'A1B2C3D4E5',teamId:'Z9Y8X7W6V5',bundleId:'jp.nekowidget.app',environment:'production',privateKey:`-----BEGIN PRIVATE KEY-----\n${btoa(String.fromCharCode(...raw))}\n-----END PRIVATE KEY-----`}),
  APNS_TOKEN_KEYRING_JSON:JSON.stringify({current:'test',keys:{test:randomBase64url(32)}})};
- const register=(p:Person,token=randomBase64url(32))=>call(p,`${root}/${f.id}/push-subscription`,{operationId:crypto.randomUUID(),token,environment:'production'},config);
+ const register=(p:Person,token=randomBase64url(32),language?:string)=>call(p,`${root}/${f.id}/push-subscription`,{operationId:crypto.randomUUID(),token,environment:'production',...(language?{language}:{})},config);
  const remove=(p:Person)=>call(p,`${root}/${f.id}/push-subscription/remove`,{operationId:crypto.randomUUID()},config);
  return {owner,guest,f,i,j,config,register,remove,now:Math.floor(Date.now()/1000)+241};
 }
 beforeEach(async()=>{await db.prepare("UPDATE family_push_subscriptions SET expires_at=0,token_ciphertext='',token_nonce='',token_digest=''").run();await db.prepare('UPDATE personal_staging_runtime_gate SET media_enabled=1,apns_enabled=1,generation=generation+1 WHERE singleton=1').run();});
 describe('family admission notifications',()=>{
- it('sends only the two fixed messages with late registration and deduplication',async()=>{
- const f=await setupPush();ok(await f.register(f.owner));const bodies:any[]=[];
+ it.each([undefined,'en'])('sends localized join notifications (%s)',async(language)=>{
+ const f=await setupPush();ok(await f.register(f.owner,undefined,language));const bodies:any[]=[];
  const transport:typeof fetch=async(_url,init)=>{bodies.push(JSON.parse(init!.body as string));return new Response(null,{status:200});};
  expect((await drainFamilyNotifications(f.config,undefined,transport)).accepted).toBe(0);
  expect((await drainFamilyNotifications(f.config,f.now,transport)).accepted).toBe(1);
- expect(bodies[0].aps.alert.body).toBe('家族の手帳に、参加を待っている人がいます。');
+ expect(bodies[0].aps.alert.body).toBe(language?'Someone asked to join your Family Notebook.':'家族の手帳に、参加を待っている人がいます。');
  expect((await drainFamilyNotifications(f.config,f.now,transport)).accepted).toBe(0);
- ok(await approve(f.owner,f.f.id,f.j.id));ok(await f.register(f.guest));
+ ok(await approve(f.owner,f.f.id,f.j.id));ok(await f.register(f.guest,undefined,language));
  expect((await drainFamilyNotifications(f.config,f.now,transport)).accepted).toBe(1);
- expect(bodies[1].aps.alert.body).toBe('家族の手帳に参加できました。');
+ expect(bodies[1].aps.alert.body).toBe(language?'You joined the Family Notebook.':'家族の手帳に参加できました。');
  expect(bodies[1].neko).toEqual({v:3,kind:'family_join_approved',familyId:f.f.id});
  expect(JSON.stringify(bodies)).not.toContain('encrypted');expect(JSON.stringify(bodies)).not.toContain(f.guest.id);
  });

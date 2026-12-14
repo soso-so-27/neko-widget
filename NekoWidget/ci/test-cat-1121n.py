@@ -75,7 +75,7 @@ class EntrySheetKeepsWhatWasTyped(unittest.TestCase):
         apply = section(CARE, "func apply(to r: inout CatCareRecord, by: String, now: Date) -> Bool {",
                         "/// 11/14: each list's limit")
         self.assertIn("if editsDeletedEntry(in: r) { return false }", apply)
-        self.assertIn('static let deletedMeanwhileSentence = "この記録は削除されています。"', CARE)
+        self.assertIn('static let deletedMeanwhileSentence = NSLocalizedString("この記録は削除されています。", comment: "")', CARE)
         bridge = source("NekoWidget/Services/FamilyNotebookCatCareBridge.swift")
         # The family notebook keeps a deletion final; reviving would not reach it.
         self.assertIn("guard item.deletedAt == nil else { return }", bridge)
@@ -120,8 +120,8 @@ class TransferSaysWhatItDoes(unittest.TestCase):
         self.assertIn("ForEach(item.plan.added) { profile in", TRANSFER_VIEW)
         self.assertNotIn("ForEach(item.transfer.profiles)", TRANSFER_VIEW)
         self.assertIn("Self.resultNotice(changed: changed, addsCats: !item.plan.added.isEmpty,", TRANSFER_VIEW)
-        self.assertIn('case (true, false): return "猫の名前と日付を引き継ぎました。"', TRANSFER_VIEW)
-        self.assertIn('default: return "選んだ写真がどの子かを引き継ぎました。"', TRANSFER_VIEW)
+        self.assertIn('case (true, false): return NSLocalizedString("猫の名前と日付を引き継ぎました。", comment: "")', TRANSFER_VIEW)
+        self.assertIn('default: return NSLocalizedString("選んだ写真がどの子かを引き継ぎました。", comment: "")', TRANSFER_VIEW)
 
 
 class DeletionCleanupFinishes(unittest.TestCase):

@@ -18,6 +18,8 @@ struct LostCatDraft: Codable, Equatable {
     var contact = ""
     var lastSeenNear = ""
     var lastSeenAt: Date?
+    var lastSeenTimeZoneID: String?
+    var eventZone: TimeZone { lastSeenTimeZoneID.flatMap { TimeZone(identifier: $0) } ?? .current }
     var updatedAt = Date()
     // Optional for existing drafts. These are real editable values, not placeholders.
     var prefilledFields: Set<String>?
@@ -64,6 +66,7 @@ struct LostCatDraft: Codable, Equatable {
         var next = self
         next.lastSeenNear = ""
         next.lastSeenAt = nil
+        next.lastSeenTimeZoneID = nil
         next.incident = nil
         next.flyerMadeAt = nil
         return next
@@ -76,10 +79,10 @@ enum LostCatOffice: String, CaseIterable, Identifiable, Sendable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .animalCenter: return "動物愛護センター"
-        case .healthCenter: return "保健所"
-        case .police: return "警察"
-        case .nearbyVet: return "近くの動物病院"
+        case .animalCenter: return NSLocalizedString("動物愛護センター", comment: "")
+        case .healthCenter: return NSLocalizedString("保健所", comment: "")
+        case .police: return NSLocalizedString("警察", comment: "")
+        case .nearbyVet: return NSLocalizedString("近くの動物病院", comment: "")
         }
     }
 }
@@ -95,6 +98,19 @@ struct LostCatContactedOffice: Codable, Equatable, Sendable {
 /// What happened since the cat went missing. Every field is optional, so a
 /// later field can be added the same way.
 struct LostCatIncidentLog: Codable, Equatable, Sendable {
+    var searchRegion: String? = nil
+    var region: String {
+        if let searchRegion { return searchRegion }
+        let choice = UserDefaults.standard.string(forKey: "LostCatSearchRegion")
+        if let choice, ["JP", "US", "other"].contains(choice) { return choice }
+        let code = Locale.current.region?.identifier ?? ""
+        return ["JP", "US"].contains(code) ? code : "other"
+    }
+    var offices: [LostCatOffice] {
+        LostCatOffice.allCases.filter {
+            region == "JP" || $0 == .animalCenter || $0 == .nearbyVet || contactedAt($0) != nil
+        }
+    }
     var contactedOffices: [LostCatContactedOffice]? = nil
     /// Saved under "nextCheckAt" as before. Read through `nextCheckAt`.
     var savedNextCheckAt: Date? = nil
@@ -104,7 +120,7 @@ struct LostCatIncidentLog: Codable, Equatable, Sendable {
     var foundMessage: String? = nil
 
     private enum CodingKeys: String, CodingKey {
-        case contactedOffices, savedNextCheckAt = "nextCheckAt", nextCheckOn, foundMessage
+        case searchRegion, contactedOffices, savedNextCheckAt = "nextCheckAt", nextCheckOn, foundMessage
     }
 
     /// The next day to check, as a day on this iPhone's calendar.
@@ -117,7 +133,7 @@ struct LostCatIncidentLog: Codable, Equatable, Sendable {
     }
 
     var isEmpty: Bool {
-        (contactedOffices ?? []).isEmpty && savedNextCheckAt == nil && (foundMessage ?? "").isEmpty
+        searchRegion == nil && (contactedOffices ?? []).isEmpty && savedNextCheckAt == nil && (foundMessage ?? "").isEmpty
     }
 
     func contactedAt(_ office: LostCatOffice) -> Date? {
@@ -126,12 +142,13 @@ struct LostCatIncidentLog: Codable, Equatable, Sendable {
     }
 
     /// Offices this version knows; a code saved by a later version is kept, not counted.
-    var contactedCount: Int { LostCatOffice.allCases.filter { contactedAt($0) != nil }.count }
+    var contactedCount: Int { offices.filter { contactedAt($0) != nil }.count }
 
     /// Marks (a day) or unmarks (nil) one office. The first office marked
     /// sets the next day to check to tomorrow, unless one is already chosen.
     mutating func setContacted(_ office: LostCatOffice, on day: Date?, now: Date,
                                calendar: Calendar = LostCatText.calendar) {
+        if day != nil, searchRegion == nil { searchRegion = region }
         let first = contactedCount == 0
         var list = (contactedOffices ?? []).filter { $0.office != office.rawValue }
         if let day {
@@ -151,22 +168,22 @@ struct LostCatIncidentLog: Codable, Equatable, Sendable {
     /// 「連絡済み 3/4・次に確かめる日 11月9日」 on the guide row; nil when nothing is recorded.
     func stateLine(now: Date, calendar: Calendar = LostCatText.calendar) -> String? {
         var parts: [String] = []
-        if contactedCount > 0 { parts.append("連絡済み \(contactedCount)/\(LostCatOffice.allCases.count)") }
+        if contactedCount > 0 { parts.append(String(format: NSLocalizedString("連絡済み %@/%@", comment: ""), "\(contactedCount)", "\(offices.count)")) }
         if let next = nextCheckAt {
-            let day = calendar.isDate(next, inSameDayAs: now) ? "今日" : LostCatText.day(next, calendar: calendar)
-            parts.append("次に確かめる日 \(day)")
+            let day = calendar.isDate(next, inSameDayAs: now) ? NSLocalizedString("今日", comment: "") : LostCatText.day(next, calendar: calendar)
+            parts.append(String(format: NSLocalizedString("次に確かめる日 %@", comment: ""), "\(day)"))
         }
-        return parts.isEmpty ? nil : parts.joined(separator: "・")
+        return parts.isEmpty ? nil : parts.joined(separator: NSLocalizedString("・", comment: ""))
     }
 }
 
 enum LostCatText {
-    static let hashtags = "#迷子猫 #迷い猫"
-    static let foundTitle = "見つかりました"
-    static let foundThanks = "ご協力ありがとうございました"
+    static let hashtags = NSLocalizedString("#迷子猫 #迷い猫", comment: "")
+    static let foundTitle = NSLocalizedString("見つかりました", comment: "")
+    static let foundThanks = NSLocalizedString("ご協力ありがとうございました", comment: "")
     static let foundMessageLimit = 80
     /// The one line after the 「見つかりました」 post is shared.
-    static let takeDownFlyers = "貼ったチラシをはがしに行きましょう"
+    static let takeDownFlyers = NSLocalizedString("貼ったチラシをはがしに行きましょう", comment: "")
 
     static var calendar: Calendar {
         var value = Calendar(identifier: .gregorian)
@@ -198,7 +215,10 @@ enum LostCatText {
     /// 「11月9日」, whatever the iPhone's region.
     static func day(_ date: Date, calendar: Calendar = LostCatText.calendar) -> String {
         let parts = calendar.dateComponents([.month, .day], from: date)
-        return "\(parts.month ?? 0)月\(parts.day ?? 0)日"
+        if NekoDisplayLocale.usesEnglish, let month = parts.month, let day = parts.day {
+            return NekoDisplayLocale.englishDay(month: month, day: day)
+        }
+        return String(format: NSLocalizedString("%@月%@日", comment: ""), "\(parts.month ?? 0)", "\(parts.day ?? 0)")
     }
 
     /// The post that closes the earlier ones, with the same hashtags. A
@@ -217,15 +237,31 @@ enum LostCatText {
 
 /// What the できあがり screen makes. Images are in pixels, PDFs in points.
 enum LostCatOutput: Int, CaseIterable, Identifiable, Hashable, Sendable {
+    static let paperKey = "LostCatFlyerPaper"
+    static var usesLetter: Bool {
+        switch UserDefaults.standard.string(forKey: paperKey) {
+        case "letter": return true
+        case "a4": return false
+        default: return NekoDisplayLocale.inUS
+        }
+    }
     case social, story, paper, smallPaper
     var id: Int { rawValue }
 
     var title: String {
         switch self {
-        case .social: return "SNS・LINE"
-        case .story: return "ストーリー"
-        case .paper: return "A4チラシ"
-        case .smallPaper: return "小さいチラシ"
+        case .social: return NSLocalizedString("SNS・LINE", comment: "")
+        case .story: return NSLocalizedString("ストーリー", comment: "")
+        case .paper: return Self.usesLetter ? NSLocalizedString("レターサイズのチラシ", comment: "") : NSLocalizedString("A4判のチラシ", comment: "")
+        case .smallPaper: return NSLocalizedString("小さいチラシ", comment: "")
+        }
+    }
+
+    var shortTitle: String {
+        switch self {
+        case .paper: return NSLocalizedString("チラシ", comment: "")
+        case .smallPaper: return NSLocalizedString("ミニ版", comment: "")
+        default: return title
         }
     }
 
@@ -236,19 +272,19 @@ enum LostCatOutput: Int, CaseIterable, Identifiable, Hashable, Sendable {
     /// Named in 「…に入りきりません」.
     var issueName: String {
         switch self {
-        case .social: return "SNSの画像"
-        case .story: return "ストーリーの画像"
-        case .paper: return "A4"
-        case .smallPaper: return "小さいチラシ"
+        case .social: return NSLocalizedString("SNSの画像", comment: "")
+        case .story: return NSLocalizedString("ストーリーの画像", comment: "")
+        case .paper: return title
+        case .smallPaper: return NSLocalizedString("小さいチラシ", comment: "")
         }
     }
 
     var fileName: String {
         switch self {
-        case .social: return "迷子の猫.png"
-        case .story: return "迷子の猫_ストーリー.png"
-        case .paper: return "迷子の猫.pdf"
-        case .smallPaper: return "迷子の猫_小さいチラシ.pdf"
+        case .social: return NSLocalizedString("迷子の猫.png", comment: "")
+        case .story: return NSLocalizedString("迷子の猫_ストーリー.png", comment: "")
+        case .paper: return NSLocalizedString("迷子の猫.pdf", comment: "")
+        case .smallPaper: return NSLocalizedString("迷子の猫_小さいチラシ.pdf", comment: "")
         }
     }
 
@@ -261,12 +297,13 @@ enum LostCatOutput: Int, CaseIterable, Identifiable, Hashable, Sendable {
         }
     }
 
-    /// SNS 4:5, story 9:16, both flyers one A4 page.
+    /// SNS 4:5, story 9:16, both flyers one printed page in points.
     var canvas: CGSize {
         switch self {
         case .social: return CGSize(width: 1080, height: 1350)
         case .story: return CGSize(width: 1080, height: 1920)
-        case .paper, .smallPaper: return CGSize(width: 595.2, height: 841.8)
+        case .paper, .smallPaper:
+            return Self.usesLetter ? CGSize(width: 612, height: 792) : CGSize(width: 595.2, height: 841.8)
         }
     }
 
@@ -275,7 +312,7 @@ enum LostCatOutput: Int, CaseIterable, Identifiable, Hashable, Sendable {
         self == .story ? (top: 160, bottom: 200) : (top: 0, bottom: 0)
     }
 
-    static let foundFileName = "見つかりました.png"
+    static let foundFileName = NSLocalizedString("見つかりました.png", comment: "")
     /// Every file the tool writes; only these are removed after sharing.
     static var exportFileNames: Set<String> { Set(allCases.map(\.fileName)).union([foundFileName]) }
 }

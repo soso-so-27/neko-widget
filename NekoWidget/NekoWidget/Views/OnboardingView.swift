@@ -327,7 +327,7 @@ private struct OnboardingPurposePage: View {
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 8) {
                     Button(action: continueAction) {
-                        Text(isReplay ? "写真を選ぶ" : OnboardingPresentationCopy.purposeAction)
+                        Text(isReplay ? NSLocalizedString("写真を選ぶ", comment: "") : OnboardingPresentationCopy.purposeAction)
                             .font(.headline).frame(maxWidth: .infinity)
                             .padding(.vertical, 5)
                     }
@@ -357,7 +357,7 @@ private struct OnboardingPurposePage: View {
 
     @ViewBuilder
     private var secondaryActions: some View {
-        Button(isReplay ? "閉じる" : "写真はあとで", action: skip)
+        Button(isReplay ? NSLocalizedString("閉じる", comment: "") : NSLocalizedString("写真はあとで", comment: ""), action: skip)
             .buttonStyle(.plain)
             .font(.subheadline)
             .foregroundStyle(.secondary)
@@ -473,8 +473,8 @@ private struct OnboardingPhotoPermissionPage: View {
                     .accessibilityIdentifier("onboarding-photo-permission-allow")
                     .accessibilityHint(
                         isRequestReady
-                            ? "写真へのアクセス方法を選びます"
-                            : "アプリの準備が終わると操作できます"
+                            ? NSLocalizedString("写真へのアクセス方法を選びます", comment: "")
+                            : NSLocalizedString("アプリの準備が終わると操作できます", comment: "")
                     )
                 }
 
@@ -520,7 +520,7 @@ private struct OnboardingScanPage: View {
 
     /// From the first cat on, the title says it was found (11/12).
     private var title: String {
-        if isReplay { return "写真を選ぶ" }
+        if isReplay { return NSLocalizedString("写真を選ぶ", comment: "") }
         if isFinalZero { return OnboardingPresentationCopy.scanZeroTitle }
         // 11/21: never 「見つかりました」 over 0 cats (a final 0 while the
         // search is still finishing flashed it).
@@ -626,7 +626,7 @@ private struct OnboardingScanPage: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("onboarding-partial-scan-error")
                     } else if scan.hasDeferredAssets, scan.hasFinalResult {
-                        Text("読み込めなかった写真が\(scan.deferredAssets.formatted())枚あります。")
+                        Text(String(format: NSLocalizedString("読み込めなかった写真が%@枚あります。", comment: ""), "\(scan.deferredAssets.formatted())"))
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
@@ -681,8 +681,8 @@ private struct OnboardingScanPage: View {
     }
 
     private var continueButton: some View {
-        labeledContinueButton(isReplay ? "閉じる" :
-            (scan.displayedCatCount > 0 ? "先に写真を見る" : OnboardingPresentationCopy.scanContinueAction))
+        labeledContinueButton(isReplay ? NSLocalizedString("閉じる", comment: "") :
+            (scan.displayedCatCount > 0 ? NSLocalizedString("先に写真を見る", comment: "") : OnboardingPresentationCopy.scanContinueAction))
     }
 
     private func labeledContinueButton(_ title: String) -> some View {
@@ -696,7 +696,7 @@ private struct OnboardingScanPage: View {
     /// 「32枚」, with 「まだ探しています」 under it until the scan is final.
     private var countLabel: some View {
         VStack(alignment: .trailing, spacing: 2) {
-            Text("\(scan.displayedCatCount.formatted())枚")
+            Text(NekoDisplayLocale.photoCount(scan.displayedCatCount.formatted()))
                 .font(.title2.monospacedDigit().weight(.semibold))
                 .foregroundStyle(.secondary)
                 .contentTransition(.numericText())
@@ -723,7 +723,7 @@ private struct OnboardingScanPage: View {
             // 11/20: zero found can mean many photos could not be read; say
             // so with the same line the result with cats shows.
             if scan.hasDeferredAssets {
-                Text("読み込めなかった写真が\(scan.deferredAssets.formatted())枚あります。")
+                Text(String(format: NSLocalizedString("読み込めなかった写真が%@枚あります。", comment: ""), "\(scan.deferredAssets.formatted())"))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -893,7 +893,7 @@ struct HomeWidgetSample: View {
             .frame(maxWidth: .infinity)
             .allowsHitTesting(false)
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(family ? "家族のホーム画面の表示例" : "ホーム画面の大きなウィジェットの表示例")
+            .accessibilityLabel(family ? NSLocalizedString("家族のホーム画面の表示例", comment: "") : NSLocalizedString("ホーム画面の大きなウィジェットの表示例", comment: ""))
             .accessibilityIdentifier("home-widget-sample")
     }
 
@@ -1019,7 +1019,7 @@ private struct OnboardingWidgetSample: View {
                 }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("写真\(index + 1)")
+        .accessibilityLabel(String(format: NSLocalizedString("写真%@", comment: ""), String(index + 1)))
         .accessibilityHint("ホーム画面の見本に表示します")
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("initial-widget-sample-photo")

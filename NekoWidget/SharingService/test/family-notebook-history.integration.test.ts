@@ -1,3 +1,4 @@
+import { familyQuotaClock } from '../src/family-notebook-quota';
 import {advanceIdentityDeletion} from '../src/group-identity-service';
 import {cleanupFamilyRepresentativePhotos} from '../src/family-representative-photo';
 import { cleanupDissolvedFamilyRosters } from '../src/family-notebook-roster-cleanup';
@@ -388,7 +389,9 @@ describe('family quota atomic boundary',()=>{
       await db.prepare('UPDATE family_notebook_quota_policy SET maximum_bytes=536870912,daily_bytes=?').bind(bytes).run();
       expect((await invoke(a,path,body(two,1,1,two.operationId))).data.error.reason).toBe('daily_bytes');
       await db.prepare('UPDATE family_notebook_quota_policy SET daily_bytes=16777216,daily_operations=1').run();
-      expect((await invoke(a,path,body(two,1,1,two.operationId))).data.error.reason).toBe('daily_operations');
+      const denied=(await invoke(a,path,body(two,1,1,two.operationId))).data.error;
+      expect(denied.reason).toBe('daily_operations');
+      expect(denied.resetsAt).toBeGreaterThan(0);
     });
   });
   it('reconciles deletion/restoration without refunding daily allowance',async()=>{
@@ -642,4 +645,16 @@ describe('signed notebook participation boundaries',()=>{
   await expect(validateFamilyParticipationTransition(next,legacy,'staging','YES')).rejects.toThrow();
   next.packet.participationProofs=[];await validateFamilyParticipationTransition(next,legacy,'staging','YES');
  });
+});
+
+it('keeps the family creation clock even when the first photo comes from another region', async()=>{
+  const family=await create(await plusOwner());
+  const clock=()=>db.prepare('SELECT zone,day,resets_at FROM family_photo_quota_clock WHERE family_id=?')
+    .bind(family).first<{zone:string;day:number;resets_at:number}>();
+  const first=(await clock())!;
+  expect(first.zone).toBe('Asia/Tokyo');
+  await (await familyQuotaClock(db,'photo',family,first.resets_at-1,'America/Los_Angeles')).run();
+  expect(await clock()).toEqual(first);
+  await (await familyQuotaClock(db,'photo',family,first.resets_at,'America/New_York')).run();
+  expect((await clock())!.resets_at).toBe(first.resets_at+86400);
 });

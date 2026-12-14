@@ -18,6 +18,11 @@ export const NOTICE_TEXT = 'ねこのまどに保存した記録の持ち出し�
   + 'アプリを開き、現在の期限を確認して、必要な記録を書き出してください。'
   + '配達後も少なくとも30日間は持ち出せます。';
 
+const englishNotice = {
+  subject: 'Whisker Window backup export reminder',
+  text: 'The export period for your backed-up records is ending. Open Whisker Window to check the current deadline and export what you want to keep. You have at least 30 days after this notice is delivered.',
+};
+
 export class NoticeDispatch {
   constructor(private readonly d: {
     ledger: RetentionLedger;
@@ -82,7 +87,7 @@ export class NoticeDispatch {
         // An uncertain provider outcome consumes it; it is never refunded.
         if (this.d.reserveSend && !await this.d.reserveSend()) { skipped++; break; }
         const sent = await this.d.mail.send({ to: latestContact.email, from: this.d.source.sender,
-          subject: NOTICE_SUBJECT, text: NOTICE_TEXT });
+          ...(latestContact.language === 'en' ? englishNotice : { subject: NOTICE_SUBJECT, text: NOTICE_TEXT }) });
         // Provider acceptance is not delivery. The Queue event must later match.
         await this.d.submissions.recordSubmission(current, latestContact, claimId, sent.messageId, this.d.source);
         submitted++;

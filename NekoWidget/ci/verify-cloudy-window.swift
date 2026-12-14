@@ -789,11 +789,24 @@ private enum CloudyWindowVerifier {
     }
 
     private static func catDayWords() throws {
+        let savedRegion = CloudyWindowDayText.regionOverride
+        defer { CloudyWindowDayText.regionOverride = savedRegion }
+        CloudyWindowDayText.regionOverride = Locale.Region("JP")
         let savedZone = CloudyWindowStore.timeZoneOverride
         defer { CloudyWindowStore.timeZoneOverride = savedZone }
         let iso = ISO8601DateFormatter()
         for offset in [9, -10] {
             CloudyWindowStore.timeZoneOverride = TimeZone(secondsFromGMT: offset * 3600)
+            for code in ["JP", "US", "GB"] {
+                CloudyWindowDayText.regionOverride = Locale.Region(code)
+                for (month, day, enabled) in [(2, 22, code == "JP"), (10, 29, code == "US"), (8, 8, true)] {
+                    let date = CloudyWindowStore.calendar.date(from: DateComponents(year: 2027, month: month, day: day))!
+                    let sample = CloudyWindowSelection(scopeID: CloudyWindowStore.personalScope,
+                        day: date, photoID: "sample", profileID: nil, dayKind: "date", dateYearsAgo: 1, dateSameDay: true)
+                    try check(CloudyWindowDayText.tag(sample) == (enabled ? ["猫の日"] : nil), "regional Cat Day: \(code), \(date)")
+                }
+            }
+            CloudyWindowDayText.regionOverride = Locale.Region("JP")
             let midnight = CloudyWindowStore.calendar.date(from: DateComponents(year: 2027, month: 2, day: 22))!
             for (seconds, isCatDay) in [(-1, false), (0, true), (86_399, true), (86_400, false)] {
                 let instant = midnight.addingTimeInterval(Double(seconds))

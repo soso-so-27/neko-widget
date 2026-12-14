@@ -112,9 +112,9 @@ enum PhotoMemoryNoteReadState: Equatable, Sendable {
 
     func actionTitle(hasNote: Bool) -> String {
         switch self {
-        case .idle, .loading: "メモを読み込み中"
-        case .loaded: hasNote ? "メモを編集" : "メモを書く"
-        case .failed: "メモを開く"
+        case .idle, .loading: NSLocalizedString("メモを読み込み中", comment: "")
+        case .loaded: hasNote ? NSLocalizedString("メモを編集", comment: "") : NSLocalizedString("メモを書く", comment: "")
+        case .failed: NSLocalizedString("メモを開く", comment: "")
         }
     }
 
@@ -331,21 +331,21 @@ enum PhotoMemoryNoteStoreError: Error, LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .invalidIdentifier:
-            "この写真のメモを開けません。"
+            NSLocalizedString("この写真のメモを開けません。", comment: "")
         case .tooLong:
-            "メモは500文字以内で入力してください。"
+            NSLocalizedString("メモは500文字以内で入力してください。", comment: "")
         case .invalidRevision, .conflict:
-            "メモが先に変更されていました。書いた文をコピーしてから、開き直してください。"
+            NSLocalizedString("メモが先に変更されていました。書いた文をコピーしてから、開き直してください。", comment: "")
         case .invalidContext:
-            "撮影日や写っている猫を保存できませんでした。写真を開き直してから、もう一度お試しください。"
+            NSLocalizedString("撮影日や写っている猫を保存できませんでした。写真を開き直してから、もう一度お試しください。", comment: "")
         case .unsupportedSchema:
-            "このメモは新しいバージョンのアプリで書かれています。App Storeでアプリを最新にしてください。"
+            NSLocalizedString("このメモは新しいバージョンのアプリで書かれています。App Storeでアプリを最新にしてください。", comment: "")
         case .corruptedState:
-            "メモを読み込めませんでした。書いたメモは消えていません。"
+            NSLocalizedString("メモを読み込めませんでした。書いたメモは消えていません。", comment: "")
         case .storageUnavailable:
-            "メモを読み込んだり保存したりできませんでした。もう一度お試しください。"
+            NSLocalizedString("メモを読み込んだり保存したりできませんでした。もう一度お試しください。", comment: "")
         case .limitReached:
-            "写真のメモは3,000件までです。" // maximumNotes
+            NSLocalizedString("写真のメモは3,000件までです。", comment: "") // maximumNotes
         }
     }
 }
@@ -971,7 +971,7 @@ enum PhotoMemoryNoteLibraryPolicy {
 
     enum Sort: String, CaseIterable {
         case captured, updated
-        var title: String { self == .captured ? "撮影順" : "更新順" }
+        var title: String { self == .captured ? NSLocalizedString("撮影順", comment: "") : NSLocalizedString("更新順", comment: "") }
         func date(captured: Date, updated: Date) -> Date { self == .captured ? captured : updated }
     }
 }

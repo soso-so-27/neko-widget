@@ -15,7 +15,7 @@ beforeEach(async () => {
   await db.prepare('UPDATE pa_recovery_write_policy SET owner_snapshot_required=0 WHERE singleton=1').run();
   for (const table of ownerD1DeleteOrder) await db.prepare(`DELETE FROM ${table}`).run();
 });
-async function fixture(database = db) {
+async function fixture(database = db, verifiedEmail?: string) {
   let now = START;
   let opens = 0; let seals = 0; let remote = 0;
   const pair = await generateKeyPair('ES256', { extractable: true });
@@ -33,7 +33,7 @@ async function fixture(database = db) {
   const identity: VerifiedIdentity = { issuer: 'https://appleid.apple.com', subject: crypto.randomUUID(),
     refreshToken: 'synthetic-refresh', deviceBinding: binding };
   const auth = new DurableAuth(dependencies);
-  const session = await auth.establish(identity);
+  const session = await auth.establish(verifiedEmail ? { ...identity, verifiedEmail } : identity);
   const verifier: IdentityVerifier = { async verifyNativeAuthorization() { throw new Error('not used'); },
     async verifyRefreshIdentity(value) { remote++; return value; } };
   const signed = async (purpose: 'renew' | 'revoke' = 'renew', claims: JWTPayload = {}, privateKey = pair.privateKey,
@@ -86,6 +86,22 @@ function meteredDatabase() {
 }
 
 describe('device-bound preservation sessions', () => {
+  it('updates only the verified owner’s notice language without changing the contact revision', async () => {
+    const email = 'local@example.com';
+    const f = await fixture(db, email);
+    const other = await fixture(db, 'elsewhere@example.com');
+    const revision = () => db.prepare('SELECT updated_at,email_tag FROM pa_notice_contacts WHERE owner_id=?').bind(f.session.ownerId).first();
+    const initial = await revision();
+    for (const language of ['en', 'ja']) {
+      await f.auth.setNoticeLanguage(f.session.token, language as 'ja' | 'en');
+      const renewed = await f.auth.devices.renew(await f.signed(), f.verifier);
+      expect(await f.auth.noticeContact(renewed.token, true)).toEqual({ email, source: 'apple', language });
+      expect(await f.auth.noticeContact(renewed.token)).toEqual({ email, source: 'apple' });
+      expect(await other.auth.noticeContact(other.session.token, true)).toMatchObject({ language: 'ja' });
+      expect(await revision()).toEqual(initial);
+    }
+  });
+
   it('records actual local D1 and key-operation costs for the bounded renewal lifecycle', async () => {
     const meter = meteredDatabase();
     const f = await fixture(meter.database);

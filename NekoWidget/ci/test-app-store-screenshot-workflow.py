@@ -602,7 +602,8 @@ class ReviewScreenshotWorkflowTests(unittest.TestCase):
         self.assertEqual(set(self.collector.expected_screens("light", methods, self.ui_test)), entry)
         self.assertEqual(set(self.collector.expected_screens("se", methods, self.ui_test)), entry | small_dark)
         captured |= entry
-        self.assertEqual(captured, set(self.collector.FULL_SCREENS))
+        details = {"locale_en_" + name for name in ("received", "family_entry", "vet", "flyer", "trial", "backup")}
+        self.assertEqual(captured, set(self.collector.FULL_SCREENS) | details | {"locale_en_album"})
         self.assertEqual(len(self.collector.FULL_SCREENS), len(set(self.collector.FULL_SCREENS)))
         se_block = self.ui_test.split("static let seScreens: Set<String> = [", 1)[1].split("]", 1)[0]
         self.assertEqual(set(re.findall(r'"([A-Za-z0-9_]+)"', se_block)), set(self.collector.SE_SCREENS))
@@ -610,7 +611,18 @@ class ReviewScreenshotWorkflowTests(unittest.TestCase):
         methods = re.findall(r"\bfunc\s+(test\w+)\s*\(", self.ui_test)
         self.assertEqual(len(methods), len(set(methods)))
         full_run = self.workflow.split("else\n            methods=(", 1)[1].split(")", 1)[0].split()
-        self.assertEqual(sorted(full_run), sorted(methods))
+        # Localization compares two languages with its own explicitly selected fixture walk.
+        self.assertEqual(set(full_run) | {"testLocalizedJourney", "testUSDetails", "testUSFirstRun", "testUSStoreAlbum", "testUSContextualUnits"}, set(methods))
+        for size in ("light", "se"):
+            localized = self.collector.expected_screens(size, "testLocalizedJourney", self.ui_test)
+            self.assertEqual(set(self.collector.expected_screens(size, "testUSDetails", self.ui_test)), details)
+            self.assertEqual(self.collector.expected_screens(size, "testUSStoreAlbum", self.ui_test), ("locale_en_album",))
+            self.assertEqual(set(self.collector.expected_screens(size, "testUSContextualUnits", self.ui_test)),
+                             {"locale_settings_en_us", "locale_settings_ja_jp",
+                              "locale_document_en_us", "locale_document_en_jp", "locale_document_ja_us", "locale_document_ja_jp"})
+            self.assertEqual(len(localized), 20)
+            self.assertIn("locale_en_notebook", localized)
+            self.assertIn("locale_ja_notebook", localized)
         se_run = self.workflow.split('if [[ "$REVIEW_SET" == se ]]; then\n            methods=(', 1)[1]
         self.assertTrue(set(se_run.split(")", 1)[0].split()) <= set(methods))
         # A miss is recorded and the walk goes on.

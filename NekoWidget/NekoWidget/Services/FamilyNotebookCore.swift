@@ -192,7 +192,7 @@ enum FamilyNotebookAuthorName {
             return real.author.displayName
         }
         if let name = known[author.personID], !name.isEmpty, name != unnamed { return name }
-        return unnamed
+        return NSLocalizedString(unnamed, comment: "")
     }
 
     static func shownAuthor(_ author: FamilyNotebookAuthor, operations: [FamilyNotebookOperation],

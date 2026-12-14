@@ -52,13 +52,13 @@ final class CatCareStore: ObservableObject {
 
     func reload() {
         guard let fileURL else {
-            loadError = "「この子のこと」を開けませんでした。アプリを開き直してください。"
+            loadError = NSLocalizedString("「この子のこと」を開けませんでした。アプリを開き直してください。", comment: "")
             return
         }
         loadedURL = fileURL
         #if os(iOS)
         do { try AppRecordDataset.requirePreviouslyPresentManifest("CatCare/state.json", at: fileURL) }
-        catch { state = nil; loadError = "「この子のこと」を開けませんでした。書いた内容は消えていません。"; return }
+        catch { state = nil; loadError = NSLocalizedString("「この子のこと」を開けませんでした。書いた内容は消えていません。", comment: ""); return }
         #endif
         guard FileManager.default.fileExists(atPath: fileURL.path) else {
             state = CatCareState()
@@ -73,7 +73,7 @@ final class CatCareStore: ObservableObject {
             loadError = nil
         } catch {
             state = nil
-            loadError = "「この子のこと」を開けませんでした。App Storeでアプリを最新にしてください。書いた内容は消えていません。"
+            loadError = NSLocalizedString("「この子のこと」を開けませんでした。App Storeでアプリを最新にしてください。書いた内容は消えていません。", comment: "")
         }
     }
 

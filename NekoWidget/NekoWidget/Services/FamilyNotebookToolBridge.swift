@@ -190,7 +190,7 @@ enum FamilyNotebookToolBridge {
             }
             guard old?.familyDetached != true, values.latest != nil else { continue }
             let started = try values.text(.startedOn, old?.startedOn ?? "")
-            var visit = VeterinaryVisit(id: id, catID: old?.catID ?? cat, catName: try values.text(.catName, old?.catName ?? "猫"),
+            var visit = VeterinaryVisit(id: id, catID: old?.catID ?? cat, catName: try values.text(.catName, old?.catName ?? NSLocalizedString("猫", comment: "")),
                 revision: old?.revision ?? UUID(), startedOn: started.isEmpty ? nil : started,
                 observations: try values.text(.observations, old?.observations ?? ""), questions: try values.text(.questions, old?.questions ?? ""),
                 entries: old?.entries ?? [], completedAt: try values.date(.completedAt, old?.completedAt), familyRecordID: record)

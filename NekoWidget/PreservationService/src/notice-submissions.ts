@@ -12,7 +12,7 @@ const hex32 = /^[0-9a-f]{32}$/u;
 const domainPattern = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/u;
 const unavailable = () => new ServiceError('NOTICE_EVIDENCE_UNAVAILABLE', 503);
 
-export type VerifiedNoticeContact = { email: string; updatedAt: number };
+export type VerifiedNoticeContact = { email: string; updatedAt: number; language?: 'en' | 'ja' };
 export type PendingNoticePromotion = { messageId: string; deliveredAt: number };
 type SubmissionRow = {
   message_id: string; owner_id: string; episode: number; retention_revision: number; due_at: number;

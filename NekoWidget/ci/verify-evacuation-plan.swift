@@ -46,6 +46,11 @@ struct VerifyEvacuationPlan {
         """
         let plan = try JSONDecoder().decode(EvacuationPlan.self, from: Data(json.utf8))
         try plan.validate()
+        var legacy = plan
+        legacy.cats.append(EvacuationCat())
+        legacy.followCatCount()
+        try check(legacy.supplies == plan.supplies && legacy.carriedIDs == plan.carriedIDs,
+                  "older supplies without provenance are never overwritten")
         try check(plan.createdAt == nil && plan.lastCheckedAt == nil, "old plan has no new dates")
         try check(plan.destinations[0].address == nil && plan.destinations[0].kind == nil, "old place has no address or kind")
         try check(plan.supplies[0].expiresAt == nil, "old item has no 期限 (round 2)")
@@ -115,11 +120,17 @@ struct VerifyEvacuationPlan {
         try check(plan.supplies[food].quantity == "7日分", "the owner's amount stays")
         try check(plan.carriedIDs.contains(plan.supplies[food].id), "an unchanged item stays checked")
         try check(plan.supplies[litter].quantity == "5日分以上", "amounts that do not scale stay")
+        // Matching a recommendation by hand must not reactivate automatic quantities.
         plan.supplies[food].quantity = "5日分以上×2匹"
+        plan.supplies[food].generatedQuantity = nil
         plan.cats.append(EvacuationCat())
         plan.followCatCount()
         try check(plan.supplies[carrier].quantity == "3個（1匹に1つ）", "three carriers")
-        try check(plan.supplies[food].quantity == "5日分以上×3匹", "food for three")
+        try check(plan.supplies[food].quantity == "5日分以上×2匹", "a custom quantity stays manual")
+        var automatic = EvacuationPlan()
+        automatic.cats = plan.cats
+        automatic.followCatCount()
+        try check(automatic.supplies[food].quantity == "5日分以上×3匹", "automatic food for three")
         let removed = plan.cats[2].id
         plan.removeCat(removed)
         try check(plan.supplies[carrier].quantity == "2個（1匹に1つ）", "removing a cat follows too")
@@ -143,6 +154,16 @@ struct VerifyEvacuationPlan {
         try check(plan.supplies.filter { $0.catID == mugi.id }.map(\.title) == ["薬：A錠・B錠"], "the app's item follows")
         try check(!plan.carriedIDs.contains(item!.id), "a changed item is checked again")
         let index = plan.supplies.firstIndex(where: { $0.id == item!.id })!
+        plan.supplies[index].title = "Medication: personal note"
+        plan.carriedIDs.insert(item!.id)
+        plan.followMedicines([mugi.id: ["D"]])
+        try check(plan.supplies[index].title == "Medication: personal note" && plan.carriedIDs.contains(item!.id), "preserve custom prefix and checkmark")
+        plan.supplies[index].generatedTitle = nil
+        plan.supplies[index].medicineNames = []
+        var restored = try JSONDecoder().decode(EvacuationPlan.self, from: JSONEncoder().encode(plan))
+        restored.followMedicines([mugi.id: ["New"]])
+        try check(restored.supplies == plan.supplies && restored.carriedIDs == plan.carriedIDs,
+                  "preserve edited medication and checks after restore")
         plan.supplies[index].title = "薬（冷蔵庫）"
         plan.followMedicines([mugi.id: ["C錠"]])
         try check(plan.supplies[index].title == "薬（冷蔵庫）", "a renamed item stays")

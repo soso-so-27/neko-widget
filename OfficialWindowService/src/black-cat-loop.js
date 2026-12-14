@@ -82,6 +82,52 @@ export function blackCatDay(index, now) {
     validUntil: stamp(end + DAY), photos } };
 }
 
+// The program labels its rotation by the Japanese calendar date. Keep that
+// order, but publish each label during the recipient’s actual civil day.
+export function localBlackCatDay(index, now, timeZone) {
+  const date = new Intl.DateTimeFormat('en-US', { timeZone, calendar: 'gregory',
+    year: 'numeric', month: '2-digit', day: '2-digit' });
+  function dateIndex(at) {
+    const parts = Object.fromEntries(date.formatToParts(at).map(part => [part.type, part.value]));
+    return Date.UTC(+parts.year, +parts.month - 1, +parts.day) / DAY;
+  }
+  // Find the first second with this civil date, including DST at midnight.
+  function nextMidnight(at) {
+    const today = dateIndex(at);
+    let lo = Math.floor(at / 1000), hi = lo + 48 * 3600;
+    while (lo + 1 < hi) {
+      const mid = Math.floor((lo + hi) / 2);
+      if (dateIndex(mid * 1000) === today) lo = mid;
+      else hi = mid;
+    }
+    return hi * 1000;
+  }
+  const end = nextMidnight(now);
+  let previous = now - DAY;
+  while (dateIndex(previous) === dateIndex(now)) previous -= DAY;
+  // Search backwards from now (a 23-hour day may skip over the previous date at -24h).
+  let lo = Math.floor(previous / 1000), hi = Math.floor(now / 1000);
+  const today = dateIndex(now);
+  while (lo + 1 < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (dateIndex(mid * 1000) === today) hi = mid;
+    else lo = mid;
+  }
+  const start = hi * 1000;
+  const nominal = at => dateIndex(at) * DAY - 9 * 3600000;
+  const selected = blackCatDay(index, nominal(start));
+  if (!selected || now < instant(index.epochs[0].startsAt)) return null;
+  const generated = Math.max(start, Math.floor(now / 1000) * 1000,
+    index.updatedAt === undefined ? start : instant(index.updatedAt));
+  const after = nextMidnight(end);
+  const photos = [start, end].filter(at => at <= generated + DAY).map(at => {
+    const template = blackCatDay(index, nominal(at)).catalog.photos[0];
+    return { ...template, publishedAt: stamp(at), expiresAt: stamp(at === start ? end : after) };
+  });
+  return { ...selected, start, end, catalog: { ...selected.catalog, generatedAt: stamp(generated),
+    validUntil: stamp(Math.min(after, generated + 2 * DAY)), photos } };
+}
+
 const response = (status, head) => new Response(head ? null : status === 404 ? 'Not found' : 'Feed temporarily unavailable', {
   status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' },
 });
@@ -90,7 +136,11 @@ export async function serveBlackCatLoop(request, env, index) {
   const url = new URL(request.url), head = request.method === 'HEAD';
   const route = /^\/windows\/black-cats\/(catalog\.json|[a-f0-9]{64}\.jpg)$/.exec(url.pathname);
   if (url.search || !route) return response(404, head);
-  const selected = blackCatDay(index, Date.now());
+  const zone = request.headers.get('X-Window-Time-Zone');
+  let selected;
+  try {
+    selected = zone ? localBlackCatDay(index, Date.now(), zone) : blackCatDay(index, Date.now());
+  } catch { return response(503, head); }
   if (!selected) return response(503, head);
   if (instant(selected.catalog.generatedAt) > Date.now()) return response(503, head);
   const filenames = new Set(selected.catalog.photos.map(photo => photo.imageFilename));

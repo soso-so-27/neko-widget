@@ -14,8 +14,8 @@ async function setup() {
     APNS_PROVIDER_CREDENTIAL_JSON:JSON.stringify({keyId:'A1B2C3D4E5',teamId:'Z9Y8X7W6V5',bundleId:'jp.nekowidget.app',environment:'production',
       privateKey:`-----BEGIN PRIVATE KEY-----\n${btoa(String.fromCharCode(...raw))}\n-----END PRIVATE KEY-----`}),
     APNS_TOKEN_KEYRING_JSON:JSON.stringify({current:'test',keys:{test:randomBase64url(32)}})};
-  async function register(actor:Person,kind='join-push-subscription',token=randomBase64url(32)) {
-    return send(await signed(actor,`/v3/group-windows/${w.windowId}/${kind}`,{operationId:crypto.randomUUID(),token,environment:'production'}),settings);
+  async function register(actor:Person,kind='join-push-subscription',token=randomBase64url(32),language?:string) {
+    return send(await signed(actor,`/v3/group-windows/${w.windowId}/${kind}`,{operationId:crypto.randomUUID(),token,environment:'production',...(language?{language}:{})}),settings);
   }
   return {owner,guest,w,invite,join,settings,register};
 }
@@ -31,20 +31,22 @@ describe('group invitation admission notifications',()=>{
     expect(status).toMatchObject({revokedAt:null,expiresAt:expect.any(Number),proofPublicKey:expect.any(String)});
     expect((await call(guest,`/v3/group-windows/${w.windowId}/invitations/status`,{invitationId:row!.invitation_id})).status).toBe(404);
   });
-  it('delivers one generic request to the owner and approval to the correct entrant, including late registration',async()=>{
-    const {owner,guest,w,join,settings,register}=await setup();ok(await register(owner,'push-subscription'));
+  it.each([undefined,'en'])('delivers localized join notifications (%s)',async(language)=>{
+    const {owner,guest,w,join,settings,register}=await setup();ok(await register(owner,'push-subscription',undefined,language));
     await db.prepare('UPDATE group_push_subscriptions SET expires_at=unixepoch()-86400 WHERE space_id=? AND device_id=?')
       .bind(w.windowId,owner.deviceId).run();
     const sent:any[]=[];const transport:typeof fetch=async(_url,init)=>{sent.push(JSON.parse(init!.body as string));return new Response(null,{status:200});};
     expect((await drainGroupAdmissionNotifications(settings,undefined,transport)).accepted).toBe(1);
+    expect(sent[0].aps.alert.body).toBe(language?'Someone asked to join your Shared Window.':'みんなのまどに、入りたい人がいます。');
     expect(sent[0].neko).toEqual({v:3,kind:'join_requested',windowId:w.windowId,requestId:join.id});
     expect((await drainGroupAdmissionNotifications(settings,undefined,transport)).accepted).toBe(0);
     const outsider=await person();expect((await register(outsider)).status).toBe(404);
     const approved=await transition(owner,w,'admit',join.id,[...w.roster.members,join.member]);ok(approved.response);
-    ok(await register(guest));
+    ok(await register(guest,undefined,undefined,language));
     expect((await drainGroupAdmissionNotifications(settings,undefined,transport)).accepted).toBe(1);
+    expect(sent[1].aps.alert.body).toBe(language?'You joined the Shared Window.':'みんなのまどに入りました。');
     expect(sent[1].neko.kind).toBe('join_approved');expect(JSON.stringify(sent)).not.toContain('encryptedDisplayName');
-    ok(await register(guest));expect((await drainGroupAdmissionNotifications(settings,undefined,transport)).accepted).toBe(0);
+    ok(await register(guest,undefined,undefined,language));expect((await drainGroupAdmissionNotifications(settings,undefined,transport)).accepted).toBe(0);
   });
   it('pending subscription grants no membership, photo or key access and stores only encrypted tokens',async()=>{
     const {guest,w,register}=await setup(),token=randomBase64url(32);ok(await register(guest,'join-push-subscription',token));

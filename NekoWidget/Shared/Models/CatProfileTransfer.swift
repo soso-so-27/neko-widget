@@ -5,12 +5,12 @@ enum CatProfileTransferError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .invalidFile: "プロフィールの引き継ぎファイルを読み込めませんでした。"
-        case .unsupportedVersion: "この引き継ぎファイルには新しいバージョンのアプリが必要です。"
-        case .emptyProfiles: "書き出す猫のプロフィールがありません。"
-        case .existingSettings: "このiPhoneにはもう猫のプロフィールや写真の設定があるため、上書きせずに引き継ぎをやめました。"
-        case .changedState: "読み込んでいる間に、猫のプロフィールや写真の設定が変わりました。もう一度ファイルを選んでください。"
-        case .notReady: "プロフィールの読み込みが終わってから、もう一度お試しください。"
+        case .invalidFile: NSLocalizedString("プロフィールの引き継ぎファイルを読み込めませんでした。", comment: "")
+        case .unsupportedVersion: NSLocalizedString("この引き継ぎファイルには新しいバージョンのアプリが必要です。", comment: "")
+        case .emptyProfiles: NSLocalizedString("書き出す猫のプロフィールがありません。", comment: "")
+        case .existingSettings: NSLocalizedString("このiPhoneにはもう猫のプロフィールや写真の設定があるため、上書きせずに引き継ぎをやめました。", comment: "")
+        case .changedState: NSLocalizedString("読み込んでいる間に、猫のプロフィールや写真の設定が変わりました。もう一度ファイルを選んでください。", comment: "")
+        case .notReady: NSLocalizedString("プロフィールの読み込みが終わってから、もう一度お試しください。", comment: "")
         }
     }
 }
