@@ -1050,6 +1050,31 @@ final class ReviewScreenshotUITests: XCTestCase {
 
     @MainActor
     func test12Onboarding() {
+        // Exercise a fresh opt-out before presenting or interrupting a system
+        // sheet. A button behind an alert is not a usable Photos destination.
+        func skipToPhotos(_ app: XCUIApplication) -> String? {
+            let skip = app.buttons["onboarding-purpose-skip"]
+            guard skip.waitForExistence(timeout: 20), skip.isHittable else { return "welcome skip unavailable" }
+            skip.tap()
+            let entry = app.buttons["home-photo-permission"]
+            guard entry.waitForExistence(timeout: 15),
+                  !app.buttons["onboarding-photo-permission-allow"].exists,
+                  !app.buttons["initial-scan-widget-guide"].exists else { return "skip did not lead to Photos" }
+            settle(1.6)
+            guard !app.alerts.firstMatch.exists, entry.isHittable, entry.isEnabled else {
+                return "Photos blocked after skipping"
+            }
+            return nil
+        }
+        XCUIApplication().resetAuthorizationStatus(for: .photos)
+        let fresh = launch([], environment: ["NEKO_RESET_ONBOARDING_FOR_UI_TESTS": "1"])
+        shot("28c_onboarding_later", fresh) {
+            let problem = skipToPhotos(fresh)
+            if let problem { XCTFail("fresh launch: \(problem)") }
+            return problem
+        }
+        fresh.terminate()
+
         // Pages one and two are the real first launch (no fixture root).
         // Earlier tests may have declined Photos; page two needs it undecided.
         XCUIApplication().resetAuthorizationStatus(for: .photos)
@@ -1138,16 +1163,7 @@ final class ReviewScreenshotUITests: XCTestCase {
 
         XCUIApplication().resetAuthorizationStatus(for: .photos)
         let later = launch([], environment: ["NEKO_RESET_ONBOARDING_FOR_UI_TESTS": "1"])
-        shot("28c_onboarding_later", later) {
-            let skip = later.buttons["onboarding-purpose-skip"]
-            guard skip.waitForExistence(timeout: 20), skip.isHittable else { return "welcome skip unavailable" }
-            skip.tap()
-            guard later.buttons["home-photo-permission"].waitForExistence(timeout: 15),
-                  !later.buttons["onboarding-photo-permission-allow"].exists,
-                  !later.buttons["initial-scan-widget-guide"].exists else { return "skip did not lead to Photos" }
-            settle(1)
-            return nil
-        }
+        if let problem = skipToPhotos(later) { XCTFail("after interrupted request: \(problem)") }
         later.terminate()
     }
 

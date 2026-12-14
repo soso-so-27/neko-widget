@@ -244,6 +244,35 @@ jobs:
             local status=$?
             set -e
             grep -E "Test Case '-\[|error:|Simulator device failed|timed out" "$WORK/test-$attempt.log" | tail -n 60 || true
+            # A blocked Photos destination can look like a successful capture.
+            # Identify just the failed stage in this disposable Simulator.
+            if [[ "$REVIEW_ONLY" == test12Onboarding ]] && grep -q 'Photos blocked after skipping' "$WORK/test-$attempt.log"; then
+              python3 - "$REVIEW_DEVICE" "$WORK/DerivedData/Build/Products/Debug-iphonesimulator/NekoWidget.app/Info.plist" <<'PY'
+          import json, pathlib, plistlib, subprocess, sys
+          info = plistlib.loads(pathlib.Path(sys.argv[2]).read_bytes())
+          container = subprocess.run(["xcrun", "simctl", "get_app_container", sys.argv[1],
+                                      info["CFBundleIdentifier"], info["AppGroupIdentifier"]],
+                                     capture_output=True, text=True)
+          if container.returncode == 0 and container.stdout.strip():
+              directory = pathlib.Path(container.stdout.strip()) / "diagnostic-logs"
+              for path in sorted(directory.glob("app-*.jsonl")):
+                  for line in path.read_text().splitlines():
+                      try:
+                          record = json.loads(line)
+                      except ValueError:
+                          continue
+                      if record.get("level") != "error":
+                          continue
+                      stage = record.get("category")
+                      if stage not in ("cat-identity", "storage", "curation", "error", "widget-cache"):
+                          continue
+                      meta = record.get("metadata", {})
+                      code = meta.get("failureCode", "")
+                      domain = meta.get("failureDomain")
+                      print("Photos diagnostic:", stage, domain if domain in ("NSCocoaErrorDomain", "NSPOSIXErrorDomain") else "other",
+                            int(code) if code.lstrip("-").isdigit() and len(code) <= 11 else "unknown")
+          PY
+            fi
             echo "attempt $attempt exit $status"
           }
           run_tests 1 "${methods[@]}"
@@ -262,7 +291,7 @@ jobs:
             run_tests 2 "${retry[@]}"
             for method in "${retry[@]}"; do
               case "$method" in
-                test33RecordedExpiredPurchase|test34LostDraftSaveFailure|test35PlusFeatureRows|test36WindowEntry|test37WindowCreation|test38WindowPlusLargestText|test40VaccinePhotoRemoval|test41VetPhotoRemoval)
+                test12Onboarding|test33RecordedExpiredPurchase|test34LostDraftSaveFailure|test35PlusFeatureRows|test36WindowEntry|test37WindowCreation|test38WindowPlusLargestText|test40VaccinePhotoRemoval|test41VetPhotoRemoval)
                   grep -Fq "ReviewScreenshotUITests $method]' passed" "$WORK/test-2.log" || exit 1 ;;
               esac
             done
