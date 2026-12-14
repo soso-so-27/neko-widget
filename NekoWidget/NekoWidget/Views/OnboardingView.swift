@@ -42,6 +42,10 @@ struct OnboardingView: View {
     /// 11/22 (A7): 「前のiPhoneから戻す」 under 「猫を探す」 opens 自動保存 over
     /// page one. nil when the build has no 自動保存.
     var openRestore: (() -> Void)? = nil
+    var receivedPhotoIDs: Set<String> = []
+    var makeAlbumOffer: (() -> MembershipOfferModel)? = nil
+    // This is a voluntary detour within scanResult, never a persisted paywall.
+    @State private var albumOffer: MembershipOfferModel?
     /// 11/21: a message that is not about the search, closed by the person.
     @State private var dismissedOtherMessage: String?
     @State private var requestPending = false
@@ -64,7 +68,11 @@ struct OnboardingView: View {
                 photoPermissionPage
 
             case .scanResult:
-                scanPage
+                if let albumOffer {
+                    albumOfferPage(albumOffer)
+                } else {
+                    scanPage
+                }
 
             case .widgetGuide:
                 if isWidgetPlaced {
@@ -99,6 +107,7 @@ struct OnboardingView: View {
             if let sampleID, !visible.contains(sampleID) { self.sampleID = nil }
         }
         .onChange(of: page, initial: true) { _, newPage in
+            if newPage != .scanResult { albumOffer = nil }
             if newPage != .photoPermission { requestPending = false }
             guard newPage == .photoPermission else { return }
             routePastPermissionIfAuthorized(authorizationStatus)
@@ -146,8 +155,42 @@ struct OnboardingView: View {
         }
     }
 
-    /// 11/21: the owner passes every app message shown on page three. Only
-    /// one that comes while the search has stopped or failed is a loading
+    private var bookPhoto: PhotoPresentation? {
+        guard authorizationStatus == .authorized || authorizationStatus == .limited,
+              let photo = selectedSample, photo.creationDate != nil,
+              !receivedPhotoIDs.contains(photo.localIdentifier) else { return nil }
+        return photo
+    }
+
+    // The direct Widget path is always available, even without StoreKit.
+    private var showAlbumOffer: (() -> Void)? {
+        guard bookPhoto != nil, let makeAlbumOffer else { return nil }
+        return {
+            guard page == .scanResult, albumOffer == nil, bookPhoto != nil else { return }
+            albumOffer = makeAlbumOffer()
+        }
+    }
+
+    private func albumOfferPage(_ model: MembershipOfferModel) -> some View {
+        MembershipOfferSheet(model: model, context: .onboarding, onboardingPhoto: bookPhoto) { result in
+            guard page == .scanResult, albumOffer != nil else { return }
+            albumOffer = nil
+            if result == .completed {
+                NotificationCenter.default.post(name: .membershipAccessRefreshRequested, object: nil)
+            }
+            page = .widgetGuide
+            NotificationCenter.default.post(name: .onboardingPlusSheetClosed, object: nil)
+        }
+        // If the selection disappears there is no fallback to a different cat.
+        .environment(\.plusOfferPhoto, nil)
+        .onAppear {
+            guard !model.isPreview else { return }
+            FirstPlusOfferPolicy.promptedThisLaunch = true
+            FirstPlusOfferPolicy.noteShown()
+        }
+    }
+
+    /// A message while the search has stopped or failed is a loading
     /// failure; any other (a save, a network call) is said once in an alert.
     private var scanFailureMessage: String? {
         guard let scanErrorMessage,
@@ -200,6 +243,7 @@ struct OnboardingView: View {
                 rescan: rescan,
                 openPreviewPhoto: openPhoto,
                 openNowaWindow: openNowaWindow,
+                showAlbumOffer: showAlbumOffer,
                 placeWidget: { page = .widgetGuide },
                 // The secondary action goes straight to the 写真 tab.
                 continueToApp: finishWithoutWidgetPhoto
@@ -467,6 +511,7 @@ private struct OnboardingScanPage: View {
     let rescan: () -> Void
     let openPreviewPhoto: (PhotoPresentation) -> Void
     var openNowaWindow: (() -> Void)? = nil
+    let showAlbumOffer: (() -> Void)?
     let placeWidget: () -> Void
     let continueToApp: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -593,13 +638,18 @@ private struct OnboardingScanPage: View {
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 10) {
                 if scan.displayedCatCount > 0 {
-                    Button(action: placeWidget) {
-                        Text(OnboardingPresentationCopy.scanWidgetAction)
-                            .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 5)
+                    if let showAlbumOffer, selectedSample != nil {
+                        Button(action: showAlbumOffer) {
+                            Text("アルバムの見本とPlusを見る")
+                                .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 5)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("initial-sample-book")
+                        widgetGuideButton.buttonStyle(.plain).foregroundStyle(.secondary)
+                    } else {
+                        widgetGuideButton.buttonStyle(.borderedProminent)
+                        continueButton.buttonStyle(.plain).foregroundStyle(.secondary).font(.subheadline)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .accessibilityIdentifier("initial-scan-widget-guide")
-                    continueButton.buttonStyle(.plain).foregroundStyle(.secondary).font(.subheadline)
                 } else if isFinalZero {
                     zeroBottomActions
                 } else {
@@ -616,6 +666,15 @@ private struct OnboardingScanPage: View {
         .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: scan.displayedCatCount)
         // Once, when the title first says a cat was found.
         .sensoryFeedback(.success, trigger: title == OnboardingPresentationCopy.scanFoundTitle) { old, new in !old && new }
+    }
+
+    private var widgetGuideButton: some View {
+        Button(action: placeWidget) {
+            Text(OnboardingPresentationCopy.scanWidgetAction)
+                .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 5)
+                .contentShape(Rectangle())
+        }
+        .accessibilityIdentifier("initial-scan-widget-guide")
     }
 
     private var continueButton: some View {

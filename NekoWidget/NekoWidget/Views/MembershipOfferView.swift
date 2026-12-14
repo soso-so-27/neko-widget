@@ -43,6 +43,7 @@ struct MembershipOfferView: View {
     let supportURL: URL?
     /// False on the first offer when no work can be opened yet (11/22, ④).
     let worksFirst: Bool
+    let onboardingPhoto: PhotoPresentation?
     /// 「購入を復元」 was pressed, so its spinner sits on that link, not on the
     /// purchase button (11/6). Cleared when the work ends.
     @State private var running: String?
@@ -125,6 +126,7 @@ struct MembershipOfferView: View {
         showsClose: Bool = true,
         reasonOverride: String? = nil,
         supportURL: URL? = nil,
+        onboardingPhoto: PhotoPresentation? = nil,
         worksFirst: Bool = true
     ) {
         self.context = context
@@ -152,6 +154,7 @@ struct MembershipOfferView: View {
         self.reasonOverride = reasonOverride
         self.supportURL = supportURL
         self.worksFirst = worksFirst
+        self.onboardingPhoto = onboardingPhoto
     }
 
     var body: some View {
@@ -188,7 +191,7 @@ struct MembershipOfferView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 if showsClose {
                     SheetCloseButton(action: onClose)
-                        .disabled(isWorking)
+                        .disabled(blocksExit)
                         .accessibilityIdentifier("membership-offer-close")
                 }
             }
@@ -206,6 +209,12 @@ struct MembershipOfferView: View {
     /// Only on the first offer that opened by itself (no reason line there).
     private var showsStaysFreeLine: Bool { context == .onboarding && showsClose && !isMember }
 
+    // The initial price lookup must not hold up free Widget setup. Keep both
+    // exits locked during a purchase or a restore, including Apple's sheet.
+    private var blocksExit: Bool {
+        isWorking && (onboardingPhoto == nil || running != nil)
+    }
+
     private var staysFree: some View {
         Button(action: onClose) {
             Text("無料のまま続ける")
@@ -213,7 +222,7 @@ struct MembershipOfferView: View {
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .contentShape(Rectangle())
         }
-        .disabled(isWorking)
+        .disabled(blocksExit)
         .accessibilityHint(Self.staysFreeLine)
         .accessibilityIdentifier("membership-offer-stays-free")
     }
@@ -342,7 +351,9 @@ struct MembershipOfferView: View {
             // itself, a scaledToFill photo wider than the screen made the
             // whole stack wider, so the rows, the button and the box below
             // ran past both edges (TestFlight 354).
-            if let photo {
+            if let onboardingPhoto, let date = onboardingPhoto.creationDate {
+                OnboardingAlbumSample(photo: onboardingPhoto, date: date)
+            } else if let photo {
                 Self.photoBox {
                     Image(uiImage: photo)
                         .resizable()

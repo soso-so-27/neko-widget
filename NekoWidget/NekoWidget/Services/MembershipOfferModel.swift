@@ -1127,10 +1127,12 @@ struct MembershipOfferSheet: View {
     let reasonOverride: String?
     /// False on the first offer when no work can be opened yet (11/22, ④).
     let worksFirst: Bool
+    let onboardingPhoto: PhotoPresentation?
     let onFinish: (MembershipOfferActionResult) -> Void
 
     init(model: MembershipOfferModel, context: PlusOfferContext, photo: UIImage? = nil,
          showsClose: Bool = true, reasonOverride: String? = nil, worksFirst: Bool = true,
+         onboardingPhoto: PhotoPresentation? = nil,
          onFinish: @escaping (MembershipOfferActionResult) -> Void) {
         _model = StateObject(wrappedValue: model)
         self.context = context
@@ -1138,6 +1140,7 @@ struct MembershipOfferSheet: View {
         self.showsClose = showsClose
         self.reasonOverride = reasonOverride
         self.worksFirst = worksFirst
+        self.onboardingPhoto = onboardingPhoto
         self.onFinish = onFinish
     }
 
@@ -1220,6 +1223,7 @@ struct MembershipOfferSheet: View {
             reasonOverride: reasonOverride,
             supportURL: model.offersContact && !model.isMember
                 ? AppPublicLinksConfiguration.current.supportURL : nil,
+            onboardingPhoto: onboardingPhoto,
             worksFirst: worksFirst
         )
     }

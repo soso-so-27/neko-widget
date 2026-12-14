@@ -23,6 +23,7 @@ final class ReviewScreenshotUITests: XCTestCase {
         "entry_photo", "entry_plain", "entry_photo_ax5", "entry_plain_ax5", "entry_create_member", "entry_create_free", "entry_plus", "entry_plus_ax5",
         "entry_photo_dark", "entry_plain_dark", "entry_photo_ax5_dark", "entry_plain_ax5_dark",
         "23_plus_offer_top", "23_plus_offer_bottom", "24_settings_top", "28_onboarding_1",
+        "28b_widget_sample_selected", "28d_book_trial", "28e_book_standard",
         // この子 under stress: every capture on iPhone SE too.
         "40_home_name_1", "40_home_name_2", "40_home_name_4", "40_home_name_6",
         "40_home_name_9", "40_home_name_14", "40_home_name_30", "41_home_menu_open",
@@ -1126,19 +1127,62 @@ final class ReviewScreenshotUITests: XCTestCase {
             guard grid.firstMatch.isHittable, !found.buttons["initial-sample-back"].exists else {
                 return "expected an unselected photo grid"
             }
-            grid.firstMatch.tap()
-            let first = found.buttons.matching(identifier: "initial-widget-sample-photo").firstMatch
-            guard first.waitForExistence(timeout: 5), first.isSelected else {
+            grid.element(boundBy: 1).tap()
+            let chosen = found.buttons.matching(identifier: "initial-widget-sample-photo").element(boundBy: 1)
+            guard chosen.waitForExistence(timeout: 5), chosen.isSelected else {
                 return "one tap on the grid did not select that photo in the sample"
             }
             settle(1)
             guard found.buttons["initial-sample-back"].isHittable, found.buttons["initial-sample-open"].isHittable,
-                  found.buttons["initial-scan-widget-guide"].isHittable, found.buttons["initial-scan-continue"].isHittable else {
+                  found.buttons["initial-scan-widget-guide"].isHittable, found.buttons["initial-sample-book"].isHittable else {
                 return "a sample action became unreachable"
             }
             return nil
         }
+        func openSample(_ app: XCUIApplication, trial: Bool) -> String? {
+            let sample = app.buttons["initial-sample-book"]
+            guard sample.waitForExistence(timeout: 6), sample.isHittable else { return "missing album action" }
+            sample.tap()
+            let purchase = app.buttons["membership-offer-purchase"]
+            let price = app.staticTexts["membership-offer-price"]
+            let exit = app.buttons["membership-offer-stays-free"]
+            guard price.waitForExistence(timeout: 10), exit.isHittable, exit.isEnabled, purchase.isHittable else {
+                return "price, primary action or free exit out of reach"
+            }
+            let page = app.descendants(matching: .any)["initial-book-sample"].firstMatch
+            settle(1)
+            guard page.exists, page.label.contains(trial ? "8月4日" : "12月18日"), price.label.contains("980"),
+                  price.label.contains("自動更新") else { return "missing personal sample or renewal terms" }
+            if trial {
+                guard purchase.label.contains("14日間無料") else { return "eligible trial missing" }
+            } else {
+                guard !purchase.label.contains("無料"), !price.label.contains("その後") else {
+                    return "ineligible offer advertised a free trial"
+                }
+            }
+            return nil
+        }
+        shot("28d_book_trial", found) { openSample(found, trial: true) }
+        let free = found.buttons["membership-offer-stays-free"]
+        if free.isHittable {
+            free.tap()
+            XCTAssertTrue(found.buttons["widget-placement-skip"].waitForExistence(timeout: 10))
+            XCTAssertFalse(found.buttons["membership-offer-purchase"].exists)
+        } else {
+            XCTFail("missing free route to the widget guide")
+        }
         found.terminate()
+
+        let standard = scan("one")
+        shot("28e_book_standard", standard) {
+            let tile = standard.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "initial-scan-photo-")).firstMatch
+            guard tile.waitForExistence(timeout: 15), !standard.buttons["initial-sample-book"].exists else {
+                return "album offer shown without a choice"
+            }
+            tile.tap()
+            return openSample(standard, trial: false)
+        }
+        standard.terminate()
 
         let zero = scan("zero")
         shot("28_onboarding_4_scan_zero", zero) {
@@ -1156,6 +1200,7 @@ final class ReviewScreenshotUITests: XCTestCase {
             guard guide.waitForExistence(timeout: 20) else { return "widget guide entry not on the scan page" }
             guide.tap()
             guard one.buttons["widget-placement-skip"].waitForExistence(timeout: 15) else { return "widget guide did not open" }
+            XCTAssertFalse(one.buttons["membership-offer-purchase"].exists)
             settle(1.5)
             return nil
         }

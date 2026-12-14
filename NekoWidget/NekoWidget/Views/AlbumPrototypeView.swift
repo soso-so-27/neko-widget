@@ -1079,6 +1079,66 @@ private struct AlbumPaper: View {
     }
 }
 
+/// A binding and sample print made with the photo just tried on the Home
+/// Screen. It is not a delivered work and never creates or opens a book.
+struct OnboardingAlbumSample: View {
+    let photo: PhotoPresentation
+    let date: Date
+    @State private var unavailable = false
+
+    var body: some View {
+        let calendar = Calendar.nekoGregorian
+        let month = calendar.component(.month, from: date)
+        let day = calendar.component(.day, from: date)
+        let year = calendar.component(.year, from: date)
+        ZStack {
+            NekoPalette.cream
+            GeometryReader { proxy in
+                let u = proxy.size.width / 2100
+                let jacket = AlbumJacket(year: year, month: month, names: "", placement: .compact)
+                jacket
+                    .frame(width: 795 * u, height: 1032 * u)
+                    .clipShape(RoundedRectangle(cornerRadius: 20 * u))
+                    .shadow(color: .black.opacity(0.22), radius: 36 * u, x: 14 * u, y: 36 * u)
+                    .rotationEffect(.degrees(-7))
+                    .position(x: 565 * u, y: 674 * u)
+                ZStack {
+                    AlbumPaper()
+                    if unavailable {
+                        Image(systemName: "photo").foregroundStyle(.secondary)
+                    } else {
+                        PhotoAssetImageView(localIdentifier: photo.localIdentifier,
+                                            targetPixelSize: CGSize(width: 820, height: 1040),
+                                            showsFullImage: true, networkAccessAllowed: false,
+                                            backdrop: .clear, onLoadResult: { unavailable = !$0 })
+                            .frame(width: 728 * u, height: 884 * u)
+                            .position(x: 459 * u, y: 524 * u)
+                    }
+                    HStack(spacing: 40 * u) {
+                        Text(verbatim: "\(month)月\(day)日")
+                        Rectangle().frame(height: 3 * u).opacity(0.4)
+                        Text(verbatim: "01")
+                    }
+                    .font(.system(size: 50 * u, design: .serif))
+                    .foregroundStyle(AlbumJacket.navy)
+                    .frame(width: 728 * u)
+                    .position(x: 459 * u, y: 1045 * u)
+                }
+                .frame(width: 880 * u, height: 1142 * u)
+                .clipShape(RoundedRectangle(cornerRadius: 18 * u))
+                .shadow(color: .black.opacity(0.2), radius: 36 * u, x: 12 * u, y: 32 * u)
+                .rotationEffect(.degrees(4))
+                .position(x: 1510 * u, y: 664 * u)
+            }
+        }
+        .aspectRatio(2100.0 / 1350.0, contentMode: .fit)
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(unavailable ? "写真を読み込めませんでした" : "アルバムの見本、選んだ写真、\(month)月\(day)日")
+        .accessibilityIdentifier("initial-book-sample")
+    }
+}
+
 enum BookPreviewKey: Hashable {
     case monthly(MonthlyStoryPreparationKey)
     case annual(YearStoryPreparationKey)
