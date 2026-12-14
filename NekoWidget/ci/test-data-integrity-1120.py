@@ -190,7 +190,7 @@ class StoredFieldTests(unittest.TestCase):
                 "schemaVersion", "mutationRevision", "deviceID", "household", "cats", "createdAt", "updatedAt"],
             (CARE_CORE, "struct CatCareRecord: Codable"): [
                 "catID", "profileID", "name", "sex", "neutered", "birthday", "adoptionDay", "coat", "marks",
-                "microchip", "microchipAnswer", "indoorOnly", "facePhoto", "bodyPhoto", "conditions", "allergy",
+                "microchip", "microchipAnswer", "indoorOnly", "facePhoto", "bodyPhoto", "conditions", "conditionsNoneEdit", "allergy",
                 "weights", "partialWeights", "medications", "vaccinations", "detachedVaccinations",
                 "vaccinationAnswer", "meals", "specialDiet", "water", "litter", "temperament", "vetOverride",
                 "sharedWindowIDs", "reviewedAt", "deletedAt"],

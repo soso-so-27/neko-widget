@@ -1,7 +1,7 @@
 import { ApiError } from './errors';
 
 // Keep one live allowance per person (entries) or family (photos), even if two
-// devices use different zones. A new zone takes effect at the next reset.
+// devices use different zones. The first authenticated clock fixes its zone across devices.
 export function familyDayBoundary(now: number, zone: string | null) {
   if (!zone || zone === 'Asia/Tokyo') {
     const day = Math.floor((now + 32400) / 86400);
@@ -25,18 +25,34 @@ export function familyDayBoundary(now: number, zone: string | null) {
   return { day, end: hi };
 }
 
-export function familyQuotaClock(db: D1Database, kind: 'person' | 'photo', id: string, now: number, zone: string | null) {
-  const { day, end } = familyDayBoundary(now, zone);
+export async function familyQuotaClock(db: D1Database, kind: 'person' | 'photo', id: string, now: number, zone: string | null, requested: string | null = null) {
   const jst = familyDayBoundary(now, null).day;
-  const [clock, counter, owner] = kind === 'person'
+  const [clock, , owner] = kind === 'person'
     ? ['family_person_quota_clock', 'family_notebook_daily_usage', 'person_id'] as const
     : ['family_photo_quota_clock', 'family_representative_daily_usage', 'family_id'] as const;
-  // Carry any already charged legacy day through its first local midnight.
-  // D1 runs this and the charge in the same transaction.
-  return db.prepare(`INSERT INTO ${clock} (${owner},day,resets_at)
-    VALUES (?,COALESCE((SELECT day FROM ${counter} WHERE ${owner}=? AND day=?),?),?)
-    ON CONFLICT(${owner}) DO UPDATE SET day=MAX(${clock}.day+1,?), resets_at=excluded.resets_at
-    WHERE ${clock}.resets_at<=?`).bind(id,id,jst,day,end,day,now);
+  const changesAllowed = kind === 'person';
+  const current = await db.prepare('SELECT zone,resets_at,' + (changesAllowed ? 'next_zone' : 'NULL AS next_zone') +
+    ' FROM ' + clock + ' WHERE ' + owner + '=?').bind(id).first<{ zone:string; resets_at:number; next_zone:string|null }>();
+  if (requested) familyDayBoundary(now, requested); // validate before queueing
+  const old = current?.zone ?? (kind === 'photo' ? 'Asia/Tokyo' : zone || 'Asia/Tokyo');
+  const anchor = current && current.resets_at <= now ? current.next_zone ?? requested ?? old : old;
+  // A move cannot create a second short allowance immediately after renewal.
+  const lower = current && anchor !== old ? Math.max(now, current.resets_at + 23 * 3600 - 1) : now;
+  const { day, end } = familyDayBoundary(lower, anchor);
+  if (changesAllowed) {
+    return db.prepare('INSERT INTO family_person_quota_clock(person_id,day,resets_at,zone,next_zone) ' +
+      'VALUES (?,COALESCE((SELECT day FROM family_notebook_daily_usage WHERE person_id=? AND day=?),?),?,?,?) ' +
+      'ON CONFLICT(person_id) DO UPDATE SET ' +
+      'day=CASE WHEN resets_at<=? THEN MAX(day+1,excluded.day) ELSE day END, ' +
+      'zone=CASE WHEN resets_at<=? THEN excluded.zone ELSE zone END, ' +
+      'next_zone=CASE WHEN resets_at<=? THEN excluded.next_zone ELSE COALESCE(?,next_zone) END, ' +
+      'resets_at=CASE WHEN resets_at<=? THEN excluded.resets_at ELSE resets_at END')
+      .bind(id,id,jst,day,end,anchor,requested === anchor ? null : requested,now,now,now,requested,now);
+  }
+  return db.prepare('INSERT INTO family_photo_quota_clock(family_id,day,resets_at,zone) ' +
+    'VALUES (?,COALESCE((SELECT day FROM family_representative_daily_usage WHERE family_id=? AND day=?),?),?,?) ' +
+    'ON CONFLICT(family_id) DO UPDATE SET day=MAX(day+1,excluded.day),resets_at=excluded.resets_at WHERE resets_at<=?')
+    .bind(id,id,jst,day,end,anchor,now);
 }
 
 /** Only called after the authenticated, signed append batch rejected a limit. */
@@ -54,5 +70,14 @@ export async function familyQuotaFailure(db: D1Database, family: string, person:
     WHERE p.singleton=1`).bind(family,person,person).first<Record<string,number>>();
   if (!values) throw new ApiError(503,'family_notebook_quota_unavailable','Quota accounting is unavailable.');
   throw new ApiError(409,'family_notebook_limit_exceeded','This notebook has reached its storage allowance.',
-    { reason, ...values });
+    { reason, ...values, ...(reason.startsWith('daily_') ? {resetsAt: await db.prepare(
+      'SELECT resets_at FROM family_person_quota_clock WHERE person_id=?').bind(person).first<number>('resets_at') ?? 0} : {}) });
+}
+
+// Part of the creation batch, after admission creates the family via its trigger.
+export function createFamilyClock(db: D1Database, id: string, now: number, zone: string | null) {
+  const anchor = zone || 'Asia/Tokyo';
+  const { day, end } = familyDayBoundary(now, anchor);
+  return db.prepare('INSERT INTO family_photo_quota_clock(family_id,day,resets_at,zone) VALUES (?,?,?,?)')
+    .bind(id, day, end, anchor);
 }

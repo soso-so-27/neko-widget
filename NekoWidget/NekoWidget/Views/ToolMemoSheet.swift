@@ -119,9 +119,9 @@ enum ToolMemoPaper {
 /// other days the app shows.
 enum ToolMemoDate {
     static func text(_ date: Date) -> String {
-        if NekoDisplayLocale.usesEnglish { return date.nekoExportText() }
+        if NekoOutput.english { return date.nekoExportText() }
         let parts = Calendar.nekoGregorian.dateComponents([.year, .month, .day], from: date)
-        return String(format: NSLocalizedString("%@年%@月%@日", comment: ""), "\(parts.year ?? 0)", "\(parts.month ?? 0)", "\(parts.day ?? 0)")
+        return String(format: NekoOutput.label("%@年%@月%@日", comment: ""), "\(parts.year ?? 0)", "\(parts.month ?? 0)", "\(parts.day ?? 0)")
     }
 }
 
@@ -154,7 +154,7 @@ enum ToolMemoPage {
         let nameFont = UIFont.systemFont(ofSize: 26, weight: .bold)
         let dateFont = UIFont.systemFont(ofSize: pdf ? 12 : 13)
         var y = origin.y
-        let lines: [(String, UIFont, UIColor)] = [(NSLocalizedString(kind, comment: ""), kindFont, labelColor), (name, nameFont, UIColor.black),
+        let lines: [(String, UIFont, UIColor)] = [(NekoOutput.label(kind, comment: ""), kindFont, labelColor), (name, nameFont, UIColor.black),
                                                   (ToolMemoDate.text(date), dateFont, labelColor)]
         for (text, font, color) in lines {
             let height = ceil(font.lineHeight)

@@ -78,7 +78,7 @@ class MonthNoticeRestTests(unittest.TestCase):
     def test_schedule_sets_nothing_while_resting(self):
         schedule = section(self.notice(), "static func schedule(", "\n    }\n")
         rest = schedule.index("let resting = restsAfterShownNotices()")
-        self.assertLess(schedule.index("removePendingNotificationRequests"), rest)
+        self.assertLess(rest, schedule.index("removePendingNotificationRequests"))
         self.assertIn("let month = resting ? nil : month", schedule)
         # The year's work notice is never rested (once a year).
         self.assertNotIn("let year = resting ? nil : year", schedule)

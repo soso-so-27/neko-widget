@@ -8,7 +8,8 @@ extension Calendar {
     static var nekoGregorian: Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .current
-        calendar.locale = Locale(identifier: "ja_JP")
+        calendar.locale = Locale.autoupdatingCurrent
+        calendar.firstWeekday = Calendar.current.firstWeekday
         return calendar
     }
 
@@ -30,7 +31,7 @@ enum NekoDisplayLocale {
     static var inJapan: Bool { Locale.current.region?.identifier == "JP" }
 
     static func monthName(_ month: Int) -> String {
-        guard usesEnglish, (1...12).contains(month) else { return String(month) }
+        guard (usesEnglish || NekoOutput.english), (1...12).contains(month) else { return String(month) }
         var calendar = Calendar(identifier: .gregorian)
         calendar.locale = Locale(identifier: "en_US")
         return calendar.shortMonthSymbols[month - 1]
@@ -60,29 +61,75 @@ enum NekoDisplayLocale {
         usesEnglish ? .autoupdatingCurrent : Locale(identifier: "ja_JP")
     }
 
-    static func includesJapaneseCatDay(english: Bool = usesEnglish, region: Locale.Region? = Locale.current.region) -> Bool {
-        !english || region?.identifier == "JP"
+    static var catDaySelection: String { UserDefaults.standard.string(forKey: "album.catDays") ?? "auto" }
+    static func includesJapaneseCatDay(english _: Bool = usesEnglish, region: Locale.Region? = Locale.current.region,
+                                       choice: String = catDaySelection) -> Bool {
+        choice == "both" || (choice == "auto" ? region?.identifier == "JP" : choice == "JP")
+    }
+    static func includesUSCatDay(region: Locale.Region? = Locale.current.region, choice: String = catDaySelection) -> Bool {
+        choice == "both" || (choice == "auto" ? region?.identifier == "US" : choice == "US")
+    }
+}
+
+/// Only generated labels go through this lookup. Never pass a name or free text.
+enum NekoOutput {
+    static func localized(_ key: String, language: String, comment: String) -> String {
+        guard ["ja", "en"].contains(language),
+              let path = Bundle.main.path(forResource: language, ofType: "lproj"),
+              let bundle = Bundle(path: path) else { return NSLocalizedString(key, comment: comment) }
+        return bundle.localizedString(forKey: key, value: key, table: nil)
+    }
+    static func invitation(_ key: String, comment: String) -> String {
+        localized(key, language: UserDefaults.standard.string(forKey: "invite.language") ?? "auto", comment: comment)
+    }
+    @TaskLocal static var language = "auto"
+    @TaskLocal static var weight = "auto"
+    @TaskLocal static var temperature = "auto"
+    static var english: Bool { language == "auto" ? NekoDisplayLocale.usesEnglish : language == "en" }
+    static func label(_ key: String, comment: String) -> String {
+        localized(key, language: language, comment: comment)
+    }
+    @MainActor static func makeReport(_ work: @MainActor () async -> Void) async {
+        let defaults = UserDefaults.standard
+        await $language.withValue(defaults.string(forKey: "report.language") ?? "auto") {
+            await $weight.withValue(defaults.string(forKey: "report.weight") ?? "auto") {
+                await $temperature.withValue(defaults.string(forKey: "report.temperature") ?? "auto") {
+                    await work()
+                }
+            }
+        }
+    }
+    static func report<T>(_ work: () throws -> T) rethrows -> T {
+        let defaults = UserDefaults.standard
+        return try $language.withValue(defaults.string(forKey: "report.language") ?? "auto") {
+            try $weight.withValue(defaults.string(forKey: "report.weight") ?? "auto") {
+                try $temperature.withValue(defaults.string(forKey: "report.temperature") ?? "auto", operation: work)
+            }
+        }
     }
 }
 
 extension Date {
-    /// The day as exports print it (PDFs, sheets): 「2026/11/09」, 西暦 and
-    /// the original numeric format for Japanese.
+    /// Unambiguous Gregorian day in the selected document language.
     func nekoExportText(time: Date.FormatStyle.TimeStyle = .omitted,
-                        english: Bool = NekoDisplayLocale.usesEnglish, timeZone: TimeZone = .current, usFormat: Bool = NekoDisplayLocale.inUS) -> String {
+                        english: Bool = NekoOutput.english, timeZone: TimeZone = .current, usFormat: Bool = NekoDisplayLocale.inUS) -> String {
         if english {
             let formatter = DateFormatter()
             formatter.locale = Locale(identifier: "en_US_POSIX")
             formatter.calendar = Calendar(identifier: .gregorian)
             formatter.timeZone = timeZone
-            formatter.dateFormat = usFormat ? "MM/dd/yyyy" : "dd MMM yyyy"
+            formatter.dateFormat = usFormat ? "MMM d, yyyy" : "dd MMM yyyy"
             let day = formatter.string(from: self)
             guard time != .omitted else { return day }
-            let clock = formatted(Date.FormatStyle(date: .omitted, time: time, locale: Locale(identifier: "en_US"),
+            let clock = formatted(Date.FormatStyle(date: .omitted, time: time, locale: .autoupdatingCurrent,
                                                    calendar: .nekoGregorian, timeZone: timeZone))
             return day + " " + clock
         }
-        return formatted(Date.FormatStyle(date: .numeric, time: time, locale: NekoDisplayLocale.dateLocale,
-                                   calendar: .nekoGregorian, timeZone: timeZone))
+        let c = Calendar.nekoGregorian
+        let parts = c.dateComponents(in: timeZone, from: self)
+        let day = "\(parts.year ?? 0)年\(parts.month ?? 0)月\(parts.day ?? 0)日"
+        guard time != .omitted else { return day }
+        return day + " " + formatted(Date.FormatStyle(date: .omitted, time: time, locale: .autoupdatingCurrent,
+                                                       calendar: c, timeZone: timeZone))
     }
 }

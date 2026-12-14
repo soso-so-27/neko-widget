@@ -137,18 +137,14 @@ export class DurableAuth {
              updated_at = MAX(pa_identity_credentials.updated_at+1,excluded.updated_at)`,
         ).bind(sealed.slice().buffer, now, owner.owner_id, owner.epoch),
         ...(sealedContact ? [db.prepare(
-          `INSERT INTO pa_notice_contacts(owner_id,sealed_email,source,verified_at,updated_at,email_tag)
-           SELECT owner_id,?,'apple',?,?,? FROM pa_owners WHERE owner_id=? AND epoch=? AND disabled=0
+          `INSERT INTO pa_notice_contacts(owner_id,sealed_email,source,verified_at,updated_at,email_tag,notice_language)
+           SELECT owner_id,?,'apple',?,?,?,? FROM pa_owners WHERE owner_id=? AND epoch=? AND disabled=0
            ON CONFLICT(owner_id) DO UPDATE SET sealed_email=excluded.sealed_email,
              source=excluded.source,verified_at=excluded.verified_at,
              updated_at=MAX(pa_notice_contacts.updated_at+1,excluded.updated_at),
-             email_tag=excluded.email_tag,notice_language=excluded.notice_language
+             email_tag=excluded.email_tag
            WHERE pa_notice_contacts.email_tag IS NOT excluded.email_tag`,
-        ).bind(sealedContact.slice().buffer, now, now, contactTag, owner.owner_id, owner.epoch)] : []),
-        ...(noticeLanguage ? [db.prepare(
-          `UPDATE pa_notice_contacts SET notice_language=? WHERE owner_id=? AND notice_language<>?
-           AND EXISTS (SELECT 1 FROM pa_owners WHERE owner_id=? AND epoch=? AND disabled=0)`,
-        ).bind(noticeLanguage, owner.owner_id, noticeLanguage, owner.owner_id, owner.epoch)] : []),
+        ).bind(sealedContact.slice().buffer, now, now, contactTag, noticeLanguage ?? "ja", owner.owner_id, owner.epoch)] : []),
         ...device.statements,
         db.prepare(
           `INSERT INTO pa_sessions(session_hash, owner_id, owner_epoch, created_at, expires_at, device_grant_id)
@@ -234,6 +230,17 @@ export class DurableAuth {
   }
 
   /** Read for the signed-in owner only. An Apple claim is not a delivery receipt. */
+  async setNoticeLanguage(token: string, language: 'ja' | 'en') {
+    const session = await this.requireSession(token);
+    const db = this.dependencies.db;
+    const changed = await db.prepare(`UPDATE pa_notice_contacts SET notice_language=?
+      WHERE owner_id=? AND EXISTS(SELECT 1 FROM pa_sessions s JOIN pa_owners o ON s.owner_id=o.owner_id
+      WHERE s.session_hash=? AND s.owner_id=? AND s.expires_at>? AND o.disabled=0 AND o.epoch=s.owner_epoch) RETURNING owner_id`)
+      .bind(language, session.ownerId, session.sessionHash, session.ownerId, this.now()).first<{owner_id:string}>();
+    if (changed?.owner_id !== session.ownerId) throw denied();
+    return this.noticeContact(token, true);
+  }
+
   async noticeContact(token: string, includeLanguage = false): Promise<{ email: string | null; source: 'apple' | null; language?: 'ja' | 'en' }> {
     const session = await this.requireSession(token);
     try {

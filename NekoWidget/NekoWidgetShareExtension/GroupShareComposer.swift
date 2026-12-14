@@ -134,7 +134,7 @@ final class GroupShareComposerModel: ObservableObject {
             return NSLocalizedString("このまどには届けられません。アプリでまどを確かめてください。", comment: "")
         case GroupClientError.dailyLimit:
             // 11/14: the same words as the app (GroupWindowPresentation).
-            return NSLocalizedString("きょうはここまでです。あした、また届けられます。", comment: "")
+            return GroupQuotaClock.notice("写真の送信上限に達しました。")
         case MomentSharingError.sensitiveContent:
             return NSLocalizedString("センシティブな内容が含まれている可能性があります。別の写真を選んでください。", comment: "")
         case MomentSharingError.moderationUnavailable:

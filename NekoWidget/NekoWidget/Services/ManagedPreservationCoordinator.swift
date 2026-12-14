@@ -579,6 +579,16 @@ final class ManagedPreservationCoordinator: ObservableObject {
         } }
     }
 
+    func changeNoticeLanguage(_ language: String) {
+        guard isSignedIn, !isBusy, let expected = authenticatedOwnerID, noticeContact?.email != nil else { return }
+        run { ticket in
+            guard try await self.requireCurrentOwner(ticket) == expected else { throw ManagedPreservationError.staleSession }
+            let updated = try await self.client.setNoticeLanguage(language, owner: expected)
+            guard try await self.requireCurrentOwner(ticket) == expected else { throw ManagedPreservationError.staleSession }
+            self.noticeContact = updated
+        }
+    }
+
     func checkNoticeContact() {
         guard isSignedIn, !isBusy else { return }
         noticeContact = nil

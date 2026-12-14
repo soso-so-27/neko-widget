@@ -18,7 +18,7 @@ struct CareCat: Codable, Equatable, Identifiable {
     enum HealthStatus: String, Codable, CaseIterable {
         case unknown, none, recorded
         var title: String {
-            switch self { case .unknown: NSLocalizedString("未確認", comment: ""); case .none: NSLocalizedString("なし", comment: ""); case .recorded: NSLocalizedString("あり", comment: "") }
+            switch self { case .unknown: NekoOutput.label("未確認", comment: ""); case .none: NekoOutput.label("なし", comment: ""); case .recorded: NekoOutput.label("あり", comment: "") }
         }
     }
     var id = UUID()
@@ -49,13 +49,13 @@ struct CareCat: Codable, Equatable, Identifiable {
     /// 11/8: true after 「このメモの写真を外す」, so the face photo from
     /// 「この子のこと」 is not put back. Optional so older memos still open.
     var photoRemoved: Bool? = nil
-    var displayName: String { name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? NSLocalizedString("名前未設定の猫", comment: "") : name }
+    var displayName: String { name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? NekoOutput.label("名前未設定の猫", comment: "") : name }
     var reusableFood: String {
         var parts = [usualFood ?? ""].filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         for meal in meals {
-            let fields = [("時間", meal.time), ("フード", meal.food), (NSLocalizedString("量", comment: ""), meal.amount)]
+            let fields = [("時間", meal.time), ("フード", meal.food), (NekoOutput.label("量", comment: ""), meal.amount)]
                 .filter { !$0.1.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-            if !fields.isEmpty { parts.append(fields.map { String(format: NSLocalizedString("%@：%@", comment: ""), NSLocalizedString($0.0, comment: ""), $0.1) }.joined(separator: "\n")) }
+            if !fields.isEmpty { parts.append(fields.map { String(format: NekoOutput.label("%@：%@", comment: ""), NekoOutput.label($0.0, comment: ""), $0.1) }.joined(separator: "\n")) }
         }
         return parts.joined(separator: "\n\n")
     }
@@ -68,10 +68,10 @@ struct CareCat: Codable, Equatable, Identifiable {
     }
     var healthText: String {
         switch healthStatus {
-        case .unknown: NSLocalizedString("薬・アレルギーは書いていません。飼い主に聞いてください。", comment: "")
-        case .none: NSLocalizedString("薬・アレルギーはなし", comment: "")
+        case .unknown: NekoOutput.label("薬・アレルギーは書いていません。飼い主に聞いてください。", comment: "")
+        case .none: NekoOutput.label("薬・アレルギーはなし", comment: "")
         case .recorded: healthDetails.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            ? NSLocalizedString("薬・アレルギーがあります。くわしくは飼い主に聞いてください。", comment: "") : healthDetails
+            ? NekoOutput.label("薬・アレルギーがあります。くわしくは飼い主に聞いてください。", comment: "") : healthDetails
         }
     }
 }
@@ -226,10 +226,10 @@ enum CareHandoffError: LocalizedError {
     case unreadable, photoUnavailable, tooLarge, noSelection
     var errorDescription: String? {
         switch self {
-        case .unreadable: NSLocalizedString("お世話メモを開けませんでした。書いた内容は消えていません。", comment: "")
-        case .photoUnavailable: NSLocalizedString("写真を開けません。写真を選び直してください。", comment: "")
-        case .tooLarge: NSLocalizedString("メモが長すぎます。長い欄を短くしてから、もう一度お試しください。", comment: "")
-        case .noSelection: NSLocalizedString("渡す猫を選んでください。", comment: "")
+        case .unreadable: NekoOutput.label("お世話メモを開けませんでした。書いた内容は消えていません。", comment: "")
+        case .photoUnavailable: NekoOutput.label("写真を開けません。写真を選び直してください。", comment: "")
+        case .tooLarge: NekoOutput.label("メモが長すぎます。長い欄を短くしてから、もう一度お試しください。", comment: "")
+        case .noSelection: NekoOutput.label("渡す猫を選んでください。", comment: "")
         }
     }
 }
@@ -372,7 +372,7 @@ struct CareHandoffDisclosure {
     /// A row with nothing written, or one that only says so (「未記入…」「未確認」).
     static func isUnwritten(_ text: String) -> Bool {
         let value = trimmed(text)
-        return value.isEmpty || [NSLocalizedString("未記入", comment: ""), NSLocalizedString("未記入（飼い主に聞いてください）", comment: "")].contains(value) || [NSLocalizedString("未確認", comment: "")].contains(value)
+        return value.isEmpty
     }
     static func written(_ fields: [(String, String)]) -> [(String, String)] {
         fields.filter { !isUnwritten($0.1) }
@@ -383,8 +383,8 @@ struct CareHandoffDisclosure {
     func requestFields(cat: CareCat, plan: CareHandoffPlan) -> [(String, String)] {
         guard plan.cats.contains(where: { catIDs.contains($0.id) && $0.familyContext != nil }) else { return [] }
         let context = cat.familyContext ?? .init(recipient: plan.recipient, period: plan.period, request: plan.request)
-        return Self.written([(NSLocalizedString("お願いする相手", comment: ""), context.recipient), (NSLocalizedString("お願いする期間", comment: ""), context.period),
-                             (NSLocalizedString("ほかにお願いしたいこと", comment: ""), context.request)])
+        return Self.written([(NekoOutput.label("お願いする相手", comment: ""), context.recipient), (NekoOutput.label("お願いする期間", comment: ""), context.period),
+                             (NekoOutput.label("ほかにお願いしたいこと", comment: ""), context.request)])
     }
 
     func commonFields(plan: CareHandoffPlan) -> [(String, String)] {
@@ -395,34 +395,34 @@ struct CareHandoffDisclosure {
         // Mixed requests belong beside their own cat, never in one common
         // heading that could disclose an unselected cat's recipient.
         if !plan.cats.contains(where: { catIDs.contains($0.id) && $0.familyContext != nil }) {
-            add(NSLocalizedString("お願いする相手", comment: ""), plan.recipient)
-            add(NSLocalizedString("お願いする期間", comment: ""), plan.period)
-            add(NSLocalizedString("ほかにお願いしたいこと", comment: ""), plan.request)
+            add(NekoOutput.label("お願いする相手", comment: ""), plan.recipient)
+            add(NekoOutput.label("お願いする期間", comment: ""), plan.period)
+            add(NekoOutput.label("ほかにお願いしたいこと", comment: ""), plan.request)
         }
         // Round 2: the house, once on page 1, only what is written.
         fields += Self.houseFields(plan: plan)
         if contacts {
-            add(NSLocalizedString("飼い主の連絡先", comment: ""), plan.contact)
-            add(NSLocalizedString("つながらないときの連絡先", comment: ""), plan.backupContact)
-            add(NSLocalizedString("かかりつけの動物病院", comment: ""), plan.veterinarian)
+            add(NekoOutput.label("飼い主の連絡先", comment: ""), plan.contact)
+            add(NekoOutput.label("つながらないときの連絡先", comment: ""), plan.backupContact)
+            add(NekoOutput.label("かかりつけの動物病院", comment: ""), plan.veterinarian)
         }
         return fields
     }
 
     /// Round 2 (11/8): 「家の中のこと」 as handed over, once for every cat.
     static func houseFields(plan: CareHandoffPlan) -> [(String, String)] {
-        written([(NSLocalizedString("フードと砂の置き場所", comment: ""), trimmed(plan.houseFoodPlace)),
-                 (NSLocalizedString("キャリーの場所", comment: ""), trimmed(plan.houseCarrierPlace)),
-                 (NSLocalizedString("隠れる場所", comment: ""), trimmed(plan.houseHidingPlace)),
-                 (NSLocalizedString("家の中のこと", comment: ""), trimmed(plan.houseOther))])
+        written([(NekoOutput.label("フードと砂の置き場所", comment: ""), trimmed(plan.houseFoodPlace)),
+                 (NekoOutput.label("キャリーの場所", comment: ""), trimmed(plan.houseCarrierPlace)),
+                 (NekoOutput.label("隠れる場所", comment: ""), trimmed(plan.houseHidingPlace)),
+                 (NekoOutput.label("家の中のこと", comment: ""), trimmed(plan.houseOther))])
     }
 
     /// The closing lines of the handed memo when something was left out; the
     /// same words in the PDF, the image and the text.
     static func closingNotes(health: Bool, contacts: Bool) -> [String] {
         var notes: [String] = []
-        if !health { notes.append(NSLocalizedString("薬・持病・アレルギーは載せていません。飼い主に聞いてください。", comment: "")) }
-        if !contacts { notes.append(NSLocalizedString("連絡先は、このメモには載せていません。", comment: "")) }
+        if !health { notes.append(NekoOutput.label("薬・持病・アレルギーは載せていません。飼い主に聞いてください。", comment: "")) }
+        if !contacts { notes.append(NekoOutput.label("連絡先は、このメモには載せていません。", comment: "")) }
         return notes
     }
 
@@ -435,13 +435,13 @@ struct CareHandoffDisclosure {
             written(fields).map { field -> String in
                 let value = trimmed(field.1)
                 if ReportUnits.english {
-                    let label = NSLocalizedString(field.0, comment: "")
+                    let label = NekoOutput.label(field.0, comment: "")
                     return label + (value.contains("\n") ? ":\n" : ": ") + value
                 }
                 return value.contains("\n") ? "\(field.0)：\n\(value)" : "\(field.0)：\(value)"
             }
         }
-        var blocks = [NSLocalizedString(heading, comment: "")]
+        var blocks = [NekoOutput.label(heading, comment: "")]
         let commonLines = lines(common)
         if !commonLines.isEmpty { blocks.append(commonLines.joined(separator: "\n")) }
         for cat in cats { blocks.append(([ReportUnits.english ? cat.name : "【\(cat.name)】"] + lines(cat.fields)).joined(separator: "\n")) }
@@ -452,9 +452,9 @@ struct CareHandoffDisclosure {
     /// The first rows of a cat: this time's notes, written in the tool.
     private func notes(cat: CareCat) -> [(String, String)] {
         var fields: [(String, String)] = []
-        if !Self.trimmed(cat.important).isEmpty { fields.append((NSLocalizedString("まず伝えたいこと", comment: ""), cat.important)) }
+        if !Self.trimmed(cat.important).isEmpty { fields.append((NekoOutput.label("まず伝えたいこと", comment: ""), cat.important)) }
         if let callWhen = cat.callWhen, !callWhen.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            fields.append((NSLocalizedString("こんなときは連絡を", comment: ""), callWhen))
+            fields.append((NekoOutput.label("こんなときは連絡を", comment: ""), callWhen))
         }
         return fields
     }
@@ -462,17 +462,17 @@ struct CareHandoffDisclosure {
     func fields(cat: CareCat) -> [(String, String)] {
         var fields = notes(cat: cat)
         if let food = cat.usualFood, !food.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            fields.append((NSLocalizedString("いつものごはん", comment: ""), food))
+            fields.append((NekoOutput.label("いつものごはん", comment: ""), food))
         }
         for (index, meal) in cat.meals.enumerated() {
             // Only what was written; an empty meal is not printed.
-            let parts = [("時間", meal.time), ("フード", meal.food), (NSLocalizedString("量", comment: ""), meal.amount)]
+            let parts = [("時間", meal.time), ("フード", meal.food), (NekoOutput.label("量", comment: ""), meal.amount)]
                 .filter { !Self.trimmed($0.1).isEmpty }
             if parts.isEmpty { continue }
-            fields.append((String(format: NSLocalizedString("ごはん %@", comment: ""), "\(index + 1)"), parts.map { String(format: NSLocalizedString("%@：%@", comment: ""), NSLocalizedString($0.0, comment: ""), $0.1) }.joined(separator: "\n")))
+            fields.append((String(format: NekoOutput.label("ごはん %@", comment: ""), "\(index + 1)"), parts.map { String(format: NekoOutput.label("%@：%@", comment: ""), NekoOutput.label($0.0, comment: ""), $0.1) }.joined(separator: "\n")))
         }
-        fields += [(NSLocalizedString("水", comment: ""), cat.water), (NSLocalizedString("トイレ", comment: ""), cat.toilet), (NSLocalizedString("接し方・苦手なこと", comment: ""), cat.handling)]
-        if health && cat.healthStatus != .unknown { fields.append((NSLocalizedString("薬・アレルギー", comment: ""), cat.healthText)) }
+        fields += [(NekoOutput.label("水", comment: ""), cat.water), (NekoOutput.label("トイレ", comment: ""), cat.toilet), (NekoOutput.label("接し方・苦手なこと", comment: ""), cat.handling)]
+        if health && cat.healthStatus != .unknown { fields.append((NekoOutput.label("薬・アレルギー", comment: ""), cat.healthText)) }
         return Self.written(fields)
     }
 
@@ -507,8 +507,8 @@ struct CareHandoffDisclosure {
             return text.isEmpty ? trimmed(legacy) : text
         }
         return written([
-            (NSLocalizedString("飼い主の連絡先", comment: ""), pick(household?.ownerContact?.value, plan.contact)),
-            (NSLocalizedString("つながらないときの連絡先", comment: ""), pick(household?.backupContact?.value, plan.backupContact)),
+            (NekoOutput.label("飼い主の連絡先", comment: ""), pick(household?.ownerContact?.value, plan.contact)),
+            (NekoOutput.label("つながらないときの連絡先", comment: ""), pick(household?.backupContact?.value, plan.backupContact)),
         ])
     }
 
@@ -520,7 +520,7 @@ struct CareHandoffDisclosure {
         var lines: [String] = []
         if let vet {
             if vet.vetStatus == CatCareVetStatus.none {
-                lines.append(NSLocalizedString("まだない", comment: ""))
+                lines.append(NekoOutput.label("まだない", comment: ""))
             } else {
                 let head = [vet.name, vet.phone].map { trimmed($0) }.filter { !$0.isEmpty }.joined(separator: " ")
                 if !head.isEmpty { lines.append(head) }
@@ -528,7 +528,7 @@ struct CareHandoffDisclosure {
             if !trimmed(vet.note).isEmpty { lines.append(trimmed(vet.note)) }
         }
         let text = lines.isEmpty ? trimmed(plan.veterinarian) : lines.joined(separator: "\n")
-        return text.isEmpty ? [] : [(NSLocalizedString("かかりつけの動物病院", comment: ""), text)]
+        return text.isEmpty ? [] : [(NekoOutput.label("かかりつけの動物病院", comment: ""), text)]
     }
 }
 
@@ -559,7 +559,7 @@ struct CareCheckTable: Equatable {
     }
 
     static func columns(medicine: Bool) -> [String] {
-        medicine ? [NSLocalizedString("ごはん", comment: ""), "薬", "トイレ", "様子"] : [NSLocalizedString("ごはん", comment: ""), "トイレ", "様子"]
+        medicine ? [NekoOutput.label("ごはん", comment: ""), "薬", "トイレ", "様子"] : [NekoOutput.label("ごはん", comment: ""), "トイレ", "様子"]
     }
 
     /// A medicine written in 「この子のこと」: the same ones the memo prints

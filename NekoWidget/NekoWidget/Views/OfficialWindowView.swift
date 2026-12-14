@@ -6,13 +6,16 @@ import WidgetKit
 
 private extension OfficialCatPhoto {
     func displayCaption(in windowID: String) -> String? {
-        guard windowID == "black-cats", let caption else { return caption }
+        guard let caption else { return nil }
         let text = NSLocalizedString(caption, comment: "Curated Nowa caption")
         return NekoDisplayLocale.usesEnglish && text == caption && caption.range(of: "[ぁ-んァ-ヶ一-龯]", options: .regularExpression) != nil ? nil : text
     }
 
     func displayCredit(in windowID: String) -> String {
-        windowID == "black-cats" ? NSLocalizedString("ねこのまど", comment: "") : credit
+        guard windowID == "black-cats" else { return credit }
+        let label = NSLocalizedString("ねこのまど（AI で作った画像）", comment: "")
+        if ["", "ねこのまど", "ねこのまど（AI で作った画像）", label].contains(credit) { return label }
+        return credit + " · " + label
     }
 }
 
@@ -718,7 +721,7 @@ struct OfficialWindowView: View {
                     // 11/8: one short line. のわのまど is one cat, so the
                     // generic 「運営が選んだ猫」 line does not apply to it.
                     Text(store.windowID == "black-cats"
-                         ? NSLocalizedString("のわは、ねこのまどの黒猫です。毎日0時（日本時間）に新しい1枚に変わります。", comment: "")
+                         ? NSLocalizedString("のわは、ねこのまどの黒猫です。毎日、現地の0時に新しい1枚に変わります。", comment: "")
                          : store.definition.subtitle)
                 }
                 .padding(24)

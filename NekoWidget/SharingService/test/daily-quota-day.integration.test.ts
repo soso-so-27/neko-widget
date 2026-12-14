@@ -41,12 +41,19 @@ it('counts family writes by the device day, preserves Japanese days, and does no
     expect(familyDayBoundary(at,null).day).toBe(Math.floor((at+32400)/86400));
   }
   const owner=await plusOwner(), now=instant('2027-03-14T18:00:00Z');
-  const tick=(at:number,zone:string|null)=>familyQuotaClock(db,'person',owner.id,at,zone).run();
+  const tick=async(at:number,zone:string|null)=>(await familyQuotaClock(db,'person',owner.id,at,zone)).run();
   const clock=()=>db.prepare('SELECT day,resets_at FROM family_person_quota_clock WHERE person_id=?').bind(owner.id).first<{day:number;resets_at:number}>();
   await tick(now,'America/Los_Angeles');
   const first=(await clock())!;
   await tick(now+1,null);
   expect(await clock()).toEqual(first);
-  await tick(first.resets_at,'America/Los_Angeles');
+  await tick(first.resets_at,'Asia/Tokyo');
+    expect((await clock())!.resets_at).toBe(familyDayBoundary(first.resets_at,'America/Los_Angeles').end);
   expect((await clock())!.day).toBe(first.day+1);
+  const active=(await clock())!;
+  await (await familyQuotaClock(db,'person',owner.id,first.resets_at+1,'Asia/Tokyo','Asia/Tokyo')).run();
+  expect(await clock()).toEqual(active);
+  await tick(active.resets_at,'America/New_York');
+  expect((await clock())!.resets_at).toBeGreaterThanOrEqual(active.resets_at+23*3600);
+  expect(await db.prepare('SELECT zone FROM family_person_quota_clock WHERE person_id=?').bind(owner.id).first('zone')).toBe('Asia/Tokyo');
 });

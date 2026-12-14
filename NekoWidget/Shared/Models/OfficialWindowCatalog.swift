@@ -90,7 +90,7 @@ struct OfficialWindowCatalog: Codable, Equatable, Sendable {
     static let displayName = "どこかの猫"
     static let maximumLifetime: TimeInterval = 48 * 60 * 60
     /// The feed lists the next day's photo up to 24 hours ahead so the device
-    /// can hold it before 00:00 JST. It is still shown only from publishedAt.
+    /// can hold it before local midnight. It is still shown only from publishedAt.
     static let prefetchWindow: TimeInterval = 24 * 60 * 60
     let schemaVersion: Int
     let channelID: String
@@ -121,7 +121,7 @@ struct OfficialWindowCatalog: Codable, Equatable, Sendable {
             .min { ($0.publishedAt, $0.id) < ($1.publishedAt, $1.id) }
     }
 
-    /// The photo the black-cat Widget switches to at the next 00:00 JST, when
+    /// The photo the black-cat Widget switches to at the next local midnight, when
     /// this catalog already lists it. Nil for every other window.
     func upcomingWidgetPhoto(after date: Date,
                              blackCatDailyEnabled: Bool = Version1.isOn) -> (at: Date, photo: OfficialCatPhoto)? {
@@ -133,7 +133,7 @@ struct OfficialWindowCatalog: Codable, Equatable, Sendable {
         return (cutover, photo)
     }
 
-    /// The internal black-cat window changes at 00:00 JST.
+    /// The internal black-cat window changes at local midnight.
     /// Never fall back to yesterday when today's image has not arrived yet.
     func widgetPhotos(at date: Date,
                       blackCatDailyEnabled: Bool = Version1.isOn) -> [OfficialCatPhoto] {
@@ -156,12 +156,12 @@ struct OfficialWindowCatalog: Codable, Equatable, Sendable {
     }
 
     static var usesDeviceDay: Bool {
-        Bundle.main.preferredLocalizations.first == "en" && Bundle.main.localizations.contains("en")
+        true
     }
 
     static var blackCatCalendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = usesDeviceDay ? .autoupdatingCurrent : TimeZone(secondsFromGMT: 9 * 3600)!
+        calendar.timeZone = .autoupdatingCurrent
         return calendar
     }
 

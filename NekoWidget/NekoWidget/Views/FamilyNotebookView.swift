@@ -1441,6 +1441,10 @@ struct FamilyNotebookView: View {
     /// not answered (11/19): inviting, leaving and a person's page wait for it.
     private func notebook(_ membership: FamilyMembership?) -> some View {
         List {
+            if model.isReal, let author = model.currentAuthor, let family = model.snapshot?.familyID {
+                NotebookClockSettings(person: author.personID, family: family)
+                    .id(author.personID + family.uuidString)
+            }
             // One state line at most (11/19 UI/UX 整理).
             if let pause = sharing.pause {
                 pausedSection(pause)
@@ -2279,8 +2283,8 @@ struct FamilyNotebookInvitationCard: View {
 /// this shows the invitation as it will arrive.
 struct FamilyNotebookInviteView: View {
     static func inviteMessage(cats: [String]) -> String {
-        let who = cats.isEmpty ? NSLocalizedString("うちの猫", comment: "") : cats.joined(separator: NSLocalizedString("・", comment: ""))
-        return String(format: NSLocalizedString("ねこのまどの家族の手帳で、%@のことを一緒に書こう。このリンクから参加してね。", comment: ""), "\(who)")
+        let who = cats.isEmpty ? NekoOutput.invitation("うちの猫", comment: "") : cats.joined(separator: NekoOutput.invitation("・", comment: ""))
+        return String(format: NekoOutput.invitation("ねこのまどの家族の手帳で、%@のことを一緒に書こう。このリンクから参加してね。", comment: ""), "\(who)")
     }
 
     @ObservedObject private var model = FamilyNotebookPrototype.shared
@@ -3409,6 +3413,41 @@ struct FamilyReportRepliesView: View {
             // 11/26: a pull or a screen that went away: keep what is shown.
         } catch {
             phase = .failed
+        }
+    }
+}
+
+private struct NotebookClockSettings: View {
+    @AppStorage private var pending: String?
+    @AppStorage private var entries: Double
+    @AppStorage private var photos: Double
+
+    init(person: String, family: UUID) {
+        _pending = AppStorage("notebook.nextZone." + person)
+        _entries = AppStorage(wrappedValue: 0, "notebook.entryReset." + person)
+        _photos = AppStorage(wrappedValue: 0, "notebook.photoReset." + family.uuidString.lowercased())
+    }
+
+    var body: some View {
+        Section {
+            if entries > Date().timeIntervalSince1970 {
+                LabeledContent("次に書き込める日時", value: Date(timeIntervalSince1970: entries).formatted(date: .abbreviated, time: .shortened))
+            }
+            if photos > Date().timeIntervalSince1970 {
+                LabeledContent("次に代表写真を登録できる日時", value: Date(timeIntervalSince1970: photos).formatted(date: .abbreviated, time: .shortened))
+            }
+            DisclosureGroup("書き込みの基準時間帯") {
+                Text("変更は次の書き込みで送信します。今の上限と更新時刻は変わりません。家族の代表写真は手帳作成時の時間帯が基準です。")
+                    .font(.footnote)
+                if let pending {
+                    Text(verbatim: pending)
+                    Button("変更を取り消す") { self.pending = nil }
+                } else {
+                    Button { pending = TimeZone.current.identifier } label: {
+                        Text(String(format: NSLocalizedString("次回から%@を使う", comment: ""), TimeZone.current.identifier))
+                    }
+                }
+            }
         }
     }
 }

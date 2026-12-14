@@ -323,7 +323,7 @@ xcrun --sdk macosx swiftc -parse-as-library \
 
 xcrun --sdk macosx swiftc -parse-as-library \
   -target "$(uname -m)-apple-macos14.0" \
-  NekoWidget/Services/EvacuationPlan.swift ci/verify-evacuation-plan.swift \
+  Shared/Models/NekoCalendar.swift NekoWidget/Services/EvacuationPlan.swift ci/verify-evacuation-plan.swift \
   -o "$RUNNER_TEMP/evacuation-plan-tests"
 "$RUNNER_TEMP/evacuation-plan-tests"
 

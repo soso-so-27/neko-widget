@@ -103,16 +103,10 @@ enum GroupWindowPresentation {
 
     /// 11/14: the server's daily limits, said instead of a failure.
     private static func dailyMessage(_ key: String) -> String {
-        let message = NSLocalizedString(key, comment: "")
-        guard NekoDisplayLocale.usesEnglish else { return message }
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: 32400)!
-        guard let reset = calendar.dateInterval(of: .day, for: Date())?.end else { return message }
-        return message + " " + String(format: NSLocalizedString("次のリセット：%@", comment: ""),
-                                     reset.formatted(date: .abbreviated, time: .shortened))
+        GroupQuotaClock.notice(key)
     }
-    static var dailyPhotoLimitMessage: String { dailyMessage("きょうはここまでです。あした、また届けられます。") }
-    static var dailyHeartLimitMessage: String { dailyMessage("きょうのハートはここまでです。") }
+    static var dailyPhotoLimitMessage: String { dailyMessage("写真の送信上限に達しました。") }
+    static var dailyHeartLimitMessage: String { dailyMessage("ハートの送信上限に達しました。") }
     /// 11/22 (1122n): these are notices, not errors: shown calmly, with no 「もう一度」.
     static func isDailyLimitNotice(_ message: String) -> Bool {
         message == dailyPhotoLimitMessage || message == dailyHeartLimitMessage
@@ -160,9 +154,9 @@ enum GroupWindowPresentation {
     /// first named cat in この子. It goes only into the share sheet, where it
     /// can be changed; nothing of it is sent to the relay.
     static func inviteMessage(windowName: String, catName: String?) -> String {
-        let window = windowName.isEmpty ? NSLocalizedString("まど", comment: "") : String(format: NSLocalizedString("「%@」", comment: ""), windowName)
-        let cat = catName.map { String(format: NSLocalizedString("うちの%@", comment: ""), "\($0)") } ?? NSLocalizedString("うちの子", comment: "")
-        return String(format: NSLocalizedString("%@に席をとったよ。%@の写真を届け合おう。無料で入れるよ", comment: ""), "\(window)", "\(cat)")
+        let window = windowName.isEmpty ? NekoOutput.invitation("まど", comment: "") : String(format: NekoOutput.invitation("「%@」", comment: ""), windowName)
+        let cat = catName.map { String(format: NekoOutput.invitation("うちの%@", comment: ""), "\($0)") } ?? NekoOutput.invitation("うちの子", comment: "")
+        return String(format: NekoOutput.invitation("%@に席をとったよ。%@の写真を届け合おう。無料で入れるよ", comment: ""), "\(window)", "\(cat)")
     }
 
     @MainActor static func inviteMessage(windowName: String) -> String {

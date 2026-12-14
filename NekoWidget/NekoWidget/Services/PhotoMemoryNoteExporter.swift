@@ -569,11 +569,7 @@ enum PhotoMemoryNoteExporter {
         guard let weight else { return "" }
         let displayWeight: String
 #if canImport(UIKit)
-        if ReportUnits.weight == "lb" {
-            displayWeight = String(format: "%.2f lb", ReportUnits.weightValue(grams: weight.grams, unit: "lb"))
-        } else {
-            displayWeight = weight.kilogramsText + " kg"
-        }
+        displayWeight = NekoOutput.report { ReportUnits.displayWeight(weight.grams) }
 #else
         displayWeight = weight.kilogramsText + " kg"
 #endif

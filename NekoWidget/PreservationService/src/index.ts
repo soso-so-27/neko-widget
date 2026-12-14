@@ -124,7 +124,7 @@ export async function route(request: Request, services: Services, context?: Pick
     if (Object.keys(input).sort().join(',') !== 'challengeId,deviceProof,grantId') throw new ServiceError('INVALID_REQUEST');
     const proof = { grantId: string(input.grantId), challengeId: string(input.challengeId),
       deviceProof: string(input.deviceProof), origin: url.origin };
-    if (path === '/v1/auth/session-renewals') return response(await services.auth.devices.renew(proof, services.verifier, request.headers.get('X-Neko-Notice-Language')));
+    if (path === '/v1/auth/session-renewals') return response(await services.auth.devices.renew(proof, services.verifier));
     await services.auth.devices.revoke(proof);
     return new Response(null, { status: 204, headers });
   }
@@ -192,6 +192,13 @@ export async function route(request: Request, services: Services, context?: Pick
     if (Object.keys(input).sort().join(',') !== 'confirmation,receipt'
       || input.confirmation !== 'delete-service-account') throw new ServiceError('INVALID_REQUEST');
     return response(await services.ownerDeletion.request(token, input.receipt), 202);
+  }
+  if (request.method === 'POST' && path === '/v1/notice-language') {
+    const input = await body(request, 128);
+    if (Object.keys(input).join() !== 'language' || (input.language !== 'ja' && input.language !== 'en')) {
+      throw new ServiceError('INVALID_REQUEST');
+    }
+    return response({ version: 1, ...await services.auth.setNoticeLanguage(token, input.language) });
   }
   if (request.method === 'GET' && path === '/v1/notice-contact') {
     return response({ version: 1, ...await services.auth.noticeContact(token, request.headers.get('X-Neko-Include-Language') === '1') });

@@ -1660,10 +1660,8 @@ struct CatCareDraft: Equatable {
            r.activeVaccinations.isEmpty, vaccinationStatus != .recorded, vaccinationStatus != r.vaccinationStatus {
             r.setVaccinationStatus(vaccinationStatus, editedAt: now, editedBy: by)
         }
-        // 「あり」 with 「なし」 typed in is the none choice; 「あり」 with nothing typed keeps what was saved.
         let details = conditionsStatus == .recorded ? text(conditions) : ""
-        let status: CatCareConditionsStatus = CatCareConditionsStatus.reading(details) == CatCareConditionsStatus.none
-            ? CatCareConditionsStatus.none : conditionsStatus
+        let status = conditionsStatus
         if changed(\.conditionsStatus) || changed(\.conditions),
            (status, details) != (r.conditionsStatus, r.conditionsStatus == .recorded ? r.conditions?.value ?? "" : "") {
             r.setConditions(status: status, text: details, editedAt: now, editedBy: by)
@@ -2071,6 +2069,7 @@ struct CatCareListEntrySheet: View {
                 gramsText = ReportUnits.inputText(grams, unit: unit)
             }
             inputUnit = unit
+            UserDefaults.standard.set(unit, forKey: ReportUnits.weightKey)
         })) {
             Text("kg").tag("kg")
             Text("lb").tag("lb")
@@ -2520,8 +2519,7 @@ struct ToolCatCareSection<Extra: View>: View {
 
     /// A line whose value only says it is not written yet.
     private func isEmptyLine(_ line: (String, String)) -> Bool {
-        if emptyValuesOnly { return line.1.isEmpty }
-        return [NSLocalizedString("未記入", comment: ""), NSLocalizedString("未記入（飼い主に聞いてください）", comment: "")].contains(line.1) || [NSLocalizedString("未確認", comment: "")].contains(line.1)
+        return line.1.isEmpty
     }
 
     var body: some View {

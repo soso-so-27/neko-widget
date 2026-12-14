@@ -157,6 +157,7 @@ struct PhotoMemoryNotesListView: View {
         values += item.cats
         values += names
         values.append(item.weight?.kilogramsText ?? "")
+        if let weight = item.weight { values.append(ReportUnits.displayWeight(weight.grams)) }
         values.append(item.weight?.measuredOn ?? "")
         values.append(item.date.formatted(.dateTime.year().month().day()))
         values.append(item.updatedAt.formatted(.dateTime.year().month().day()))
@@ -337,7 +338,7 @@ struct PhotoMemoryNotesListView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(item.text.isEmpty ? NSLocalizedString("写真の記録", comment: "") : item.text)
                     .lineLimit(typeSize.isAccessibilitySize ? nil : 4).foregroundStyle(.primary)
-                if let weight = item.weight { Label("\(weight.kilogramsText) kg", systemImage: "scalemass").font(.subheadline).foregroundStyle(.secondary) }
+                if let weight = item.weight { Label(ReportUnits.displayWeight(weight.grams), systemImage: "scalemass").font(.subheadline).foregroundStyle(.secondary) }
                 let currentNames = identifiers(for: item).sorted().compactMap { currentProfileNames[$0] }
                 if !currentNames.isEmpty {
                     Text(currentNames.joined(separator: NSLocalizedString("・", comment: ""))).font(.subheadline).foregroundStyle(.secondary)

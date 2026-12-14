@@ -1466,6 +1466,7 @@ enum AlbumArrivalNotice {
     /// 11/15: the permission seen when a notice was last to be set. Turned
     /// on later in Settings, the notices are set on the next return to the
     /// app, not only after new photos are read.
+    @MainActor private static var scheduleGeneration = 0
     @MainActor private static var permissionWhenSet: UNAuthorizationStatus?
     /// 11/21: the album is on screen, so a notice found to be waiting now asks
     /// there, not only on the next visit to the tab.
@@ -1549,15 +1550,18 @@ enum AlbumArrivalNotice {
     @MainActor
     static func schedule(month: (start: Date, at: Date)?, year: (year: Int, at: Date)?) async {
         let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: [monthID, yearID])
+        scheduleGeneration &+= 1
+        let ticket = scheduleGeneration
         waitingForPermission = nil
         // 11/22 (⑦): resting, no work notice is set (nor asked for).
         let resting = restsAfterShownNotices()
         let month = resting ? nil : month
         // The year's work comes once a year: its notice is never rested.
-        if month == nil { notePending(nil) }
+        if month == nil { notePending(nil); center.removePendingNotificationRequests(withIdentifiers: [monthID]) }
+        if year == nil { center.removePendingNotificationRequests(withIdentifiers: [yearID]) }
         guard month != nil || year != nil else { permissionWhenSet = nil; return }
         let permission = await center.notificationSettings().authorizationStatus
+        guard ticket == scheduleGeneration else { return }
         permissionWhenSet = permission
         if permission == .notDetermined {
             notePending(nil)
@@ -1565,12 +1569,12 @@ enum AlbumArrivalNotice {
             if albumIsShown { Task { await askIfNeeded() } }
             return
         }
-        guard await isAllowed(center) else { notePending(nil); return }
+        guard [.authorized, .provisional, .ephemeral].contains(permission) else { notePending(nil); return }
         notePending(month?.at)
-        if let month {
+        if let month, month.at > Date() {
             await add(monthID, monthNotice(month.start), trigger: calendarTrigger(month.at))
         }
-        if let year {
+        if ticket == scheduleGeneration, let year, year.at > Date() {
             await add(yearID, String(format: NSLocalizedString("%d年の作品がとどきました。", comment: ""), year.year), trigger: calendarTrigger(year.at))
         }
     }

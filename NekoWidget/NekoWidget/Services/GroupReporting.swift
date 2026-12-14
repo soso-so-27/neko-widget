@@ -80,7 +80,7 @@ enum GroupSafetyError: Error, Equatable, Sendable {
         case .conflict: NSLocalizedString("うまく送れませんでした。写真を開き直して、もう一度お試しください。", comment: "")
         case .consentRequired: NSLocalizedString("理由を選んで、もう一度「送る」を押してください。", comment: "")
         case .reservationExpired: NSLocalizedString("時間がたったため、送れませんでした。もう一度通報してください。", comment: "")
-        case .dailyLimit: NSLocalizedString("きょうはこれ以上通報できません。明日お試しください。", comment: "")
+        case .dailyLimit: GroupQuotaClock.notice("通報の上限に達しました。")
         case .rateLimited: NSLocalizedString("少し待ってから、もう一度お試しください。", comment: "")
         // 11/26: the まど's alert words, the same everywhere.
         case .disabled: NSLocalizedString("いまは通報を受け付けられません。", comment: "")

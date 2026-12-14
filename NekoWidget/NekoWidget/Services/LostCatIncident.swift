@@ -18,6 +18,8 @@ struct LostCatDraft: Codable, Equatable {
     var contact = ""
     var lastSeenNear = ""
     var lastSeenAt: Date?
+    var lastSeenTimeZoneID: String?
+    var eventZone: TimeZone { lastSeenTimeZoneID.flatMap { TimeZone(identifier: $0) } ?? .current }
     var updatedAt = Date()
     // Optional for existing drafts. These are real editable values, not placeholders.
     var prefilledFields: Set<String>?
@@ -64,6 +66,7 @@ struct LostCatDraft: Codable, Equatable {
         var next = self
         next.lastSeenNear = ""
         next.lastSeenAt = nil
+        next.lastSeenTimeZoneID = nil
         next.incident = nil
         next.flyerMadeAt = nil
         return next
@@ -95,6 +98,19 @@ struct LostCatContactedOffice: Codable, Equatable, Sendable {
 /// What happened since the cat went missing. Every field is optional, so a
 /// later field can be added the same way.
 struct LostCatIncidentLog: Codable, Equatable, Sendable {
+    var searchRegion: String? = nil
+    var region: String {
+        if let searchRegion { return searchRegion }
+        let choice = UserDefaults.standard.string(forKey: "LostCatSearchRegion")
+        if let choice, ["JP", "US", "other"].contains(choice) { return choice }
+        let code = Locale.current.region?.identifier ?? ""
+        return ["JP", "US"].contains(code) ? code : "other"
+    }
+    var offices: [LostCatOffice] {
+        LostCatOffice.allCases.filter {
+            region == "JP" || $0 == .animalCenter || $0 == .nearbyVet || contactedAt($0) != nil
+        }
+    }
     var contactedOffices: [LostCatContactedOffice]? = nil
     /// Saved under "nextCheckAt" as before. Read through `nextCheckAt`.
     var savedNextCheckAt: Date? = nil
@@ -104,7 +120,7 @@ struct LostCatIncidentLog: Codable, Equatable, Sendable {
     var foundMessage: String? = nil
 
     private enum CodingKeys: String, CodingKey {
-        case contactedOffices, savedNextCheckAt = "nextCheckAt", nextCheckOn, foundMessage
+        case searchRegion, contactedOffices, savedNextCheckAt = "nextCheckAt", nextCheckOn, foundMessage
     }
 
     /// The next day to check, as a day on this iPhone's calendar.
@@ -117,7 +133,7 @@ struct LostCatIncidentLog: Codable, Equatable, Sendable {
     }
 
     var isEmpty: Bool {
-        (contactedOffices ?? []).isEmpty && savedNextCheckAt == nil && (foundMessage ?? "").isEmpty
+        searchRegion == nil && (contactedOffices ?? []).isEmpty && savedNextCheckAt == nil && (foundMessage ?? "").isEmpty
     }
 
     func contactedAt(_ office: LostCatOffice) -> Date? {
@@ -126,12 +142,13 @@ struct LostCatIncidentLog: Codable, Equatable, Sendable {
     }
 
     /// Offices this version knows; a code saved by a later version is kept, not counted.
-    var contactedCount: Int { LostCatOffice.allCases.filter { contactedAt($0) != nil }.count }
+    var contactedCount: Int { offices.filter { contactedAt($0) != nil }.count }
 
     /// Marks (a day) or unmarks (nil) one office. The first office marked
     /// sets the next day to check to tomorrow, unless one is already chosen.
     mutating func setContacted(_ office: LostCatOffice, on day: Date?, now: Date,
                                calendar: Calendar = LostCatText.calendar) {
+        if day != nil, searchRegion == nil { searchRegion = region }
         let first = contactedCount == 0
         var list = (contactedOffices ?? []).filter { $0.office != office.rawValue }
         if let day {
@@ -151,7 +168,7 @@ struct LostCatIncidentLog: Codable, Equatable, Sendable {
     /// 「連絡済み 3/4・次に確かめる日 11月9日」 on the guide row; nil when nothing is recorded.
     func stateLine(now: Date, calendar: Calendar = LostCatText.calendar) -> String? {
         var parts: [String] = []
-        if contactedCount > 0 { parts.append(String(format: NSLocalizedString("連絡済み %@/%@", comment: ""), "\(contactedCount)", "\(LostCatOffice.allCases.count)")) }
+        if contactedCount > 0 { parts.append(String(format: NSLocalizedString("連絡済み %@/%@", comment: ""), "\(contactedCount)", "\(offices.count)")) }
         if let next = nextCheckAt {
             let day = calendar.isDate(next, inSameDayAs: now) ? NSLocalizedString("今日", comment: "") : LostCatText.day(next, calendar: calendar)
             parts.append(String(format: NSLocalizedString("次に確かめる日 %@", comment: ""), "\(day)"))

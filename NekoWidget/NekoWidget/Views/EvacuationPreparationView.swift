@@ -50,7 +50,8 @@ struct EvacuationPreparationView: View {
                         }
                         .accessibilityIdentifier("evacuation-now-open")
                     }
-                    if showsReviewReminder {
+                    Section { OutputPreferencesLink() }
+                if showsReviewReminder {
                         Section {
                             VStack(alignment: .leading, spacing: 6) {
                                 Text("半年ごとの見直し").font(.headline)
@@ -161,7 +162,7 @@ struct EvacuationPreparationView: View {
         defer { makingBook = false }
         try? await Task.sleep(for: .milliseconds(100))
         do {
-            let made = try EvacuationExporter.createBook(store.bookRecords())
+            let made = try NekoOutput.report { try EvacuationExporter.createBook(store.bookRecords()) }
             retainedBookDirectory = made.directory; book = made
             bookError = nil
         } catch {
@@ -187,7 +188,7 @@ struct EvacuationPreparationView: View {
     private func show(_ cat: EvacuationCat) {
         do {
             // 11/8 (31): the same memo as the cat's 「避難メモを見せる」.
-            showing = EvacuationPreviewItem(record: try store.shareRecord(catID: cat.id, disclosure: store.disclosure(for: cat.id)))
+            showing = EvacuationPreviewItem(record: try NekoOutput.report { try store.shareRecord(catID: cat.id, disclosure: store.disclosure(for: cat.id)) })
             showError = nil
         } catch {
             showError = (error as? EvacuationStorageError)?.errorDescription ?? NSLocalizedString("表示できませんでした。もう一度お試しください。", comment: "")
@@ -349,12 +350,12 @@ private struct EvacuationNowView: View {
                             Image(systemName: store.plan.carriedIDs.contains(item.id) ? "checkmark.circle.fill" : "circle")
                                 .font(.title2).foregroundStyle(Color.accentColor)
                             VStack(alignment: .leading, spacing: 5) {
-                                Text(item.title.isEmpty ? NSLocalizedString("名前のない持ち物", comment: "") : item.title).foregroundStyle(.primary)
+                                Text(item.title.isEmpty ? NSLocalizedString("名前のない持ち物", comment: "") : item.displayTitle).foregroundStyle(.primary)
                                 if let cat = store.plan.cats.first(where: { $0.id == item.catID }) {
                                     Text(name(of: cat)).font(.caption).foregroundStyle(.secondary)
                                 }
                                 // The place and the amount, only what is written.
-                                let detail = [item.location, item.quantity].filter { !$0.isEmpty }.joined(separator: NSLocalizedString("・", comment: ""))
+                                let detail = [item.location, item.displayQuantity].filter { !$0.isEmpty }.joined(separator: NSLocalizedString("・", comment: ""))
                                 if !detail.isEmpty { Text(detail).font(.subheadline).foregroundStyle(.secondary) }
                                 EvacuationExpiryLine(item: item)
                             }
@@ -432,7 +433,7 @@ private struct EvacuationNowView: View {
     private func show(_ cat: EvacuationCat) {
         do {
             // The same memo as the hub's 「〇〇を見せる」.
-            showing = EvacuationPreviewItem(record: try store.shareRecord(catID: cat.id, disclosure: store.disclosure(for: cat.id)))
+            showing = EvacuationPreviewItem(record: try NekoOutput.report { try store.shareRecord(catID: cat.id, disclosure: store.disclosure(for: cat.id)) })
             showError = nil
         } catch {
             showError = (error as? EvacuationStorageError)?.errorDescription ?? NSLocalizedString("表示できませんでした。もう一度お試しください。", comment: "")
@@ -468,7 +469,7 @@ private struct EvacuationSuppliesEditor: View {
                 ForEach(shownSupplies) { item in
                     NavigationLink { EvacuationSupplyEditor(id: item.id, store: store) } label: {
                         VStack(alignment: .leading) {
-                            Text(item.title.isEmpty ? NSLocalizedString("名前のない持ち物", comment: "") : item.title)
+                            Text(item.title.isEmpty ? NSLocalizedString("名前のない持ち物", comment: "") : item.displayTitle)
                             Text(item.isNeeded ? (item.location.isEmpty ? NSLocalizedString("置き場所を追加", comment: "") : item.location) : NSLocalizedString("チェックリストに入れていない", comment: ""))
                                 .font(.caption).foregroundStyle(.secondary)
                         }
@@ -852,6 +853,7 @@ private struct EvacuationCatView: View {
                         .quietRow()
                 }
                 Section {
+                    OutputPreferencesLink()
                     Button("この子の避難用の記録を削除", role: .destructive) { deleteRequested = true }
                 }
             }
@@ -865,7 +867,7 @@ private struct EvacuationCatView: View {
                     if let error { Text(error).font(.footnote).foregroundStyle(.red) }
                 }) {
                     Button {
-                        do { preview = EvacuationPreviewItem(record: try store.shareRecord(catID: id, disclosure: disclosure.wrappedValue)); error = nil }
+                        do { preview = EvacuationPreviewItem(record: try NekoOutput.report { try store.shareRecord(catID: id, disclosure: disclosure.wrappedValue) }); error = nil }
                         catch {
                             self.error = (error as? EvacuationStorageError)?.errorDescription
                                 ?? NSLocalizedString("表示できませんでした。もう一度お試しください。", comment: "")
@@ -1125,9 +1127,9 @@ private struct EvacuationDisplayView: View {
         do {
             // 11/8: one PDF. Its print copy (「PDFで渡す」, 11/22: was 「印刷用のPDF」) is drawn as the hub's,
             // with what this memo shows; images stay for showing on a screen.
-            let made = try (wantsPrint == true
+            let made = try NekoOutput.report { try (wantsPrint == true
                 ? EvacuationExporter.createBook([record])
-                : EvacuationExporter.create(record, printCopy: false))
+                : EvacuationExporter.create(record, printCopy: false)) }
             retainedDirectory = made.directory; export = made; error = nil
         } catch { self.error = NSLocalizedString("作れませんでした。空き容量や記録の長さを確かめてください。", comment: "") }
     }

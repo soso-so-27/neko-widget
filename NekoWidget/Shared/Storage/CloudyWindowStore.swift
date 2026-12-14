@@ -725,7 +725,7 @@ struct CloudyWindowStore: Sendable {
     /// from yesterday on), so a bounded authority keeps them.
     func photoIDsInUse(now: Date = .now) -> Set<String> {
         guard internalPresentation else { return [] }
-        let yesterday = Self.calendar.startOfDay(for: now).addingTimeInterval(-86_400)
+        let yesterday = Self.calendar.date(byAdding: .day, value: -1, to: Self.calendar.startOfDay(for: now)) ?? Self.calendar.startOfDay(for: now)
         return (try? authorityStore.withAuthoritySnapshot(now: now) { _ in
             let state = try read()
             return Set(state.photos.map(\.photoID))
@@ -738,7 +738,7 @@ struct CloudyWindowStore: Sendable {
     /// (a favorite, an edit), so the day's photo stays all day.
     func photoIDsChosenRecently(now: Date = .now) -> Set<String> {
         guard internalPresentation else { return [] }
-        let yesterday = Self.calendar.startOfDay(for: now).addingTimeInterval(-86_400)
+        let yesterday = Self.calendar.date(byAdding: .day, value: -1, to: Self.calendar.startOfDay(for: now)) ?? Self.calendar.startOfDay(for: now)
         return (try? authorityStore.withAuthoritySnapshot(now: now) { _ in
             let state = try read()
             return Set(state.selections.filter { $0.day >= yesterday }.map(\.photoID))

@@ -1679,9 +1679,9 @@ private struct VeterinaryReadView: View {
     /// What came after the consultation, when written.
     private var results: [(String, String)] {
         var fields: [(String, String)] = []
-        if let note = Self.text(visit.doctorNote) { fields.append((NSLocalizedString("先生の話", comment: ""), note)) }
-        if let medicine = Self.text(visit.prescription) { fields.append((NSLocalizedString("出た薬", comment: ""), medicine)) }
-        if let day = visit.nextVisitOn { fields.append((NSLocalizedString("次に行く日", comment: ""), DayText.japanese(day))) }
+        if let note = Self.text(visit.doctorNote) { fields.append((NekoOutput.label("先生の話", comment: ""), note)) }
+        if let medicine = Self.text(visit.prescription) { fields.append((NekoOutput.label("出た薬", comment: ""), medicine)) }
+        if let day = visit.nextVisitOn { fields.append((NekoOutput.label("次に行く日", comment: ""), DayText.japanese(day))) }
         return fields
     }
 
@@ -1704,7 +1704,8 @@ private struct VeterinaryReadView: View {
             .sheet(isPresented: $showsUnits) {
                 NavigationStack {
                     Form {
-                        Picker("体重", selection: $weightUnit) { ForEach(["lb", "kg"], id: \.self) { Text(verbatim: $0) } }
+                        OutputPreferences()
+                    Picker("体重", selection: $weightUnit) { ForEach(["lb", "kg"], id: \.self) { Text(verbatim: $0) } }
                         Picker("体温", selection: $temperatureUnit) { ForEach(["°F", "°C"], id: \.self) { Text(verbatim: $0) } }
                         Section("この診察メモに載せる体温（任意）") {
                             HStack {
@@ -1852,6 +1853,10 @@ private struct VeterinaryReadView: View {
     /// (numbered like its note), questions, then 「この子のこと」 without
     /// unwritten rows.
     private func makeExport(pdf: Bool) async {
+        await NekoOutput.makeReport { await renderDocument(pdf: pdf) }
+    }
+
+    private func renderDocument(pdf: Bool) async {
         // The file is drawn on the main thread, which stops the screen; give
         // 「作っています…」 a moment to show first, so the press is not silent (11/6).
         exporting = true
@@ -1859,10 +1864,14 @@ private struct VeterinaryReadView: View {
         try? await Task.sleep(for: .milliseconds(100))
         var blocks: [VeterinaryMemoExporter.Block] = []
         var noticed: [(String, String)] = []
-        if let temperatureText { noticed.append((NSLocalizedString("体温", comment: ""), temperatureText)) }
+        if let temperatureCelsius {
+            let unit = ReportUnits.temperature
+            let reading = ReportUnits.displayTemperature(temperatureCelsius, unit: unit)
+            noticed.append((NekoOutput.label("体温", comment: ""), reading.formatted(.number.precision(.fractionLength(0...2))) + " " + unit))
+        }
         if let weight = dayWeight { noticed.append(("体重", VeterinaryDayWeight.text(weight))) }
         if !visit.observations.isEmpty { noticed.append(("家で気付いたこと", visit.observations)) }
-        if let day = visit.startedOn { noticed.append((NSLocalizedString("気付いた日", comment: ""), DayText.japanese(day))) }
+        if let day = visit.startedOn { noticed.append((NekoOutput.label("気付いた日", comment: ""), DayText.japanese(day))) }
         blocks.append(.fields(noticed + results))
         var images: [(Int, UIImage)] = []
         var notes: [(String, String)] = []
@@ -1875,13 +1884,13 @@ private struct VeterinaryReadView: View {
                 images.append((number, image))
             }
             var lines: [String] = []
-            if let seconds = videos[entry.id] { lines.append(NSLocalizedString("動画 ", comment: "") + VeterinaryVisitEntry.durationText(seconds)) }
+            if let seconds = videos[entry.id] { lines.append(NekoOutput.label("動画 ", comment: "") + VeterinaryVisitEntry.durationText(seconds)) }
             if !entry.text.isEmpty { lines.append(entry.text) }
             if let weight = entry.weight, !catCareFields.contains(where: { $0.1.contains(CatCareFormat.weight(weight.grams)) }) {
-                lines.append(String(format: NSLocalizedString("体重 %@", comment: ""), "\(CatCareFormat.weight(weight.grams))"))
+                lines.append(String(format: NekoOutput.label("体重 %@", comment: ""), "\(CatCareFormat.weight(weight.grams))"))
             }
             if !lines.isEmpty, let day = VeterinaryEntryDates.day(entry) { lines.append(DayText.japanese(day)) }
-            if !lines.isEmpty { notes.append((String(format: NSLocalizedString("記録 %@", comment: ""), "\(number)"), lines.joined(separator: "\n"))) }
+            if !lines.isEmpty { notes.append((String(format: NekoOutput.label("記録 %@", comment: ""), "\(number)"), lines.joined(separator: "\n"))) }
         }
         if !images.isEmpty || !notes.isEmpty {
             blocks.append(.heading(images.isEmpty ? "記録" : "写真"))
@@ -1891,14 +1900,14 @@ private struct VeterinaryReadView: View {
         if !visit.questions.isEmpty { blocks.append(.fields([("先生に聞きたいこと", visit.questions)])) }
         let care = careFields
         blocks.append(.fields(care.medical))
-        if !care.other.isEmpty { blocks.append(.heading(NSLocalizedString("そのほか", comment: ""))); blocks.append(.fields(care.other)) }
-        blocks.append(.fields([(NSLocalizedString("ご注意", comment: ""), NSLocalizedString("飼い主の記録をまとめたものです。医療の判断ではありません。", comment: ""))]))
+        if !care.other.isEmpty { blocks.append(.heading(NekoOutput.label("そのほか", comment: ""))); blocks.append(.fields(care.other)) }
+        blocks.append(.fields([(NekoOutput.label("ご注意", comment: ""), NekoOutput.label("飼い主の記録をまとめたものです。医療の判断ではありません。", comment: ""))]))
         do {
             let made = try VeterinaryMemoExporter.create(name: displayName ?? visit.catName, blocks: blocks, pdf: pdf,
                                                          face: face)
             retainedDirectory = made.directory; export = made
         }
-        catch { exportError = NSLocalizedString("空き容量やメモの長さを確かめてください。", comment: "") }
+        catch { exportError = NekoOutput.label("空き容量やメモの長さを確かめてください。", comment: "") }
     }
 }
 
@@ -1922,7 +1931,7 @@ private enum VeterinaryDayWeight {
 /// 「この子のこと」 for the vet: unwritten rows (未記入・未確認) are left out,
 /// as on the edit side; medicine, allergy, conditions and weight come first.
 private enum VeterinaryCareOrder {
-    static let medical = [NSLocalizedString("飲んでいる薬", comment: ""), NSLocalizedString("アレルギー", comment: ""), NSLocalizedString("持病", comment: ""), NSLocalizedString("体重の推移", comment: "")]
+    static var medical: [String] { [NekoOutput.label("飲んでいる薬", comment: ""), NekoOutput.label("アレルギー", comment: ""), NekoOutput.label("持病", comment: ""), NekoOutput.label("体重の推移", comment: "")] }
     static func isUnwritten(_ field: (String, String)) -> Bool {
         field.1.isEmpty
     }
@@ -2046,10 +2055,10 @@ private enum VeterinaryMemoExporter {
             switch block {
             case .fields(let fields):
                 for (title, text) in fields {
-                    body.append(label(NSLocalizedString(title, comment: ""))); body.append(line(text, size: font))
+                    body.append(label(NekoOutput.label(title, comment: ""))); body.append(line(text, size: font))
                 }
             case .heading(let title):
-                body.append(line(NSLocalizedString(title, comment: ""), size: font + 1, bold: true))
+                body.append(line(NekoOutput.label(title, comment: ""), size: font + 1, bold: true))
             case .photos(let photos):
                 guard !photos.isEmpty else { continue }
                 try flush()
@@ -2067,8 +2076,8 @@ private enum VeterinaryMemoExporter {
                 y += 6
             }
         }
-        body.append(line(NSLocalizedString("作った日：", comment: "") + Date().nekoExportText(time: .shortened), size: font - 2))
-        body.append(line(NSLocalizedString("このメモは作った時点の内容です。変わったところは飼い主に確かめてください。", comment: ""), size: font - 2))
+        body.append(line(NekoOutput.label("作った日：", comment: "") + Date().nekoExportText(time: .shortened), size: font - 2))
+        body.append(line(NekoOutput.label("このメモは作った時点の内容です。変わったところは飼い主に確かめてください。", comment: ""), size: font - 2))
         try flush()
         if pages.last?.isEmpty == true, pages.count > 1 { pages.removeLast() }
 
@@ -2105,7 +2114,7 @@ private enum VeterinaryMemoExporter {
                                withAttributes: attributes)
                 }
             }
-            (String(format: NSLocalizedString("ねこのまど  ·  %@ / %@", comment: ""), "\(index + 1)", "\(pages.count)") as NSString).draw(
+            (String(format: NekoOutput.label("ねこのまど  ·  %@ / %@", comment: ""), "\(index + 1)", "\(pages.count)") as NSString).draw(
                 at: CGPoint(x: margin, y: size.height - margin), withAttributes: [
                     .font: UIFont.systemFont(ofSize: 11), .foregroundColor: UIColor.darkGray
                 ])
@@ -2116,7 +2125,7 @@ private enum VeterinaryMemoExporter {
         var files: [URL] = []
         do {
             if pdf {
-                let file = directory.appendingPathComponent(NSLocalizedString("診察メモ.pdf", comment: ""))
+                let file = directory.appendingPathComponent(NekoOutput.label("診察メモ.pdf", comment: ""))
                 let data = UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: size)).pdfData { context in
                     for index in pages.indices { context.beginPage(); draw(context.cgContext, index: index) }
                 }
@@ -2125,7 +2134,7 @@ private enum VeterinaryMemoExporter {
                 let format = UIGraphicsImageRendererFormat(); format.scale = 2; format.opaque = true
                 for index in pages.indices {
                     let data = UIGraphicsImageRenderer(size: size, format: format).pngData { draw($0.cgContext, index: index) }
-                    let file = directory.appendingPathComponent(String(format: NSLocalizedString("診察メモ-%@.png", comment: ""), "\(index + 1)"))
+                    let file = directory.appendingPathComponent(String(format: NekoOutput.label("診察メモ-%@.png", comment: ""), "\(index + 1)"))
                     try data.write(to: file, options: [.atomic, .completeFileProtection]); files.append(file)
                 }
             }

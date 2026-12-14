@@ -425,7 +425,12 @@ final class GroupURLSessionTransport: GroupHTTPTransport, Sendable {
                 guard data.count < maximumBytes else { throw GroupClientError.invalidResponse }
                 data.append(byte)
             }
-            replied(http.statusCode, http.value(forHTTPHeaderField: "Retry-After"))
+            if [409, 429].contains(http.statusCode),
+           let raw = http.value(forHTTPHeaderField: "X-Window-Reset-At"), let end = Int(raw),
+           end > 0, (1.0...90000.0).contains(Double(end) - Date().timeIntervalSince1970) {
+            UserDefaults.standard.set(end, forKey: "sharedQuotaResetAt")
+        }
+        replied(http.statusCode, http.value(forHTTPHeaderField: "Retry-After"))
             try ClientUpgradeRequirement.shared.checkResponse(status: http.statusCode, data: data)
             let reply = GroupHTTPReply(status: http.statusCode, data: data,
                                        serverDate: GroupClockSkew.date(http.value(forHTTPHeaderField: "Date")))
@@ -460,10 +465,15 @@ enum GroupHTTPRequest {
            Bundle.main.preferredLocalizations.first == "en", Bundle.main.localizations.contains("en") {
             request.setValue("en", forHTTPHeaderField: "X-Neko-Language")
         }
-        if verb == "POST", path.hasPrefix("/v3/family-notebooks/"),
-           path.hasSuffix("/crypto/operations") || path.hasSuffix("/uploads") || path.hasSuffix("/commit"),
-           Bundle.main.preferredLocalizations.first == "en", Bundle.main.localizations.contains("en") {
+        if verb == "POST", path == "/v3/family-notebooks" ||
+            (path.hasPrefix("/v3/family-notebooks/") && (path.hasSuffix("/crypto/operations") ||
+              path.hasSuffix("/uploads") || path.hasSuffix("/commit"))) {
             request.setValue(TimeZone.current.identifier, forHTTPHeaderField: "X-Window-Time-Zone")
+            if let identity, path.hasSuffix("/crypto/operations") || path.hasSuffix("/commit"),
+               let zone = UserDefaults.standard.string(forKey: "notebook.nextZone." + identity.personID),
+               TimeZone(identifier: zone) != nil {
+                request.setValue(zone, forHTTPHeaderField: "X-Window-Next-Zone")
+            }
         }
         request.httpMethod = verb
         request.httpBody = body

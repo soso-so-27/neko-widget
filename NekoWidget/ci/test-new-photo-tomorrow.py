@@ -206,11 +206,14 @@ class AlbumNoticeTests(unittest.TestCase):
 
     def test_permission_turned_on_later_sets_the_notice_on_return(self) -> None:
         phase = section(MAIN, ".task(id: scenePhase) {", "private var photoLibrary: some View")
-        self.assertIn("if await AlbumArrivalNotice.permissionChangedSinceSet() { synchronizeAlbumArrival() }", phase)
+        self.assertIn("await refreshLocalPresentation()", phase)
+        self.assertIn("let permissionChanged = await AlbumArrivalNotice.permissionChangedSinceSet()", MAIN)
+        self.assertIn("if changed || permissionChanged { synchronizeAlbumArrival() }", MAIN)
         schedule = section(ALBUM, "static func schedule(month:", "static func permissionChangedSinceSet()")
         self.assertIn("permissionWhenSet = permission", schedule)
         self.assertIn("guard month != nil || year != nil else { permissionWhenSet = nil; return }", schedule)
-        self.assertIn("center.removePendingNotificationRequests(withIdentifiers: [monthID, yearID])", schedule)
+        self.assertIn("center.removePendingNotificationRequests(withIdentifiers: [monthID])", schedule)
+        self.assertIn("center.removePendingNotificationRequests(withIdentifiers: [yearID])", schedule)
         self.assertLess(schedule.index("removePendingNotificationRequests"), schedule.index("await add(monthID"))
         changed = section(ALBUM, "static func permissionChangedSinceSet()", "static func askIfNeeded()")
         self.assertIn("guard let permissionWhenSet else { return false }", changed)

@@ -169,7 +169,7 @@ struct NekoWidgetTimelineProvider: AppIntentTimelineProvider {
                                       photoSourceIdentifier: source.id,
                                       windowDisplayName: store.displayName))
             }
-            // のわ: the next day's photo is already on disk, so 00:00 JST
+            // のわ: the next day's photo is already on disk, so local midnight
             // switches to it without waiting for iOS to refresh the network.
             if let catalog = state.catalog,
                let upcoming = catalog.upcomingWidgetPhoto(after: date) {
@@ -186,7 +186,14 @@ struct NekoWidgetTimelineProvider: AppIntentTimelineProvider {
             // 11/21m: the newest photo is still on its way: ask again sooner.
             if refreshFailed || keptEarlier { refresh = date.addingTimeInterval(15 * 60) }
             if windowID == "black-cats", Version1.isOn {
-                refresh = min(refresh, OfficialWindowCatalog.nextBlackCatCutover(after: date))
+                let cutover = OfficialWindowCatalog.nextBlackCatCutover(after: date)
+            refresh = min(refresh, cutover)
+            if state.catalog?.upcomingWidgetPhoto(after: date) == nil {
+                // Re-request when tomorrow first fits the 24h prefetch window on a 25h day.
+                let eligible = cutover.addingTimeInterval(-OfficialWindowCatalog.prefetchWindow)
+                let retry = eligible > date ? eligible.addingTimeInterval(5) : date.addingTimeInterval(15 * 60)
+                refresh = min(refresh, retry)
+            }
                 if let deadline = state.catalog?.validUntil, deadline > date {
                     refresh = min(refresh, deadline)
                 }
@@ -637,7 +644,7 @@ struct NekoWidgetTimelineProvider: AppIntentTimelineProvider {
         // the same as a new photo. Newer photos stay as they were.
         entry.familyCaption = cached.senderDisplayName.map { name in
             let sender = GroupDisplayName.from(name)
-            guard let sent = cached.capturedAt, now.timeIntervalSince(sent) > 7 * 86_400 else { return sender }
+            guard let sent = cached.capturedAt, sent < (Calendar.current.date(byAdding: .day, value: -7, to: now) ?? now) else { return sender }
             return String(format: NSLocalizedString("%@・%@", comment: ""), sender, Self.groupPhotoDay(sent, now: now))
         }
         if let photoID = cached.photoID {

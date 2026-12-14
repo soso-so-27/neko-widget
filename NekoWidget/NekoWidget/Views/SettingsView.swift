@@ -201,16 +201,8 @@ struct AutoSaveSettingsRow: View {
 enum AutoSaveRowWords {
     static func on(lastSaved: Date?, now: Date, calendar: Calendar) -> String {
         guard let lastSaved, lastSaved <= now.addingTimeInterval(60) else { return NSLocalizedString("オン", comment: "") }
-        let time: String
-        if NekoDisplayLocale.usesEnglish {
-            let clock = DateFormatter()
-            clock.locale = Locale(identifier: "en_US_POSIX")
-            clock.timeZone = calendar.timeZone
-            clock.dateFormat = "h:mm a"
-            time = clock.string(from: lastSaved)
-        } else {
-            time = "\(calendar.component(.hour, from: lastSaved)):" + String(format: "%02d", calendar.component(.minute, from: lastSaved))
-        }
+        let time = lastSaved.formatted(Date.FormatStyle(date: .omitted, time: .shortened,
+            locale: .autoupdatingCurrent, calendar: calendar, timeZone: calendar.timeZone))
         if calendar.isDate(lastSaved, inSameDayAs: now) { return String(format: NSLocalizedString("オン・今日 %@", comment: ""), "\(time)") }
         if let yesterday = calendar.date(byAdding: .day, value: -1, to: now),
            calendar.isDate(lastSaved, inSameDayAs: yesterday) { return String(format: NSLocalizedString("オン・昨日 %@", comment: ""), "\(time)") }
@@ -384,6 +376,9 @@ struct SettingsView: View {
                         Label("写真の表示と整理", systemImage: "photo.on.rectangle.angled")
                     }
                 }
+                NavigationLink { DisplayPreferencesView() } label: {
+                    Label("表示と単位", systemImage: "globe")
+                }
                 AppAppearanceRow()
                 notificationSettingsRow
             } header: {
@@ -454,6 +449,9 @@ struct SettingsView: View {
                         ExternalLinkRow("お問い合わせ", systemImage: "questionmark.circle")
                     }
                     .accessibilityIdentifier("settings-support-page")
+                    if NekoDisplayLocale.usesEnglish {
+                        Text("The support page is in Japanese. Please leave out private photos and invitation links.").font(.footnote).foregroundStyle(.secondary)
+                    }
                 }
                 // 11/24: the three documents behind one row, each two taps away.
                 if SettingsPoliciesPage.hasAny {
@@ -1683,3 +1681,79 @@ private struct OwnerTwoDeviceEnrollmentView: View {
     }
 }
 #endif
+
+struct OutputPreferencesLink: View {
+    var body: some View {
+        NavigationLink {
+            Form {
+                OutputPreferences()
+                Text("資料の設定は次回も使います。名前や入力した文章は翻訳されません。").font(.footnote)
+            }.navigationTitle("資料の設定")
+        } label: { Label("資料の設定", systemImage: "doc.text.gearshape") }
+    }
+}
+
+struct OutputPreferences: View {
+    @AppStorage("report.language") private var language = "auto"
+    @AppStorage("report.weight") private var weight = "auto"
+    @AppStorage("report.temperature") private var temperature = "auto"
+    var body: some View {
+        Picker("資料の見出し", selection: $language) {
+            Text("アプリに合わせる").tag("auto")
+            Text(verbatim: "日本語").tag("ja")
+            Text(verbatim: "English").tag("en")
+        }
+        Picker("資料の体重", selection: $weight) {
+            Text("通常の単位").tag("auto")
+            Text(verbatim: "kg").tag("kg")
+            Text(verbatim: "lb").tag("lb")
+        }
+        Picker("資料の温度", selection: $temperature) {
+            Text("通常の単位").tag("auto")
+            Text(verbatim: "°C").tag("°C")
+            Text(verbatim: "°F").tag("°F")
+        }
+    }
+}
+
+private struct DisplayPreferencesView: View {
+    @AppStorage("album.catDays") private var catDays = "auto"
+    @AppStorage("invite.language") private var invite = "auto"
+    @AppStorage(ReportUnits.weightKey) private var weight: String?
+    @AppStorage(ReportUnits.temperatureKey) private var temperature: String?
+    var body: some View {
+        Form {
+            Section {
+                if let url = URL(string: UIApplication.openSettingsURLString) {
+                    Link("アプリの言語", destination: url)
+                }
+                Picker("猫の日", selection: $catDays) {
+                    Text("端末の地域を使う").tag("auto")
+                    Text("猫の日（2月22日）").tag("JP")
+                    Text("米国の猫の日（10月29日）").tag("US")
+                    Text("日本と米国の両方").tag("both")
+                }
+                Picker("招待文の言語", selection: $invite) {
+                    Text("アプリに合わせる").tag("auto")
+                    Text(verbatim: "日本語").tag("ja")
+                    Text(verbatim: "English").tag("en")
+                }
+            } footer: { Text("世界猫の日（8月8日）はどの地域でも対象です。") }
+            Section {
+                Picker("体重", selection: $weight) {
+                    Text("端末に合わせる").tag(String?.none)
+                    Text(verbatim: "kg").tag(Optional("kg"))
+                    Text(verbatim: "lb").tag(Optional("lb"))
+                }
+                Picker("体温", selection: $temperature) {
+                    Text("端末に合わせる").tag(String?.none)
+                    Text(verbatim: "°C").tag(Optional("°C"))
+                    Text(verbatim: "°F").tag(Optional("°F"))
+                }
+            } footer: { Text("入力時に選んだ単位は次回も使います。記録の値は変わりません。") }
+            Section { OutputPreferences() } footer: {
+                Text("資料の設定は次回も使います。名前や入力した文章は翻訳されません。")
+            }
+        }.navigationTitle("表示と単位")
+    }
+}

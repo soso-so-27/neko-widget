@@ -4,13 +4,13 @@ struct EvacuationCat: Codable, Equatable, Identifiable {
     enum MedicalStatus: String, Codable, CaseIterable {
         case unknown, none, recorded
         var title: String {
-            switch self { case .unknown: NSLocalizedString("不明・未確認", comment: ""); case .none: NSLocalizedString("なし", comment: ""); case .recorded: NSLocalizedString("あり", comment: "") }
+            switch self { case .unknown: NekoOutput.label("不明・未確認", comment: ""); case .none: NekoOutput.label("なし", comment: ""); case .recorded: NekoOutput.label("あり", comment: "") }
         }
     }
     enum PhotoRole: String, CaseIterable, Identifiable { case reference, face, body, withOwner
         var id: String { rawValue }
         var title: String {
-            switch self { case .reference: NSLocalizedString("いつもの写真", comment: ""); case .face: NSLocalizedString("顔が分かる写真", comment: ""); case .body: NSLocalizedString("全身・柄が分かる写真", comment: ""); case .withOwner: NSLocalizedString("飼い主と一緒の写真", comment: "") }
+            switch self { case .reference: NekoOutput.label("いつもの写真", comment: ""); case .face: NekoOutput.label("顔が分かる写真", comment: ""); case .body: NekoOutput.label("全身・柄が分かる写真", comment: ""); case .withOwner: NekoOutput.label("飼い主と一緒の写真", comment: "") }
         }
     }
     var id = UUID()
@@ -29,13 +29,13 @@ struct EvacuationCat: Codable, Equatable, Identifiable {
     /// still decode (and an owner-checked record stays out of candidate
     /// refresh); no longer set or shown: the plan has one 「最後に見直した日」.
     var reviewedAt: Date?
-    var displayName: String { name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? NSLocalizedString("名前未設定の猫", comment: "") : name }
+    var displayName: String { name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? NekoOutput.label("名前未設定の猫", comment: "") : name }
     var medicalText: String {
         switch medicalStatus {
-        case .unknown: NSLocalizedString("病歴・薬は書いていません", comment: "")
-        case .none: NSLocalizedString("病歴・薬はなし", comment: "")
+        case .unknown: NekoOutput.label("病歴・薬は書いていません", comment: "")
+        case .none: NekoOutput.label("病歴・薬はなし", comment: "")
         case .recorded: medicalDetails.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            ? NSLocalizedString("病歴・薬があります。くわしくは飼い主に聞いてください。", comment: "") : medicalDetails
+            ? NekoOutput.label("病歴・薬があります。くわしくは飼い主に聞いてください。", comment: "") : medicalDetails
         }
     }
 }
@@ -64,6 +64,24 @@ struct EvacuationSupply: Codable, Equatable, Identifiable {
     var recommendationKey: String?
     var automaticCount: Int?
     var medicineNames: [String]?
+
+    var displayTitle: String {
+        guard generatedTitle == title else { return title }
+        if let key = recommendationKey, EvacuationPlan.recommendedSupplies.contains(key) {
+            return NekoOutput.label(key, comment: "")
+        }
+        if let names = medicineNames {
+            return String(format: NekoOutput.label("薬：%@", comment: ""), names.joined(separator: NekoOutput.english ? ", " : "・"))
+        }
+        return title
+    }
+    var displayQuantity: String {
+        guard generatedQuantity == quantity else { return quantity }
+        if medicineNames != nil { return NekoOutput.label("5日分以上", comment: "") }
+        guard let key = recommendationKey, let count = automaticCount else { return quantity }
+        let label = EvacuationPlan.recommendedQuantity(key, cats: count)
+        return label.isEmpty ? quantity : label
+    }
 
 
     /// Sets (or clears) the 期限 to the day `date` falls on in `calendar`.
@@ -124,7 +142,7 @@ struct EvacuationDestination: Codable, Equatable, Identifiable {
         case shelter, family, hotel
         var id: String { rawValue }
         var title: String {
-            switch self { case .shelter: NSLocalizedString("避難所", comment: ""); case .family: NSLocalizedString("親戚・知人", comment: ""); case .hotel: NSLocalizedString("ペットホテル・病院", comment: "") }
+            switch self { case .shelter: NekoOutput.label("避難所", comment: ""); case .family: NekoOutput.label("親戚・知人", comment: ""); case .hotel: NekoOutput.label("ペットホテル・病院", comment: "") }
         }
     }
     var id = UUID()
@@ -216,9 +234,9 @@ struct EvacuationPlan: Codable, Equatable {
     /// Amounts scale with the number of cats: one carrier each, food for each.
     static func recommendedQuantity(_ title: String, cats: Int) -> String {
         switch title {
-        case "キャリー": cats > 1 ? String(format: NSLocalizedString("%@個（1匹に1つ）", comment: ""), "\(cats)") : NSLocalizedString("1個", comment: "")
-        case "フード・水・食器": cats > 1 ? String(format: NSLocalizedString("5日分以上×%@匹", comment: ""), "\(cats)") : NSLocalizedString("5日分以上", comment: "")
-        case "猫砂・ペットシーツ": NSLocalizedString("5日分以上", comment: "")
+        case "キャリー": cats > 1 ? String(format: NekoOutput.label("%@個（1匹に1つ）", comment: ""), "\(cats)") : NekoOutput.label("1個", comment: "")
+        case "フード・水・食器": cats > 1 ? String(format: NekoOutput.label("5日分以上×%@匹", comment: ""), "\(cats)") : NekoOutput.label("5日分以上", comment: "")
+        case "猫砂・ペットシーツ": NekoOutput.label("5日分以上", comment: "")
         default: ""
         }
     }
@@ -281,13 +299,13 @@ struct EvacuationPlan: Codable, Equatable {
             guard let key = supplies[index].recommendationKey,
                   supplies[index].generatedTitle == supplies[index].title,
                   supplies[index].generatedQuantity == supplies[index].quantity else { continue }
+            guard let oldCount = supplies[index].automaticCount, oldCount != count,
+                  ["キャリー", "フード・水・食器"].contains(key) else { continue }
             let current = Self.recommendedQuantity(key, cats: count)
             guard !current.isEmpty, current != supplies[index].quantity else { continue }
-            let oldCount = supplies[index].automaticCount
             supplies[index].quantity = current
             supplies[index].generatedQuantity = current
             supplies[index].automaticCount = count
-            if oldCount == count { continue }
             carriedIDs.remove(supplies[index].id)
         }
     }
@@ -311,7 +329,7 @@ struct EvacuationPlan: Codable, Equatable {
             } else if supplies.contains(where: { $0.catID == cat.id && ($0.title.hasPrefix("薬") || $0.title.hasPrefix("Medication: ")) }) {
                 continue
             } else if supplies.count < Self.maximumSupplies {
-                supplies.append(EvacuationSupply(title: title, quantity: NSLocalizedString("5日分以上", comment: ""), catID: cat.id, generatedTitle: title, medicineNames: names))
+                supplies.append(EvacuationSupply(title: title, quantity: NSLocalizedString("5日分以上", comment: ""), catID: cat.id, generatedTitle: title, generatedQuantity: NSLocalizedString("5日分以上", comment: ""), medicineNames: names))
             }
         }
     }
@@ -380,7 +398,7 @@ struct EvacuationPlan: Codable, Equatable {
     func expiryState(now: Date = Date(), calendar: Calendar = .current, departed: Set<String> = []) -> String? {
         guard let item = nearestExpiry(now: now, calendar: calendar, departed: departed),
               let text = item.expiryText(now: now, calendar: calendar) else { return nil }
-        let title = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let title = item.displayTitle.trimmingCharacters(in: .whitespacesAndNewlines)
         let name = title.isEmpty ? NSLocalizedString("持ち物", comment: "") : title
         return text == NSLocalizedString("期限切れ", comment: "") ? String(format: NSLocalizedString("%@が期限切れ", comment: ""), name) : String(format: NSLocalizedString("%@の%@", comment: ""), name, text)
     }

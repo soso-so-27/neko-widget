@@ -184,8 +184,10 @@ struct VerifyCatCare {
         try check(cat == unchanged, "no-op does not invent edit provenance")
         try check(!cat.setConditions(status: .recorded, text: "  ", editedAt: t1, editedBy: "new-phone")
                   && cat == unchanged, "missing details do not erase prior conditions")
-        try check(!cat.setConditions(status: .recorded, text: "なし", editedAt: t1, editedBy: "new-phone")
-                  && cat == unchanged, "recorded cannot encode an ambiguous none value")
+        var literal = cat
+        try check(literal.setConditions(status: .recorded, text: "なし", editedAt: t1.addingTimeInterval(1), editedBy: "new-phone")
+                  && literal.conditionsStatus == .recorded, "literal text survives")
+        try check(CatCareMerge.merge(cat, literal).conditionsStatus == .recorded, "a newer literal wins")
         try check(CatCareMerge.merge(recorded, cat) == CatCareMerge.merge(cat, recorded), "none and details share the existing merge unit")
         try check(CatCareMerge.merge(recorded, cat).conditionsStatus == .none, "newer none wins")
         var state = CatCareState(deviceID: "new-phone", now: t0); state.cats = [cat]

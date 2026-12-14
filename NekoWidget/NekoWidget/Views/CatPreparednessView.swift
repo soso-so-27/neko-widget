@@ -234,6 +234,7 @@ struct LostCatDraftView: View {
     @State private var importedCatCare = false
     @State private var showsDatePicker = false
     @State private var pendingDate = Date()
+    @State private var pendingZone = TimeZone.current.identifier
     @State private var cropRequest: LostCatCropRequest?
     @FocusState private var focus: Field?
 
@@ -477,9 +478,10 @@ struct LostCatDraftView: View {
     /// opens something has, and `ToolEmptyValue.unset` until a day is chosen (「不明」).
     private var dateRow: some View {
         ToolSheetRow(row: ToolValueRow(title: NSLocalizedString("日時", comment: ""), systemImage: "clock",
-                                       value: draft.lastSeenAt.map(LostCatPublicDraft.lastSeenText) ?? ToolEmptyValue.unset,
+                                       value: draft.lastSeenAt.map { LostCatPublicDraft.lastSeenText($0, timeZone: draft.eventZone) } ?? ToolEmptyValue.unset,
                                        filled: draft.lastSeenAt != nil)) {
             pendingDate = draft.lastSeenAt ?? Date()
+            pendingZone = draft.eventZone.identifier
             showsDatePicker = true
         }
         .accessibilityIdentifier("lost-cat-row-date")
@@ -709,7 +711,7 @@ struct LostCatDraftView: View {
 
     /// Only the lines that are written: 「未記入」 never reaches a report.
     static func reportCopy(name: String, fields: [(String, String)]) -> String {
-        let written = fields.filter { ![NSLocalizedString("未記入", comment: ""), NSLocalizedString("未記入（飼い主に聞いてください）", comment: "")].contains($0.1) && ![NSLocalizedString("未確認", comment: "")].contains($0.1) }
+        let written = CatCareSummary.shown(fields)
         return ([name] + written.map { "\($0.0)：\($0.1)" }).joined(separator: "\n")
     }
 
@@ -876,9 +878,15 @@ struct LostCatDraftView: View {
     private var dateSheet: some View {
         NavigationStack {
             Form {
+                Picker("発生地の時間帯", selection: $pendingZone) {
+                    ForEach(Array(Set(TimeZone.knownTimeZoneIdentifiers + [pendingZone])).sorted(), id: \.self) { zone in
+                        Text(verbatim: zone).tag(zone)
+                    }
+                }
                 DatePicker("最後に見かけた日時", selection: $pendingDate, in: ...Date())
                     .datePickerStyle(.graphical)
-                Button("日時がわからない") { draft.lastSeenAt = nil; showsDatePicker = false }
+                    .environment(\.timeZone, TimeZone(identifier: pendingZone) ?? .current)
+                Button("日時がわからない") { draft.lastSeenAt = nil; draft.lastSeenTimeZoneID = nil; showsDatePicker = false }
             }
             .navigationTitle("最後に見かけた日時")
             .toolbar {
@@ -886,7 +894,7 @@ struct LostCatDraftView: View {
                     Button("キャンセル") { showsDatePicker = false }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("完了") { draft.lastSeenAt = pendingDate; showsDatePicker = false }
+                    Button("完了") { draft.lastSeenAt = pendingDate; draft.lastSeenTimeZoneID = pendingZone; showsDatePicker = false }
                 }
             }
         }
@@ -928,7 +936,7 @@ struct LostCatDraftView: View {
         return LostCatPublicDraft(
             name: profiles.first(where: { $0.identifier == key })?.displayName ?? draft.name.trimmingCharacters(in: .whitespacesAndNewlines),
             features: draft.features, collar: draft.collar,
-            approachAdvice: draft.approachAdvice, lastSeenAt: draft.lastSeenAt,
+            approachAdvice: draft.approachAdvice, lastSeenAt: draft.lastSeenAt, lastSeenTimeZone: draft.eventZone,
             lastSeenNear: draft.lastSeenNear.trimmingCharacters(in: .whitespacesAndNewlines),
             contact: draft.contact.trimmingCharacters(in: .whitespacesAndNewlines),
             faceImage: faceImage, bodyImage: bodyImage)
@@ -1297,8 +1305,10 @@ struct LostCatPhotoCropView: View {
 /// the cat's 届け出の情報 with まとめてコピー (11/8).
 private struct LostCatGuideView<Report: View>: View {
     /// Round 2 (11/8): the offices contacted and the next day to check, saved with the draft.
-    @AppStorage("LostCatSearchRegion") private var searchRegion = "auto"
-    private var region: String { searchRegion == "auto" ? Locale.current.region?.identifier ?? "" : searchRegion }
+    private var region: String { log.region }
+    private var searchRegion: Binding<String> {
+        Binding(get: { log.searchRegion ?? "auto" }, set: { log.searchRegion = $0 == "auto" ? nil : $0 })
+    }
     @Binding var log: LostCatIncidentLog
     let editable: Bool
     @ViewBuilder let report: () -> Report
@@ -1310,13 +1320,17 @@ private struct LostCatGuideView<Report: View>: View {
                     Text("家の中の隠れ場所と、家のまわりの狭くて暗い場所を探します。")
                 }
                 Section("2  届け出て、保護されていないか確かめる") {
-                    Picker("探している地域", selection: $searchRegion) {
+                    Picker("探している地域", selection: searchRegion) {
                         Text("端末の地域を使う").tag("auto")
                         Text("日本").tag("JP")
                         Text("米国").tag("US")
                         Text("その他の地域").tag("other")
                     }
-                    if region != "JP" {
+                    if log.searchRegion == nil {
+                    Text(region == "JP" ? NSLocalizedString("日本", comment: "") : region == "US" ? NSLocalizedString("米国", comment: "") : NSLocalizedString("その他の地域", comment: ""))
+                        .foregroundStyle(.secondary)
+                }
+                if region != "JP" {
                         Text("地域の保護施設や動物病院に連絡し、届け出の方法を確認してください。")
                         if region == "US" {
                             Link("近くの動物保護施設を探す", destination: URL(string: "https://www.petfinder.com/animal-shelters-and-rescues/search/")!)
@@ -1329,7 +1343,7 @@ private struct LostCatGuideView<Report: View>: View {
                     Text("マイクロチップの登録の連絡先が今のものか確かめます。")
                 }
                 Section("連絡したところ") {
-                    ForEach(LostCatOffice.allCases) { office in
+                    ForEach(log.offices) { office in
                         if region != "JP" && (office == .healthCenter || office == .police) {
                             DisclosureGroup { officeRow(office) } label: {
                                 Label(office.title, systemImage: log.contactedAt(office) == nil ? "circle" : "checkmark.circle.fill")
@@ -1365,7 +1379,7 @@ private struct LostCatGuideView<Report: View>: View {
                 log.setContacted(office, on: day == nil ? Date() : nil, now: Date())
             } label: {
                 Label {
-                    Text(office.title).foregroundStyle(.primary)
+                    Text(office == .animalCenter && region != "JP" ? NSLocalizedString("地域の動物保護施設", comment: "") : office.title).foregroundStyle(.primary)
                 } icon: {
                     Image(systemName: day == nil ? "circle" : "checkmark.circle.fill")
                         .foregroundStyle(day == nil ? Color.secondary : Color.green)
@@ -1429,7 +1443,7 @@ private struct LostCatPreviewView: View {
     #endif
     @Environment(\.dismiss) private var dismiss
     @AppStorage(LostCatOutput.paperKey) private var paperChoice = "auto"
-    @State private var format: LostCatOutput = NekoDisplayLocale.usesEnglish ? .paper : .social
+    @AppStorage("lostCat.lastOutput") private var format: LostCatOutput = .social
     @State private var payload: LostCatSharePayload?
     @State private var exportError = false
     @State private var expanded = false
@@ -1442,6 +1456,10 @@ private struct LostCatPreviewView: View {
     var body: some View {
         VStack(spacing: 0) {
             // SNS・LINE | ストーリー | A4チラシ | 小さいチラシ
+            HStack {
+                Text(verbatim: NekoDisplayLocale.usesEnglish ? "English" : "日本語")
+                Text(verbatim: draft.contact).textSelection(.enabled)
+            }.font(.footnote).padding(.horizontal)
             Picker("使い方", selection: $format) {
                 ForEach(LostCatOutput.allCases) { Text($0.title).tag($0) }
             }.pickerStyle(.segmented).padding()
@@ -1755,7 +1773,7 @@ struct LostCatDraftFixtureView: View {
                             draft.lastSeenAt = Date(timeIntervalSince1970: 1_796_128_200)
                             draft.contact = "(202) 555-0148"
                             let flyer = LostCatPublicDraft(name: draft.name, features: draft.features,
-                                collar: draft.collar, approachAdvice: draft.approachAdvice, lastSeenAt: draft.lastSeenAt,
+                                collar: draft.collar, approachAdvice: draft.approachAdvice, lastSeenAt: draft.lastSeenAt, lastSeenTimeZone: draft.eventZone,
                                 lastSeenNear: draft.lastSeenNear, contact: draft.contact, faceImage: image, bodyImage: nil)
                             let file = try LostCatFlyerRenderer.createFixtureImage(flyer, verify: Self.verifyFixtureExport)
                             defer { LostCatFlyerRenderer.removeExport(file) }

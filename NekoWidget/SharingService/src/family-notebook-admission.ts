@@ -1,3 +1,4 @@
+import { createFamilyClock } from './family-notebook-quota';
 import { authenticateGroupRequest, groupId, groupAuthorizationStatements, type GroupActor } from './group-auth';
 import { base64urlDecode, verifyEd25519 } from './encoding';
 import { groupFields } from './group-protocol';
@@ -129,7 +130,8 @@ export async function familyNotebookAdmission(request: Request, env: Env): Promi
           accept_sandbox_in_production,join_proof_signature)
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(actor.deviceId, operationId, actor.personId, actor.requestHash,
           familyId, operation, generation, resultingGeneration, invitationId, joinId, proofKey, cipher,
-          policy.environment, Number(configured), policy.acceptSandbox, joinProof)]);
+          policy.environment, Number(configured), policy.acceptSandbox, joinProof),
+      ...(operation === 'create' ? [createFamilyClock(env.DB, familyId, actor.now, request.headers.get('X-Window-Time-Zone'))] : [])]);
     const committed = await env.DB.prepare(`SELECT actor_person_id,request_hash,family_id,operation,
       resulting_generation,invitation_id,join_id,recorded_at FROM family_notebook_admission_events
       WHERE actor_device_id=? AND operation_id=?`).bind(actor.deviceId, operationId).first<Event>();

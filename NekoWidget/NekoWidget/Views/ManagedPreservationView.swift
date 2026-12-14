@@ -443,11 +443,11 @@ struct ManagedPreservationView: View {
                     Text(email).textSelection(.enabled)
                         .accessibilityIdentifier("preservation-notice-contact-email")
                     if let language = contact.language, language == "en" || language == "ja" {
-                        LabeledContent("お知らせメールの言語") {
-                            Text(verbatim: language == "en" ? "English" : "日本語")
-                        }
-                        Text("最後にサインインまたは認証を更新した端末のアプリ言語が反映されます。")
-                            .font(.footnote).foregroundStyle(.secondary)
+                        Picker("お知らせメールの言語", selection: Binding(get: { language }, set: { coordinator.changeNoticeLanguage($0) })) {
+                            Text(verbatim: "English").tag("en")
+                            Text(verbatim: "日本語").tag("ja")
+                        }.disabled(coordinator.isBusy)
+                        Text("このアカウントのすべての端末に適用されます。").font(.footnote).foregroundStyle(.secondary)
                     }
                 } else {
                     Text("お知らせ用のメールアドレスを確認できません")

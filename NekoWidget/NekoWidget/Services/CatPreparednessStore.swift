@@ -438,6 +438,7 @@ struct LostCatPublicDraft {
     let collar: String
     let approachAdvice: String
     let lastSeenAt: Date?
+    var lastSeenTimeZone: TimeZone = .current
     let lastSeenNear: String
     let contact: String
     let faceImage: UIImage
@@ -450,19 +451,13 @@ struct LostCatPublicDraft {
         }
     }
 
-    /// 「11月8日（日）18時ごろ」. Nil when the day is not known: the row is left out.
+    /// Keep the incident’s local clock when the owner travels.
     var lastSeenDescription: String? {
-        lastSeenAt.map(Self.lastSeenText)
+        lastSeenAt.map { Self.lastSeenText($0, timeZone: lastSeenTimeZone) }
     }
 
-    /// Fixed Japanese wording, whatever the iPhone's region: no year, the hour only.
-    static func lastSeenText(_ date: Date) -> String {
-        if NekoDisplayLocale.usesEnglish { return date.nekoExportText(time: .shortened) }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "ja_JP")
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.dateFormat = "M月d日（E）H時ごろ"
-        return formatter.string(from: date)
+    static func lastSeenText(_ date: Date, timeZone: TimeZone = .current) -> String {
+        date.nekoExportText(time: .shortened, timeZone: timeZone)
     }
 
     /// 「#迷子猫 #迷い猫」, the same on the 「見つかりました」 post.

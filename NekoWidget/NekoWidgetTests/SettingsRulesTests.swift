@@ -11,8 +11,7 @@ final class LocalizationFoundationTests: XCTestCase {
         XCTAssertEqual(offer.billingLine, "その後 月額¥980（自動更新）")
         XCTAssertEqual(offer.purchaseTitle, "14日間無料で試す")
         XCTAssertEqual(offer.renewalText, "12月15日まで無料。そのあと 月額¥980で、1か月ごとに自動で更新されます。次の更新日の24時間前までに解約すれば、次の料金はかかりません。")
-        XCTAssertEqual(day.nekoExportText(), day.formatted(Date.FormatStyle(date: .numeric, time: .omitted,
-            locale: Locale(identifier: "ja_JP"), calendar: .nekoGregorian, timeZone: .current)))
+        XCTAssertEqual(day.nekoExportText(), "2026年12月15日")
     }
 
     func testWeightEntryAndRoundTrip() {
@@ -30,7 +29,7 @@ final class LocalizationFoundationTests: XCTestCase {
     func testWrittenNotesAreNotDroppedByPrefix() {
         for key in ["未確認", "未記入"] {
             let field = NSLocalizedString(key, comment: "")
-            XCTAssertTrue(CatCareSummary.shown([("test", field)]).isEmpty)
+            XCTAssertEqual(CatCareSummary.shown([("test", field)]).first?.1, field)
             XCTAssertEqual(CatCareSummary.shown([("test", field + " trigger")]).first?.1, field + " trigger")
         }
     }
@@ -45,18 +44,42 @@ final class LocalizationFoundationTests: XCTestCase {
 
     func testLanguageAndContentRegionAreIndependent() {
         let us = Locale.Region("US"), jp = Locale.Region("JP")
-        XCTAssertTrue(NekoDisplayLocale.includesJapaneseCatDay(english: false, region: jp))
-        XCTAssertTrue(NekoDisplayLocale.includesJapaneseCatDay(english: false, region: us))
-        XCTAssertTrue(NekoDisplayLocale.includesJapaneseCatDay(english: true, region: jp))
-        XCTAssertFalse(NekoDisplayLocale.includesJapaneseCatDay(english: true, region: us))
+        XCTAssertTrue(NekoDisplayLocale.includesJapaneseCatDay(english: false, region: jp, choice: "auto"))
+        XCTAssertFalse(NekoDisplayLocale.includesJapaneseCatDay(english: false, region: us, choice: "auto"))
+        XCTAssertTrue(NekoDisplayLocale.includesUSCatDay(region: jp, choice: "both"))
+        XCTAssertTrue(NekoDisplayLocale.includesJapaneseCatDay(region: us, choice: "both"))
+        XCTAssertTrue(NekoDisplayLocale.includesJapaneseCatDay(english: true, region: jp, choice: "auto"))
+        XCTAssertFalse(NekoDisplayLocale.includesJapaneseCatDay(english: true, region: us, choice: "auto"))
     }
 
-    func testUSExportUsesTheDeviceDayAndPadsMonthAndDay() throws {
+    func testUSExportUsesTheDeviceDayAndNamesTheMonth() throws {
         let instant = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-03-09T06:30:00Z"))
         let california = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
         let japan = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
-        XCTAssertEqual(instant.nekoExportText(english: true, timeZone: california, usFormat: true), "03/08/2026")
-        XCTAssertEqual(instant.nekoExportText(english: true, timeZone: japan, usFormat: true), "03/09/2026")
+        XCTAssertEqual(instant.nekoExportText(english: true, timeZone: california, usFormat: true), "Mar 8, 2026")
+        XCTAssertEqual(instant.nekoExportText(english: true, timeZone: japan, usFormat: true), "Mar 9, 2026")
+    }
+
+    func testOutputScopeRestoresUnitsAndPreservesFreeText() {
+        let original = ReportUnits.weight
+        NekoOutput.$language.withValue("en") {
+            NekoOutput.$weight.withValue("lb") {
+                XCTAssertEqual(ReportUnits.weight, "lb")
+                XCTAssertEqual(NekoOutput.label("体重", comment: ""), "Weight")
+                XCTAssertEqual(CatCareSummary.shown([("Note", "未記入")]).first?.1, "未記入")
+                XCTAssertEqual(ReportUnits.inputGrams(ReportUnits.inputText(4200, unit: "lb"), unit: "lb"), 4200)
+            }
+        }
+        XCTAssertEqual(ReportUnits.weight, original)
+    }
+
+    func testKnownCaptureZoneWinsOverTravel() throws {
+        let instant = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-02-21T16:00:00Z"))
+        let tokyo = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
+        let photo = PhotoPresentation(localIdentifier: "known-zone", creationDate: instant, captureTimeZone: tokyo)
+        let builder = CuratedAlbumBuilder(timeZone: try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles")),
+                                          includesJapaneseCatDay: true, includesUSCatDays: false)
+        XCTAssertTrue(builder.sections(from: [photo], lifeReference: nil).flatMap(\.albums).contains { $0.id == .catDay })
     }
 
     func testRegionalCatDayAlbumsUseThePhotoDayInTheDeviceZone() throws {
@@ -69,7 +92,7 @@ final class LocalizationFoundationTests: XCTestCase {
             let builder = CuratedAlbumBuilder(timeZone: zone, includesJapaneseCatDay: japanese, includesUSCatDays: !japanese)
             return AlbumShelfLayoutPolicy.dateAlbums(in: builder.sections(from: photos, lifeReference: nil))
         }
-        XCTAssertEqual(albums(japanese: true).map(\.id), [.catDay])
+        XCTAssertEqual(albums(japanese: true).map(\.id), [.catDay, .internationalCatDay])
         XCTAssertEqual(albums(japanese: true).first?.photos.map(\.id), [days[0]])
         let us = albums(japanese: false)
         XCTAssertEqual(us.count, 2)
@@ -216,8 +239,8 @@ final class SettingsRulesTests: XCTestCase {
         }
         let now = date(2026, 11, 24, 12, 0)
         XCTAssertEqual(AutoSaveRowWords.on(lastSaved: nil, now: now, calendar: calendar), "オン")
-        XCTAssertEqual(AutoSaveRowWords.on(lastSaved: date(2026, 11, 24, 8, 2), now: now, calendar: calendar), "オン・今日 8:02")
-        XCTAssertEqual(AutoSaveRowWords.on(lastSaved: date(2026, 11, 23, 21, 10), now: now, calendar: calendar), "オン・昨日 21:10")
+        XCTAssertEqual(AutoSaveRowWords.on(lastSaved: date(2026, 11, 24, 8, 2), now: now, calendar: calendar), "オン・今日 " + date(2026, 11, 24, 8, 2).formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: .autoupdatingCurrent, calendar: calendar, timeZone: calendar.timeZone)))
+        XCTAssertEqual(AutoSaveRowWords.on(lastSaved: date(2026, 11, 23, 21, 10), now: now, calendar: calendar), "オン・昨日 " + date(2026, 11, 23, 21, 10).formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: .autoupdatingCurrent, calendar: calendar, timeZone: calendar.timeZone)))
         XCTAssertEqual(AutoSaveRowWords.on(lastSaved: date(2026, 11, 20, 9, 0), now: now, calendar: calendar), "オン・11月20日")
         XCTAssertEqual(AutoSaveRowWords.on(lastSaved: date(2025, 12, 31, 9, 0), now: now, calendar: calendar), "オン・2025年12月31日")
         // A clock set back never shows a time in the future.

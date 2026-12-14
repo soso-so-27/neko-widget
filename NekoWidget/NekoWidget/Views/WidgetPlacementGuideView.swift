@@ -5,6 +5,7 @@ import SwiftUI
 /// shows only the three actions the user needs and lets the owner recheck the
 /// installed configuration when the app becomes active again.
 struct WidgetPlacementGuideView: View {
+    @State private var englishScreens = Locale.preferredLanguages.first?.hasPrefix("en") ?? NekoDisplayLocale.usesEnglish
     /// Only the 設定 / まど guide's close button calls this (11/22: the first
     /// run's guide has 「つぎへ」 and then waits; it ends with 「あとで」 or
     /// 「置けました」).
@@ -54,11 +55,14 @@ struct WidgetPlacementGuideView: View {
                 .padding(.top, 18)
                 .accessibilityAddTraits(.isHeader)
 
-            // The pictures do the explaining; one line under each.
+            Picker("操作画面の言語", selection: $englishScreens) {
+                Text(verbatim: "日本語 · 編集").tag(false)
+                Text(verbatim: "English · Edit").tag(true)
+            }.pickerStyle(.segmented).padding(.horizontal)
             TabView(selection: $page) {
                 ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
                     VStack(spacing: 14) {
-                        Image(NekoDisplayLocale.usesEnglish ? step.image + "-en" : step.image)
+                        Image(englishScreens ? step.image + "-en" : step.image)
                             .resizable()
                             .scaledToFit()
                             .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))

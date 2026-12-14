@@ -143,9 +143,9 @@ struct ToolOutputVerifier {
         disclosure.food = true; disclosure.handling = true; disclosure.medical = true; disclosure.contact = true
         let all = CatCareSummary.evacuationShareFields(record, legacy: EvacuationCat(), household: nil,
                                                        planContact: "", disclosure: disclosure)
-        try check(all.contains { $0.1.hasPrefix("未記入") }, "the fixture has unwritten rows to leave out")
+        try check(all.contains { $0.1.isEmpty }, "the fixture has unwritten rows to leave out")
         let shown = CatCareSummary.shown(all)
-        try check(!shown.contains { $0.1.hasPrefix("未記入") || $0.1.hasPrefix("未確認") }, "no 未記入 or 未確認 is shown")
+        try check(!shown.contains { $0.1.isEmpty }, "no 未記入 or 未確認 is shown")
         try check(shown.contains { $0.0 == "性別・年齢・体重" && $0.1.hasPrefix("メス") }, "what is written stays")
     }
 
@@ -324,7 +324,7 @@ struct ToolOutputVerifier {
         let text = CareHandoffDisclosure.plainText(heading: "お世話メモ",
             common: [("お願いする期間", "11月10日〜11月12日"), ("キャリーの場所", "玄関の物入れ"), ("水", "")],
             cats: [(name: "むぎ", fields: [("まず伝えたいこと", "玄関に注意"), ("ごはん 1", "時間：8時\nフード：カリカリ"),
-                                         ("トイレ", "未記入（飼い主に聞いてください）")]),
+                                         ("トイレ", "")]),
                    (name: "あめ", fields: [("接し方・苦手なこと", "大きな音が苦手")])],
             notes: CareHandoffDisclosure.closingNotes(health: false, contacts: true))
         try check(text.hasPrefix("お世話メモ\n\nお願いする期間：11月10日〜11月12日\nキャリーの場所：玄関の物入れ\n\n【むぎ】"),
@@ -391,6 +391,9 @@ struct ToolOutputVerifier {
         try check(draft.incident == nil && draft.incidentLog.stateLine(now: now, calendar: calendar) == nil,
                   "nothing recorded: no line")
         var log = draft.incidentLog
+        log.searchRegion = "US"
+        try check(log.offices == [.animalCenter, .nearbyVet], "local contacts only")
+        log.searchRegion = "JP"
         log.setContacted(.police, on: now, now: now, calendar: calendar)
         try check(log.nextCheckAt == calendar.date(from: DateComponents(year: 2026, month: 11, day: 9)),
                   "the first office sets the next day to check to tomorrow")
@@ -410,6 +413,9 @@ struct ToolOutputVerifier {
         try check(log.stateLine(now: now, calendar: calendar) == "連絡済み 2/4・次に確かめる日 今日", "today reads 今日")
         log.nextCheckAt = nil
         try check(log.stateLine(now: now, calendar: calendar) == "連絡済み 2/4", "the next day is optional")
+        log.searchRegion = "US"
+        try check(log.offices.contains(.healthCenter), "a previous contact stays visible")
+        log.searchRegion = "JP"
         draft.incidentLog = log
         try check(draft.incident == log, "a log is saved with the draft")
         let encoded = try JSONEncoder().encode(draft)

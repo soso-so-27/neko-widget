@@ -368,7 +368,7 @@ final class EvacuationStore: ObservableObject {
                 // 11/21: a proof restored apart from its row counts too.
                 guard let proof = care?.vaccinationProof(vaccination.id), let url = CatCareStore.shared.photoURL(proof),
                       let image = UIImage(contentsOfFile: url.path) else { continue }
-                attachments.append((String(format: NSLocalizedString("%@の証明", comment: ""), "\(vaccination.kind)"), image))
+                attachments.append((String(format: NekoOutput.label("%@の証明", comment: ""), "\(vaccination.kind)"), image))
             }
         }
         // 11/8: the plan's one 「最後に見直した日」, not a date per cat.
@@ -389,33 +389,33 @@ final class EvacuationStore: ObservableObject {
         let needed = plan.activeSupplies(departed: departed)
         let supplies = needed.map { item -> (String, String) in
             let owner = plan.cats.first { $0.id == item.catID }.map { "（\($0.displayName)）" } ?? ""
-            let title = (trimmed(item.title).isEmpty ? NSLocalizedString("名前のない持ち物", comment: "") : item.title) + owner
-            let expiry = item.expiryDate().map { NSLocalizedString("期限 ", comment: "") + $0.nekoExportText() } ?? ""
-            let detail = [item.quantity, item.location.isEmpty ? NSLocalizedString("置き場所は未記入", comment: "") : item.location, expiry]
-                .filter { !$0.isEmpty }.joined(separator: NSLocalizedString("・", comment: ""))
+            let title = (trimmed(item.title).isEmpty ? NekoOutput.label("名前のない持ち物", comment: "") : item.displayTitle) + owner
+            let expiry = item.expiryDate().map { NekoOutput.label("期限 ", comment: "") + $0.nekoExportText() } ?? ""
+            let detail = [item.displayQuantity, item.location.isEmpty ? NekoOutput.label("置き場所は未記入", comment: "") : item.location, expiry]
+                .filter { !$0.isEmpty }.joined(separator: NekoOutput.label("・", comment: ""))
             return ("□ " + title, detail)
         }
         var places: [(String, String)] = plan.destinations.map { place in
             let lines = [
-                place.kind.map { NSLocalizedString("種類：", comment: "") + $0.title },
-                trimmed(place.address).isEmpty ? nil : NSLocalizedString("住所：", comment: "") + trimmed(place.address),
-                trimmed(place.conditions).isEmpty ? nil : NSLocalizedString("受け入れの条件：", comment: "") + place.conditions,
-                trimmed(place.telephone).isEmpty ? nil : NSLocalizedString("電話：", comment: "") + place.telephone
+                place.kind.map { NekoOutput.label("種類：", comment: "") + $0.title },
+                trimmed(place.address).isEmpty ? nil : NekoOutput.label("住所：", comment: "") + trimmed(place.address),
+                trimmed(place.conditions).isEmpty ? nil : NekoOutput.label("受け入れの条件：", comment: "") + place.conditions,
+                trimmed(place.telephone).isEmpty ? nil : NekoOutput.label("電話：", comment: "") + place.telephone
             ].compactMap { $0 }
-            return (trimmed(place.name).isEmpty ? NSLocalizedString("行き先の候補", comment: "") : place.name, lines.joined(separator: "\n"))
+            return (trimmed(place.name).isEmpty ? NekoOutput.label("行き先の候補", comment: "") : place.name, lines.joined(separator: "\n"))
         }
         let household = CatCareStore.shared.state?.household
         let meeting = household?.meetingPlace == nil ? trimmed(plan.familyMeetingMemo) : trimmed(household?.meetingPlace?.value)
-        if !meeting.isEmpty { places.append((NSLocalizedString("家族の集合場所と連絡方法", comment: ""), meeting)) }
+        if !meeting.isEmpty { places.append((NekoOutput.label("家族の集合場所と連絡方法", comment: ""), meeting)) }
         places += contactLines()
         var records = [
             // The one 「最後に見直した日」 opens the paper copy (11/8).
-            EvacuationShareRecord(name: String(format: NSLocalizedString("持ち出すもの（%@）", comment: ""), "\(needed.count)"), photos: [],
-                fields: supplies.isEmpty ? [(NSLocalizedString("持ち物", comment: ""), NSLocalizedString("まだありません", comment: ""))] : supplies, reviewedAt: plan.lastReadyDate,
-                includesPrivateInformation: true, heading: NSLocalizedString("避難の備え", comment: "")),
-            EvacuationShareRecord(name: NSLocalizedString("行き先と連絡先", comment: ""), photos: [],
-                fields: places.isEmpty ? [(NSLocalizedString("行き先", comment: ""), NSLocalizedString("まだありません", comment: ""))] : places, reviewedAt: nil,
-                includesPrivateInformation: true, heading: NSLocalizedString("避難の備え", comment: ""), showsReviewDate: false)
+            EvacuationShareRecord(name: String(format: NekoOutput.label("持ち出すもの（%@）", comment: ""), "\(needed.count)"), photos: [],
+                fields: supplies.isEmpty ? [(NekoOutput.label("持ち物", comment: ""), NekoOutput.label("まだありません", comment: ""))] : supplies, reviewedAt: plan.lastReadyDate,
+                includesPrivateInformation: true, heading: NekoOutput.label("避難の備え", comment: "")),
+            EvacuationShareRecord(name: NekoOutput.label("行き先と連絡先", comment: ""), photos: [],
+                fields: places.isEmpty ? [(NekoOutput.label("行き先", comment: ""), NekoOutput.label("まだありません", comment: ""))] : places, reviewedAt: nil,
+                includesPrivateInformation: true, heading: NekoOutput.label("避難の備え", comment: ""), showsReviewDate: false)
         ]
         // The owner's own copy: everything, chip, proofs and the photo with the owner included.
         var disclosure = EvacuationDisclosure()
@@ -470,6 +470,11 @@ enum EvacuationNotice {
     /// The hub's 「閉じる」 on the half-year note; the notice counts as the note does.
     nonisolated static let dismissedKey = "evacuation-review-reminder-dismissed"
     private static var scheduled: [EvacuationScheduledNotice]?
+    static func refreshEnvironment(changed: Bool) {
+        guard isOn else { return }
+        if changed { scheduled = nil }
+        if scheduled == nil { EvacuationStore.shared.followNotices() }
+    }
     private static var generation = 0
 
     static var isOn: Bool { UserDefaults.standard.integer(forKey: settingKey) == 1 }
@@ -525,7 +530,8 @@ enum EvacuationNotice {
         let old = await center.pendingNotificationRequests().map(\.identifier)
             .filter { $0.hasPrefix(EvacuationScheduledNotice.prefix) }
         guard ticket == generation else { return }
-        center.removePendingNotificationRequests(withIdentifiers: old)
+        let keep = Set(wanted.map(\.id))
+        center.removePendingNotificationRequests(withIdentifiers: old.filter { !keep.contains($0) })
         guard !wanted.isEmpty else { return }
         guard await isAllowed(center) else {
             // Set again once notifications are allowed in the iPhone's settings.
@@ -543,8 +549,13 @@ enum EvacuationNotice {
             gregorian.timeZone = .current
             var parts = gregorian.dateComponents([.year, .month, .day, .hour, .minute], from: notice.date)
             parts.calendar = gregorian
-            try? await center.add(UNNotificationRequest(identifier: notice.id, content: content,
-                trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)))
+            guard notice.date > Date() else { continue }
+            do {
+                try await center.add(UNNotificationRequest(identifier: notice.id, content: content,
+                    trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)))
+            } catch {
+                if ticket == generation { scheduled = nil }
+            }
         }
     }
 

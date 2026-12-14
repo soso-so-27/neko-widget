@@ -21,6 +21,7 @@ struct HouseholdAlbumCatalogContentKey: Equatable, Sendable {
     let growthPhotoOverridesJSON: String
     let referenceDay: Date
     let timeZoneIdentifier: String
+    var catDaySelection: String = ""
 }
 
 struct HouseholdAlbumCatalogKey: Equatable, Sendable {

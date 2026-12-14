@@ -203,7 +203,7 @@ struct PhotoMemoWeightLabel: View {
     let weight: PhotoMemoWeightValue
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Label(String(format: NSLocalizedString("体重 %@ kg", comment: ""), "\(weight.kilogramsText)"), systemImage: "scalemass")
+            Label(String(format: NSLocalizedString("体重 %@", comment: ""), ReportUnits.displayWeight(weight.grams)), systemImage: "scalemass")
                 .font(.headline).accessibilityIdentifier("memory-note-weight")
             Text(String(format: NSLocalizedString("%@ · 測定日 %@", comment: ""), "\(weight.catName ?? NSLocalizedString("猫を選んでいません", comment: ""))", "\(weight.measuredOn.map(DayText.japanese) ?? NSLocalizedString("不明", comment: ""))"))
                 .font(.caption).foregroundStyle(.secondary)
@@ -247,6 +247,7 @@ struct PhotoMemoryNoteEditor: View {
                 weightKg = ReportUnits.inputText(grams, unit: unit)
             }
             inputUnit = unit
+            UserDefaults.standard.set(unit, forKey: ReportUnits.weightKey)
         })) {
             Text("kg").tag("kg")
             Text("lb").tag("lb")

@@ -504,3 +504,13 @@ enum GroupRecoveryPendingStateResolver {
         }
     }
 }
+
+enum GroupQuotaClock {
+    static func notice(_ key: String) -> String {
+        let message = NSLocalizedString(key, comment: "")
+        let reset = Date(timeIntervalSince1970: UserDefaults.standard.double(forKey: "sharedQuotaResetAt"))
+        guard reset > Date(), reset.timeIntervalSinceNow <= 90000 else { return message }
+        return message + " " + String(format: NSLocalizedString("次のリセット：%@", comment: ""),
+            reset.formatted(date: .abbreviated, time: .shortened))
+    }
+}

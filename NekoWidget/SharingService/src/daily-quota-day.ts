@@ -11,3 +11,12 @@ export async function dailyQuotaDay(env:Pick<Env,'DB'>,now:number):Promise<numbe
   if(!policy)throw new Error('Daily quota day policy is unavailable.');
   return Math.floor((now+(now>=policy.effective_at?policy.utc_offset_seconds:0))/86400);
 }
+
+export async function quotaResetAt(env: Pick<Env,'DB'>, now:number): Promise<number> {
+  const policy = await env.DB.prepare('SELECT effective_at,utc_offset_seconds FROM daily_quota_day_policy WHERE singleton=1')
+    .first<{effective_at:number;utc_offset_seconds:number}>();
+  if (!policy) throw new Error('Missing daily quota clock');
+  const offset = now >= policy.effective_at ? policy.utc_offset_seconds : 0;
+  const boundary = (Math.floor((now + offset) / 86400) + 1) * 86400 - offset;
+  return offset === 0 && policy.effective_at > now ? Math.min(policy.effective_at, boundary) : boundary;
+}

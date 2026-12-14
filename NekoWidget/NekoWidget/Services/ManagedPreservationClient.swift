@@ -1135,6 +1135,15 @@ actor ManagedPreservationClient {
         return result
     }
 
+    func setNoticeLanguage(_ language: String, owner: String) async throws -> ManagedPreservationNoticeContact {
+        let checkpoint = try await prepareSession(expectedOwner: owner)
+        let data = try await authenticated("POST", path: "/v1/notice-language",
+            body: try JSONEncoder().encode(["language": language]), maximumBytes: 4096, checkpoint: checkpoint)
+        let result: ManagedPreservationNoticeContact = try decode(data)
+        guard result.language == language else { throw ManagedPreservationError.invalidResponse }
+        return try result.validated()
+    }
+
     func noticeContact() async throws -> ManagedPreservationNoticeContact {
         let data = try await authenticated("GET", path: "/v1/notice-contact", maximumBytes: 4096)
         let result: ManagedPreservationNoticeContact = try decode(data)
@@ -1657,7 +1666,7 @@ actor ManagedPreservationClient {
         if method == "GET", path == "/v1/notice-contact" {
             request.setValue("1", forHTTPHeaderField: "X-Neko-Include-Language")
         }
-        if method == "POST", path == "/v1/auth/sessions" || path == "/v1/auth/session-renewals" {
+        if method == "POST", path == "/v1/auth/sessions" {
             request.setValue(NekoDisplayLocale.usesEnglish ? "en" : "ja", forHTTPHeaderField: "X-Neko-Notice-Language")
         }
         request.httpShouldHandleCookies = false

@@ -93,7 +93,8 @@ describe('device-bound preservation sessions', () => {
     const revision = () => db.prepare('SELECT updated_at,email_tag FROM pa_notice_contacts WHERE owner_id=?').bind(f.session.ownerId).first();
     const initial = await revision();
     for (const language of ['en', 'ja']) {
-      const renewed = await f.auth.devices.renew(await f.signed(), f.verifier, language);
+      await f.auth.setNoticeLanguage(f.session.token, language as 'ja' | 'en');
+      const renewed = await f.auth.devices.renew(await f.signed(), f.verifier);
       expect(await f.auth.noticeContact(renewed.token, true)).toEqual({ email, source: 'apple', language });
       expect(await f.auth.noticeContact(renewed.token)).toEqual({ email, source: 'apple' });
       expect(await other.auth.noticeContact(other.session.token, true)).toMatchObject({ language: 'ja' });

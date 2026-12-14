@@ -360,7 +360,8 @@ private struct CareCatEditor: View {
             .navigationTitle("預けるとき").navigationBarTitleDisplayMode(.inline)
             .announcesWhenShown(error)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) { moreMenu }
+                ToolbarItem(placement: .topBarTrailing) { OutputPreferencesLink() }
+            ToolbarItem(placement: .topBarTrailing) { moreMenu }
             }
             .toolBottomBar { bottomBar }
     }
@@ -413,7 +414,7 @@ private struct CareCatEditor: View {
         // second page did, and a family change can take a memo away.
         var chosen = disclosure
         chosen.catIDs.formIntersection(store.plan.cats.map(\.id))
-        do { preview = CarePreview(record: try store.shareRecord(chosen)); error = nil }
+        do { preview = CarePreview(record: try NekoOutput.report { try store.shareRecord(chosen) }); error = nil }
         catch { self.error = (error as? CareHandoffError)?.errorDescription ?? NSLocalizedString("表示できませんでした。もう一度お試しください。", comment: "") }
     }
 
@@ -648,7 +649,7 @@ extension CareCatEditor {
                           text: house(\.houseCarrierPlace), limit: 1000)
                 CareField(label: NSLocalizedString("隠れる場所", comment: ""), example: NSLocalizedString("例：ベッドの下、押し入れの奥", comment: ""), identifier: "care-house-hiding",
                           text: house(\.houseHidingPlace), limit: 1000)
-                CareField(label: NSLocalizedString("ほかに", comment: ""), example: NSLocalizedString("例：エアコンは27度のままにしてください", comment: ""), identifier: "care-house-other",
+                CareField(label: NSLocalizedString("ほかに", comment: ""), example: String(format: NSLocalizedString("例：エアコンは%@のままにしてください", comment: ""), ReportUnits.temperature == "°F" ? "81°F" : "27°C"), identifier: "care-house-other",
                           text: house(\.houseOther), limit: 2000)
             } footer: { ToolImportantInformation(text: NSLocalizedString("住所や鍵の番号は、別の方法で伝えてください。", comment: "")) }
         }
@@ -875,7 +876,7 @@ private struct CareDisplayView: View {
             .sheet(item: $export, onDismiss: {
                 if let retainedDirectory { CareHandoffExporter.remove(retainedDirectory) }
                 retainedDirectory = nil
-            }) { CareActivitySheet(items: $0.files, text: record.plainText) }
+            }) { CareActivitySheet(items: $0.files, text: NekoOutput.report { record.plainText }) }
     }
     @ViewBuilder private var sheetBody: some View {
         if !record.commonFields.isEmpty {
@@ -934,7 +935,7 @@ private struct CareDisplayView: View {
         defer { exporting = false }
         try? await Task.sleep(for: .milliseconds(100))
         do {
-            let made = try CareHandoffExporter.create(record, pdf: pdf)
+            let made = try NekoOutput.report { try CareHandoffExporter.create(record, pdf: pdf) }
             retainedDirectory = made.directory; export = made; error = nil
             onMade()
         } catch { self.error = NSLocalizedString("作れませんでした。空き容量やメモの長さを確かめてください。", comment: "") }

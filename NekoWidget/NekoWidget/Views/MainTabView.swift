@@ -1,3 +1,4 @@
+import AppIntents
 import StoreKit
 import SwiftUI
 import UIKit
@@ -384,6 +385,8 @@ struct MainTabView: View {
     @ObservedObject private var groupWindowOpenInbox = GroupWindowOpenInbox.shared
     @State private var didApplyInitialTab = false
     /// Written only when a person taps a tab.
+    @AppStorage("display.lastEnvironment") private var lastDisplayEnvironment = ""
+    @AppStorage("album.catDays") private var catDayChoice = "auto"
     @AppStorage("navigation.lastTab.v1") private var lastViewedTab = AppTab.memories.rawValue
     @State private var arrivalDates: [String: [Date]] = [:]
     @State private var arrivalReadFailed = false
@@ -1050,7 +1053,18 @@ struct MainTabView: View {
             if memoriesPath.isEmpty { albumHighlightsReferenceDate = Date() }
             // 11/15: notifications turned on in Settings set a waiting work's
             // notice now. New photos already set it after they are read.
-            if await AlbumArrivalNotice.permissionChangedSinceSet() { synchronizeAlbumArrival() }
+            await refreshLocalPresentation()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+            guard scenePhase == .active else { return }
+            Task { await refreshLocalPresentation() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification)) { _ in
+            guard scenePhase == .active else { return }
+            Task { await refreshLocalPresentation() }
+        }
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
             // 11/22: 1.0 has no seasonal movie; its stored records stay unread.
             if SeasonalMovieRelease.isAvailable { await seasonalMovieArchive.load() }
         }
@@ -2649,7 +2663,8 @@ struct MainTabView: View {
                 legacyLifeReference: settings.catLifeReference,
                 growthPhotoOverridesJSON: growthPhotoOverridesJSON,
                 referenceDay: calendar.startOfDay(for: albumHighlightsReferenceDate),
-                timeZoneIdentifier: timeZone.identifier
+                timeZoneIdentifier: timeZone.identifier,
+            catDaySelection: catDayChoice + (Locale.current.region?.identifier ?? "")
             )
         )
     }
@@ -2848,6 +2863,21 @@ struct MainTabView: View {
             MonthlyWindowCollectionSnapshot(collection, sourceAlbumIdentifier: key.sourceAlbumIdentifier))
         synchronizeAlbumArrival()
         openAlbumArrivalIfReady()
+    }
+
+    @MainActor private func refreshLocalPresentation() async {
+        let signature = [Bundle.main.preferredLocalizations.first ?? "", Locale.current.identifier,
+                         TimeZone.current.identifier, String(TimeZone.current.secondsFromGMT())].joined(separator: "|")
+        let changed = signature != lastDisplayEnvironment
+        if changed {
+            lastDisplayEnvironment = signature
+            WidgetCenter.shared.reloadAllTimelines()
+            ShowcaseAppShortcuts.updateAppShortcutParameters()
+            albumHighlightsReferenceDate = Date()
+        }
+        let permissionChanged = await AlbumArrivalNotice.permissionChangedSinceSet()
+        if changed || permissionChanged { synchronizeAlbumArrival() }
+        EvacuationNotice.refreshEnvironment(changed: changed)
     }
 
     private func synchronizeAlbumArrival() {

@@ -228,7 +228,7 @@ export class DeviceSessions {
     }
   }
 
-  async renew(input: DeviceSessionRequest, verifier: IdentityVerifier, language?: string | null): Promise<SessionCredential> {
+  async renew(input: DeviceSessionRequest, verifier: IdentityVerifier): Promise<SessionCredential> {
     try {
       const grant = await this.proof(input, 'renew');
       // A verified device may advance one bounded inventory repair before
@@ -260,12 +260,8 @@ export class DeviceSessions {
         this.d.db.prepare(`UPDATE pa_device_session_grants SET idle_expires_at=? WHERE grant_id=?
           AND EXISTS(SELECT 1 FROM pa_sessions s WHERE s.session_hash=? AND s.device_grant_id=grant_id)`)
           .bind(now + IDLE_MS, input.grantId, hash),
-        ...(language === 'en' || language === 'ja' ? [this.d.db.prepare(
-          `UPDATE pa_notice_contacts SET notice_language=? WHERE notice_language<>?
-           AND owner_id=(SELECT owner_id FROM pa_sessions WHERE session_hash=? AND device_grant_id=?)`
-        ).bind(language, language, hash, input.grantId)] : []),
       ]);
-      if (batch.slice(0,3).some(result => result.meta.changes !== 1)) {
+      if (batch.some(result => result.meta.changes !== 1)) {
         // A current owner snapshot or identity check may be temporarily pending.
         // Preserve a valid device credential without issuing access. Recheck the
         // proof so consumed, expired or revoked authority still fails as before.

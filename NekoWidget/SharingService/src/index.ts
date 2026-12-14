@@ -1,3 +1,4 @@
+import { quotaResetAt } from './daily-quota-day';
 import { drainFamilyNotifications,cleanupExpiredFamilyPush } from './family-notebook-push';
 import {cleanupFamilyRepresentativePhotos} from './family-representative-photo';
 import { clientUpgradeResponse } from './client-upgrade-required';
@@ -717,7 +718,15 @@ export default {
     try {
       return await route(request, env, ctx);
     } catch (error) {
-      return errorResponse(error);
+      const failure = errorResponse(error);
+      if (error instanceof ApiError && ['daily_limit', 'report_daily_quota_exceeded'].includes(error.code)
+          && new URL(request.url).pathname.startsWith('/v3/')) {
+        try {
+          const end = await quotaResetAt(env, Math.floor(Date.now() / 1000));
+          failure.headers.set('X-Window-Reset-At', String(end));
+        } catch { /* Legacy policy unavailable: keep the original quota refusal. */ }
+      }
+      return failure;
     }
   },
   async scheduled(controller, env, ctx): Promise<void> {
