@@ -10,7 +10,7 @@ final class LocalizationFoundationTests: XCTestCase {
         XCTAssertEqual(offer.priceText, "月額¥980")
         XCTAssertEqual(offer.billingLine, "その後 月額¥980（自動更新）")
         XCTAssertEqual(offer.purchaseTitle, "14日間無料で試す")
-        XCTAssertEqual(offer.renewalText, "12月15日まで無料。そのあと 月額¥980で、1か月ごとに自動で更新されます。次の更新日の24時間前までに解約すれば、次の料金はかかりません。")
+        XCTAssertEqual(offer.renewalText, "12月15日まで無料。以降は1か月ごとに自動更新されます。無料期間が終わる24時間前までに解約すれば、料金はかかりません。")
         XCTAssertEqual(day.nekoExportText(), "2026年12月15日")
     }
 

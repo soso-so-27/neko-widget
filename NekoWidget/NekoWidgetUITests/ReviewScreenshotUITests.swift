@@ -460,6 +460,9 @@ final class ReviewScreenshotUITests: XCTestCase {
             _ = waitForFixturePhotos(app, [1, 2, 3])
             capture("photos", app, grid)
             _ = tapTab(app, "main-tab-windows", english ? "Window" : "まど")
+            // A tab visit opens the sole active window directly. Return to
+            // the list to capture the cards, including the official window.
+            if app.buttons["group-window-open-members"].waitForExistence(timeout: 12) { back(app) }
             let room = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", english ? "Family window" : "実家のまど")).firstMatch
             capture("window", app, room)
             app.terminate()
@@ -726,6 +729,7 @@ final class ReviewScreenshotUITests: XCTestCase {
         let room = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "実家のまど")).firstMatch
         shot("04_windows_list", app) {
             guard tapTab(app, "main-tab-windows", "まど") else { return "windows tab not found" }
+            if app.buttons["group-window-open-members"].waitForExistence(timeout: 12) { back(app) }
             guard room.waitForExistence(timeout: 20) else { return "「実家のまど」 card not found" }
             settle(2)
             return nil
@@ -2052,6 +2056,9 @@ final class ReviewScreenshotUITests: XCTestCase {
         } else if !tapTab(app, "main-tab-windows", tabLabel) {
             return false
         }
+        if app.buttons["group-window-open-members"].waitForExistence(timeout: 12) {
+            return app.navigationBars[name].waitForExistence(timeout: 5)
+        }
         let room = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
         guard room.waitForExistence(timeout: 20) else { return false }
         room.tap()
@@ -2460,6 +2467,7 @@ final class ReviewScreenshotUITests: XCTestCase {
         let room = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "実家のまど")).firstMatch
         shot("90_window_send_sending", app) {
             guard tapTab(app, "main-tab-windows", "まど") else { return "windows tab not found" }
+            if app.buttons["group-window-open-members"].waitForExistence(timeout: 12) { back(app) }
             guard room.waitForExistence(timeout: 20) else { return "「実家のまど」 card not found" }
             room.tap()
             let send = app.buttons["group-library-delivery-send"]
@@ -2627,6 +2635,7 @@ final class ReviewScreenshotUITests: XCTestCase {
             return nil
         }
         shot("96b_mado_feed_just_opened", app, after: 0) {
+            if app.buttons["group-window-open-members"].waitForExistence(timeout: 12) { back(app) }
             guard room.waitForExistence(timeout: 20) else { return "「実家のまど」 card not found" }
             room.tap()
             return nil
@@ -2642,6 +2651,7 @@ final class ReviewScreenshotUITests: XCTestCase {
         shot("96d_send_caption_keyboard_up", app, after: 0.3) {
             guard tapTab(app, "main-tab-windows", "まど") else { return "windows tab not found" }
             let room = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "実家のまど")).firstMatch
+            if app.buttons["group-window-open-members"].waitForExistence(timeout: 12) { back(app) }
             guard room.waitForExistence(timeout: 20) else { return "「実家のまど」 card not found" }
             room.tap()
             guard send.waitForExistence(timeout: 20), caption.waitForExistence(timeout: 5) else { return "send sheet did not open" }

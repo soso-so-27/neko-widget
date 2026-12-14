@@ -875,7 +875,11 @@ struct HomeWidgetSample: View {
                     let unit = proxy.size.width / 1152
                     ZStack {
                         Image(showsLargeWidget ? "onboarding-home-large" : "onboarding-home-device").resizable()
-                        Image(showsLargeWidget ? "onboarding-home-large-interface" : "onboarding-home-interface").resizable()
+                        if NekoDisplayLocale.usesEnglish {
+                            englishInterface(unit)
+                        } else {
+                            Image(showsLargeWidget ? "onboarding-home-large-interface" : "onboarding-home-interface").resizable()
+                        }
                     }
                     .frame(width: 1254 * unit, height: plateHeight * unit)
                     .position(x: 576 * unit, y: plateHeight * unit / 2)
@@ -931,6 +935,45 @@ struct HomeWidgetSample: View {
         }
     }
 
+    // The Japanese plate includes lettering. Keep only its status bar and
+    // three text-free icons. Both layouts use the same 1254-point design grid.
+    private func englishInterface(_ unit: CGFloat) -> some View {
+        let iconY: CGFloat = showsLargeWidget ? 1307 : 839
+        let names = ["Calendar", "Clock", "Mail", "Camera"]
+        return ZStack {
+            Image(showsLargeWidget ? "onboarding-home-large-interface" : "onboarding-home-interface")
+                .resizable()
+                .mask {
+                    ZStack {
+                        Rectangle().frame(height: 220 * unit)
+                            .position(x: 627 * unit, y: 110 * unit)
+                        Rectangle().frame(width: 630 * unit, height: 162 * unit)
+                            .position(x: 738 * unit, y: iconY * unit)
+                    }
+                }
+            Text("ねこのまど")
+                .position(x: 627 * unit, y: (iconY - 139) * unit)
+            RoundedRectangle(cornerRadius: 34 * unit, style: .continuous)
+                .fill(.white)
+                .frame(width: 150 * unit, height: 150 * unit)
+                .overlay {
+                    VStack(spacing: 0) {
+                        Text(verbatim: "SUN").font(.system(size: 25 * unit, weight: .semibold)).foregroundStyle(.red)
+                        Text(verbatim: "13").font(.system(size: 83 * unit, weight: .light)).foregroundStyle(.black)
+                    }
+                }
+                .position(x: 294 * unit, y: iconY * unit)
+            ForEach(names.indices, id: \.self) { index in
+                Text(verbatim: names[index])
+                    .position(x: CGFloat(294 + 222 * index) * unit, y: (iconY + 103) * unit)
+            }
+        }
+        .font(.system(size: 30 * unit, weight: .medium))
+        .foregroundStyle(.white)
+        .shadow(color: .black.opacity(0.4), radius: 5 * unit, y: 3 * unit)
+        .lineLimit(1)
+    }
+
     // Decorative marks mirror the revealed widget. Only the real widget acts.
     private func sampleFooter(_ unit: CGFloat) -> some View {
         HStack {
@@ -973,6 +1016,7 @@ private struct OnboardingWidgetSample: View {
         VStack(spacing: 14) {
             HomeWidgetSample(localIdentifier: picked.localIdentifier, catBoundingBox: picked.catBoundingBox,
                              showsLargeWidget: true)
+                .containerRelativeFrame(.horizontal) { width, _ in min(272, width * 0.62) }
             if photos.count > 1 {
                 ScrollViewReader { proxy in
                     ScrollView(.horizontal, showsIndicators: false) {
