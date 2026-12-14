@@ -9,6 +9,9 @@ export const invitationPaths = ['/join', '/family-join'];
 export const policyPaths = ['/', '/privacy/', '/support/', '/community/', '/guide/', '/tokushoho/'];
 // These pages live on the official static host only. Keep legacy GitHub redirects unchanged.
 export const readingPaths = ['/guide/first-week/', '/guide/vet-visit/'];
+const pressPath = '/press/';
+// Like LP photos, only the explicitly listed exports from outside Git belong in the full package.
+const pressImages = ['nekonomado-icon.png', 'nekonomado-widget.jpg', 'nekonomado-family.jpg', 'nekonomado-photos.jpg'];
 export const policyFile = path => path === '/' ? 'index.html' : path.slice(1) + 'index.html';
 const baseHeaders = `/*
   Referrer-Policy: no-referrer
@@ -47,12 +50,19 @@ export async function preparePublicDocuments(output) {
   await writeFile(join(output, '.well-known/apple-app-site-association'), aasa);
   for (let i=0;i<pages.length;i++) await writeFile(join(output, invitationPaths[i].slice(1)), pages[i]);
   let redirects = '';
-  for (const path of [...policyPaths, ...readingPaths]) {
+  for (const path of [...policyPaths, ...readingPaths, pressPath]) {
     const reading = readingPaths.includes(path);
+    const press = path === pressPath;
     const file = policyFile(path);
     const html = (await readFile(join(repository, 'docs', file), 'utf8')).replace(/\r\n/g, '\n');
-    if (/<(?:script|form|input|iframe|style)\b|\bon\w+\s*=/iu.test(html) || (!reading && /<img\b/iu.test(html))) {
+    if (/<(?:script|form|input|iframe|style)\b|\bon\w+\s*=/iu.test(html) || (!reading && !press && /<img\b/iu.test(html))) {
       throw Error('Unexpected active policy content');
+    }
+    if (press) {
+      for (const [tag] of html.matchAll(/<img\b[^>]*>/giu)) {
+        const name = /^<img src="images\/([\w.-]+)"/u.exec(tag)?.[1];
+        if (!pressImages.includes(name) || /\bsrcset\s*=/iu.test(tag)) throw Error('Unapproved press image');
+      }
     }
     // Only reference the public, already packaged images; never read new photo files.
     if (reading) {
@@ -67,11 +77,11 @@ export async function preparePublicDocuments(output) {
     if (path !== '/') redirects += path.slice(0, -1) + ' ' + path + ' 301\n';
     // The deployed rules map sorts "/" before "/*", so a path-only root
     // detach runs too early. A host-qualified root sorts after the wildcard.
-    for (const target of [path === '/' ? 'https://nekonomado.com/' : path, '/' + file]) headers += target + "\n  Content-Type: text/html; charset=utf-8\n  ! Content-Security-Policy\n  Content-Security-Policy: default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; style-src 'self'" + (reading ? "; img-src 'self'" : "") + "\n";
+    for (const target of [path === '/' ? 'https://nekonomado.com/' : path, '/' + file]) headers += target + "\n  Content-Type: text/html; charset=utf-8\n  ! Content-Security-Policy\n  Content-Security-Policy: default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; style-src 'self'" + (reading || press ? "; img-src 'self'" : "") + "\n";
   }
   await mkdir(join(output, 'assets'));
   await writeFile(join(output, 'assets/site.css'), css);
-  for (const file of ['assets/reading.css', 'sitemap.xml']) {
+  for (const file of ['assets/reading.css', 'press/press.css', 'sitemap.xml']) {
     const text = await readFile(join(repository, 'docs', file), 'utf8');
     await writeFile(join(output, file), text.replace(/\r\n/g, '\n'));
   }
@@ -107,7 +117,12 @@ export async function prepareInvitationAssets(output, storeDirectory = join(repo
     ...files.map(async file => [file, await readFile(join(source, file))]),
     ...storeImages.map(async file => ['images/store/' + file, await readFile(join(storeDirectory, file))]),
   ]);
+  const press = await Promise.all(pressImages.map(async name =>
+    [name, await readFile(join(storeDirectory, 'press', name))]));
   await preparePublicDocuments(output);
+  const pressDir = join(output, 'press/images');
+  await mkdir(pressDir);
+  for (const [name, content] of press) await writeFile(join(pressDir, name), content);
   for (const [file, content] of [['index.html', html], ...assets]) {
     const target = join(output, 'app', file);
     await mkdir(dirname(target), {recursive: true});

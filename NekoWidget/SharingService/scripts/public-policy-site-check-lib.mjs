@@ -740,6 +740,10 @@ export async function checkPublicPolicySite({
     ? new Set([...expectedPageUrls, new URL("guide/first-week/", baseUrl).href,
         new URL("guide/vet-visit/", baseUrl).href])
     : expectedPageUrls;
+  // The press kit is linked only from the official overview.
+  const overviewLinks = profile === "public-1.0" && normalizedBase === "https://nekonomado.com/"
+    ? new Set([...readingLinks, new URL("press/", baseUrl).href])
+    : readingLinks;
   const corePageUrls = pageUrls.filter((_, index) => !expectedPages[index].auxiliary)
     .map((url) => url.href);
   const requiredSameOriginUrls = new Set(
@@ -749,7 +753,8 @@ export async function checkPublicPolicySite({
     page,
     pageUrl: pageUrls[index],
     baseUrl,
-    expectedPageUrls: page.name === "overview" || page.name === "guide" ? readingLinks : expectedPageUrls,
+    expectedPageUrls: page.name === "overview" ? overviewLinks :
+      page.name === "guide" ? readingLinks : expectedPageUrls,
     requiredPageUrls: [
       ...corePageUrls,
       ...(page.requiredPageLinks ?? []).map((path) => new URL(path, baseUrl).href),

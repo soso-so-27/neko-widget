@@ -41,3 +41,13 @@ only fails the check; it never deploys content or changes runtime flags.
 
 The historical sharing-beta/local-only validator fixtures remain for regression
 coverage. Retired `/app/` pages are not part of the current published profile.
+
+## Press kit
+
+The official host serves `/press/` from `docs/press/`. Keep the four image exports
+outside Git, in the `press/` subdirectory of the existing LP store image input.
+The full package requires `nekonomado-icon.png` (1024 × 1024) and
+`nekonomado-widget.jpg`, `nekonomado-family.jpg`, `nekonomado-photos.jpg`
+(600 × 1304, Japanese App Store images 1–3 in order). Missing exports stop
+packaging before any output is written. Use only approved public artwork.
+The HTML-only check uses no photos. The GitHub Pages redirect list is unchanged.
