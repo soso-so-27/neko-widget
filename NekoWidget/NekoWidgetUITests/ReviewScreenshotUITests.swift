@@ -104,27 +104,50 @@ final class ReviewScreenshotUITests: XCTestCase {
     }
 
     @MainActor
-    func testUSDisplayPreferences() {
+    func testUSContextualUnits() {
         for (english, region) in [(true, "US"), (true, "JP"), (false, "US"), (false, "JP")] {
-            let app = launch(fixture + ["--family-report-replies-fixture", "-album.catDays", "auto"],
-                             tools: true, english: english, region: region)
-            let name = "locale_display_" + (english ? "en_" : "ja_") + region.lowercased()
-            shot(name, app) {
-                guard tapTab(app, "main-tab-tools", english ? "Your cat" : "この子") else { return "Cat tab missing" }
-                let gear = app.buttons["tools-settings-button"]
-                guard reveal(gear, app) else { return "Settings missing" }
-                gear.tap()
-                let link = app.buttons["settings-display-units"]
-                guard link.waitForExistence(timeout: 15), reveal(link, app) else { return "Preferences link missing" }
-                link.tap()
-                guard app.navigationBars[english ? "Display and units" : "表示と単位"].waitForExistence(timeout: 12)
-                else { return "Preferences language does not match" }
-                let day = region == "US" ? (english ? "Oct 29" : "10月29日") : (english ? "Feb 22" : "2月22日")
-                let expected = english ? "Auto (\(day))" : "自動（\(day)）"
-                XCTAssertTrue(app.debugDescription.contains(expected), "Expected \(expected) in \(name)")
+            let suffix = (english ? "en_" : "ja_") + region.lowercased()
+            if english == (region == "US") {
+                let app = launch(fixture + ["--family-report-replies-fixture"], tools: true, english: english, region: region)
+                shot("locale_settings_\(suffix)", app) {
+                    guard tapTab(app, "main-tab-tools", english ? "Your cat" : "この子") else { return "Cat tab missing" }
+                    let gear = app.buttons["tools-settings-button"]
+                    guard reveal(gear, app) else { return "Settings missing" }
+                    gear.tap()
+                    guard app.navigationBars[english ? "Settings" : "設定"].waitForExistence(timeout: 12),
+                          app.buttons["settings-family-notebook"].waitForExistence(timeout: 10)
+                    else { return "Settings content missing" }
+                    let hierarchy = app.debugDescription
+                    XCTAssertFalse(hierarchy.contains("settings-display-units"))
+                    XCTAssertFalse(hierarchy.contains(english ? "Display and units" : "表示と単位"))
+                    XCTAssertFalse(hierarchy.contains(english ? "App language" : "アプリの言語"))
+                    return nil
+                }
+                app.terminate()
+            }
+
+            let vet = launch(fixture + ["--app-store-screenshot-cat-care"], tools: true, english: english, region: region)
+            shot("locale_document_\(suffix)", vet) {
+                guard tapTab(vet, "main-tab-tools", english ? "Your cat" : "この子") else { return "Cat tab missing" }
+                let tool = vet.buttons["tools-vet-open"].firstMatch
+                guard tool.waitForExistence(timeout: 15), tool.isHittable else { return "Vet button missing" }
+                tool.tap()
+                let show = vet.buttons["vet-show"]
+                guard show.waitForExistence(timeout: 15), show.isEnabled else { return "Vet preview unavailable" }
+                show.tap()
+                let preferences = vet.buttons["vet-document-settings"].firstMatch
+                guard preferences.waitForExistence(timeout: 15) else { return "Document settings missing" }
+                preferences.tap()
+                guard vet.navigationBars[english ? "Document settings" : "資料の設定"].waitForExistence(timeout: 15)
+                else { return "Document language mismatch" }
+                let hierarchy = vet.debugDescription
+                for unit in (region == "US" ? ["lb", "°F"] : ["kg", "°C"]) {
+                    let expected = english ? "Auto (\(unit))" : "自動（\(unit)）"
+                    XCTAssertTrue(hierarchy.contains(expected), "Expected \(expected) in \(suffix)")
+                }
                 return nil
             }
-            app.terminate()
+            vet.terminate()
         }
     }
 

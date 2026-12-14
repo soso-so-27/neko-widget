@@ -234,8 +234,9 @@ def expected_screens(review_set: str, only: str = "", source: str | None = None)
     if "testLocalizedJourney" in methods:
         names += tuple("locale_" + lang + "_" + screen for lang in ("en", "ja") for screen in
                        ("onboarding", "widget", "photos", "window", "cat", "settings", "notebook", "plus"))
-    if "testUSDisplayPreferences" in methods:
-        names += tuple("locale_display_" + lang + "_" + region for lang in ("en", "ja") for region in ("us", "jp"))
+    if "testUSContextualUnits" in methods:
+        names += ("locale_settings_en_us", "locale_settings_ja_jp")
+        names += tuple("locale_document_" + lang + "_" + region for lang in ("en", "ja") for region in ("us", "jp"))
     for method in ("testUSDetails", "testUSStoreAlbum"):
         if method in methods:
             names += tuple(by_method[method])

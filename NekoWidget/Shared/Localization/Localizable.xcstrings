@@ -37928,23 +37928,6 @@
         }
       }
     },
-    "帳票の単位": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Report units"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "帳票の単位"
-          }
-        }
-      }
-    },
     "年": {
       "extractionState": "manual",
       "localizations": {
@@ -55965,40 +55948,6 @@
         }
       }
     },
-    "表示と単位": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Display and units"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "表示と単位"
-          }
-        }
-      }
-    },
-    "アプリの言語": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "App language"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "アプリの言語"
-          }
-        }
-      }
-    },
     "猫の日": {
       "extractionState": "manual",
       "localizations": {
@@ -56067,40 +56016,6 @@
         }
       }
     },
-    "日本と米国の両方": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Japan and the US"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "日本と米国の両方"
-          }
-        }
-      }
-    },
-    "世界猫の日（8月8日）はどの地域でも対象です。": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "International Cat Day (Aug 8) is included everywhere."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "世界猫の日（8月8日）はどの地域でも対象です。"
-          }
-        }
-      }
-    },
     "招待文の言語": {
       "extractionState": "manual",
       "localizations": {
@@ -56131,23 +56046,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "アプリに合わせる"
-          }
-        }
-      }
-    },
-    "通常の単位": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Use usual units"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "通常の単位"
           }
         }
       }
@@ -56216,23 +56114,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "端末に合わせる"
-          }
-        }
-      }
-    },
-    "入力時に選んだ単位は次回も使います。記録の値は変わりません。": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "We’ll remember the units you choose when entering values. Saved measurements stay the same."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "入力時に選んだ単位は次回も使います。記録の値は変わりません。"
           }
         }
       }
@@ -56458,57 +56339,6 @@
         }
       }
     },
-    "自動（2月22日）": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Auto (Feb 22)"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "自動（2月22日）"
-          }
-        }
-      }
-    },
-    "自動（10月29日）": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Auto (Oct 29)"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "自動（10月29日）"
-          }
-        }
-      }
-    },
-    "自動（世界猫の日のみ）": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Auto (Aug 8 only)"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "自動（世界猫の日のみ）"
-          }
-        }
-      }
-    },
     "自動（%@）": {
       "extractionState": "manual",
       "localizations": {
@@ -56573,6 +56403,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "出力形式"
+          }
+        }
+      }
+    },
+    "体温の単位": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temperature unit"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "体温の単位"
+          }
+        }
+      }
+    },
+    "書き出し": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "書き出し"
           }
         }
       }

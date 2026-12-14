@@ -42,14 +42,12 @@ final class LocalizationFoundationTests: XCTestCase {
         XCTAssertEqual(ReportUnits.displayTemperature(38.5, unit: "°C"), 38.5)
     }
 
-    func testLanguageAndContentRegionAreIndependent() {
-        let us = Locale.Region("US"), jp = Locale.Region("JP")
-        XCTAssertTrue(NekoDisplayLocale.includesJapaneseCatDay(english: false, region: jp, choice: "auto"))
-        XCTAssertFalse(NekoDisplayLocale.includesJapaneseCatDay(english: false, region: us, choice: "auto"))
-        XCTAssertTrue(NekoDisplayLocale.includesUSCatDay(region: jp, choice: "both"))
-        XCTAssertTrue(NekoDisplayLocale.includesJapaneseCatDay(region: us, choice: "both"))
-        XCTAssertTrue(NekoDisplayLocale.includesJapaneseCatDay(english: true, region: jp, choice: "auto"))
-        XCTAssertFalse(NekoDisplayLocale.includesJapaneseCatDay(english: true, region: us, choice: "auto"))
+    func testCatDaysFollowRegionOnly() {
+        let regions: [Locale.Region?] = [Locale.Region("JP"), Locale.Region("US"), Locale.Region("GB"), nil]
+        for region in regions {
+            XCTAssertEqual(NekoDisplayLocale.includesJapaneseCatDay(region: region), region?.identifier == "JP")
+            XCTAssertEqual(NekoDisplayLocale.includesUSCatDay(region: region), region?.identifier == "US")
+        }
     }
 
     func testUSExportUsesTheDeviceDayAndNamesTheMonth() throws {

@@ -386,7 +386,6 @@ struct MainTabView: View {
     @State private var didApplyInitialTab = false
     /// Written only when a person taps a tab.
     @AppStorage("display.lastEnvironment") private var lastDisplayEnvironment = ""
-    @AppStorage("album.catDays") private var catDayChoice = "auto"
     @AppStorage("navigation.lastTab.v1") private var lastViewedTab = AppTab.memories.rawValue
     @State private var arrivalDates: [String: [Date]] = [:]
     @State private var arrivalReadFailed = false
@@ -2669,7 +2668,7 @@ struct MainTabView: View {
                 growthPhotoOverridesJSON: growthPhotoOverridesJSON,
                 referenceDay: calendar.startOfDay(for: albumHighlightsReferenceDate),
                 timeZoneIdentifier: timeZone.identifier,
-            catDaySelection: catDayChoice + (Locale.current.region?.identifier ?? "")
+            catDayRegion: Locale.current.region?.identifier ?? ""
             )
         )
     }

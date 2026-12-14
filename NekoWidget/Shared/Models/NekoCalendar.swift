@@ -61,13 +61,12 @@ enum NekoDisplayLocale {
         usesEnglish ? .autoupdatingCurrent : Locale(identifier: "ja_JP")
     }
 
-    static var catDaySelection: String { UserDefaults.standard.string(forKey: "album.catDays") ?? "auto" }
-    static func includesJapaneseCatDay(english _: Bool = usesEnglish, region: Locale.Region? = Locale.current.region,
-                                       choice: String = catDaySelection) -> Bool {
-        choice == "both" || (choice == "auto" ? region?.identifier == "JP" : choice == "JP")
+    // The language of the UI never changes which local holiday appears.
+    static func includesJapaneseCatDay(region: Locale.Region? = Locale.current.region) -> Bool {
+        region?.identifier == "JP"
     }
-    static func includesUSCatDay(region: Locale.Region? = Locale.current.region, choice: String = catDaySelection) -> Bool {
-        choice == "both" || (choice == "auto" ? region?.identifier == "US" : choice == "US")
+    static func includesUSCatDay(region: Locale.Region? = Locale.current.region) -> Bool {
+        region?.identifier == "US"
     }
 }
 

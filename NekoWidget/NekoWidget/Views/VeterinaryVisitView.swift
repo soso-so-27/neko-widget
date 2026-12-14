@@ -1643,7 +1643,6 @@ private struct VeterinaryReadView: View {
     /// Set while the confirmation before handing over is open.
     @State private var pendingExportIsPDF: Bool?
     @State private var lastExportIsPDF = true
-    @AppStorage(ReportUnits.weightKey) private var weightUnit = ReportUnits.weight
     @AppStorage(ReportUnits.temperatureKey) private var temperatureUnit = ReportUnits.temperature
     @State private var temperatureCelsius: Double?
     @State private var showsUnits = false
@@ -1698,24 +1697,36 @@ private struct VeterinaryReadView: View {
             .accessibilityIdentifier("vet-reading")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    Button { showsUnits = true } label: { Label("帳票の単位", systemImage: "ruler") }
+                    Button { showsUnits = true } label: { Label("資料の設定", systemImage: "doc.text.gearshape") }
+                        .accessibilityIdentifier("vet-document-settings")
                 }
             }
             .sheet(isPresented: $showsUnits) {
                 NavigationStack {
                     Form {
-                        OutputPreferences()
-                    Picker("体重", selection: $weightUnit) { ForEach(["lb", "kg"], id: \.self) { Text(verbatim: $0) } }
-                        Picker("体温", selection: $temperatureUnit) { ForEach(["°F", "°C"], id: \.self) { Text(verbatim: $0) } }
                         Section("この診察メモに載せる体温（任意）") {
                             HStack {
                                 TextField("体温", value: temperatureReading, format: .number)
                                     .keyboardType(.decimalPad)
-                                Text(verbatim: temperatureUnit)
+                                Picker("体温の単位", selection: $temperatureUnit) {
+                                    Text(verbatim: "°C").tag("°C")
+                                    Text(verbatim: "°F").tag("°F")
+                                }
+                                .pickerStyle(.segmented)
+                                .frame(maxWidth: 120)
+                                .accessibilityIdentifier("vet-temperature-unit")
                             }
                         }
+                        Section {
+                            OutputPreferences()
+                        } header: {
+                            Text("書き出し")
+                        } footer: {
+                            Text("資料の設定は次回も使います。名前や入力した文章は翻訳されません。")
+                        }
                     }
-                    .navigationTitle("帳票の単位")
+                    .navigationTitle("資料の設定")
+                    .navigationBarTitleDisplayMode(.inline)
                     .toolbar { Button("完了") { showsUnits = false } }
                 }
             }
