@@ -531,6 +531,13 @@ final class ReviewScreenshotUITests: XCTestCase {
             if !next.isHittable { app.swipeUp() }
             next.tap()
             guard progress.waitForExistence(timeout: 8) else { return "closed book did not open" }
+            let idea = app.buttons["album-another-photo-idea"]
+            guard idea.waitForExistence(timeout: 5) else { return "unfinished book did not offer a photo idea" }
+            if !idea.isHittable { app.swipeUp() }
+            let previous = idea.label
+            idea.tap()
+            settle(0.4)
+            guard idea.label != previous else { return "photo idea did not change" }
             return nil
         }
         if progress.exists { closeTop(app) }
@@ -935,6 +942,29 @@ final class ReviewScreenshotUITests: XCTestCase {
                 return "Plus offer (first run) did not open"
             }
             settle(1.5)
+            guard app.buttons["membership-offer-stays-free"].isHittable,
+                  app.staticTexts["membership-offer-price"].isHittable,
+                  app.staticTexts["membership-offer-renewal"].isHittable else { return "free exit or billing not in view" }
+            return nil
+        }
+        let free = app.buttons["membership-offer-stays-free"]
+        if free.isHittable {
+            free.tap()
+            let result = app.staticTexts["membership-preview-result"]
+            XCTAssertTrue(result.waitForExistence(timeout: 5) && result.label.contains("取り消して"))
+        }
+        app.terminate()
+
+        app = openOffer(["--membership-offer-no-trial"], entry: "membership-preview-open-monthly-summary")
+        shot("23d_plus_book_no_trial", app) {
+            let button = app.buttons["membership-offer-purchase"]
+            guard button.waitForExistence(timeout: 15) else { return "book offer did not open" }
+            settle(1)
+            guard button.label == "Plusを始める",
+                  app.staticTexts["membership-offer-heading"].label == "この一冊を、最後まで読む",
+                  app.staticTexts["membership-offer-price"].label == "月額¥980（自動更新）" else {
+                return "ineligible offer must not promise a trial"
+            }
             return nil
         }
         app.terminate()
@@ -1061,6 +1091,21 @@ final class ReviewScreenshotUITests: XCTestCase {
             guard found.buttons["initial-scan-continue"].waitForExistence(timeout: 20) else { return "scan page did not appear" }
             _ = found.staticTexts["mainline-loaded-4"].waitForExistence(timeout: 15)
             settle(1)
+            return nil
+        }
+        shot("28b_widget_sample_selected", found) {
+            let mode = found.segmentedControls["initial-scan-display"]
+            guard mode.waitForExistence(timeout: 5) else { return "sample picker missing" }
+            mode.buttons["ホーム画面の見本"].tap()
+            let first = found.buttons.matching(identifier: "initial-widget-sample-photo").firstMatch
+            guard first.waitForExistence(timeout: 5), first.isHittable, !first.isSelected else {
+                return "no unselected photo in reach"
+            }
+            first.tap()
+            settle(1)
+            guard first.isSelected, found.buttons["initial-scan-widget-guide"].isHittable else {
+                return "photo could not be selected or guide became unreachable"
+            }
             return nil
         }
         found.terminate()

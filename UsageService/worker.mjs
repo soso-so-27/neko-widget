@@ -4,6 +4,9 @@ export const events = new Set(('onboarding_completed photo_access_granted cats_f
 // This is a rollout filter on an untrusted build string, not authentication.
 const previousEvents = new Set(events);
 const trialBuild = '1.0.4 (448)';
+// Only the existing anonymous first-reach payload is added for this build.
+// The wider camera, purchase-outcome and window counters stay on 448.
+const reachOnlyBuild = '1.0.4 (451)';
 for (const event of ['mado_tab_empty', 'mado_tab_populated', 'mado_create_opened', 'mado_create_submitted', 'nowa_opened',
                      'mado_camera_tapped', 'mado_library_tapped', 'mado_camera_delivered', 'mado_library_delivered']) {
  events.add(event);
@@ -26,13 +29,17 @@ export function validate(x, now=Date.now()) {
  if(typeof x.app!=='string'||!/^\d{1,2}\.\d{1,2}(?:\.\d{1,2})? \([1-9]\d{0,5}\)$/.test(x.app)||typeof x.os!=='string'||!/^\d{1,2}$/.test(x.os))throw Error('invalid');
   const pilot = x.app === trialBuild;
   if (x.schema === 2) {
-    if (!pilot) throw Error('invalid');
+    if (!pilot && x.app !== reachOnlyBuild) throw Error('invalid');
     // No state, user key, initial date or free-form event attributes.
     const keys = ['schema','day','batch','app','os','counts'];
     if (Object.keys(x).some(key=>!keys.includes(key)) || !object(x.counts)) throw Error('invalid');
     const names = Object.keys(x.counts);
     if (!names.length || names.some(name=>!reaches.has(name) || x.counts[name] !== 1)) throw Error('invalid');
     if (names.includes('first_open') && names.includes('returned')) throw Error('invalid');
+    if (!pilot && names.includes('first_open')) {
+      const ordered = ['offer_seen', 'trial_ready', 'trial_tapped', 'trial_verified'];
+      if (ordered.slice(1).some((name, i) => names.includes(name) && !names.includes(ordered[i]))) throw Error('invalid');
+    }
     return {day:x.day,batch:x.batch.toLowerCase(),app:x.app,names,
       expires:Math.min(day+8*DAY,now+7*DAY+23*3600000)};
   }

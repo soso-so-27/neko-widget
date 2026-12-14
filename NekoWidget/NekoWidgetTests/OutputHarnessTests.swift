@@ -3,6 +3,44 @@ import UIKit
 @testable import NekoWidget
 
 final class OutputHarnessTests: XCTestCase {
+    func testTrialStagesAreScopedToFirstLaunchAndItsReportingBuild() throws {
+        let build = "1.0.4 (451)"
+        let day = "2026-12-13"
+        var earlier = UsageLedger()
+        earlier.record(.firstOpen, day: day)
+        earlier.record(.trialTapped, day: day)
+        let old = try JSONDecoder().decode(UsageLedger.self, from: JSONEncoder().encode(earlier))
+        XCTAssertNil(old.snapshot(for: old.days[0], app: build, os: "26"))
+        var new = UsageLedger()
+        new.record(.firstOpen, day: day, openingApp: build)
+        new.record(.trialVerified, day: day)
+        new.record(.plusOfferShown(.settings), day: day)
+        new.record(.trialReady, day: day)
+        let record = try XCTUnwrap(new.days.first)
+        XCTAssertEqual(new.snapshot(for: record, app: build, os: "26")?.counts,
+                       ["first_open": 1, "offer_seen": 1, "trial_ready": 1])
+        new.record(.trialTapped, day: day)
+        new.record(.trialTapped, day: day)
+        new.record(.trialVerified, day: day)
+        XCTAssertNil(record.dailyAccepted)
+        new.acknowledgeDaily(record)
+        let reloaded = try JSONDecoder().decode(UsageLedger.self, from: JSONEncoder().encode(new))
+        XCTAssertEqual(reloaded.days.first?.dailyAccepted, true)
+        var replaced = reloaded
+        replaced.remove(day: day, batch: record.batch)
+        replaced.markOpened(day: day)
+        replaced.acknowledgeDaily(record)
+        XCTAssertNil(replaced.days.first?.dailyAccepted)
+        let report = try XCTUnwrap(reloaded.snapshot(for: record, app: build, os: "26"))
+        XCTAssertEqual(report.counts["trial_tapped"], 1)
+        XCTAssertEqual(report.counts["trial_verified"], 1)
+        let sent = try XCTUnwrap(JSONSerialization.jsonObject(with: report.body()) as? [String: Any])
+        XCTAssertEqual(Set(sent.keys), ["schema", "app", "day", "os", "counts", "batch"])
+        for other in ["1.0.4 (450)", "1.0.4 (452)", "1.0.5 (451)"] {
+            XCTAssertNil(reloaded.snapshot(for: record, app: other, os: "26"))
+        }
+    }
+
     @MainActor
     func testMonthProgressUsesBookScenesAndDoesNotPromiseAnUnconfirmedBook() throws {
         let calendar = Calendar.nekoGregorian
@@ -21,22 +59,30 @@ final class OutputHarnessTests: XCTestCase {
         let empty = try XCTUnwrap(AlbumMonthProgress(photos: [], now: now))
         XCTAssertEqual(empty.shelfLabel, "準備中")
         XCTAssertEqual(empty.status, "写真を待っています")
+        XCTAssertEqual(empty.progressTitle, "5つの場面で、今月の一冊に")
+        XCTAssertNotEqual(empty.photoIdea(), empty.photoIdea(offset: 1))
+        let tomorrow = try XCTUnwrap(calendar.date(byAdding: .day, value: 1, to: now))
+        XCTAssertNotEqual(empty.photoIdea(), AlbumMonthProgress(photos: [], now: tomorrow)?.photoIdea())
         let four = (0..<4).map { photo($0) }
         let partial = try XCTUnwrap(AlbumMonthProgress(photos: four + [photo(0), PhotoPresentation(localIdentifier: "unknown")], now: now))
         XCTAssertEqual(partial.sceneCount, 4)
         XCTAssertFalse(partial.ready)
         XCTAssertEqual(partial.shelfLabel, "あと1場面")
         XCTAssertEqual(partial.status, "あと1場面で一冊に")
+        XCTAssertEqual(partial.progressTitle, partial.status)
+        XCTAssertEqual(partial.photoIdea(), empty.photoIdea())
         let nextYear = PhotoPresentation(localIdentifier: "new", creationDate: partial.arrives)
         let ready = try XCTUnwrap(AlbumMonthProgress(photos: four + [photo(4), nextYear], now: now))
         XCTAssertTrue(ready.ready)
         XCTAssertEqual(ready.sceneCount, 5)
         XCTAssertEqual(ready.shelfLabel, "1月1日お届け")
         XCTAssertEqual(ready.status, "1月1日にお届け")
+        XCTAssertEqual(ready.progressTitle, ready.status)
         let unsure = try XCTUnwrap(AlbumMonthProgress(photos: (0..<5).map { photo($0, confident: false) }, now: now))
         XCTAssertFalse(unsure.ready)
         XCTAssertEqual(unsure.shelfLabel, "準備中")
         XCTAssertFalse(unsure.status.contains("お届け"))
+        XCTAssertEqual(unsure.progressTitle, "猫の姿がはっきり写った一枚を")
     }
 
     @MainActor

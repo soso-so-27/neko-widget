@@ -86,7 +86,7 @@ final class UsageCounter: @unchecked Sendable {
             UserDefaults.standard.set(true, forKey: key)
             let today = UsageDayKey.string(for: .now, calendar: calendar)
             loadLocked()
-            ledger?.record(event, day: today)
+            ledger?.record(event, day: today, openingApp: event == .firstOpen ? Self.appVersion() : nil)
             noteDayLocked(today)
         }
     }
@@ -143,7 +143,10 @@ final class UsageCounter: @unchecked Sendable {
         for record in jobs {
             let payload = UsageReportPayload(record: record, fallbackState: state,
                                              app: Self.appVersion(), os: Self.osVersion())
-            guard let body = try? payload.body(), await sender.post(body) else { continue }
+            if record.dailyAccepted != true {
+                guard let body = try? payload.body(), await sender.post(body) else { continue }
+                locked { ledger?.acknowledgeDaily(record) }
+            }
             // If iOS suspended the first exit early, retry those same reaches
             // with their original batch. A normal report remains independent.
             if let snapshot = locked({ enabled ? ledger?.snapshot(for: record, app: payload.app, os: payload.os) : nil }) {

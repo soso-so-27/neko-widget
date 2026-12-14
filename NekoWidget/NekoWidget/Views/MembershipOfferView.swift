@@ -54,8 +54,8 @@ struct MembershipOfferView: View {
 
     /// 11/12: 「続ける」 read as if the free days stop without Plus.
     static let heading = "うちの子との毎日を、もっと残す"
-    /// Under the reassurances on the first offer, which opened by itself; the
-    /// first run's own Plus page says the same under its 「あとで」.
+    /// The first automatic offer's explicit exit. A resumed onboarding
+    /// page already has its own skip button.
     static let staysFreeLine = "Plusにしなくても、このまま無料で使えます。"
     /// What Plus is, in the LP's words, plus saving (part of the 980 yen since 10/20).
     /// The daily Widget photo is free since 11/11 and a new memo since 11/13,
@@ -163,7 +163,6 @@ struct MembershipOfferView: View {
                 // the screen, so the purchase block scrolls with the rows there.
                 if !pinsPurchase { purchaseBlock }
                 reassurance
-                if showsStaysFreeLine { staysFree }
                 footerLinks
             }
             .frame(maxWidth: 440)
@@ -208,13 +207,37 @@ struct MembershipOfferView: View {
     private var showsStaysFreeLine: Bool { context == .onboarding && showsClose && !isMember }
 
     private var staysFree: some View {
-        Text(Self.staysFreeLine)
-            .font(.footnote)
-            .foregroundStyle(.secondary)
-            .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity)
-            .accessibilityIdentifier("membership-offer-stays-free")
+        Button(action: onClose) {
+            Text("無料のまま続ける")
+                .font(.subheadline.weight(.medium))
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .disabled(isWorking)
+        .accessibilityHint(Self.staysFreeLine)
+        .accessibilityIdentifier("membership-offer-stays-free")
+    }
+
+    private var leadsWithBook: Bool {
+        switch context {
+        case let .monthlySummary(month): return month != nil || !SeasonalMovieRelease.isAvailable
+        case .onboarding, .settings: return worksFirst
+        default: return false
+        }
+    }
+
+    // On the first offer or directly after a sample, one concrete benefit
+    // replaces the generic title and the duplicate highlighted feature card.
+    private var storyHeading: String? {
+        guard !isMember, !purchaseRestores else { return nil }
+        switch context {
+        case .monthlySummary where leadsWithBook:
+            return canPurchase && offer?.trialPeriod != nil
+                ? "無料体験で、最後のページまで" : "この一冊を、最後まで読む"
+        case .onboarding:
+            return worksFirst ? "ひと月の写真を、一冊の本に" : "家族のホーム画面に、今日の一枚を"
+        default: return nil
+        }
     }
 
     /// Lead with the action the person came here to try. The product
@@ -222,10 +245,7 @@ struct MembershipOfferView: View {
     private var featuredBenefit: String {
         switch context {
         case .monthlySummary:
-            if !isMember, !purchaseRestores, canPurchase, offer?.trialPeriod != nil {
-                return "無料期間中に、この一冊を最後まで読めます。"
-            }
-            return "ページをめくって、あの日の続きを。"
+            return leadsWithBook ? "ページをめくって、あの日の続きを。" : "季節ごとの思い出を、もう一度。"
         case .createFamily, .continueFamily:
             return "「ごはん、もうあげた？」を、ひと目で。"
         case .preservation:
@@ -241,7 +261,7 @@ struct MembershipOfferView: View {
         let lead = Self.values(worksFirst: worksFirst, context: context).first?.0
         return VStack(alignment: .leading, spacing: 12) {
             ForEach(Self.values(worksFirst: worksFirst, context: context), id: \.0) { value in
-                if value.0 == lead {
+                if value.0 == lead && storyHeading == nil {
                     HStack(spacing: 12) {
                         if value.1 == "rectangle.stack" {
                             ZStack {
@@ -288,6 +308,7 @@ struct MembershipOfferView: View {
         VStack(spacing: isShortScreen ? 4 : 8) {
             offerDetails
             actions
+            if showsStaysFreeLine { staysFree }
         }
     }
 
@@ -334,6 +355,15 @@ struct MembershipOfferView: View {
                                         targetPixelSize: CGSize(width: 1_200, height: 600),
                                         targetAspectRatio: 2.5)
                 }
+            } else if leadsWithBook {
+                // No photo has been selected. Show the same illustration as
+                // the first shelf, never a sample photo of someone else's cat.
+                Image("album-first-volume")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: .infinity)
+                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .accessibilityHidden(true)
             } else {
                 // No photo of the person's cat: のわ, in a box like the photo's
                 // (11/12: a stock line drawing of a cat stood here).
@@ -352,6 +382,9 @@ struct MembershipOfferView: View {
             Group {
                 if context == .createWindow {
                     windowOfferText(PlusOfferContext.windowHeading, breaks: [[3], [1, 3]])
+                } else if let storyHeading {
+                    Text(storyHeading)
+                        .font(.system(.title3, design: .serif, weight: .semibold))
                 } else {
                     Text(Self.heading)
                 }

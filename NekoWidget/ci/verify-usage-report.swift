@@ -141,11 +141,12 @@ private struct UsageReportVerifier {
         path.record(.plusOfferShown(.settings), day: today)
         require(path.snapshot(for: path.days[0], app: "1.0 (343)", os: "18") == nil, "existing install")
         path = UsageLedger()
-        path.record(.firstOpen, day: today)
+        let pilot = UsageLedger.measuredBuild
+        path.record(.firstOpen, day: today, openingApp: pilot)
         path.markOpened(day: today)
         path.record(.onboardingCompleted, day: today)
         path.record(.trialVerified, day: today)
-        let opening = path.snapshot(for: path.days[0], app: "1.0 (343)", os: "18")!
+        let opening = path.snapshot(for: path.days[0], app: pilot, os: "18")!
         let openingJSON = try JSONSerialization.jsonObject(with: try opening.body()) as! [String: Any]
         require(Set(openingJSON.keys) == ["schema", "day", "batch", "app", "os", "counts"], "no state or install key")
         require(opening.counts == ["first_open": 1, "onboarding_completed": 1], "no tap, no funnel conversion")
@@ -158,15 +159,15 @@ private struct UsageReportVerifier {
         path.record(.plusOfferShown(.monthlySummary), day: second)
         path.record(.trialReady, day: second)
         path.record(.trialTapped, day: second)
-        let tap = path.snapshot(for: path.days[0], app: "1.0 (343)", os: "18")!
+        let tap = path.snapshot(for: path.days[0], app: pilot, os: "18")!
         require(tap.batch != opening.batch && tap.counts == ["returned": 1, "offer_seen": 1,
                 "trial_ready": 1, "trial_tapped": 1], "distinct day, first reaches only")
         path.record(.trialVerified, day: second)
-        require(path.snapshot(for: path.days[0], app: "1.0 (343)", os: "18")!.counts["trial_verified"] == 1,
+        require(path.snapshot(for: path.days[0], app: pilot, os: "18")!.counts["trial_verified"] == 1,
                 "a confirmed trial follows its tap")
         path.prune(today: "2026-12-01", calendar: tokyo)
         path.record(.trialTapped, day: "2026-12-01")
-        require(path.snapshot(for: path.days[0], app: "1.0 (343)", os: "18") == nil, "no repeated stage after pruning")
+        require(path.snapshot(for: path.days[0], app: pilot, os: "18") == nil, "no repeated stage after pruning")
 
         // Review prompt (11/10): 3 西暦 days kept, then once; free users reach it.
         var japanese = Calendar(identifier: .japanese); japanese.timeZone = TimeZone(identifier: "Asia/Tokyo")!

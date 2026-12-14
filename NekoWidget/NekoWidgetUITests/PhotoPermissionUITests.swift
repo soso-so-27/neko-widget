@@ -4158,9 +4158,12 @@ final class SoloMemoriesUITests: XCTestCase {
             open.tap()
             let heading = app.staticTexts["membership-offer-heading"]
             XCTAssertTrue(heading.waitForExistence(timeout: 5), identifier)
-            XCTAssertEqual(heading.label, identifier == "create-window"
-                ? "まどを作ると、家族のホーム画面に写真を届けられます。"
-                : "うちの子との毎日を、もっと残す")
+            let headlines = [
+                "create-window": "まどを作ると、家族のホーム画面に写真を届けられます。",
+                "monthly-summary": "無料体験で、最後のページまで",
+                "onboarding": "ひと月の写真を、一冊の本に"
+            ]
+            XCTAssertEqual(heading.label, headlines[identifier] ?? "うちの子との毎日を、もっと残す")
             XCTAssertEqual(app.buttons["membership-offer-purchase"].label, "14日間無料で試す")
             let reasonText = app.staticTexts["membership-offer-reason"]
             if let reason {
@@ -4169,15 +4172,16 @@ final class SoloMemoriesUITests: XCTestCase {
             } else {
                 XCTAssertFalse(reasonText.exists, identifier)
             }
-            // Only the first offer, which opens by itself, says Plus is optional.
-            let staysFree = app.staticTexts["membership-offer-stays-free"]
+            // Only the first offer has a second, explicit free exit.
+            let staysFree = app.buttons["membership-offer-stays-free"]
             if identifier == "onboarding" {
-                for _ in 0..<10 { if staysFree.isHittable { break }; app.swipeUp() }
-                XCTAssertEqual(staysFree.label, "Plusにしなくても、このまま無料で使えます。")
+                XCTAssertTrue(staysFree.isHittable)
+                XCTAssertEqual(staysFree.label, "無料のまま続ける")
+                staysFree.tap()
             } else {
                 XCTAssertFalse(staysFree.exists, identifier)
+                app.buttons["membership-offer-close"].tap()
             }
-            app.buttons["membership-offer-close"].tap()
             XCTAssertTrue(open.waitForExistence(timeout: 5))
             let result = app.staticTexts["membership-preview-result"]
             XCTAssertTrue(result.waitForExistence(timeout: 5))
