@@ -292,7 +292,7 @@ struct UsageLedger: Codable, Equatable, Sendable {
     // Local rollout marker, never a payload field. A missing value is an
     // earlier install, even when an older build left pending daily batches.
     private(set) var openingBuild: String?
-    static let measuredBuild = "1.0.4 (451)"
+    static let measuredBuild = "1.0.4 (452)"
 
     init() { }
 

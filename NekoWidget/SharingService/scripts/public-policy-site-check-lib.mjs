@@ -195,7 +195,7 @@ const LOCAL_ONLY_PAGES = Object.freeze([
 const PUBLIC_1_0_PAGES = Object.freeze([
   { name: "overview", path: "", h1: "うちの猫の写真を、毎日1枚。", visibleRevision: false,
     requiredPhrases: ["アルバムとホーム画面のウィジェットに出すアプリ", "公開フィード、検索、フォロー、匿名の出会いはありません", "広告もありません"] },
-  { name: "privacy", path: "privacy/", h1: "プライバシーポリシー", visibleRevision: true, visibleRevisionDate: "2026-11-23",
+  { name: "privacy", path: "privacy/", h1: "プライバシーポリシー", visibleRevision: true, visibleRevisionDate: "2026-12-14",
     requiredPhrases: ["1つのまどは6人まで", "エンドツーエンド暗号化してから送ります", "中身を読む鍵を持ちません", "確認用の画像は7日で消えます", "Appleが無効と返したときに削除対象", "購読の終わりから12か月", "知らせが届いてから少なくとも30日は待ちます", "参加する前に家族の手帳へ書かれた記録を読めます", "家族と共有している家族の手帳の内容は、自動保存の控えに含まれません", "出所が判別できない項目は、個人の記録として残します"] },
   { name: "community", path: "community/", h1: "コミュニティ基準", visibleRevision: true,
     requiredPhrases: ["1つのまどは6人まで", "入れるのは招待された人だけ", "運営者だけが開ける鍵で暗号化して送ります", "受付番号が出る", "その相手からの新しい写真を止められます", "確認用の画像は7日で消し"] },
@@ -210,6 +210,13 @@ const PUBLIC_1_0_PAGES = Object.freeze([
 ].map(page => Object.freeze({ ...page, forbiddenPhrases: [SHARING_BETA_BOUNDARY_PHRASE, "完全ローカル版", "新規の暗号化通報受付は停止",
   "毎日の入れ替わりはPlusの機能", "毎日新しい1枚に入れ替わるのはPlusの機能", "最初の1枚がそのまま残ります"] })));
 
+const CURRENT_PUBLIC_PAGES = PUBLIC_1_0_PAGES.map(page => page.name === "privacy"
+  ? Object.freeze({
+      ...page,
+      requiredPhrases: [...page.requiredPhrases, "Meta Platforms, Inc.", "初日とそれ以降に分けて件数を集計します"],
+    })
+  : page);
+
 const MEDIA_STAGING_POLICY_BASE = "https://soso-so-27.github.io/neko-widget/";
 const MEDIA_STAGING_PUBLIC_PAGES = PUBLIC_1_0_PAGES.map(page => page.name === "privacy"
   ? {
@@ -220,7 +227,7 @@ const MEDIA_STAGING_PUBLIC_PAGES = PUBLIC_1_0_PAGES.map(page => page.name === "p
   : page);
 
 const PROFILE_DEFINITIONS = Object.freeze({
-  "public-1.0": Object.freeze({ pages: PUBLIC_1_0_PAGES, forbiddenBaseSuffix: "/app/", requiredSharingBetaLink: false }),
+  "public-1.0": Object.freeze({ pages: CURRENT_PUBLIC_PAGES, forbiddenBaseSuffix: "/app/", requiredSharingBetaLink: false }),
   "sharing-beta": Object.freeze({
     pages: SHARING_BETA_PAGES,
     requiredBaseSuffix: undefined,

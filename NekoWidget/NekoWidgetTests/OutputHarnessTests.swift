@@ -4,7 +4,7 @@ import UIKit
 
 final class OutputHarnessTests: XCTestCase {
     func testTrialStagesAreScopedToFirstLaunchAndItsReportingBuild() throws {
-        let build = "1.0.4 (451)"
+        let build = "1.0.4 (452)"
         let day = "2026-12-13"
         var earlier = UsageLedger()
         earlier.record(.firstOpen, day: day)
@@ -36,7 +36,7 @@ final class OutputHarnessTests: XCTestCase {
         XCTAssertEqual(report.counts["trial_verified"], 1)
         let sent = try XCTUnwrap(JSONSerialization.jsonObject(with: report.body()) as? [String: Any])
         XCTAssertEqual(Set(sent.keys), ["schema", "app", "day", "os", "counts", "batch"])
-        for other in ["1.0.4 (450)", "1.0.4 (452)", "1.0.5 (451)"] {
+        for other in ["1.0.4 (451)", "1.0.4 (453)", "1.0.5 (452)"] {
             XCTAssertNil(reloaded.snapshot(for: record, app: other, os: "26"))
         }
     }

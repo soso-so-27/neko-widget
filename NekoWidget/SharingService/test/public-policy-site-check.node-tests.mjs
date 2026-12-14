@@ -115,13 +115,18 @@ test("requires the published media-staging privacy revision only on the approved
   const stalePage = { ...privacy, visibleRevisionDate: "2026-11-19" };
   await assert.rejects(check(githubPages, new Map([["privacy", pageHtml(githubPages, stalePage, { phrases: [...privacy.requiredPhrases, disclosure] })]])),
     /privacy is missing the visible policy revision/u);
-  await assert.rejects(check(githubPages), /privacy is missing required policy content/u);
+  await assert.rejects(check(githubPages), /privacy is missing the visible policy revision/u);
   await assert.rejects(check(githubPages, new Map([["privacy", pageHtml(githubPages, mediaPage)]])),
     /privacy is missing required policy content/u);
   assert.equal((await check(githubPages, new Map([["privacy", updated]]))).pages.length, 6);
 
   const publicDomain = { ...publicOne, siteBase: "https://nekonomado.com/" };
   assert.equal((await check(publicDomain)).pages.length, 6);
+  for (const omitted of ["Meta Platforms, Inc.", "初日とそれ以降に分けて件数を集計します"]) {
+    const phrases = privacy.requiredPhrases.filter(phrase => phrase !== omitted);
+    await assert.rejects(check(publicDomain, new Map([["privacy", pageHtml(publicDomain, privacy, { phrases })]])),
+      /privacy is missing required policy content/u);
+  }
   await assert.rejects(check(publicDomain, new Map([["privacy", pageHtml(publicDomain, stalePage)]])),
     /privacy is missing the visible policy revision/u);
 });
