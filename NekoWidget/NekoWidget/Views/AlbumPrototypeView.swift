@@ -2995,17 +2995,26 @@ private struct BookPages<Leaf, Content: View>: View {
     let leaves: [Leaf]
     @Binding var index: Int
     let content: (Leaf, Bool) -> Content
+    @State private var probeTick = 0
+
+    private var probeLeaves: [Leaf] {
+        if probeTick > 0, ["resize", "defer"].contains(CurlTest.mode), leaves.count > 4 {
+            return Array(leaves.dropLast())
+        }
+        return leaves
+    }
 
     var body: some View {
         GeometryReader { viewport in
-            PageCurlView(pages: leaves.enumerated().map { position, leaf in
+            PageCurlView(pages: probeLeaves.enumerated().map { position, leaf in
                 content(leaf, position == index)
                     .padding(position == 0 ? EdgeInsets() : viewport.safeAreaInsets)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background { if position != 0 { AlbumPaper() } }
-            }, index: $index, fullBleed: true)
+            }, index: $index, fullBleed: true, probeTick: probeTick)
             .ignoresSafeArea()
         }
+        .onReceive(NotificationCenter.default.publisher(for: CurlTest.pulse)) { _ in probeTick += 1 }
     }
 }
 
@@ -3094,12 +3103,26 @@ struct BookPageNumber: View {
     }
 }
 
+// Diagnostic branch only. Only page indices, no asset IDs or user data.
+private enum CurlTest {
+    static let pulse = Notification.Name("SyntheticCurlPulse")
+    static var mode: String {
+        #if DEBUG && targetEnvironment(simulator)
+        if CommandLine.arguments.contains("--app-store-screenshot-album") {
+            return ProcessInfo.processInfo.environment["CURL_TEST"] ?? ""
+        }
+        #endif
+        return ""
+    }
+}
+
 /// Pages that turn like paper: the system's own page curl (as in Books),
 /// nothing drawn by us. Swipe or tap the edge to turn.
 struct PageCurlView<Page: View>: UIViewControllerRepresentable {
     let pages: [Page]
     @Binding var index: Int
     var fullBleed = false
+    var probeTick = 0
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -3118,6 +3141,13 @@ struct PageCurlView<Page: View>: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: UIPageViewController, context: Context) {
         let coordinator = context.coordinator
         coordinator.parent = self
+        if coordinator.active {
+            coordinator.redraws += 1
+            if coordinator.redraws == 1 || pages.count != coordinator.pages.count {
+                coordinator.record("update n=\(coordinator.pages.count)->\(pages.count) #\(probeTick)", controller)
+            }
+            if CurlTest.mode == "defer" { return }
+        }
         if coordinator.pages.count != pages.count {
             coordinator.rebuild(pages)
         } else {
@@ -3126,6 +3156,7 @@ struct PageCurlView<Page: View>: UIViewControllerRepresentable {
         guard let target = coordinator.page(at: index) else { return }
         if let shown = controller.viewControllers?.first, shown === target { return }
         let shownIndex = controller.viewControllers?.first.flatMap(coordinator.position(of:)) ?? 0
+        coordinator.record("SET \(index) active=\(coordinator.active)", controller)
         controller.setViewControllers([target], direction: index >= shownIndex ? .forward : .reverse, animated: false)
     }
 
@@ -3133,6 +3164,53 @@ struct PageCurlView<Page: View>: UIViewControllerRepresentable {
     final class Coordinator: NSObject, UIPageViewControllerDataSource, UIPageViewControllerDelegate {
         var parent: PageCurlView
         var pages: [UIHostingController<Page>] = []
+        var active = false
+        var redraws = 0
+        private var turn = 0
+        private var events: [String] = []
+        private var origin = ProcessInfo.processInfo.systemUptime
+        private let trace = UILabel()
+
+        func record(_ event: String, _ pager: UIPageViewController) {
+            guard !CurlTest.mode.isEmpty else { return }
+            let shown = pager.viewControllers?.first.flatMap(position(of:)) ?? -1
+            let ms = Int((ProcessInfo.processInfo.systemUptime - origin) * 1000)
+            events.append("\(ms) \(event) ui=\(shown) bind=\(parent.index)")
+            guard let window = pager.view.window else { return }
+            if trace.superview == nil {
+                trace.isUserInteractionEnabled = false
+                trace.isAccessibilityElement = false
+                trace.font = .monospacedSystemFont(ofSize: 13, weight: .medium)
+                trace.numberOfLines = 0
+                trace.textColor = .white
+                trace.backgroundColor = UIColor.black.withAlphaComponent(0.91)
+                trace.frame = CGRect(x: 4, y: window.bounds.height - 344, width: window.bounds.width - 8, height: 310)
+                window.addSubview(trace)
+            }
+            trace.text = (["\(CurlTest.mode) turn \(turn)   0=cover"] + Array(events.suffix(16))).joined(separator: "\n")
+        }
+
+        func pageViewController(_ pager: UIPageViewController, willTransitionTo pending: [UIViewController]) {
+            guard !CurlTest.mode.isEmpty else { return }
+            active = true
+            redraws = 0
+            turn += 1
+            let trial = turn
+            let next = pending.first.flatMap(position(of:)) ?? -1
+            record("start -> \(next)", pager)
+            Task { @MainActor [weak self, weak pager] in
+                for t in 1...20 {
+                    try? await Task.sleep(for: .milliseconds(45))
+                    guard let self, let pager, trial == self.turn else { return }
+                    if self.active, trial >= 2, ["pulse", "resize", "defer"].contains(CurlTest.mode) {
+                        if CurlTest.mode == "pulse" || (trial == 2 && t == 4) {
+                            NotificationCenter.default.post(name: CurlTest.pulse, object: nil)
+                        }
+                    }
+                    if t == 8 || t == 20 { self.record("sample a=\(self.active) u=\(self.redraws)", pager) }
+                }
+            }
+        }
 
         init(_ parent: PageCurlView) { self.parent = parent }
 
@@ -3169,9 +3247,12 @@ struct PageCurlView<Page: View>: UIViewControllerRepresentable {
 
         func pageViewController(_ pageViewController: UIPageViewController, didFinishAnimating finished: Bool,
                                 previousViewControllers: [UIViewController], transitionCompleted completed: Bool) {
+            active = false
+            record("end f=\(finished ? 1 : 0) ok=\(completed ? 1 : 0) u=\(redraws)", pageViewController)
             guard completed, let shown = pageViewController.viewControllers?.first,
                   let shownIndex = position(of: shown) else { return }
             parent.index = shownIndex
+            record("commit \(shownIndex)", pageViewController)
         }
     }
 }

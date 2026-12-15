@@ -514,6 +514,57 @@ final class ReviewScreenshotUITests: XCTestCase {
     // MARK: - アルバム
 
     @MainActor
+    func testAlbumCurlTrace() {
+        executionTimeAllowance = 800
+        let calendar = Calendar(identifier: .gregorian)
+        let year = calendar.component(.year, from: Date())
+        let previous = calendar.date(byAdding: .month, value: -1, to: Date())!
+        let month = String(format: "shelf-%04d-%02d", calendar.component(.year, from: previous),
+                           calendar.component(.month, from: previous))
+        for mode in ["annual", "monthly", "pulse", "defer", "resize"] {
+            let app = launch(fixture + ["--app-store-screenshot-album", "-debug.albumPrototype.opened.v1", "Y\(year)"],
+                             environment: ["NEKO_UX_RECOVERY_CASE": "album-shelf", "CURL_TEST": mode])
+            defer { app.terminate() }
+            _ = tapTab(app, "main-tab-memories", "アルバム")
+            let book = mode == "annual" ? anyIdentifier(app, ["album-prototype-year", "album-prototype-latest"]) : app.buttons[month]
+            guard book.waitForExistence(timeout: 20) else {
+                shot("probe_\(mode)_no_shelf", app) { nil }
+                continue
+            }
+            if !book.isHittable { app.swipeUp() }
+            book.tap()
+            guard anyIdentifier(app, ["monthly-book", "year-book"]).waitForExistence(timeout: 15) else {
+                shot("probe_\(mode)_no_reader", app) { nil }
+                continue
+            }
+            settle(2)
+            if mode == "annual" { shot("09_album_work_open", app) { nil } }
+            func at(_ x: CGFloat) -> XCUICoordinate {
+                app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.46))
+            }
+            app.swipeLeft()
+            settle(1.2)
+            if mode == "annual" { shot("09b_album_print", app) { nil } }
+            at(0.90).press(forDuration: 0.07, thenDragTo: at(0.12), withVelocity: .slow, thenHoldForDuration: 0.32)
+            settle(1.4)
+            shot("probe_\(mode)_long", app) { nil }
+            if mode == "resize" || mode == "defer" { continue }
+            at(0.88).press(forDuration: 0.07, thenDragTo: at(0.63), withVelocity: .slow, thenHoldForDuration: 0.42)
+            settle(1.2)
+            shot("probe_\(mode)_short", app) { nil }
+            at(0.48).press(forDuration: 0.07, thenDragTo: at(0.09), withVelocity: .fast, thenHoldForDuration: 0)
+            settle(1.2)
+            shot("probe_\(mode)_center", app) { nil }
+            at(0.91).doubleTap()
+            settle(1.3)
+            shot("probe_\(mode)_quick", app) { nil }
+            app.swipeRight()
+            settle(1.2)
+            shot("probe_\(mode)_back", app) { nil }
+        }
+    }
+
+    @MainActor
     func test03Albums() {
         let year = Calendar(identifier: .gregorian).component(.year, from: Date())
         let app = launch(fixture + ["--app-store-screenshot-album", "-debug.albumPrototype.opened.v1", "Y\(year)"],
