@@ -562,6 +562,12 @@ final class ReviewScreenshotUITests: XCTestCase {
             settle(1.2)
             return nil
         }
+        app.swipeLeft()
+        settle(1.2)
+        shot("probe_before_change", app) { nil }
+        app.swipeLeft()
+        settle(2)
+        shot("probe_after_change", app) { nil }
         closeTop(app)
         XCTAssertTrue(photos.waitForExistence(timeout: 5) && photos.isHittable, "Cannot leave the shelf after closing the book")
         // Six delivered months in this fixture. The oldest must be reachable

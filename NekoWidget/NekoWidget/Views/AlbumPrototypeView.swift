@@ -2289,6 +2289,7 @@ enum AlbumArrivalNotice {
 /// in numbers, and 「2026年の9枚」 to share. Same hands as the monthly story:
 /// pages advance by themselves, tap the sides to move, hold to pause.
 struct YearStoryView: View {
+    @State private var simulatedRefresh = false
     let year: Int
     let catPhotos: [PhotoPresentation]
     let assignments: [String: Set<String>]
@@ -2303,12 +2304,14 @@ struct YearStoryView: View {
 
     var body: some View {
         let input = YearStoryPreparationKey(year: year, catPhotos: catPhotos,
-                                            assignments: assignments, profileNames: profileNames)
+                                            assignments: assignments, profileNames: simulatedRefresh ? profileNames.merging(["unrelated": "probe"]) { a, _ in a } : profileNames)
 #if DEBUG || INTERNAL_PRESENTATION
         if opensAsSlideshow && AlbumPrototype.yearScenes(year, photos: catPhotos).count >= 9 {
             YearStoryContentView(input: input).id(input)
         } else {
             YearBookView(input: input).id(input)
+                .onReceive(NotificationCenter.default.publisher(for: .init("reader-test-update"))) { _ in simulatedRefresh = true }
+                .overlay(alignment: .topLeading) { Text(simulatedRefresh ? "UPDATED" : "ORIGINAL").foregroundStyle(.red).background(.white) }
         }
 #else
         YearBookView(input: input).id(input)
@@ -2446,6 +2449,14 @@ private struct YearBookView: View {
         .environment(\.colorScheme, .light)
         .statusBarHidden()
         .accessibilityIdentifier("year-book")
+        .overlay(alignment: .bottom) { Text(verbatim: "PAGE \(index)").foregroundStyle(.red).background(.white) }
+        .onChange(of: index) { _, page in
+            if page == 3 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.75) {
+                    NotificationCenter.default.post(name: .init("reader-test-update"), object: nil)
+                }
+            }
+        }
         .onAppear { if !isBuilt { build() } }
         .task(id: BookShareTaskID(input: shareInput, attempt: shareAttempt)) {
             shareFailed = nil
