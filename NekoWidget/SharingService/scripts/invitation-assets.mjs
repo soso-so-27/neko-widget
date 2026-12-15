@@ -8,7 +8,7 @@ export const applicationIdentifier = 'FF96XYPPH2.jp.nekowidget.app';
 export const invitationPaths = ['/join', '/family-join'];
 export const policyPaths = ['/', '/privacy/', '/support/', '/community/', '/guide/', '/tokushoho/'];
 // These pages live on the official static host only. Keep legacy GitHub redirects unchanged.
-export const readingPaths = ['/guide/first-week/', '/guide/vet-visit/'];
+export const readingPaths = ['/guide/first-week/', '/guide/vet-visit/', '/guide/first-apps/', '/guide/choosing-photos/'];
 const pressPath = '/press/';
 // Like LP photos, only the explicitly listed exports from outside Git belong in the full package.
 const pressImages = ['nekonomado-icon.png', 'nekonomado-widget.jpg', 'nekonomado-family.jpg', 'nekonomado-photos.jpg'];
@@ -51,11 +51,12 @@ export async function preparePublicDocuments(output) {
   for (let i=0;i<pages.length;i++) await writeFile(join(output, invitationPaths[i].slice(1)), pages[i]);
   let redirects = '';
   for (const path of [...policyPaths, ...readingPaths, pressPath]) {
+    const home = path === '/';
     const reading = readingPaths.includes(path);
     const press = path === pressPath;
     const file = policyFile(path);
     const html = (await readFile(join(repository, 'docs', file), 'utf8')).replace(/\r\n/g, '\n');
-    if (/<(?:script|form|input|iframe|style)\b|\bon\w+\s*=/iu.test(html) || (!reading && !press && /<img\b/iu.test(html))) {
+    if (/<(?:script|form|input|iframe|style)\b|\bon\w+\s*=/iu.test(html) || (!home && !reading && !press && /<img\b/iu.test(html))) {
       throw Error('Unexpected active policy content');
     }
     if (press) {
@@ -65,10 +66,16 @@ export async function preparePublicDocuments(output) {
       }
     }
     // Only reference the public, already packaged images; never read new photo files.
-    if (reading) {
+    if (home || reading) {
+      const allowed = new Set(storeImages.map(name => '/app/images/store/' + name));
+      if (home) {
+        for (const name of pressImages) allowed.add('/press/images/' + name);
+        allowed.add('/app/images/app-icon-180.png');
+        allowed.add('/app/images/app-store-badge-black.svg');
+      }
       for (const [tag] of html.matchAll(/<img\b[^>]*>/giu)) {
-        const name = /^<img src="\/app\/images\/store\/([\w.-]+)"/u.exec(tag)?.[1];
-        if (!storeImages.includes(name) || /\bsrcset\s*=/iu.test(tag)) throw Error('Unapproved guide image');
+        const src = /^<img src="([^"]+)"/u.exec(tag)?.[1];
+        if (!allowed.has(src) || /\bsrcset\s*=/iu.test(tag)) throw Error('Unapproved site image');
       }
     }
     if (path !== '/') await mkdir(join(output, path.slice(1)), { recursive: true });
@@ -77,11 +84,11 @@ export async function preparePublicDocuments(output) {
     if (path !== '/') redirects += path.slice(0, -1) + ' ' + path + ' 301\n';
     // The deployed rules map sorts "/" before "/*", so a path-only root
     // detach runs too early. A host-qualified root sorts after the wildcard.
-    for (const target of [path === '/' ? 'https://nekonomado.com/' : path, '/' + file]) headers += target + "\n  Content-Type: text/html; charset=utf-8\n  ! Content-Security-Policy\n  Content-Security-Policy: default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; style-src 'self'" + (reading || press ? "; img-src 'self'" : "") + "\n";
+    for (const target of [path === '/' ? 'https://nekonomado.com/' : path, '/' + file]) headers += target + "\n  Content-Type: text/html; charset=utf-8\n  ! Content-Security-Policy\n  Content-Security-Policy: default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; style-src 'self'" + (home || reading || press ? "; img-src 'self'" : "") + "\n";
   }
   await mkdir(join(output, 'assets'));
   await writeFile(join(output, 'assets/site.css'), css);
-  for (const file of ['assets/reading.css', 'press/press.css', 'sitemap.xml']) {
+  for (const file of ['assets/home.css', 'assets/reading.css', 'press/press.css', 'sitemap.xml']) {
     const text = await readFile(join(repository, 'docs', file), 'utf8');
     await writeFile(join(output, file), text.replace(/\r\n/g, '\n'));
   }

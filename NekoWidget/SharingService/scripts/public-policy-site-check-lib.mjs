@@ -734,11 +734,12 @@ export async function checkPublicPolicySite({
     ? MEDIA_STAGING_PUBLIC_PAGES : profileDefinition.pages;
   const pageUrls = expectedPages.map((page) => new URL(page.path, baseUrl));
   const expectedPageUrls = new Set(pageUrls.map((url) => url.href));
-  // The two editorial articles are linked from the official landing page and
+  // The editorial articles are linked from the official landing page and
   // guide. They do not replace any of the required policy pages.
   const readingLinks = profile === "public-1.0" && normalizedBase === "https://nekonomado.com/"
     ? new Set([...expectedPageUrls, new URL("guide/first-week/", baseUrl).href,
-        new URL("guide/vet-visit/", baseUrl).href])
+        new URL("guide/vet-visit/", baseUrl).href, new URL("guide/first-apps/", baseUrl).href,
+        new URL("guide/choosing-photos/", baseUrl).href])
     : expectedPageUrls;
   // The press kit is linked only from the official overview.
   const overviewLinks = profile === "public-1.0" && normalizedBase === "https://nekonomado.com/"

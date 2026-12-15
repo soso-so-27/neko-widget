@@ -1,0 +1,119 @@
+/* Only the public home page uses this sheet. */
+:root {
+  color-scheme: light;
+  --paper:#fcfaf5; --ink:#2a2925; --sub:#625d54;
+  --green:#145c53; --rust:#934320; --line:#dcd6ca; --sand:#f3eee3;
+  --serif:"Yu Mincho",YuMincho,"Hiragino Mincho ProN","Noto Serif CJK JP",serif;
+}
+* { box-sizing:border-box }
+body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.95 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic Medium",Meiryo,sans-serif; line-break:strict; overflow-wrap:anywhere }
+img { display:block; height:auto; max-width:100% }
+a { color:inherit; text-decoration:none; text-underline-offset:.28em }
+a:focus-visible { outline:3px solid var(--green); outline-offset:5px }
+a:hover { text-decoration:underline }
+h1,h2,h3,p,figure { margin:0 }
+h1,h2,h3 { font-family:var(--serif); line-height:1.55; letter-spacing:.04em; font-weight:700 }
+h2 { font-size:clamp(1.65rem,2.9vw,2.55rem) }
+.wrap { width:min(1120px,88%); margin-inline:auto }
+header,nav,.brand,.install,.section-head,.credits { display:flex; align-items:center }
+header,.credits { justify-content:space-between }
+header { padding-block:24px; gap:18px; border-bottom:1px solid var(--line) }
+.brand { gap:10px; font-size:23px; font-weight:800; letter-spacing:.105em }
+.brand img { border-radius:25% }
+nav { gap:clamp(20px,3.8vw,52px); font-size:.9rem; font-weight:600 }
+nav a { padding-block:8px }
+.hero { display:grid; grid-template-columns:49fr 51fr; grid-template-rows:auto auto; padding-block:clamp(42px,5vw,75px) clamp(62px,7vw,104px); align-items:center }
+.intro { align-self:end; padding-left:3% }
+.kicker,.category { color:var(--rust); font-weight:650; font-size:.84rem; letter-spacing:.1em }
+.kicker::before { content:""; width:28px; display:inline-block; border-top:1px solid; margin:0 12px .34em 0 }
+h1 { max-width:9.6em; font-size:clamp(2rem,3.8vw,3.1rem); line-height:1.52; letter-spacing:.045em; margin-block:.44em .42em }
+.lead { color:var(--sub); font-size:clamp(1rem,1.48vw,1.15rem); letter-spacing:.04em }
+.window { position:relative; align-self:center; grid-area:1/2/3/3; margin-left:6% }
+.portrait { width:100%; aspect-ratio:1.19; object-fit:cover; object-position:55% 53%; border-radius:48% 48% 12px 12px / 54% 54% 12px 12px }
+.window figcaption { position:absolute; bottom:-2.45em; right:0; font-size:.76rem; color:var(--sub); letter-spacing:.13em }
+.widget { position:absolute; left:-9%; bottom:-5%; width:29%; aspect-ratio:1; background:var(--paper); border:5px solid var(--paper); border-radius:23%; box-shadow:0 8px 22px #33211124; overflow:hidden }
+.widget img { width:115%; max-width:none; margin:-113% 0 0 -7.5% }
+.install { align-self:start; gap:18px; margin:34px 0 0 3%; flex-wrap:wrap }
+.install p { color:var(--sub); font-size:.78rem; line-height:1.8 }
+.install a,.badge { flex:none }
+#stories { padding:20px 0 clamp(64px,7vw,100px); scroll-margin-top:1.5em }
+.section-head { border-bottom:1px solid var(--line); justify-content:space-between; align-items:end; margin-bottom:30px }
+.section-head h2 { padding-bottom:14px; font-size:clamp(1.5rem,2.4vw,2rem) }
+.stories,.policies { display:grid; grid-template-columns:repeat(3,1fr); gap:clamp(18px,2.7vw,36px) }
+.stories img { width:100%; aspect-ratio:1.55; object-fit:cover; object-position:50% 55%; border-radius:12px }
+.stories a:nth-child(2) img { object-position:50% 36% }
+.category { display:block; margin:1.3em 0 .37em; font-size:.78rem }
+.stories h3 { position:relative; font-size:clamp(1.08rem,1.55vw,1.35rem); letter-spacing:.025em; padding-right:20px; line-height:1.65 }
+.stories h3::after,.more::after { content:"→"; color:var(--green); font:500 1.05rem/1.6 sans-serif; margin-left:.6em }
+.stories h3::after { position:absolute; right:0; bottom:.14em }
+.about { background:var(--sand) }
+.feature { display:grid; grid-template-columns:1fr 1fr; align-items:center; gap:7%; padding:clamp(56px,7vw,96px) 6% 0 }
+.feature>div:first-child { padding-bottom:clamp(54px,6vw,88px) }
+.feature h2,.plans h2 { margin-bottom:.75em }
+.feature p,.plans p { margin-bottom:1.1em }
+.more { display:block; width:fit-content; padding-block:.22em; font-weight:650; font-size:.95rem; color:var(--green) }
+.beginner { margin:2.4em auto 0; text-align:center; text-wrap:balance }
+.screen { align-self:end; width:min(100%,325px); margin-inline:auto; overflow:hidden; border-radius:18% 18% 0 0 / 13% 13% 0 0; aspect-ratio:.745 }
+.screen img { width:100%; margin-top:-70.5% }
+.family .screen { grid-area:1/1 }
+.plans { text-align:center; border-top:1px solid var(--line); padding:clamp(52px,6vw,80px) 0 }
+.plans h2 { font-size:clamp(1.28rem,2.4vw,2rem); text-wrap:balance }
+.plans p { text-align:left; margin-inline:auto; max-width:39em }
+.plans a { margin-inline:auto }
+.badge { display:block; width:152px; margin-top:1.75rem }
+footer { background:var(--sand); padding:48px 0 30px; font-size:.84rem; line-height:1.85; color:var(--sub) }
+footer h2 { margin-bottom:.5em; font-size:1.14rem; color:var(--ink) }
+.policies { margin:30px 0 34px }
+footer a { color:var(--green); display:block; font-weight:600; margin-bottom:.25em }
+.credits { border-top:1px solid var(--line); padding-top:23px; gap:8px; flex-wrap:wrap }
+@media(max-width:960px) {
+  .install { gap:12px; margin-top:24px }
+  .install img { width:127px }
+  .install p { font-size:.72rem }
+  .feature { padding-inline:1% }
+}
+@media(max-width:760px) {
+  .wrap { width:88% }
+  header { padding-block:14px; gap:12px; flex-wrap:wrap }
+  .brand { font-size:18px; letter-spacing:.05em; gap:7px }
+  .brand img { width:32px }
+  nav { gap:15px; font-size:.78rem }
+  .hero { display:flex; flex-direction:column; padding:32px 0 40px }
+  .intro { width:100%; padding:0; text-align:center }
+  .kicker { font-size:.73rem }
+  .kicker::before { display:none }
+  h1 { margin:.28em auto .32em; font-size:clamp(1.75rem,8.15vw,2.34rem) }
+  .lead { font-size:.92rem; letter-spacing:.02em; line-height:1.83 }
+  .window { margin:1.45rem auto 0; width:min(96%,420px) }
+  .portrait { aspect-ratio:1.32 }
+  .widget { left:-3.5%; bottom:-7%; width:31%; border-width:4px }
+  .window figcaption { font-size:.69rem }
+  .install { align-self:center; margin:2.95rem auto 0; justify-content:center; gap:13px }
+  .install img { width:136px }
+  .section-head img { width:64px }
+  .section-head h2 { padding-bottom:10px; font-size:1.36rem }
+  .section-head { margin:0 }
+  .stories,.policies { display:block }
+  .stories a { padding:21px 0; display:grid; grid-template-columns:31% 1fr; column-gap:5%; border-bottom:1px solid var(--line) }
+  .stories img { aspect-ratio:1; grid-row:span 2; align-self:center }
+  .category { margin:0 0 .3em; font-size:.72rem; align-self:end }
+  .stories h3 { padding-right:0; font-size:1.04rem }
+  .stories h3::after { display:none }
+  #stories { padding-bottom:45px }
+  .feature { display:block; padding:42px 0 0 }
+  .feature>div:first-child { padding-bottom:28px }
+  .screen { width:min(75%,300px); aspect-ratio:.81 }
+  .more { font-size:.9rem }
+  .policies p { margin-top:16px }
+}
+@media(max-width:395px) {
+  nav { gap:12px }
+  .brand { font-size:16px }
+  .brand img { width:29px }
+  .install img { width:121px }
+}
+@media(max-width:359px) {
+  nav { font-size:.72rem; gap:9px }
+  .install { flex-direction:column; text-align:center }
+  .stories h3 { font-size:.97rem }
+}
