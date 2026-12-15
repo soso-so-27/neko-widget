@@ -247,7 +247,7 @@ private struct BookPrintEditor: View {
                         .accessibilityLabel("\(month)月の位置")
                         .accessibilityValue("\(position + 1)番目")
                     }
-                    Text("元の写真と巻末の一覧は変わりません。")
+                    Text("変更はこの本と書き出しに反映されます。元の写真は変わりません。")
                         .font(.footnote).foregroundStyle(.secondary)
                     if draft.candidates.count > 1 {
                         Text("同じ月の写真").font(.headline)
