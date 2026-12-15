@@ -433,13 +433,14 @@ final class MonthlyWindowCollectionCache: @unchecked Sendable {
         }
     }
 }
-
+/// Produces a deterministic 1...7-scene monthly letter from the same
 /// Produces a deterministic 5...7-scene monthly letter from the same
 /// privacy-minimal `PhotoPresentation` values used by automatic albums. The
 /// draft is only a suggestion: the caller continues to use the existing
 /// explicit "思い出に残す" action for writes.
 struct MonthlyWindowBuilder {
-    static let minimumSceneCount = 5
+    static let minimumSceneCount = 1
+    static let fullBookSceneCount = 5
     static let maximumSceneCount = 7
 
     /// A first-pass grouping boundary for ordinary rapid captures that are not
@@ -478,6 +479,16 @@ struct MonthlyWindowBuilder {
         return collapseRapidNearDuplicates(monthPhotos)
     }
 
+    /// Apply the same eligibility to the archive, current preview and reader.
+    static func printCandidates(_ scenePhotos: [PhotoPresentation]) -> [PhotoPresentation] {
+        let confidentScenes = scenePhotos.filter(\.isConfidentCat)
+        guard !confidentScenes.isEmpty else { return [] }
+        if scenePhotos.count < fullBookSceneCount || confidentScenes.count >= fullBookSceneCount {
+            return confidentScenes
+        }
+        return scenePhotos
+    }
+
     func build(
         from inputPhotos: [PhotoPresentation],
         monthContaining referenceDate: Date
@@ -500,21 +511,14 @@ struct MonthlyWindowBuilder {
             )
         }
 
-        // 11/14: the app chooses these photos, so it uses 確かな猫 only when
-        // they are enough for a work; otherwise every scene, 確かな猫 preferred
-        // (see `preferred`). The month's availability counts both tiers.
-        let confidentScenes = scenePhotos.filter(\.isConfidentCat)
-        // 11/15: a month of たぶん猫 alone has no work.
-        guard !confidentScenes.isEmpty else {
+        let pool = Self.printCandidates(scenePhotos)
+        guard !pool.isEmpty else {
             return unavailableResult(
                 monthStart: interval.start,
                 reason: .notEnoughDistinctScenes,
                 availableSceneCount: 0
             )
         }
-        let pool = confidentScenes.count >= Self.minimumSceneCount
-            ? confidentScenes
-            : scenePhotos
         let targetCount = min(Self.maximumSceneCount, pool.count)
         let selected = selectRepresentatives(
             from: pool,

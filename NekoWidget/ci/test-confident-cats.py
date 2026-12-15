@@ -156,17 +156,18 @@ class WorkTests(unittest.TestCase):
         self.assertEqual(PROTOTYPE.count("for tier in tiers(photos) {"), 2)
         self.assertIn("if lhs.isConfidentCat != rhs.isConfidentCat { return lhs.isConfidentCat }", PROTOTYPE)
         self.assertIn("let candidates = Array(AlbumPrototype.ranked(source).prefix(24))", PROTOTYPE)
-        # 11/15: no year work, and no month page in it, from たぶん猫 alone.
-        self.assertIn("guard entry.value >= 9, confidentYears.contains(year) else { return false }", PROTOTYPE)
-        self.assertEqual(PROTOTYPE.count("from: catPhotos).filter(\\.isConfidentCat)")
-                         + PROTOTYPE.count(".filter(\\.isConfidentCat), count: 1).first"), 2)
+        self.assertIn("let represented = months[year], !represented.isEmpty", PROTOTYPE)
+        self.assertIn("if represented.count >= 2 { return true }", PROTOTYPE)
+        self.assertIn("photosInMonths(year, photos: scenes.filter(\\.isConfidentCat))", PROTOTYPE)
         self.assertIn("AlbumPrototype.arrivedYears(from: eligiblePhotos, now: at, deliverNow: true).contains(year)", MAIN)
         self.assertNotIn("source.sorted { AlbumPrototype.score($0) > AlbumPrototype.score($1) }", PROTOTYPE)
 
     def test_monthly_window(self):
-        build = section(MONTHLY, "    func build(\n", "    func buildMostRecent(")
+        build = section(MONTHLY, "    static func printCandidates(", "    func buildMostRecent(")
         self.assertIn("let confidentScenes = scenePhotos.filter(\\.isConfidentCat)", build)
-        self.assertIn("confidentScenes.count >= Self.minimumSceneCount", build)
+        self.assertIn("scenePhotos.count < fullBookSceneCount || confidentScenes.count >= fullBookSceneCount", build)
+        self.assertIn("let pool = Self.printCandidates(scenePhotos)", build)
+        self.assertIn("let source = MonthlyWindowBuilder.printCandidates(scenes)", PROTOTYPE)
         self.assertIn("guard !confidentScenes.isEmpty else {", build)
         # The month's availability still counts both tiers.
         self.assertIn("availableSceneCount: scenePhotos.count", build)
