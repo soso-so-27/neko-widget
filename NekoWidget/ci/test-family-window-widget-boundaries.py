@@ -4815,7 +4815,7 @@ class ShowcaseCatCareTests(unittest.TestCase):
         # iOS 17 falls back to a local look score; iOS 18 keeps Vision's score.
         self.assertIn("thumbnail.flatMap(aestheticScore)\n                    ?? thumbnail.flatMap { lookScore(", store)
         self.assertIn("if #available(iOS 18.0, *)", store)
-        score = section(store, "static func lookScore(gray", "private static func imageHash(")
+        score = section(store, "static func lookScore(gray", "static func imageHash(")
         for part in ("variance / 400", "abs(mean - 128)", "catArea ?? 0"):
             self.assertIn(part, score)
         # The caption only names a chosen cat, and can be turned off.
