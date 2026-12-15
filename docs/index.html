@@ -15,84 +15,104 @@
   <link rel="stylesheet" href="assets/home.css">
 </head>
 <body>
-  <header class="wrap">
-    <a class="brand" href="./" aria-current="page"><img src="/app/images/app-icon-180.png" width="42" height="42" alt="">ねこのまど</a>
-    <nav aria-label="主要な案内">
-      <a href="#stories">読みもの</a>
-      <a href="guide/">使い方</a>
-      <a href="support/">サポート</a>
-    </nav>
-  </header>
-  <main>
-    <section class="hero wrap" aria-labelledby="title">
-      <div class="intro">
-        <p class="kicker">猫の写真を楽しむiPhoneアプリ</p>
-        <h1 id="title">うちの猫の写真を、毎日1枚。</h1>
-        <p class="lead">撮ったままの、あの日の寝顔。<br>今日のホーム画面で、また会えます。</p>
-      </div>
-      <figure class="window">
-        <img src="/app/images/store/IMG_7671.webp" class="portrait" width="1100" height="825" alt="むぎの顔にあごをのせて眠るあめ" fetchpriority="high">
-        <div class="widget"><img src="/press/images/nekonomado-widget.jpg" alt="ホーム画面のウィジェットに届いた、3年前のきょうのむぎ" width="600" height="1304"></div>
-        <figcaption>むぎ と あめ</figcaption>
-      </figure>
-      <div class="install">
-        <a href="https://apps.apple.com/jp/app/ねこのまど/id6801962436"><img src="/app/images/app-store-badge-black.svg" alt="App Storeで「ねこのまど」を見る" width="152" height="56"></a>
-        <p>毎日1枚のウィジェットは無料<br>iOS 17.1以降・アプリ内購入あり</p>
-      </div>
-    </section>
-    <section id="stories" class="wrap" aria-labelledby="stories-title">
-      <div class="section-head">
-        <h2 id="stories-title">猫との暮らしと写真</h2>
-        <img src="/app/images/store/nowa_loaf.webp" width="90" height="54" alt="">
-      </div>
-      <div class="stories">
-        <a href="guide/first-week/">
-          <img src="/app/images/store/IMG_7855.webp" width="700" height="933" alt="毛布で目を閉じているあめ">
-          <span class="category">猫を迎えたら</span>
-          <h3>最初の1週間、<br>猫の写真に何を残す？</h3>
-        </a>
-        <a href="guide/choosing-photos/">
-          <img src="/app/images/store/IMG_9423.webp" width="825" height="1100" alt="階段の上で並んだあめとむぎ">
-          <span class="category">写真の楽しみ方</span>
-          <h3>「猫の写真、見せて」<br>どの一枚を選ぶ？</h3>
-        </a>
-        <a href="guide/vet-visit/">
-          <img src="/app/images/store/NYXC6588.webp" width="1045" height="696" alt="赤い蝶ネクタイをしたむぎ">
-          <span class="category">通院の準備</span>
-          <h3>初めての動物病院。<br>猫の様子をどう伝える？</h3>
-        </a>
-      </div>
-      <a class="more beginner" href="guide/first-apps/">猫を飼い始めたら、どんなアプリがあると便利？</a>
-    </section>
-    <section class="about" aria-labelledby="about-title">
-      <div class="wrap feature">
-        <div>
-          <h2 id="about-title">うちに来た頃は、<br>こんなに小さかった。</h2>
-          <p>ねこのまどは、iPhoneの写真から猫の写真を見つけて、アルバムとホーム画面のウィジェットに出すアプリです。判定は、アクセスを許可した写真を使ってiPhoneの中で行います。</p>
-          <p>「写真」タブの「日付」で、迎えた月を選んでみてください。初めてひざに乗った写真には、その日のことをひと言。量った日の体重も残せます。</p>
-          <a class="more" href="guide/#first-days">写真にメモや体重を添える方法</a>
-          <a class="more" href="guide/#widget">ホーム画面にウィジェットを置く方法</a>
-        </div>
-        <div class="screen"><img src="/press/images/nekonomado-photos.jpg" width="600" height="1304" alt="アプリの写真一覧。上にメモと日付のボタン、下に猫の写真が並ぶ" loading="lazy"></div>
-      </div>
-    </section>
-    <section class="wrap feature family" aria-labelledby="family-title">
-      <div>
-        <h2 id="family-title">実家の猫が、<br>私のホーム画面に。</h2>
-        <p>お気に入りの1枚は「まど」で、家族や猫友に届けられます。実家から届いた写真も、ひと言と一緒にホーム画面で見られます。</p>
-        <p>一緒にお世話する人とは「家族の手帳」でごはんや通院を記録できます。「まど」や「家族の手帳」を作る人にはPlusが必要です。招待された人は無料で参加でき、写真も送れます。</p>
+<header class="wrap">
+  <a class="brand" href="./" aria-current="page"><img src="/app/images/app-icon-180.png" width="38" height="38" alt="">ねこのまど</a>
+  <nav aria-label="主要な案内"><a href="#features" class="wide">できること</a><a href="#plans">料金</a><a href="#stories">読みもの</a><a href="guide/">使い方</a><a class="wide" href="support/">サポート</a></nav>
+</header>
+<main>
+  <section class="hero wrap" aria-labelledby="title">
+    <div class="intro">
+      <p class="kicker">猫の写真を楽しむiPhoneアプリ</p>
+      <h1 id="title">うちの猫の写真を、毎日1枚。</h1>
+      <p class="lead">iPhoneの中から、猫の写真を見つけます。<br>ホーム画面で、毎日1枚ずつ見返せます。</p>
+    </div>
+    <figure class="stage">
+      <img src="/app/images/store/IMG_7671.webp" alt="むぎの顔にあごをのせて眠るあめ" width="1100" height="825" class="portrait" fetchpriority="high">
+      <figcaption>むぎ と あめ</figcaption>
+      <details class="try">
+        <summary>
+          <span class="visually">くもりのまどの体験。 </span>
+          <span class="glass" aria-hidden="true"><img src="/press/images/nekonomado-widget.jpg" width="600" height="1304" alt=""></span>
+          <span class="tag"><span class="action">タップで、きょうの1枚</span><span class="again">もう一度試す</span></span>
+        </summary>
+        <p class="visually">赤い蝶ネクタイをした、3年前のむぎの写真です。</p>
+      </details>
+    </figure>
+    <div class="install">
+      <a class="badge" href="https://apps.apple.com/jp/app/ねこのまど/id6801962436"><img src="/app/images/app-store-badge-black.svg" alt="App Storeで「ねこのまど」を見る" width="152" height="56"></a>
+      <p><strong>毎日1枚のウィジェットは無料</strong><br>iOS 17.1以降・アプリ内購入あり</p>
+    </div>
+  </section>
+  <div class="try-note"><div class="wrap">
+    <img src="/app/images/store/nowa_loaf.webp" width="90" height="54" alt="">
+    <p><strong>くもりのまど</strong><span>青い札を押すと、写真が現れます。</span></p>
+    <a class="more" href="guide/#widget">ホーム画面に置く方法</a>
+  </div></div>
+  <section class="wrap features" id="features" aria-labelledby="feature-title">
+    <h2 id="feature-title">見返す。家族に届ける。</h2>
+    <div class="pair">
+      <section class="feature">
+        <h3>あの頃の写真を、月ごとに。</h3>
+        <p>「写真」で迎えた月を選ぶと、うちに来た頃の写真が並びます。初めてひざに乗った日も、体重を量った日も、写真にひとこと添えて残せます。</p>
+        <a class="more" href="guide/#first-days">メモや体重を残す方法</a>
+        <div class="phone"><img src="/press/images/nekonomado-photos.jpg" width="600" height="1304" alt="写真一覧の上にメモと日付のボタン、下に猫の写真が並ぶ" loading="lazy"></div>
+      </section>
+      <section class="feature">
+        <h3>実家の猫も、ホーム画面に。</h3>
+        <p>お気に入りの1枚は「まど」で、家族や猫友に届けられます。実家から届いた写真も、ひとことと一緒にホーム画面で見られます。</p>
         <a class="more" href="guide/#family-photos">家族と写真を送り合う方法</a>
+        <div class="phone"><img src="/press/images/nekonomado-family.jpg" width="600" height="1304" alt="家族から2匹の寝顔とひとことが届いたホーム画面" loading="lazy"></div>
+      </section>
+    </div>
+  </section>
+  <section class="plans" id="plans" aria-labelledby="plans-title">
+    <div class="wrap">
+      <h2 id="plans-title">無料とPlusの違い</h2>
+      <div class="prices">
+        <div>
+          <h3>無料</h3>
+          <p class="cost"><strong>0</strong> 円</p>
+          <ul><li>毎日1枚、ホーム画面で見返す</li><li>猫の写真にメモや体重を残す</li><li>招待された「まど」で写真を送り合う</li><li>招待された「家族の手帳」に参加する</li></ul>
+        </div>
+        <div>
+          <h3>ねこのまど Plus</h3>
+          <p class="cost">月額 <strong>980</strong> 円（税込）</p>
+          <ul><li>月の作品・1年の作品を開く</li><li>「まど」を作って家族や猫友を招待する</li><li>「家族の手帳」を作ってお世話を記録する</li><li>機種変更に備えて猫の記録を自動保存する</li></ul>
+          <p class="fine">初めての方はPlusを14日間無料で試せます。その後は月額980円（税込）で自動更新されます。</p>
+        </div>
       </div>
-      <div class="screen"><img src="/press/images/nekonomado-family.jpg" width="600" height="1304" alt="家族が撮った2匹の寝顔と、ひと言が一緒に届いたホーム画面" loading="lazy"></div>
-    </section>
-    <section class="plans wrap" aria-labelledby="plans-title">
-      <h2 id="plans-title">無料でできることと、Plusの料金</h2>
-      <p>自分のiPhoneで毎日1枚を見返すのは無料です。「月の作品」や「1年の作品」を開くにはPlusが必要です。Plusは初めての方は14日間無料、その後は月額980円（税込）で自動更新されます。</p>
-      <a class="more" href="guide/#plus">無料の範囲と料金を詳しく見る</a>
-      <a class="badge" href="https://apps.apple.com/jp/app/ねこのまど/id6801962436"><img src="/app/images/app-store-badge-black.svg" alt="App Storeでねこのまどをダウンロード" width="152" height="56" loading="lazy"></a>
-    </section>
-  </main>
-  <footer>
+      <a class="more" href="guide/#plus">料金と解約方法を詳しく見る</a>
+    </div>
+  </section>
+  <section class="wrap faq" aria-labelledby="faq-title">
+    <h2 id="faq-title">使い始める前に</h2>
+    <div>
+      <details>
+        <summary>すべての写真を許可する必要はありますか？</summary>
+        <p>いいえ。アプリに許可する写真を選べます。ねこのまどは、iPhoneの写真から猫の写真を見つけて、アルバムとホーム画面のウィジェットに出すアプリです。許可した写真だけをiPhoneの中で判定し、元の写真を移動したり消したりしません。<a href="guide/#start">初期設定を見る</a></p>
+      </details>
+      <details><summary>家族にどの写真が見えますか？</summary><p>「まど」には、自分で選んで送った写真とひとことが届きます。iPhoneの写真一覧が家族に公開されることはありません。<a href="guide/#family-photos">共有の手順を見る</a></p></details>
+      <details><summary>猫を迎えたばかりでも使えますか？</summary><p>迎えた日の写真に短いメモを残すところから始められます。たとえば「初めてソファで寝た日」。あとから写真と一緒に見返せます。<a href="guide/first-week/">最初の1週間の記録例</a></p></details>
+    </div>
+  </section>
+  <section id="stories" aria-labelledby="stories-title">
+    <div class="wrap">
+      <div class="section-head"><h2 id="stories-title">猫との暮らしと写真</h2><img src="/app/images/store/nowa_peek_wink.png" width="80" height="52" alt="" loading="lazy"></div>
+      <div class="stories">
+        <a href="guide/first-apps/"><img src="/app/images/store/IMG_9423.webp" width="825" height="1100" loading="lazy" alt="階段の上で並んだあめとむぎ"><span>アプリ選び</span><h3>猫を飼い始めたら、どんなアプリがあると便利？</h3></a>
+        <a href="guide/first-week/"><img src="/app/images/store/IMG_7855.webp" width="700" height="933" loading="lazy" alt="毛布で目を閉じているあめ"><span>猫を迎えたら</span><h3>最初の1週間、猫の写真に何を残す？</h3></a>
+        <a href="guide/choosing-photos/"><img src="/app/images/store/months/m10.webp" width="720" height="540" loading="lazy" alt="ソファでこちらを見ている2匹"><span>写真の楽しみ方</span><h3>「猫の写真、見せて」どの一枚を選ぶ？</h3></a>
+        <a href="guide/vet-visit/"><img src="/app/images/store/NYXC6588.webp" width="1045" height="696" loading="lazy" alt="赤い蝶ネクタイをしたむぎ"><span>通院の準備</span><h3>初めての動物病院。猫の様子をどう伝える？</h3></a>
+      </div>
+    </div>
+  </section>
+  <section class="closing wrap" aria-label="ダウンロード">
+    <img src="/app/images/app-icon-180.png" alt="" width="76" height="76" loading="lazy">
+    <div><h2>ねこのまど</h2><p>iPhone用・無料で始められます</p></div>
+    <a class="badge" href="https://apps.apple.com/jp/app/ねこのまど/id6801962436"><img src="/app/images/app-store-badge-black.svg" alt="App Storeで「ねこのまど」を見る" width="152" height="56"></a>
+  </section>
+</main>
+<footer>
     <div class="wrap">
       <h2>安全とプライバシー</h2>
       <p>公開フィード、検索、フォロー、匿名の出会いはありません。広告もありません。</p>
