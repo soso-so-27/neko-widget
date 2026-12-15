@@ -76,28 +76,26 @@ struct BookPrintSelection: Equatable {
     mutating func reset() { prints = originals }
 }
 
-/// The edit button is outside the curl. Holding a Live Photo still plays it.
+/// The sheet belongs to the reader so it survives a change in page order.
 /// Only a full reader constructs this view; the Plus sample and share card keep
 /// their own independent selection.
 struct EditableBook<Leaf: BookLeaf, Content: View>: View {
     let photos: [PhotoPresentation]
     let leaves: [Leaf]
     @Binding var index: Int
-    let ink: Color
     let months: [Int]
     let reorder: ([Int]) -> Void
-    let content: ([Leaf]) -> Content
+    let content: ([Leaf], Binding<Bool>) -> Content
     @AppStorage private var stored: Data
     @State private var editing = false
     @State private var saveFailed = false
 
     init(period: String, photos: [PhotoPresentation], leaves: [Leaf], index: Binding<Int>,
-         ink: Color, months: [Int] = [], reorder: @escaping ([Int]) -> Void = { _ in },
-         @ViewBuilder content: @escaping ([Leaf]) -> Content) {
+         months: [Int] = [], reorder: @escaping ([Int]) -> Void = { _ in },
+         @ViewBuilder content: @escaping ([Leaf], Binding<Bool>) -> Content) {
         self.photos = photos
         self.leaves = leaves
         self._index = index
-        self.ink = ink
         self.months = months
         self.reorder = reorder
         self.content = content
@@ -130,21 +128,7 @@ struct EditableBook<Leaf: BookLeaf, Content: View>: View {
     }
 
     var body: some View {
-        content(edition)
-            .overlay(alignment: .topLeading) {
-                if !current.isEmpty {
-                    Button { editing = true } label: {
-                        Text("編集")
-                            .font(.body.weight(.medium))
-                            .foregroundStyle(ink)
-                            .frame(minWidth: 52, minHeight: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .padding(.leading, 8)
-                    .accessibilityLabel("このページの写真を編集")
-                    .accessibilityIdentifier("book-edit")
-                }
-            }
+        content(edition, $editing)
             .sheet(isPresented: $editing) {
                 editor
                     // The printed page uses dark ink. Match the actual UIKit
