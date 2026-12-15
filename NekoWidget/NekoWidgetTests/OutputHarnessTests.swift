@@ -207,6 +207,16 @@ final class OutputHarnessTests: XCTestCase {
     }
 
     @MainActor
+    func testYearChapterOrderKeepsSparseAndNewMonthsWithoutLosingPrints() {
+        let chapters = BookMonthOrder.resolved([1, 1, 3, 7, 11], saved: "10,7,7,1,x")
+        XCTAssertEqual(chapters, [7, 1, 3, 11])
+        XCTAssertEqual(BookMonthOrder.moving(7, in: chapters, to: 3), [1, 3, 11, 7])
+        XCTAssertEqual(BookMonthOrder.moving(11, in: chapters, to: 0), [11, 7, 1, 3])
+        XCTAssertEqual(BookMonthOrder.moving(2, in: chapters, to: 1), chapters)
+        XCTAssertEqual(BookMonthOrder.resolved([11], saved: "10,7,7,1,x"), [11])
+    }
+
+    @MainActor
     func testBookReplacementsSwapWithoutDuplicatesAndOnlyRestorePermittedPhotos() throws {
         let calendar = Calendar.nekoGregorian
         func shot(_ id: String, _ day: Int, month: Int = 9) -> PhotoPresentation {

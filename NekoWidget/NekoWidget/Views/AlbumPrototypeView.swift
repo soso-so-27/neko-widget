@@ -2348,7 +2348,28 @@ private struct YearBookView: View {
     }
 
     @Environment(\.dismiss) private var dismiss
-    private let leaves: [Leaf]
+    private let originalLeaves: [Leaf]
+    @AppStorage private var monthOrder: String
+    private var chapters: [Int] {
+        BookMonthOrder.resolved(originalLeaves.compactMap { leaf in
+            if case .month(let page) = leaf { return page.month }
+            return nil
+        }, saved: monthOrder)
+    }
+
+    private var leaves: [Leaf] {
+        guard !monthOrder.isEmpty else { return originalLeaves }
+        let pages = originalLeaves.compactMap { leaf -> AlbumPrototype.YearPage? in
+            if case .month(let page) = leaf { return page }
+            return nil
+        }
+        let groups = Dictionary(grouping: pages, by: \.month)
+        var ordered = chapters.flatMap { groups[$0] ?? [] }.makeIterator()
+        return originalLeaves.map { leaf in
+            if case .month = leaf, let page = ordered.next() { return .month(page) }
+            return leaf
+        }
+    }
     private let yearPhotos: [PhotoPresentation]
     @State private var index = 0
     private let nine: [PhotoPresentation]
@@ -2399,6 +2420,7 @@ private struct YearBookView: View {
     init(input: YearStoryPreparationKey) {
         self.input = input
         let year = input.year
+        self._monthOrder = AppStorage(wrappedValue: "", "album.monthOrder.v1.Y\(year)")
         let catPhotos = input.library.catPhotos
         let yearPhotos = AlbumPrototype.photos(inYear: year, from: catPhotos)
         self.yearPhotos = yearPhotos
@@ -2413,7 +2435,7 @@ private struct YearBookView: View {
         result += pages.map(Leaf.month)
         monthCount = Set(pages.map(\.month)).count
         if !pages.isEmpty && !nine.isEmpty { result += [.nine(nine), .colophon] }
-        leaves = result
+        originalLeaves = result
     }
 
     var body: some View {
@@ -2421,7 +2443,10 @@ private struct YearBookView: View {
             paper.ignoresSafeArea()
             if !leaves.isEmpty {
                 EditableBook(period: YearStoryView.periodIdentifier(year), photos: yearPhotos,
-                             leaves: leaves, index: $index, ink: ink) { edition in
+                             leaves: leaves, index: $index, ink: ink, months: chapters,
+                             reorder: { order in
+                                 monthOrder = order == order.sorted() ? "" : order.map(String.init).joined(separator: ",")
+                             }) { edition in
                     BookPages(leaves: edition, index: $index, content: leafView)
                 }
                 .sensoryFeedback(.selection, trigger: index)

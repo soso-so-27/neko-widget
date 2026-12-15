@@ -562,6 +562,29 @@ final class ReviewScreenshotUITests: XCTestCase {
             settle(1.2)
             return nil
         }
+        // The full-screen container can supply its own identifier to the
+        // children. Use their spoken names, just as closeTop does.
+        let edit = app.buttons["このページの写真を編集"].firstMatch
+        let save = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", "book-save-prints", "完了")).firstMatch
+        let other = app.buttons.matching(identifier: "book-other-print").firstMatch
+        if anyIdentifier(app, ["year-book"]).exists {
+            guard edit.waitForExistence(timeout: 6), edit.isHittable else {
+                return XCTFail("Year edit missing. \(app.buttons.allElementsBoundByIndex.map(\.label))")
+            }
+            edit.tap()
+            guard save.waitForExistence(timeout: 8) else { return XCTFail("Missing year editor") }
+            shot("09h_album_year_editor", app) { nil }
+            if other.exists && other.isHittable {
+                other.tap()
+                XCTAssertTrue(save.isEnabled)
+                save.tap()
+                XCTAssertTrue(save.waitForNonExistence(timeout: 6))
+                shot("09i_album_year_edited", app) { nil }
+            } else {
+                app.navigationBars.buttons["キャンセル"].firstMatch.tap()
+                XCTAssertTrue(save.waitForNonExistence(timeout: 6))
+            }
+        }
         closeTop(app)
         XCTAssertTrue(photos.waitForExistence(timeout: 5) && photos.isHittable, "Cannot leave the shelf after closing the book")
         // Six delivered months in this fixture. The oldest must be reachable
@@ -601,16 +624,19 @@ final class ReviewScreenshotUITests: XCTestCase {
             for _ in 0..<2 { app.swipeLeft(); settle(1.2) }
             return nil
         }
-        let edit = app.buttons["book-edit"]
-        let save = app.buttons["book-save-prints"]
-        let other = app.buttons.matching(identifier: "book-other-print").firstMatch
-        guard edit.waitForExistence(timeout: 5), edit.isHittable else { return XCTFail("No edit button on print") }
+        guard edit.waitForExistence(timeout: 5), edit.isHittable else {
+            return XCTFail("Month edit missing. \(app.buttons.allElementsBoundByIndex.map(\.label))")
+        }
         edit.tap()
-        guard other.waitForExistence(timeout: 5) else { return XCTFail("Missing photo choices") }
+        guard save.waitForExistence(timeout: 8) else { return XCTFail("Missing month editor") }
         shot("09e_album_editor", app) { nil }
+        guard other.waitForExistence(timeout: 5) else {
+            return XCTFail("Missing photo choices. \(app.buttons.allElementsBoundByIndex.map(\.label))")
+        }
         other.tap()
         XCTAssertTrue(save.isEnabled)
         save.tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: 6))
         XCTAssertTrue(edit.waitForExistence(timeout: 5))
         shot("09f_album_edited", app) { nil }
         closeTop(app)
@@ -621,11 +647,13 @@ final class ReviewScreenshotUITests: XCTestCase {
         for _ in 0..<3 { app.swipeLeft(); settle(1.2) }
         shot("09g_album_reopened", app) { nil }
         edit.tap()
-        let reset = app.buttons["book-reset-prints"]
-        guard reset.waitForExistence(timeout: 5) else { return XCTFail("The saved edit was lost") }
+        let reset = app.buttons["この月の写真をおまかせに戻す"].firstMatch
+        guard reset.waitForExistence(timeout: 5), reveal(reset, app) else { return XCTFail("The saved edit was lost") }
         reset.tap()
         XCTAssertTrue(save.isEnabled)
         save.tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: 6))
+        shot("09j_album_reset", app) { nil }
         app.terminate()
 
         // Non-member: the membership-access fixture pushes the same screens

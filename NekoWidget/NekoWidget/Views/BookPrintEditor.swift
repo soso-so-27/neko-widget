@@ -1,6 +1,22 @@
 import CryptoKit
 import SwiftUI
 
+enum BookMonthOrder {
+    static func resolved(_ months: [Int], saved: String) -> [Int] {
+        var available = Set(months)
+        let preferred = saved.split(separator: ",").compactMap { Int($0) }
+        return (preferred + months).filter { available.remove($0) != nil }
+    }
+
+    static func moving(_ month: Int, in months: [Int], to destination: Int) -> [Int] {
+        guard let index = months.firstIndex(of: month), months.indices.contains(destination) else { return months }
+        var result = months
+        result.remove(at: index)
+        result.insert(month, at: destination)
+        return result
+    }
+}
+
 /// A preference for an ordered set of prints, scoped to one book and one
 /// calendar month. Resolve only through the current eligible album photos.
 struct BookPrintSelection: Equatable {
@@ -68,17 +84,22 @@ struct EditableBook<Leaf: BookLeaf, Content: View>: View {
     let leaves: [Leaf]
     @Binding var index: Int
     let ink: Color
+    let months: [Int]
+    let reorder: ([Int]) -> Void
     let content: ([Leaf]) -> Content
     @AppStorage private var stored: Data
     @State private var editing = false
     @State private var saveFailed = false
 
     init(period: String, photos: [PhotoPresentation], leaves: [Leaf], index: Binding<Int>,
-         ink: Color, @ViewBuilder content: @escaping ([Leaf]) -> Content) {
+         ink: Color, months: [Int] = [], reorder: @escaping ([Int]) -> Void = { _ in },
+         @ViewBuilder content: @escaping ([Leaf]) -> Content) {
         self.photos = photos
         self.leaves = leaves
         self._index = index
         self.ink = ink
+        self.months = months
+        self.reorder = reorder
         self.content = content
         self._stored = AppStorage(wrappedValue: Data(), "album.prints.v1." + period)
     }
@@ -112,10 +133,13 @@ struct EditableBook<Leaf: BookLeaf, Content: View>: View {
         content(edition)
             .overlay(alignment: .topLeading) {
                 if !current.isEmpty {
-                    Button("編集") { editing = true }
-                        .font(.body.weight(.medium))
-                        .foregroundStyle(ink)
-                        .frame(minWidth: 52, minHeight: 44)
+                    Button { editing = true } label: {
+                        Text("編集")
+                            .font(.body.weight(.medium))
+                            .foregroundStyle(ink)
+                            .frame(minWidth: 52, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
                         .padding(.leading, 8)
                         .accessibilityLabel("このページの写真を編集")
                         .accessibilityIdentifier("book-edit")
@@ -124,8 +148,10 @@ struct EditableBook<Leaf: BookLeaf, Content: View>: View {
             .sheet(isPresented: $editing) {
                 if let first = current.first, let month = BookPrintSelection.month(first),
                    let chapter = selection(month, saved: preferences?[month]) {
-                    BookPrintEditor(initial: chapter, page: current.map(\.id)) { draft in
+                    BookPrintEditor(initial: chapter, page: current.map(\.id), months: months,
+                                    month: Int(month.suffix(2)) ?? 0) { draft, order in
                         guard var orders = preferences,
+                              order.sorted() == months.sorted(),
                               selection(month, saved: orders[month]) == chapter else {
                             saveFailed = true
                             return
@@ -133,6 +159,7 @@ struct EditableBook<Leaf: BookLeaf, Content: View>: View {
                         orders[month] = draft.tokens
                         guard let data = try? JSONEncoder().encode(orders) else { saveFailed = true; return }
                         stored = data
+                        if order != months { reorder(order) }
                         editing = false
                     }
                     .id(current.map(\.id))
@@ -150,13 +177,20 @@ private struct BookPrintEditor: View {
     @Environment(\.dismiss) private var dismiss
     let initial: BookPrintSelection
     let page: [String]
-    let save: (BookPrintSelection) -> Void
+    let months: [Int]
+    let month: Int
+    let save: (BookPrintSelection, [Int]) -> Void
+    @State private var order: [Int]
     @State private var draft: BookPrintSelection
     @State private var slot: Int
 
-    init(initial: BookPrintSelection, page: [String], save: @escaping (BookPrintSelection) -> Void) {
+    init(initial: BookPrintSelection, page: [String], months: [Int], month: Int,
+         save: @escaping (BookPrintSelection, [Int]) -> Void) {
         self.initial = initial
         self.page = page
+        self.months = months
+        self.month = month
+        _order = State(initialValue: months)
         self.save = save
         _draft = State(initialValue: initial)
         _slot = State(initialValue: initial.originals.firstIndex { $0.id == page.first } ?? 0)
@@ -177,30 +211,41 @@ private struct BookPrintEditor: View {
                         }
                     }
                     .frame(maxWidth: .infinity)
+                    if order.count > 1, let position = order.firstIndex(of: month) {
+                        Menu {
+                            ForEach(order.indices, id: \.self) { i in
+                                Button {
+                                    order = BookMonthOrder.moving(month, in: order, to: i)
+                                } label: {
+                                    if i == position {
+                                        Label("\(i + 1)番目", systemImage: "checkmark")
+                                    } else {
+                                        Text("\(i + 1)番目")
+                                    }
+                                }
+                            }
+                            if order != order.sorted() {
+                                Button("すべての月を日付順に戻す") { order.sort() }
+                            }
+                        } label: {
+                            HStack {
+                                Text("\(month)月の位置").foregroundStyle(.primary)
+                                Spacer()
+                                Text("\(position + 1)番目")
+                                Image(systemName: "chevron.up.chevron.down").font(.caption)
+                            }
+                            .frame(minHeight: 44)
+                        }
+                        .accessibilityIdentifier("book-month-position")
+                    }
                     Text("この本の本文だけを変更します。元の写真や巻末の一覧は変わりません。")
                         .font(.footnote).foregroundStyle(.secondary)
                     if draft.candidates.count > 1 {
                         Text("同じ月の写真").font(.headline)
-                        Text("本に載っている写真を選ぶと、2枚の位置が入れ替わります。")
+                        Text("番号はこの月の掲載順です。番号の付いた写真を選ぶと、位置が入れ替わります。")
                             .font(.footnote).foregroundStyle(.secondary)
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 88), spacing: 6)], spacing: 6) {
-                            ForEach(draft.candidates) { photo in
-                                let selected = draft.prints[slot].id == photo.id
-                                let used = draft.prints.contains { $0.id == photo.id }
-                                Button { draft.choose(photo.id, at: slot) } label: {
-                                    tile(photo, selected: selected)
-                                        .overlay(alignment: .bottomTrailing) {
-                                            if used {
-                                                Image(systemName: selected ? "checkmark.circle.fill" : "book.closed.fill")
-                                                    .font(.footnote).foregroundStyle(.white)
-                                                    .padding(6).background(.black.opacity(0.62), in: Circle()).padding(5)
-                                            }
-                                        }
-                                }
-                                .accessibilityLabel("\(MonthlyBookView.date(photo) ?? "猫の写真")\(used ? "、掲載中" : "")")
-                                .accessibilityAddTraits(selected ? .isSelected : [])
-                                .accessibilityIdentifier(selected ? "book-selected-print" : "book-other-print")
-                            }
+                            ForEach(draft.candidates) { photo in choice(photo) }
                         }
                     } else {
                         Text("この月に選べる写真は今の1枚です。").foregroundStyle(.secondary)
@@ -218,12 +263,35 @@ private struct BookPrintEditor: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("キャンセル") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("完了") { save(draft) }.disabled(draft == initial)
+                    Button("完了") { save(draft, order) }.disabled(draft == initial && order == months)
                         .accessibilityIdentifier("book-save-prints")
                 }
             }
             .onChange(of: initial) { _, _ in dismiss() }
+            .onChange(of: months) { _, _ in dismiss() }
         }
+    }
+
+    private func choice(_ photo: PhotoPresentation) -> some View {
+        let selected = draft.prints[slot].id == photo.id
+        let used = draft.prints.firstIndex { $0.id == photo.id }
+        let date = MonthlyBookView.date(photo) ?? "猫の写真"
+        let position = used.map { "、この月の\($0 + 1)枚目" } ?? ""
+        return Button { draft.choose(photo.id, at: slot) } label: {
+            tile(photo, selected: selected)
+                .overlay(alignment: .bottomTrailing) {
+                    if let used {
+                        Text(verbatim: String(used + 1))
+                            .font(.footnote.bold()).foregroundStyle(.white)
+                            .frame(minWidth: 25, minHeight: 25)
+                            .background(selected ? Color.accentColor : Color.black.opacity(0.7), in: Circle())
+                            .padding(5)
+                    }
+                }
+        }
+        .accessibilityLabel(date + position)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier(selected ? "book-selected-print" : "book-other-print")
     }
 
     private func tile(_ photo: PhotoPresentation, selected: Bool) -> some View {
