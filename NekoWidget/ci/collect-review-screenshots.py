@@ -157,6 +157,7 @@ FULL_SCREENS = (
     "04_windows_list", "05_window_feed_top", "05_window_feed_bottom", "06_window_send",
     "07_album_shelf_plus", "07b_album_closed_month", "08_album_nonmember", "08b_album_nonmember_work_gate", "09_album_work_open",
     "07c_album_scrolled", "09b_album_print", "09b2_album_month_cover", "09c_album_month_print", "09d_album_pair",
+    "09e_album_editor", "09f_album_edited", "09g_album_reopened", "09h_album_year_editor", "09i_album_year_edited", "09j_album_reset",
     "10_cat_home", "10b_cat_home_second_cat", "10c_cat_home_no_cat", "10d_cat_home_no_photo",
     "11_cat_care_top", "11_cat_care_bottom", "11b_cat_care_text_page",
     "12_vet_top", "12_vet_bottom", "12b_vet_row_page", "13_vet_read",
