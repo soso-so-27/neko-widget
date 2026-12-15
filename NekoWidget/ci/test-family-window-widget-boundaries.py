@@ -8650,7 +8650,7 @@ class PlusMomentOfBuying1112Tests(unittest.TestCase):
         self.assertEqual(album.count("year: story.year, sample: .annual(.init(year: story.year, catPhotos: catPhotos,"), 2)
         self.assertIn("presentsImmediately: sample == nil", gate)
         self.assertIn("bookSampleLine: sample?.offerLine", gate)
-        self.assertRegex(gate, r"if decision == \.allowed \{\s*content\(\)\s*\} else")
+        self.assertRegex(gate, r"if decision == \.allowed \{\s*content\(\)\.environment\(reading\)\s*\} else")
         self.assertRegex(gate, r"if decision == \.membershipRequired \{\s*AlbumFirstSpreadView\(key: sample\)\.id\(sample\)\s*\}\s*prompt")
 
     def test_memo_is_free_with_no_plus_mark_or_offer(self) -> None:
