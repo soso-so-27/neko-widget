@@ -216,6 +216,7 @@
 		100000000000000000000179 /* MonthlyWindowPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0000000000000000000025B /* MonthlyWindowPresentation.swift */; };
 		A261024C0000000000000002 /* AlbumPrototypeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A261024C0000000000000001 /* AlbumPrototypeView.swift */; };
 		A261215B0000000000000002 /* BookPrintEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A261215B0000000000000001 /* BookPrintEditor.swift */; };
+		A261215C0000000000000002 /* BookEditionExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = A261215C0000000000000001 /* BookEditionExport.swift */; };
 		10000000000000000000017A /* MonthlyWindowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0000000000000000000025C /* MonthlyWindowView.swift */; };
 		10000000000000000000017B /* SeasonalMoviePresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0000000000000000000025D /* SeasonalMoviePresentation.swift */; };
 		10000000000000000000017C /* SeasonalMovieCandidateService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0000000000000000000025E /* SeasonalMovieCandidateService.swift */; };
@@ -574,6 +575,7 @@
 		F0000000000000000000025B /* MonthlyWindowPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonthlyWindowPresentation.swift; sourceTree = "<group>"; };
 		A261024C0000000000000001 /* AlbumPrototypeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlbumPrototypeView.swift; sourceTree = "<group>"; };
 		A261215B0000000000000001 /* BookPrintEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookPrintEditor.swift; sourceTree = "<group>"; };
+		A261215C0000000000000001 /* BookEditionExport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookEditionExport.swift; sourceTree = "<group>"; };
 		F0000000000000000000025C /* MonthlyWindowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonthlyWindowView.swift; sourceTree = "<group>"; };
 		F0000000000000000000025D /* SeasonalMoviePresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeasonalMoviePresentation.swift; sourceTree = "<group>"; };
 		F0000000000000000000025E /* SeasonalMovieCandidateService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeasonalMovieCandidateService.swift; sourceTree = "<group>"; };
@@ -1087,6 +1089,7 @@
 				F0000000000000000000025B /* MonthlyWindowPresentation.swift */,
 				A261024C0000000000000001 /* AlbumPrototypeView.swift */,
 				A261215B0000000000000001 /* BookPrintEditor.swift */,
+				A261215C0000000000000001 /* BookEditionExport.swift */,
 				F0000000000000000000025C /* MonthlyWindowView.swift */,
 				F0000000000000000000025D /* SeasonalMoviePresentation.swift */,
 				F0000000000000000000025F /* SeasonalMovieView.swift */,
@@ -1480,6 +1483,7 @@
 				100000000000000000000179 /* MonthlyWindowPresentation.swift in Sources */,
 				A261024C0000000000000002 /* AlbumPrototypeView.swift in Sources */,
 				A261215B0000000000000002 /* BookPrintEditor.swift in Sources */,
+				A261215C0000000000000002 /* BookEditionExport.swift in Sources */,
 				10000000000000000000017A /* MonthlyWindowView.swift in Sources */,
 				10000000000000000000017B /* SeasonalMoviePresentation.swift in Sources */,
 				10000000000000000000017C /* SeasonalMovieCandidateService.swift in Sources */,

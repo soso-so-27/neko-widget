@@ -2338,6 +2338,8 @@ private struct YearBookView: View {
             }
         }
 
+        func summary(using photos: [PhotoPresentation]) -> Self { .nine(photos) }
+
         var isSummary: Bool {
             if case .nine = self { return true }
             return false
@@ -2376,48 +2378,12 @@ private struct YearBookView: View {
     @Environment(BookReadingPosition.self) private var reading
     private var pageSelection: Binding<Int> { reading.selection(for: YearStoryView.periodIdentifier(year), in: leaves) }
     private var index: Int { pageSelection.wrappedValue }
-    private let nine: [PhotoPresentation]
     private let names: String
     private let photoCount: Int
     private let monthCount: Int
-    @State private var cardShare = StoryCardShareState<UIImage>()
-    /// 11/21: a share picture that could not be made ends its spinner.
-    @State private var shareFailed: StoryCardShareInput?
-    @State private var shareAttempt = 0
 
     private var paper: Color { MonthlyBookView.paper }
     private var ink: Color { MonthlyBookView.ink }
-    private var cardTitle: String { "\(year)年の\(nine.count)枚" }
-
-    private var shareInput: StoryCardShareInput? {
-        guard leaves.indices.contains(index), leaves[index].isSummary, !nine.isEmpty else { return nil }
-        return .init(library: input.library, periodIdentifier: YearStoryView.periodIdentifier(year),
-                     photos: nine, title: "\(names)　\(cardTitle)")
-    }
-
-    /// 11/7: top right, like the month's book; a spinner while the image is made. 11/26: on the nine's page only.
-    @ViewBuilder private var shareButton: some View {
-        if let input = shareInput {
-            if let image = cardShare.image(for: input) {
-                ShareLink(item: Image(uiImage: image),
-                          preview: SharePreview(input.title, image: Image(uiImage: image))) {
-                    Image(systemName: "square.and.arrow.up").font(.headline).foregroundStyle(ink)
-                        .frame(width: 44, height: 44)
-                }
-                .accessibilityLabel("画像を共有")
-                .accessibilityIdentifier("year-book-share")
-                .simultaneousGesture(TapGesture().onEnded { UsageCounter.shared.count(.nineExported) })  // Usage (11/7): ShareLink reports no completion
-            } else if shareFailed == input {
-                BookShareRetryButton(ink: ink) { shareAttempt += 1 }
-            } else {
-                ProgressView()
-                    .frame(width: 44, height: 44)
-                    .accessibilityLabel("画像を準備しています")
-            }
-        } else {
-            Color.clear.frame(width: 44, height: 44)
-        }
-    }
 
     /// The year owns the reading position. The current, permission-scoped
     /// library owns every print and share input, even during a rescan.
@@ -2430,7 +2396,6 @@ private struct YearBookView: View {
         self.yearPhotos = yearPhotos
         let scenes = AlbumPrototype.yearScenes(year, photos: yearPhotos)
         let nine = scenes.count >= 9 ? AlbumPrototype.pickYear(scenes) : []
-        self.nine = nine
         names = AlbumPrototype.names(for: yearPhotos, assignments: input.library.assignments,
                                      profileNames: input.library.profileNames)
         photoCount = yearPhotos.count
@@ -2446,13 +2411,14 @@ private struct YearBookView: View {
         ZStack {
             paper.ignoresSafeArea()
             if !leaves.isEmpty {
-                EditableBook(period: YearStoryView.periodIdentifier(year), photos: yearPhotos,
+                EditableBook(period: YearStoryView.periodIdentifier(year), title: "\(year)年の一冊",
+                             page: exportPage, photos: yearPhotos,
                              leaves: leaves, index: pageSelection, months: chapters,
                              reorder: { order in
                                  monthOrder = order == order.sorted() ? "" : order.map(String.init).joined(separator: ",")
-                             }) { edition, editing in
+                             }) { edition, editing, exporting in
                     BookPages(leaves: edition, index: pageSelection, coverInk: AlbumJacket.gold,
-                              editing: editing, close: { dismiss() }, content: leafView)
+                              editing: editing, exporting: exporting, close: { dismiss() }, content: leafView)
                 }
                 .sensoryFeedback(.selection, trigger: index)
                 .onAppear { AlbumPrototype.markOpened(YearStoryView.periodIdentifier(year)) }
@@ -2472,8 +2438,6 @@ private struct YearBookView: View {
                 HStack(spacing: 0) {
                     // 11/23: no title here; the cover already says the year.
                     Spacer()
-                    // 11/26: only on the nine's page, as the month's book.
-                    if leaves.indices.contains(index), case .nine = leaves[index] { shareButton }
                     if leaves.isEmpty {
                         Button { dismiss() } label: {
                             Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44)
@@ -2502,20 +2466,13 @@ private struct YearBookView: View {
         .environment(\.colorScheme, .light)
         .statusBarHidden()
         .accessibilityIdentifier("year-book")
-        .task(id: BookShareTaskID(input: shareInput, attempt: shareAttempt)) {
-            shareFailed = nil
-            guard let request = cardShare.begin(shareInput) else { return }
-            var images: [UIImage] = []
-            for photo in request.input.photos.prefix(9) {
-                guard !Task.isCancelled else { return }
-                if let image = await MonthlyStoryView.thumbnail(photo.localIdentifier, side: 600) { images.append(image) }
-            }
-            guard !Task.isCancelled else { return }
-            let image = BestNineComposer.image(images, title: nil)
-            if cardShare.complete(image, for: request, isCancelled: Task.isCancelled), image == nil {
-                shareFailed = request.input
-            }
-        }
+    }
+
+    private func exportPage(_ leaf: Leaf) -> AnyView {
+        AnyView(leafView(leaf, shown: false)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .foregroundStyle(MonthlyBookView.ink)
+            .background { if case .cover = leaf { Color.clear } else { AlbumPaper() } })
     }
 
     @ViewBuilder private func leafView(_ leaf: Leaf, shown: Bool) -> some View {
@@ -2547,10 +2504,10 @@ private struct YearBookView: View {
                 }
                 .leafMargins()
             }
-        case .nine:
+        case let .nine(nine):
             VStack(alignment: .leading, spacing: 14) {
                 Spacer(minLength: 0)
-                Text(verbatim: cardTitle)
+                Text(verbatim: "\(year)年の\(nine.count)枚")
                     .font(.system(.title, design: .serif))
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 3), spacing: 3) {
                     ForEach(nine) { photo in
@@ -2858,29 +2815,10 @@ private struct YearStoryContentView: View {
 /// like paper or cloth: the photos, white space and one serif. The pages are
 /// the story's own, laid out flat, and turn sideways at the reader's pace.
 #endif
-/// 11/21: the book's build and share tasks restart on 「もう一度試す」.
+/// Retry the monthly build on 「もう一度試す」.
 private struct BookBuildID: Hashable {
     let key: MonthlyStoryPreparationKey
     let attempt: Int
-}
-
-private struct BookShareTaskID: Hashable {
-    let input: StoryCardShareInput?
-    let attempt: Int
-}
-
-/// In place of the share button when its picture could not be made: one tap tries again.
-private struct BookShareRetryButton: View {
-    let ink: Color
-    let retry: () -> Void
-
-    var body: some View {
-        Button(action: retry) {
-            Image(systemName: "arrow.clockwise").font(.headline).foregroundStyle(ink)
-                .frame(width: 44, height: 44)
-        }
-        .accessibilityLabel("共有する画像をもう一度作る")
-    }
 }
 
 struct MonthlyBookView: View {
@@ -2913,6 +2851,11 @@ struct MonthlyBookView: View {
             }
         }
 
+        func summary(using photos: [PhotoPresentation]) -> Self {
+            guard case let .nine(_, names) = self else { return self }
+            return .nine(photos, names)
+        }
+
         var isSummary: Bool {
             if case .nine = self { return true }
             return false
@@ -2937,13 +2880,8 @@ struct MonthlyBookView: View {
     @Environment(BookReadingPosition.self) private var reading
     private var pageSelection: Binding<Int> { reading.selection(for: letter.periodIdentifier, in: leaves) }
     private var index: Int { pageSelection.wrappedValue }
-    @State private var cardShare = StoryCardShareState<UIImage>()
-    /// 11/21: every wait ends: a month that could not be built says so once,
-    /// with a retry; so does a share picture that could not be made.
     @State private var failedKey: MonthlyStoryPreparationKey?
     @State private var buildAttempt = 0
-    @State private var shareFailed: StoryCardShareInput?
-    @State private var shareAttempt = 0
     @Environment(\.requestReview) private var requestReview
     /// Asked once, ever: at the last page of a month's work, the moment the
     /// app has given the most (11/6). Apple decides whether it is shown.
@@ -2961,13 +2899,6 @@ struct MonthlyBookView: View {
         if isShown { return true }
         let allowed = Set(monthPhotos.map(\.id))
         return leaves.allSatisfy { $0.prints.allSatisfy { allowed.contains($0.id) } }
-    }
-
-    private var shareInput: StoryCardShareInput? {
-        guard isShown, leaves.indices.contains(index),
-              case let .nine(photos, names) = leaves[index] else { return nil }
-        return .init(library: key.library, periodIdentifier: letter.periodIdentifier, photos: photos,
-                     title: "\(names)　\(letter.monthNumber)月の\(photos.count)枚")
     }
 
     private var hasCover: Bool {
@@ -3019,20 +2950,20 @@ struct MonthlyBookView: View {
         ZStack {
             Self.paper.ignoresSafeArea()
             if showsLeaves {
-                EditableBook(period: letter.periodIdentifier,
-                             photos: monthPhotos,
-                             leaves: leaves, index: pageSelection) { edition, editing in
+                EditableBook(period: letter.periodIdentifier, title: letter.accessibilityTitle,
+                             page: exportPage, photos: monthPhotos,
+                             leaves: leaves, index: pageSelection) { edition, editing, exporting in
                     if edition.count == 1, let print = edition.first {
                         leafView(print, shown: true)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .background { AlbumPaper().ignoresSafeArea() }
                             .overlay(alignment: .top) {
                                 BookControls(ink: Self.ink, editable: !print.prints.isEmpty,
-                                             editing: editing, close: { dismiss() })
+                                             editing: editing, exporting: exporting, close: { dismiss() })
                             }
                     } else {
                         BookPages(leaves: edition, index: pageSelection, startsWithCover: hasCover,
-                                  editing: editing, close: { dismiss() }, content: leafView)
+                                  editing: editing, exporting: exporting, close: { dismiss() }, content: leafView)
                     }
                 }
                 .sensoryFeedback(.selection, trigger: index)
@@ -3073,9 +3004,6 @@ struct MonthlyBookView: View {
                 HStack(spacing: 0) {
                     // 11/23: no title here; the cover already says the month.
                     Spacer()
-                    // 11/26: only on the nine's page, the picture it shares
-                    // (on the cover it read as sharing the whole album).
-                    if showsLeaves, leaves.indices.contains(index), case .nine = leaves[index] { shareButton }
                     if !showsLeaves {
                         Button { dismiss() } label: {
                             Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44)
@@ -3121,48 +3049,16 @@ struct MonthlyBookView: View {
             }
             failedKey = current
         }
-        .task(id: BookShareTaskID(input: shareInput, attempt: shareAttempt)) {
-            shareFailed = nil
-            guard let request = cardShare.begin(shareInput) else { return }
-            var images: [UIImage] = []
-            for photo in request.input.photos.prefix(9) {
-                guard !Task.isCancelled else { return }
-                if let image = await MonthlyStoryView.thumbnail(photo.localIdentifier, side: 600) { images.append(image) }
-            }
-            guard !Task.isCancelled else { return }
-            let image = BestNineComposer.image(images, title: nil)
-            if cardShare.complete(image, for: request, isCancelled: Task.isCancelled), image == nil {
-                shareFailed = request.input
-            }
-        }
-    }
-
-    /// 11/7: top right, a spinner while the image is made. 11/26: back on
-    /// the nine's page only: on the cover it read as sharing the album.
-    @ViewBuilder private var shareButton: some View {
-        if let input = shareInput {
-            if let image = cardShare.image(for: input) {
-                ShareLink(item: Image(uiImage: image),
-                          preview: SharePreview(input.title, image: Image(uiImage: image))) {
-                    Image(systemName: "square.and.arrow.up").font(.headline).foregroundStyle(Self.ink)
-                        .frame(width: 44, height: 44)
-                }
-                .accessibilityLabel("画像を共有")
-                .accessibilityIdentifier("monthly-book-share")
-                .simultaneousGesture(TapGesture().onEnded { UsageCounter.shared.count(.nineExported) })  // Usage (11/7): ShareLink reports no completion
-            } else if shareFailed == input {
-                BookShareRetryButton(ink: Self.ink) { shareAttempt += 1 }
-            } else {
-                ProgressView()
-                    .frame(width: 44, height: 44)
-                    .accessibilityLabel("画像を準備しています")
-            }
-        } else {
-            Color.clear.frame(width: 44, height: 44)
-        }
     }
 
     // MARK: Leaves
+
+    private func exportPage(_ leaf: Leaf) -> AnyView {
+        AnyView(leafView(leaf, shown: false)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .foregroundStyle(MonthlyBookView.ink)
+            .background { if case .cover = leaf { Color.clear } else { AlbumPaper() } })
+    }
 
     @ViewBuilder private func leafView(_ leaf: Leaf, shown: Bool) -> some View {
         switch leaf {
@@ -3255,7 +3151,8 @@ struct MonthlyBookView: View {
     }
 }
 
-protocol BookLeaf {
+protocol BookLeaf: Hashable {
+    func summary(using photos: [PhotoPresentation]) -> Self
     var prints: [PhotoPresentation] { get }
     var isSummary: Bool { get }
     @MainActor func replacing(_ edits: [String: PhotoPresentation]) -> Self
@@ -3350,37 +3247,47 @@ final class BookPhotoPreviews {
     }
 }
 
+enum BookPrintCrop {
+    static func preview(_ preview: UIImage, photo: PhotoPresentation, aspect: CGFloat) -> some View {
+        GeometryReader { box in
+            let rect = PhotoThumbnailCropPolicy.cropRect(
+                aroundVisionRect: photo.catBoundingBox ?? CGRect(x: 0, y: 0, width: 1, height: 1),
+                imagePixelSize: preview.size, targetAspectRatio: aspect) ?? CGRect(x: 0, y: 0, width: 1, height: 1)
+            let width = box.size.width / max(0.001, rect.width)
+            let height = box.size.height / max(0.001, rect.height)
+            Image(uiImage: preview).resizable()
+                .frame(width: width, height: height)
+                .offset(x: -rect.minX * width, y: -rect.minY * height)
+        }
+        .clipped()
+        .accessibilityHidden(true)
+    }
+}
+
 private struct BookCrop: View {
     let photo: PhotoPresentation
     let aspect: CGFloat
     let pixels: CGFloat
+    @Environment(\.bookPrintImages) private var printImages
     @Environment(BookPhotoPreviews.self) private var previews: BookPhotoPreviews?
     @State private var finished = false
 
     var body: some View {
-        PhotoAssetImageView(localIdentifier: photo.id, catBoundingBox: photo.catBoundingBox,
-                            targetPixelSize: CGSize(width: pixels, height: pixels), targetAspectRatio: aspect,
-                            backdrop: .clear, onLoadResult: { _ in finished = true })
-            .background {
-                if !finished, let preview = previews?.images[photo.id] {
-                    GeometryReader { box in
-                        // Match PhotoKit's final crop, including off-centre cats.
-                        let rect = PhotoThumbnailCropPolicy.cropRect(
-                            aroundVisionRect: photo.catBoundingBox ?? CGRect(x: 0, y: 0, width: 1, height: 1),
-                            imagePixelSize: preview.size, targetAspectRatio: aspect) ?? CGRect(x: 0, y: 0, width: 1, height: 1)
-                        let width = box.size.width / max(0.001, rect.width)
-                        let height = box.size.height / max(0.001, rect.height)
-                        Image(uiImage: preview).resizable()
-                            .frame(width: width, height: height)
-                            .offset(x: -rect.minX * width, y: -rect.minY * height)
+        if let image = printImages?[photo.id] {
+            BookPrintCrop.preview(image, photo: photo, aspect: aspect)
+        } else {
+            PhotoAssetImageView(localIdentifier: photo.id, catBoundingBox: photo.catBoundingBox,
+                                targetPixelSize: CGSize(width: pixels, height: pixels), targetAspectRatio: aspect,
+                                backdrop: .clear, onLoadResult: { _ in finished = true })
+                .background {
+                    if !finished, let preview = previews?.images[photo.id] {
+                        BookPrintCrop.preview(preview, photo: photo, aspect: aspect)
+                    } else if !finished {
+                        ProgressView().controlSize(.small)
                     }
-                    .clipped()
-                    .accessibilityHidden(true)
-                } else if !finished {
-                    ProgressView().controlSize(.small)
                 }
-            }
-            .onDisappear { finished = false }
+                .onDisappear { finished = false }
+        }
     }
 }
 
@@ -3390,6 +3297,7 @@ private struct BookControls: View {
     let ink: Color
     let editable: Bool
     @Binding var editing: Bool
+    @Binding var exporting: Bool
     let close: () -> Void
 
     var body: some View {
@@ -3403,6 +3311,12 @@ private struct BookControls: View {
                 .accessibilityIdentifier("book-edit")
             }
             Spacer()
+            Button { exporting = true } label: {
+                Image(systemName: "square.and.arrow.up")
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .accessibilityLabel("この本を書き出す")
+            .accessibilityIdentifier("book-export")
             Button(action: close) {
                 Image(systemName: "xmark")
                     .frame(width: 44, height: 44).contentShape(Rectangle())
@@ -3423,6 +3337,7 @@ private struct BookPages<Leaf: BookLeaf, Content: View>: View {
     var startsWithCover = true
     var coverInk = MonthlyBookView.ink
     @Binding var editing: Bool
+    @Binding var exporting: Bool
     let close: () -> Void
     let content: (Leaf, Bool) -> Content
     @State private var previews = BookPhotoPreviews()
@@ -3438,7 +3353,8 @@ private struct BookPages<Leaf: BookLeaf, Content: View>: View {
                     .background { if position != 0 || !startsWithCover { AlbumPaper() } }
                     .overlay(alignment: .top) {
                         BookControls(ink: position == 0 && startsWithCover ? coverInk : MonthlyBookView.ink,
-                                     editable: !leaf.isSummary && !leaf.prints.isEmpty, editing: $editing, close: close)
+                                     editable: !leaf.isSummary && !leaf.prints.isEmpty, editing: $editing,
+                                     exporting: $exporting, close: close)
                             .padding(.top, viewport.safeAreaInsets.top)
                     }
             }, index: $index, fullBleed: true)
@@ -3453,12 +3369,17 @@ private struct BookPrint: View {
     let photo: PhotoPresentation
     let caption: String?
     let shown: Bool
+    @Environment(\.bookPrintImages) private var printImages
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            BookPhotoView(localIdentifier: photo.localIdentifier)
-                .modifier(LivePhotoHold(localIdentifier: photo.localIdentifier, shown: shown))
-                .id(photo.id)
+            if let image = printImages?[photo.id] {
+                Image(uiImage: image).resizable().scaledToFit()
+            } else {
+                BookPhotoView(localIdentifier: photo.localIdentifier)
+                    .modifier(LivePhotoHold(localIdentifier: photo.localIdentifier, shown: shown))
+                    .id(photo.id)
+            }
             if let caption {
                 Text(verbatim: caption)
                     .font(.system(.body, design: .serif))
