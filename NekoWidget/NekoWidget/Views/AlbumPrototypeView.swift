@@ -1632,6 +1632,7 @@ struct PastWorksView: View {
 /// photo large, a pair, a trio, last year and this year, the month in numbers,
 /// and a card. Pages advance by themselves; tap the sides to move, hold to pause.
 struct MonthlyStoryView: View {
+    @State private var gap = 0
     let letter: MonthlyWindowPresentation
     let catPhotos: [PhotoPresentation]
     let assignments: [String: Set<String>]
@@ -1692,8 +1693,14 @@ struct MonthlyStoryView: View {
     var body: some View {
 #if DEBUG || INTERNAL_PRESENTATION
         if !opensAsSlideshow || letter.availableSceneCount < MonthlyWindowBuilder.fullBookSceneCount {
-            MonthlyBookView(letter: letter, catPhotos: catPhotos,
+            MonthlyBookView(letter: letter, catPhotos: gap == 1 ? [] : catPhotos,
                             assignments: assignments, profileNames: profileNames)
+                .onReceive(NotificationCenter.default.publisher(for: .init("reader-gap"))) { _ in
+                    guard gap == 0 else { return }
+                    gap = 1
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.65) { gap = 2 }
+                }
+                .overlay(alignment: .bottomLeading) { Text("STEP \(gap)").foregroundStyle(.red).background(.white) }
         } else {
             storyBody
         }
@@ -2292,6 +2299,7 @@ enum AlbumArrivalNotice {
 /// in numbers, and 「2026年の9枚」 to share. Same hands as the monthly story:
 /// pages advance by themselves, tap the sides to move, hold to pause.
 struct YearStoryView: View {
+    @State private var gap = 0
     let year: Int
     let catPhotos: [PhotoPresentation]
     let assignments: [String: Set<String>]
@@ -2305,13 +2313,19 @@ struct YearStoryView: View {
 #endif
 
     var body: some View {
-        let input = YearStoryPreparationKey(year: year, catPhotos: catPhotos,
+        let input = YearStoryPreparationKey(year: year, catPhotos: gap == 1 ? [] : catPhotos,
                                             assignments: assignments, profileNames: profileNames)
 #if DEBUG || INTERNAL_PRESENTATION
         if opensAsSlideshow && AlbumPrototype.yearScenes(year, photos: catPhotos).count >= 9 {
             YearStoryContentView(input: input).id(input)
         } else {
             YearBookView(input: input).id(year)
+                .onReceive(NotificationCenter.default.publisher(for: .init("reader-gap"))) { _ in
+                    guard gap == 0 else { return }
+                    gap = 1
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.65) { gap = 2 }
+                }
+                .overlay(alignment: .bottomLeading) { Text("STEP \(gap)").foregroundStyle(.red).background(.white) }
         }
 #else
         YearBookView(input: input).id(year)
@@ -2502,6 +2516,14 @@ private struct YearBookView: View {
         .environment(\.colorScheme, .light)
         .statusBarHidden()
         .accessibilityIdentifier("year-book")
+        .overlay(alignment: .bottom) { Text(verbatim: "PAGE \(index)").foregroundStyle(.red).background(.white) }
+        .onChange(of: index) { _, page in
+            if page == 3 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                    NotificationCenter.default.post(name: .init("reader-gap"), object: nil)
+                }
+            }
+        }
         .task(id: BookShareTaskID(input: shareInput, attempt: shareAttempt)) {
             shareFailed = nil
             guard let request = cardShare.begin(shareInput) else { return }
@@ -3104,6 +3126,14 @@ struct MonthlyBookView: View {
         .environment(\.colorScheme, .light)
         .statusBarHidden()
         .accessibilityIdentifier("monthly-book")
+        .overlay(alignment: .bottom) { Text(verbatim: "PAGE \(index)").foregroundStyle(.red).background(.white) }
+        .onChange(of: index) { _, page in
+            if page == 3 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                    NotificationCenter.default.post(name: .init("reader-gap"), object: nil)
+                }
+            }
+        }
         .task(id: BookBuildID(key: key, attempt: buildAttempt)) {
             let current = key
             // A build that another one overtook (nil, not cancelled) tries
