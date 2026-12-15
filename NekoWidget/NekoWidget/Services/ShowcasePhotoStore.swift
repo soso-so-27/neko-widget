@@ -673,7 +673,7 @@ enum ShowcaseRecommender {
         return sharp * 0.45 + light * 0.3 + size * 0.25
     }
 
-    private static func imageHash(_ image: UIImage) -> UInt64? {
+    static func imageHash(_ image: UIImage) -> UInt64? {
         guard let cgImage = image.cgImage,
               let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
         var pixels = [UInt8](repeating: 0, count: 9 * 8 * 4)

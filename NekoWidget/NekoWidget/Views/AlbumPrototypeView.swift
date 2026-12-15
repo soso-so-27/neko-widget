@@ -1750,6 +1750,49 @@ struct MonthlyStoryView: View {
     private typealias Prepared = (pages: [Page], backdrop: Color?)
     private static var prepared = MonthlyStoryPreparationCache<Prepared>()
 
+    /// Keep the preview's opening print and the closing card's selection.
+    /// Only the prints between them use shooting order. Equal dates keep rank.
+    static func printPages(for picked: [PhotoPresentation], names: String,
+                           assignments: [String: Set<String>], hashes: [String: UInt64]) -> [Page] {
+        guard let lead = picked.first else { return [] }
+        let prints = [lead] + picked.dropFirst().sorted {
+            ($0.creationDate ?? .distantFuture) < ($1.creationDate ?? .distantFuture)
+        }
+        var pages: [Page] = [.cover(lead, names)]
+        // At most one sequence. Each half gets its own turn, never the
+        // top and bottom of a single page. End on an uncropped print.
+        var singles: Set<Int> = [prints.count - 1]
+        for i in prints.indices.dropFirst() {
+            let a = prints[i - 1], b = prints[i]
+            guard let start = a.creationDate, let end = b.creationDate,
+                  end > start, end.timeIntervalSince(start) <= 12,
+                  Calendar.nekoGregorian.isDate(start, inSameDayAs: end),
+                  a.isConfidentCat, b.isConfidentCat, a.detectedCatCount > 0,
+                  a.detectedCatCount == b.detectedCatCount,
+                  a.albumContainsPerson != true, b.albumContainsPerson != true,
+                  assignments[a.id, default: []] == assignments[b.id, default: []],
+                  let left = hashes[a.id], let right = hashes[b.id] else { continue }
+            // A small change is likely a duplicate, a large one a cut.
+            guard (6...22).contains((left ^ right).nonzeroBitCount) else { continue }
+            singles.formUnion([i - 1, i])
+            break
+        }
+        var i = 1
+        while i < prints.count {
+            if i + 1 >= prints.count || singles.contains(i) || singles.contains(i + 1) {
+                pages.append(.single(prints[i]))
+                i += 1
+            } else if i + 2 >= prints.count || singles.contains(i + 2) {
+                pages.append(.pair(prints[i], prints[i + 1]))
+                i += 2
+            } else {
+                pages.append(.trio(prints[i], prints[i + 1], prints[i + 2]))
+                i += 3
+            }
+        }
+        return pages
+    }
+
     /// Builds (or returns) a month's pages. The album calls this ahead of time
     /// for the newest work; thumbnails are read in parallel, not one by one.
     static func prepare(_ key: MonthlyStoryPreparationKey) async -> (pages: [Page], backdrop: Color?)? {
@@ -1790,14 +1833,12 @@ struct MonthlyStoryView: View {
             return empty
         }
         let backdrop = thumbnails[cover.localIdentifier].flatMap(averageColor)
-        var result: [Page] = [.cover(cover, AlbumPrototype.names(for: source, assignments: assignments,
-                                                                  profileNames: profileNames))]
-        let rest = Array(picked.dropFirst())
-        if rest.count >= 1 { result.append(.single(rest[0])) }
-        if rest.count >= 3 { result.append(.pair(rest[1], rest[2])) }
-        if rest.count >= 6 { result.append(.trio(rest[3], rest[4], rest[5])) }
-        // The month's own photos only: last year belongs to another work.
-        if rest.count >= 8 { result.append(.pair(rest[6], rest[7])) }
+        var hashes: [String: UInt64] = [:]
+        for photo in picked {
+            if let image = thumbnails[photo.id] { hashes[photo.id] = ShowcaseRecommender.imageHash(image) }
+        }
+        let names = AlbumPrototype.names(for: source, assignments: assignments, profileNames: profileNames)
+        var result = printPages(for: picked, names: names, assignments: assignments, hashes: hashes)
         var counts: [String: Int] = [:]
         for photo in source { for id in assignments[photo.localIdentifier] ?? [] { counts[id, default: 0] += 1 } }
         let companion = counts.max { $0.value < $1.value }.flatMap { profileNames[$0.key] }

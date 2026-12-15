@@ -125,6 +125,57 @@ final class OutputHarnessTests: XCTestCase {
     }
 
     @MainActor
+    func testMonthlyPrintsIncludeEveryPickOnceBeforeTheUnchangedGrid() throws {
+        let start = try XCTUnwrap(Calendar.nekoGregorian.date(from: DateComponents(year: 2026, month: 1, day: 1)))
+        let photos = (0..<9).map { i in
+            PhotoPresentation(localIdentifier: "photo-\(i)", creationDate: start.addingTimeInterval(Double(i * 300)))
+        }
+        XCTAssertTrue(MonthlyStoryView.printPages(for: [], names: "", assignments: [:], hashes: [:]).isEmpty)
+        for count in 1...9 {
+            let picked = Array(photos.prefix(count).reversed())
+            var pages = MonthlyStoryView.printPages(for: picked, names: "ねこ", assignments: [:], hashes: [:])
+            pages.append(.stats(count: 42, companion: nil))
+            pages.append(.card(picked, "ねこ"))
+            let leaves = MonthlyBookView.leaves(from: pages, month: 1)
+            var printed: [PhotoPresentation] = []
+            for leaf in leaves.dropFirst().dropLast(2) {
+                switch leaf {
+                case let .photo(photo, _): printed.append(photo)
+                case let .pair(a, _, b, _): printed += [a, b]
+                default: XCTFail("Unexpected leaf among the prints")
+                }
+            }
+            XCTAssertEqual(printed, [picked[0]] + Array(photos.prefix(count - 1)), "count \(count)")
+            XCTAssertEqual(AlbumFirstSpread(pages: pages, year: 2026, month: 1)?.photo, picked[0])
+            XCTAssertEqual(Array(leaves.suffix(2)), [.nine(picked, "ねこ"), .colophon(count: 42, names: "ねこ")])
+            guard case .photo = leaves[leaves.count - 3] else { return XCTFail("Expected a final solo print") }
+        }
+    }
+
+    @MainActor
+    func testMonthlyContinuationUsesOnlyOneMatchingPairInShootingOrder() throws {
+        let start = try XCTUnwrap(Calendar.nekoGregorian.date(from: DateComponents(year: 2026, month: 1, day: 16, hour: 12)))
+        func shot(_ id: String, _ seconds: Double) -> PhotoPresentation {
+            PhotoPresentation(localIdentifier: id, creationDate: start.addingTimeInterval(seconds))
+        }
+        let lead = shot("lead", -600), a = shot("a", 0), b = shot("b", 3)
+        let c = shot("c", 600), d = shot("d", 602), last = shot("end", 3600)
+        let picked = [lead, last, d, a, c, b]
+        let result = MonthlyStoryView.printPages(for: picked, names: "ねこ", assignments: [:],
+                                                hashes: ["a": 0, "b": 0xFFFF, "c": 0, "d": 0xFFFF])
+        XCTAssertEqual(result, [.cover(lead, "ねこ"), .single(a), .single(b), .pair(c, d), .single(last)])
+        let normal: [MonthlyStoryView.Page] = [.cover(lead, "ねこ"), .trio(a, b, c), .single(d), .single(last)]
+        let rejected: [[String: UInt64]] = [
+            [:], ["a": 0, "b": 1], ["a": 0, "b": .max], ["b": 0, "c": 0xFFFF]
+        ]
+        for hashes in rejected {
+            XCTAssertEqual(MonthlyStoryView.printPages(for: picked, names: "ねこ", assignments: [:], hashes: hashes), normal)
+        }
+        XCTAssertEqual(MonthlyStoryView.printPages(for: picked, names: "ねこ", assignments: ["a": ["one"], "b": ["two"]],
+                                                   hashes: ["a": 0, "b": 0xFFFF]), normal)
+    }
+
+    @MainActor
     func testAnnualSampleUsesFirstEligibleMonthInReaderOrder() throws {
         func shot(_ year: Int, _ month: Int, confident: Bool = true) -> PhotoPresentation {
             PhotoPresentation(localIdentifier: "\(year)-\(month)",
