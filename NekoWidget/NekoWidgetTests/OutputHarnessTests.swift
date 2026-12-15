@@ -286,6 +286,33 @@ final class OutputHarnessTests: XCTestCase {
     }
 
     @MainActor
+    func testReadingBookmarkSurvivesEmptyAndPartialLibrariesUntilANewTurn() {
+        typealias Leaf = MonthlyBookView.Leaf
+        let photos = (0..<5).map { PhotoPresentation(localIdentifier: String($0)) }
+        let book: [Leaf] = [.cover("猫")] + photos.map { .photo($0, nil) } + [.nine(photos, "猫")]
+        let reader = BookReadingPosition()
+        for period in ["2026-10", "Y2026"] {
+            let page = reader.selection(for: period, in: book)
+            XCTAssertEqual(page.wrappedValue, 0)
+            page.wrappedValue = 3
+            let empty = reader.selection(for: period, in: [Leaf]())
+            XCTAssertEqual(empty.wrappedValue, 0)
+            empty.wrappedValue = 0
+            let shorter = reader.selection(for: period, in: Array(book.prefix(2)))
+            XCTAssertEqual(shorter.wrappedValue, 1)
+            XCTAssertEqual(reader.selection(for: period, in: book).wrappedValue, 3)
+            let moved: [Leaf] = [book[0], book[3], book[1], book[2], book[6]]
+            XCTAssertEqual(reader.selection(for: period, in: moved).wrappedValue, 1)
+            page.wrappedValue = 6
+            XCTAssertEqual(reader.selection(for: period, in: moved).wrappedValue, 4)
+            shorter.wrappedValue = 0
+            XCTAssertEqual(reader.selection(for: period, in: book).wrappedValue, 0)
+            page.wrappedValue = 2
+        }
+        XCTAssertEqual(BookReadingPosition().selection(for: "Y2026", in: book).wrappedValue, 0)
+    }
+
+    @MainActor
     func testBookPreviewsAreBoundedAndDropPhotosOutsideTheCurrentWindow() async {
         typealias Leaf = MonthlyBookView.Leaf
         let a = PhotoPresentation(localIdentifier: "a")
