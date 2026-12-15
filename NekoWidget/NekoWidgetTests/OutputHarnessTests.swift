@@ -207,6 +207,45 @@ final class OutputHarnessTests: XCTestCase {
     }
 
     @MainActor
+    func testReadingPositionSurvivesRescanAndFollowsTheSamePrint() {
+        typealias Leaf = MonthlyBookView.Leaf
+        let photos = (0..<6).map { PhotoPresentation(localIdentifier: String($0)) }
+        let body = photos.map { Leaf.photo($0, nil) }
+        let old: [Leaf] = [.cover("猫")] + body + [.nine(photos, "猫")]
+        let new: [Leaf] = [.cover("ねこ"), .photo(photos[1], nil),
+                           .pair(photos[2], nil, photos[3], nil), .nine(photos, "ねこ")]
+        XCTAssertEqual(BookReadingPosition.updated(3, from: old, to: old), 3)
+        XCTAssertEqual(BookReadingPosition.updated(3, from: old, to: new), 2)
+        XCTAssertEqual(BookReadingPosition.updated(4, from: old, to: new), 2)
+        XCTAssertEqual(BookReadingPosition.updated(1, from: old, to: new), 1)
+        XCTAssertEqual(BookReadingPosition.updated(7, from: old, to: new), 3)
+        XCTAssertEqual(BookReadingPosition.updated(3, from: old, to: []), 0)
+        XCTAssertEqual(BookReadingPosition.updated(4, from: old, to: [body[0]]), 0)
+    }
+
+    @MainActor
+    func testBookPreviewsAreBoundedAndDropPhotosOutsideTheCurrentWindow() async {
+        typealias Leaf = MonthlyBookView.Leaf
+        let a = PhotoPresentation(localIdentifier: "a")
+        let b = PhotoPresentation(localIdentifier: "b")
+        let c = PhotoPresentation(localIdentifier: "c")
+        let leaves: [Leaf] = [.cover("猫"), .photo(a, nil), .pair(b, nil, c, nil), .nine([a,b,c], "猫")]
+        let nearby = BookReadingPosition.nearby(leaves, at: 0)
+        XCTAssertEqual(nearby, ["a", "b", "c"])
+        XCTAssertEqual(BookReadingPosition.nearby(leaves, at: 1), ["b", "c", "a"])
+        XCTAssertEqual(BookReadingPosition.nearby(leaves, at: 4), [])
+        let previews = BookPhotoPreviews()
+        await previews.warm(nearby) { id in id == "c" ? nil : UIImage() }
+        XCTAssertEqual(Set(previews.images.keys), ["a", "b"])
+        let original = previews.images["b"]
+        await previews.warm(["b", "c"]) { _ in UIImage() }
+        XCTAssertTrue(previews.images["b"] === original)
+        XCTAssertEqual(Set(previews.images.keys), ["b", "c"])
+        await previews.warm([]) { _ in UIImage() }
+        XCTAssertTrue(previews.images.isEmpty)
+    }
+
+    @MainActor
     func testAnnualBooksKeepQuietMonthsAndBoundBusyOnes() throws {
         let calendar = Calendar.nekoGregorian
         func shots(_ month: Int, _ count: Int) -> [PhotoPresentation] {

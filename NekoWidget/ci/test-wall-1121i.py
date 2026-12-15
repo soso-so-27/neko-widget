@@ -94,7 +94,8 @@ class AlbumWaitsEndTests(unittest.TestCase):
         self.assertIn("failedKey = current", book)
         self.assertIn('Text("作品を開けませんでした")', book)
         self.assertIn('Button("もう一度試す")', book)
-        self.assertIn("index = samePeriod ? min(index, max(0, next.count - 1)) : 0", book)
+        self.assertIn("samePeriod ? BookReadingPosition.updated(index, from: leaves, to: next) : 0", book)
+        self.assertIn("index = position", book)
         self.assertIn("if showsLeaves {", book)
 
     def test_an_invitation_reads_the_window_once(self):

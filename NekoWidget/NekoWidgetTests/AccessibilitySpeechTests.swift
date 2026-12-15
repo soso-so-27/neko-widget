@@ -41,6 +41,29 @@ final class AccessibilitySpeechTests: XCTestCase {
     }
 
     @MainActor
+    func testRemovingPagesBeforeSwiftUIClampsTheIndexCannotLeaveAnOldPhotoVisible() throws {
+        var index = 3
+        let binding = Binding(get: { index }, set: { index = $0 })
+        let book = PageCurlView(pages: (0..<5).map { Text(verbatim: "\($0)") }, index: binding)
+        let coordinator = book.makeCoordinator()
+        let pager = UIPageViewController(transitionStyle: .pageCurl, navigationOrientation: .horizontal)
+        coordinator.update(book, on: pager)
+        let removed = try XCTUnwrap(coordinator.page(at: index))
+        XCTAssertTrue(pager.viewControllers?.first === removed)
+
+        // The updated permission scope has reached UIKit first. The old
+        // controller must not remain on screen for the next render pass.
+        let reduced = PageCurlView(pages: Array(book.pages.prefix(2)), index: binding)
+        coordinator.update(reduced, on: pager)
+        let last = try XCTUnwrap(coordinator.page(at: 1))
+        XCTAssertTrue(pager.viewControllers?.first === last)
+        XCTAssertNil(coordinator.position(of: removed))
+        index = 1
+        coordinator.update(reduced, on: pager)
+        XCTAssertTrue(pager.viewControllers?.first === last)
+    }
+
+    @MainActor
     func testBookWaitsForBothTurnsAndUsesTheLatestLeafCount() throws {
         var index = 0
         let binding = Binding(get: { index }, set: { index = $0 })

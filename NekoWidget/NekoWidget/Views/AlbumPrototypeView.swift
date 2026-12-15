@@ -1,4 +1,5 @@
 import Photos
+import Observation
 import PhotosUI
 import StoreKit
 import SwiftUI
@@ -2308,10 +2309,10 @@ struct YearStoryView: View {
         if opensAsSlideshow && AlbumPrototype.yearScenes(year, photos: catPhotos).count >= 9 {
             YearStoryContentView(input: input).id(input)
         } else {
-            YearBookView(input: input).id(input)
+            YearBookView(input: input).id(year)
         }
 #else
-        YearBookView(input: input).id(input)
+        YearBookView(input: input).id(year)
 #endif
     }
 }
@@ -2321,21 +2322,33 @@ private struct YearBookView: View {
     let input: YearStoryPreparationKey
     private var year: Int { input.year }
 
-    enum Leaf: Hashable {
+    enum Leaf: Hashable, BookLeaf {
         case cover
         case month(AlbumPrototype.YearPage)
-        case nine
+        case nine([PhotoPresentation])
         case colophon
+
+        var prints: [PhotoPresentation] {
+            switch self {
+            case .month(let page): page.photos
+            case .nine(let photos): photos
+            default: []
+            }
+        }
+
+        var isSummary: Bool {
+            if case .nine = self { return true }
+            return false
+        }
     }
 
     @Environment(\.dismiss) private var dismiss
-    @State private var leaves: [Leaf] = []
+    private let leaves: [Leaf]
     @State private var index = 0
-    @State private var nine: [PhotoPresentation] = []
-    @State private var names = "うちの子"
-    @State private var photoCount = 0
-    @State private var monthCount = 0
-    @State private var isBuilt = false
+    private let nine: [PhotoPresentation]
+    private let names: String
+    private let photoCount: Int
+    private let monthCount: Int
     @State private var cardShare = StoryCardShareState<UIImage>()
     /// 11/21: a share picture that could not be made ends its spinner.
     @State private var shareFailed: StoryCardShareInput?
@@ -2346,7 +2359,7 @@ private struct YearBookView: View {
     private var cardTitle: String { "\(year)年の\(nine.count)枚" }
 
     private var shareInput: StoryCardShareInput? {
-        guard isBuilt, !nine.isEmpty else { return nil }
+        guard !nine.isEmpty else { return nil }
         return .init(library: input.library, periodIdentifier: YearStoryView.periodIdentifier(year),
                      photos: nine, title: "\(names)　\(cardTitle)")
     }
@@ -2375,12 +2388,16 @@ private struct YearBookView: View {
         }
     }
 
-    /// Built once when the book opens.
-    private func build() {
+    /// The year owns the reading position. The current, permission-scoped
+    /// library owns every print and share input, even during a rescan.
+    init(input: YearStoryPreparationKey) {
+        self.input = input
+        let year = input.year
         let catPhotos = input.library.catPhotos
         let yearPhotos = AlbumPrototype.photos(inYear: year, from: catPhotos)
         let scenes = AlbumPrototype.yearScenes(year, photos: yearPhotos)
-        nine = scenes.count >= 9 ? AlbumPrototype.pickYear(scenes) : []
+        let nine = scenes.count >= 9 ? AlbumPrototype.pickYear(scenes) : []
+        self.nine = nine
         names = AlbumPrototype.names(for: yearPhotos, assignments: input.library.assignments,
                                      profileNames: input.library.profileNames)
         photoCount = yearPhotos.count
@@ -2388,17 +2405,14 @@ private struct YearBookView: View {
         var result: [Leaf] = pages.isEmpty ? [] : [.cover]
         result += pages.map(Leaf.month)
         monthCount = Set(pages.map(\.month)).count
-        if !pages.isEmpty && !nine.isEmpty { result += [.nine, .colophon] }
+        if !pages.isEmpty && !nine.isEmpty { result += [.nine(nine), .colophon] }
         leaves = result
-        isBuilt = true
     }
 
     var body: some View {
         ZStack {
             paper.ignoresSafeArea()
-            if !isBuilt {
-                ProgressView()
-            } else if !leaves.isEmpty {
+            if !leaves.isEmpty {
                 BookPages(leaves: leaves, index: $index, content: leafView)
                 .sensoryFeedback(.selection, trigger: index)
                 .onAppear { AlbumPrototype.markOpened(YearStoryView.periodIdentifier(year)) }
@@ -2446,7 +2460,9 @@ private struct YearBookView: View {
         .environment(\.colorScheme, .light)
         .statusBarHidden()
         .accessibilityIdentifier("year-book")
-        .onAppear { if !isBuilt { build() } }
+        .onChange(of: leaves) { previous, next in
+            index = BookReadingPosition.updated(index, from: previous, to: next)
+        }
         .task(id: BookShareTaskID(input: shareInput, attempt: shareAttempt)) {
             shareFailed = nil
             guard let request = cardShare.begin(shareInput) else { return }
@@ -2545,8 +2561,7 @@ private struct YearBookView: View {
     }
 
     private func crop(_ photo: PhotoPresentation, aspect: CGFloat, pixels: CGFloat) -> some View {
-        PhotoAssetImageView(localIdentifier: photo.localIdentifier, catBoundingBox: photo.catBoundingBox,
-                            targetPixelSize: CGSize(width: pixels, height: pixels), targetAspectRatio: aspect)
+        BookCrop(photo: photo, aspect: aspect, pixels: pixels).id(photo.id)
     }
 }
 
@@ -2835,13 +2850,27 @@ struct MonthlyBookView: View {
     let assignments: [String: Set<String>]
     let profileNames: [String: String]
 
-    enum Leaf: Hashable {
+    enum Leaf: Hashable, BookLeaf {
         case cover(String)
         case photo(PhotoPresentation, String?)
         case pair(PhotoPresentation, String?, PhotoPresentation, String?)
         case nine([PhotoPresentation], String)
         /// The last page, like a printed book's colophon: title, cats, how many photos.
         case colophon(count: Int, names: String)
+
+        var prints: [PhotoPresentation] {
+            switch self {
+            case .photo(let photo, _): [photo]
+            case .pair(let a, _, let b, _): [a, b]
+            case .nine(let photos, _): photos
+            default: []
+            }
+        }
+
+        var isSummary: Bool {
+            if case .nine = self { return true }
+            return false
+        }
     }
 
     @Environment(\.dismiss) private var dismiss
@@ -2872,7 +2901,10 @@ struct MonthlyBookView: View {
     /// 11/21: new cat photos rebuild the same month behind the open page,
     /// instead of a spinner and page 1.
     private var showsLeaves: Bool {
-        shownKey?.letter.periodIdentifier == letter.periodIdentifier && !leaves.isEmpty
+        guard shownKey?.letter.periodIdentifier == letter.periodIdentifier, !leaves.isEmpty else { return false }
+        if isShown { return true }
+        let allowed = Set(AlbumPrototype.photos(in: letter.monthStart, from: catPhotos).map(\.id))
+        return leaves.allSatisfy { $0.prints.allSatisfy { allowed.contains($0.id) } }
     }
 
     private var shareInput: StoryCardShareInput? {
@@ -3013,8 +3045,9 @@ struct MonthlyBookView: View {
                     guard !Task.isCancelled else { return }
                     let next = Self.leaves(from: result.pages, month: letter.monthNumber)
                     let samePeriod = shownKey?.letter.periodIdentifier == current.letter.periodIdentifier
+                    let position = samePeriod ? BookReadingPosition.updated(index, from: leaves, to: next) : 0
                     leaves = next
-                    index = samePeriod ? min(index, max(0, next.count - 1)) : 0
+                    index = position
                     shownKey = current
                     failedKey = nil
                     return
@@ -3139,8 +3172,7 @@ struct MonthlyBookView: View {
     }
 
     private func crop(_ photo: PhotoPresentation, aspect: CGFloat, pixels: CGFloat) -> some View {
-        PhotoAssetImageView(localIdentifier: photo.localIdentifier, catBoundingBox: photo.catBoundingBox,
-                            targetPixelSize: CGSize(width: pixels, height: pixels), targetAspectRatio: aspect)
+        BookCrop(photo: photo, aspect: aspect, pixels: pixels).id(photo.id)
     }
 
     private func pairedPrint(_ photo: PhotoPresentation, caption: String?) -> some View {
@@ -3158,24 +3190,117 @@ struct MonthlyBookView: View {
     }
 }
 
+protocol BookLeaf {
+    var prints: [PhotoPresentation] { get }
+    var isSummary: Bool { get }
+}
+
+enum BookReadingPosition {
+    // An earlier month can appear during scanning. Follow the print, never a
+    // second occurrence of the same photo on the share card.
+    static func updated<L: BookLeaf>(_ index: Int, from previous: [L], to next: [L]) -> Int {
+        let bounded = min(max(0, index), max(0, next.count - 1))
+        guard previous.indices.contains(index), !next.isEmpty else { return bounded }
+        let page = previous[index]
+        if page.isSummary { return next.firstIndex(where: \.isSummary) ?? bounded }
+        for photo in page.prints {
+            if let match = next.firstIndex(where: { !$0.isSummary && $0.prints.contains { $0.id == photo.id } }) {
+                return match
+            }
+        }
+        return bounded
+    }
+
+    static func nearby<L: BookLeaf>(_ leaves: [L], at index: Int) -> [String] {
+        guard leaves.indices.contains(index) else { return [] }
+        var seen = Set<String>()
+        return [index + 1, index, index + 2, index - 1].filter { leaves.indices.contains($0) }
+            .flatMap { leaves[$0].prints.map(\.id) }.filter { seen.insert($0).inserted }
+    }
+}
+
+/// In-memory, per open book. The local preview can draw in the very first
+/// frame of a curl, before the page's own high quality request starts.
+@MainActor @Observable
+final class BookPhotoPreviews {
+    private(set) var images: [String: UIImage] = [:]
+
+    func warm(_ ids: [String], load: @escaping @Sendable (String) async -> UIImage? = { id in
+        await StoryPhotoView.load(id, side: 512, network: false)
+    }) async {
+        guard !Task.isCancelled else { return }
+        let keep = Set(ids)
+        images = images.filter { keep.contains($0.key) }
+        var pending = ids.filter { images[$0] == nil }.makeIterator()
+        await withTaskGroup(of: (String, UIImage?).self) { group in
+            for _ in 0..<4 {
+                if let id = pending.next() { group.addTask { (id, await load(id)) } }
+            }
+            for await (id, image) in group {
+                guard !Task.isCancelled else { group.cancelAll(); return }
+                if let image { images[id] = image }
+                if let next = pending.next() { group.addTask { (next, await load(next)) } }
+            }
+        }
+    }
+}
+
+private struct BookCrop: View {
+    let photo: PhotoPresentation
+    let aspect: CGFloat
+    let pixels: CGFloat
+    @Environment(BookPhotoPreviews.self) private var previews: BookPhotoPreviews?
+    @State private var finished = false
+
+    var body: some View {
+        PhotoAssetImageView(localIdentifier: photo.id, catBoundingBox: photo.catBoundingBox,
+                            targetPixelSize: CGSize(width: pixels, height: pixels), targetAspectRatio: aspect,
+                            backdrop: .clear, onLoadResult: { _ in finished = true })
+            .background {
+                if !finished, let preview = previews?.images[photo.id] {
+                    GeometryReader { box in
+                        // Match PhotoKit's final crop, including off-centre cats.
+                        let rect = PhotoThumbnailCropPolicy.cropRect(
+                            aroundVisionRect: photo.catBoundingBox ?? CGRect(x: 0, y: 0, width: 1, height: 1),
+                            imagePixelSize: preview.size, targetAspectRatio: aspect) ?? CGRect(x: 0, y: 0, width: 1, height: 1)
+                        let width = box.size.width / max(0.001, rect.width)
+                        let height = box.size.height / max(0.001, rect.height)
+                        Image(uiImage: preview).resizable()
+                            .frame(width: width, height: height)
+                            .offset(x: -rect.minX * width, y: -rect.minY * height)
+                    }
+                    .clipped()
+                    .accessibilityHidden(true)
+                } else if !finished {
+                    ProgressView().controlSize(.small)
+                }
+            }
+            .onDisappear { finished = false }
+    }
+}
+
 /// Measure the controls' safe area once outside UIKit. Paper goes to the edge
 /// of every turning leaf, while the print stays below the close/share buttons.
-private struct BookPages<Leaf, Content: View>: View {
+private struct BookPages<Leaf: BookLeaf, Content: View>: View {
     let leaves: [Leaf]
     @Binding var index: Int
     var startsWithCover = true
     let content: (Leaf, Bool) -> Content
+    @State private var previews = BookPhotoPreviews()
 
     var body: some View {
+        let nearby = BookReadingPosition.nearby(leaves, at: index)
         GeometryReader { viewport in
             PageCurlView(pages: leaves.enumerated().map { position, leaf in
                 content(leaf, position == index)
+                    .environment(previews)
                     .padding(position == 0 && startsWithCover ? EdgeInsets() : viewport.safeAreaInsets)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background { if position != 0 || !startsWithCover { AlbumPaper() } }
             }, index: $index, fullBleed: true)
             .ignoresSafeArea()
         }
+        .task(id: nearby) { await previews.warm(nearby) }
     }
 }
 
@@ -3189,6 +3314,7 @@ private struct BookPrint: View {
         VStack(alignment: .leading, spacing: 12) {
             BookPhotoView(localIdentifier: photo.localIdentifier)
                 .modifier(LivePhotoHold(localIdentifier: photo.localIdentifier, shown: shown))
+                .id(photo.id)
             if let caption {
                 Text(verbatim: caption)
                     .font(.system(.body, design: .serif))
@@ -3319,7 +3445,8 @@ struct PageCurlView<Page: View>: UIViewControllerRepresentable {
             } else {
                 for (host, view) in zip(pages, parent.pages) { host.rootView = view }
             }
-            guard let target = page(at: index), shown !== target else { return }
+            // A smaller edition can arrive a render before the clamped binding.
+            guard let target = page(at: min(index, pages.count - 1)), shown !== target else { return }
             controller.setViewControllers([target], direction: index >= shownIndex ? .forward : .reverse, animated: false)
         }
 
@@ -3502,18 +3629,32 @@ struct LivePhotoPlayer: UIViewRepresentable {
 /// A whole photo, never cropped: a book page shows what was taken.
 struct BookPhotoView: View {
     let localIdentifier: String
+    @Environment(BookPhotoPreviews.self) private var previews: BookPhotoPreviews?
     @State private var image: UIImage?
+    @State private var failed = false
+    @State private var retry = 0
 
     var body: some View {
         Group {
-            if let image {
+            if let image = image ?? previews?.images[localIdentifier] {
                 Image(uiImage: image).resizable().scaledToFit()
+                    .accessibilityLabel("猫の写真")
+            } else if failed {
+                Button("もう一度読み込む") { retry += 1 }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                MonthlyBookView.ink.opacity(0.04)
+                ProgressView().accessibilityLabel("写真を読み込み中")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .accessibilityLabel("猫の写真")
-        .task(id: localIdentifier) { image = await StoryPhotoView.load(localIdentifier) }
+        .task(id: retry) {
+            guard image == nil else { return }
+            failed = false
+            let loaded = await StoryPhotoView.load(localIdentifier)
+            guard !Task.isCancelled else { return }
+            image = loaded
+            failed = loaded == nil
+        }
     }
 }
 
@@ -3565,7 +3706,8 @@ struct StoryPhotoView: View {
         .task(id: localIdentifier) { image = await Self.load(localIdentifier) }
     }
 
-    static func load(_ identifier: String) async -> UIImage? {
+    static func load(_ identifier: String, side: CGFloat = 1600, network: Bool = true) async -> UIImage? {
+        guard !Task.isCancelled else { return nil }
 #if DEBUG
         if let image = AppStoreScreenshotFixture.image(for: identifier) { return image }
 #endif
@@ -3573,11 +3715,11 @@ struct StoryPhotoView: View {
               let asset = PHAsset.fetchAssets(withLocalIdentifiers: [identifier], options: nil).firstObject else { return nil }
         let options = PHImageRequestOptions()
         options.deliveryMode = .highQualityFormat
-        options.isNetworkAccessAllowed = true
+        options.isNetworkAccessAllowed = network
         options.resizeMode = .fast
         // 11/20: bounded, and the PhotoKit request is cancelled with the view's task.
         return await PhotoKitTimedRequest.image(
-            for: asset, targetSize: CGSize(width: 1600, height: 1600), contentMode: .aspectFit,
-            options: options, timeoutSeconds: 30, manager: PhotoAssetImagePipeline.manager)
+            for: asset, targetSize: CGSize(width: side, height: side), contentMode: .aspectFit,
+            options: options, timeoutSeconds: network ? 30 : 3, manager: PhotoAssetImagePipeline.manager)
     }
 }
