@@ -521,12 +521,12 @@ final class ReviewScreenshotUITests: XCTestCase {
         let previous = calendar.date(byAdding: .month, value: -1, to: Date())!
         let month = String(format: "shelf-%04d-%02d", calendar.component(.year, from: previous),
                            calendar.component(.month, from: previous))
-        for mode in ["annual", "monthly", "pulse", "defer", "resize"] {
+        for mode in ["annual", "monthly", "pulse", "annualPulse", "resize"] {
             let app = launch(fixture + ["--app-store-screenshot-album", "-debug.albumPrototype.opened.v1", "Y\(year)"],
                              environment: ["NEKO_UX_RECOVERY_CASE": "album-shelf", "CURL_TEST": mode])
             defer { app.terminate() }
             _ = tapTab(app, "main-tab-memories", "アルバム")
-            let book = mode == "annual" ? anyIdentifier(app, ["album-prototype-year", "album-prototype-latest"]) : app.buttons[month]
+            let book = (mode == "annual" || mode == "annualPulse") ? anyIdentifier(app, ["album-prototype-year", "album-prototype-latest"]) : app.buttons[month]
             guard book.waitForExistence(timeout: 20) else {
                 shot("probe_\(mode)_no_shelf", app) { nil }
                 continue
@@ -548,7 +548,7 @@ final class ReviewScreenshotUITests: XCTestCase {
             at(0.90).press(forDuration: 0.07, thenDragTo: at(0.12), withVelocity: .slow, thenHoldForDuration: 0.32)
             settle(1.4)
             shot("probe_\(mode)_long", app) { nil }
-            if mode == "resize" || mode == "defer" { continue }
+            if mode == "resize" { continue }
             at(0.88).press(forDuration: 0.07, thenDragTo: at(0.63), withVelocity: .slow, thenHoldForDuration: 0.42)
             settle(1.2)
             shot("probe_\(mode)_short", app) { nil }
@@ -571,12 +571,20 @@ final class ReviewScreenshotUITests: XCTestCase {
                          environment: ["NEKO_UX_RECOVERY_CASE": "album-shelf"])
         let latest = anyIdentifier(app, ["album-prototype-latest", "album-prototype-year"])
         shot("07_album_shelf_plus", app) {
-            _ = tapTab(app, "main-tab-memories", "アルバム")
+            guard tapTab(app, "main-tab-memories", "アルバム") else { return "Albums tab not found" }
             guard app.navigationBars["アルバム"].waitForExistence(timeout: 20) else { return "Albums did not appear" }
             guard latest.waitForExistence(timeout: 15) else { return "newest work not on the shelf" }
             _ = waitForAnyFixturePhoto(app, Array(19...24))
             return nil
         }
+        // A shelf screenshot can succeed even when the user has no way out.
+        let tabs = app.tabBars.buttons
+        let photos = tabs["写真"]
+        XCTAssertTrue(photos.waitForExistence(timeout: 5) && photos.isHittable)
+        photos.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["photo-hub-detected-grid"].firstMatch.waitForExistence(timeout: 15))
+        tabs["アルバム"].tap()
+        XCTAssertTrue(latest.waitForExistence(timeout: 15))
         let progress = anyIdentifier(app, ["album-month-progress"])
         shot("07b_album_closed_month", app) {
             let next = anyIdentifier(app, ["album-prototype-this-month"])
@@ -610,6 +618,7 @@ final class ReviewScreenshotUITests: XCTestCase {
             return nil
         }
         closeTop(app)
+        XCTAssertTrue(photos.waitForExistence(timeout: 5) && photos.isHittable, "Cannot leave the shelf after closing the book")
         // Six delivered months in this fixture. The oldest must be reachable
         // by scrolling the shelf alone, including across a year boundary.
         let calendar = Calendar(identifier: .gregorian)
@@ -628,6 +637,7 @@ final class ReviewScreenshotUITests: XCTestCase {
             }
             return olderBook.isHittable ? nil : "could not reach the sixth delivered book"
         }
+        XCTAssertTrue(photos.isHittable, "Cannot leave the shelf after horizontal scrolling")
         shot("09b2_album_month_cover", app) {
             guard olderBook.isHittable else { return "older book missing" }
             olderBook.tap()

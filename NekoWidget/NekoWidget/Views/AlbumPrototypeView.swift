@@ -3139,31 +3139,16 @@ struct PageCurlView<Page: View>: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ controller: UIPageViewController, context: Context) {
-        let coordinator = context.coordinator
-        coordinator.parent = self
-        if coordinator.active {
-            coordinator.redraws += 1
-            if coordinator.redraws == 1 || pages.count != coordinator.pages.count {
-                coordinator.record("update n=\(coordinator.pages.count)->\(pages.count) #\(probeTick)", controller)
-            }
-            if CurlTest.mode == "defer" { return }
-        }
-        if coordinator.pages.count != pages.count {
-            coordinator.rebuild(pages)
-        } else {
-            for (position, page) in pages.enumerated() { coordinator.pages[position].rootView = page }
-        }
-        guard let target = coordinator.page(at: index) else { return }
-        if let shown = controller.viewControllers?.first, shown === target { return }
-        let shownIndex = controller.viewControllers?.first.flatMap(coordinator.position(of:)) ?? 0
-        coordinator.record("SET \(index) active=\(coordinator.active)", controller)
-        controller.setViewControllers([target], direction: index >= shownIndex ? .forward : .reverse, animated: false)
+        context.coordinator.update(self, on: controller)
     }
 
     @MainActor
     final class Coordinator: NSObject, UIPageViewControllerDataSource, UIPageViewControllerDelegate {
-        var parent: PageCurlView
-        var pages: [UIHostingController<Page>] = []
+        private var parent: PageCurlView
+        private var pages: [UIHostingController<Page>] = []
+        private var turnsInFlight = 0
+        private var didTurn = false
+        private var refreshPending = false
         var active = false
         var redraws = 0
         private var turn = 0
@@ -3190,7 +3175,7 @@ struct PageCurlView<Page: View>: UIViewControllerRepresentable {
             trace.text = (["\(CurlTest.mode) turn \(turn)   0=cover"] + Array(events.suffix(16))).joined(separator: "\n")
         }
 
-        func pageViewController(_ pager: UIPageViewController, willTransitionTo pending: [UIViewController]) {
+        private func startTrace(_ pager: UIPageViewController, _ pending: [UIViewController]) {
             guard !CurlTest.mode.isEmpty else { return }
             active = true
             redraws = 0
@@ -3202,8 +3187,8 @@ struct PageCurlView<Page: View>: UIViewControllerRepresentable {
                 for t in 1...20 {
                     try? await Task.sleep(for: .milliseconds(45))
                     guard let self, let pager, trial == self.turn else { return }
-                    if self.active, trial >= 2, ["pulse", "resize", "defer"].contains(CurlTest.mode) {
-                        if CurlTest.mode == "pulse" || (trial == 2 && t == 4) {
+                    if self.active, trial >= 2, ["pulse", "resize", "annualPulse"].contains(CurlTest.mode) {
+                        if ["pulse", "annualPulse"].contains(CurlTest.mode) || (trial == 2 && t == 4) {
                             NotificationCenter.default.post(name: CurlTest.pulse, object: nil)
                         }
                     }
@@ -3212,7 +3197,40 @@ struct PageCurlView<Page: View>: UIViewControllerRepresentable {
             }
         }
 
+
+
         init(_ parent: PageCurlView) { self.parent = parent }
+
+        func update(_ latest: PageCurlView, on controller: UIPageViewController) {
+            parent = latest
+            if active {
+                redraws += 1
+                if redraws == 1 || pages.count != latest.pages.count {
+                    record("update n=\(pages.count)->\(latest.pages.count) #\(latest.probeTick)", controller)
+                }
+            }
+            // UIKit can already show the next leaf while the binding still points
+            // at the previous one. Keep the hosts stable until the curl settles.
+            guard turnsInFlight == 0 else {
+                refreshPending = true
+                return
+            }
+            display(latest.index, on: controller)
+        }
+
+        private func display(_ index: Int, on controller: UIPageViewController) {
+            refreshPending = false
+            let shown = controller.viewControllers?.first
+            let shownIndex = shown.flatMap(position(of:)) ?? 0
+            if pages.count != parent.pages.count {
+                rebuild(parent.pages)
+            } else {
+                for (host, view) in zip(pages, parent.pages) { host.rootView = view }
+            }
+            guard let target = page(at: index), shown !== target else { return }
+            record("SET \(index) active=\(active)", controller)
+            controller.setViewControllers([target], direction: index >= shownIndex ? .forward : .reverse, animated: false)
+        }
 
         func rebuild(_ views: [Page]) {
             pages = views.map { view in
@@ -3245,14 +3263,33 @@ struct PageCurlView<Page: View>: UIViewControllerRepresentable {
             position(of: viewController).flatMap { page(at: $0 + 1) }
         }
 
+        func pageViewController(_ pageViewController: UIPageViewController,
+                                willTransitionTo pendingViewControllers: [UIViewController]) {
+            // Two quick edge taps can start two turns before either one finishes.
+            turnsInFlight += 1
+            startTrace(pageViewController, pendingViewControllers)
+        }
+
         func pageViewController(_ pageViewController: UIPageViewController, didFinishAnimating finished: Bool,
                                 previousViewControllers: [UIViewController], transitionCompleted completed: Bool) {
-            active = false
+            guard turnsInFlight > 0 else { return }
+            didTurn = didTurn || completed
+            turnsInFlight -= 1
+            active = turnsInFlight > 0
             record("end f=\(finished ? 1 : 0) ok=\(completed ? 1 : 0) u=\(redraws)", pageViewController)
-            guard completed, let shown = pageViewController.viewControllers?.first,
-                  let shownIndex = position(of: shown) else { return }
-            parent.index = shownIndex
-            record("commit \(shownIndex)", pageViewController)
+            guard turnsInFlight == 0 else { return }
+
+            // Resolve against the original hosts before applying a new page count.
+            // A cancelled gesture may have no binding change to trigger a redraw.
+            var index = parent.index
+            if didTurn, let shown = pageViewController.viewControllers?.first,
+               let landed = position(of: shown) {
+                index = min(landed, max(0, parent.pages.count - 1))
+            }
+            didTurn = false
+            if parent.index != index { parent.index = index }
+            if refreshPending { display(index, on: pageViewController) }
+            record("settled \(index)", pageViewController)
         }
     }
 }
