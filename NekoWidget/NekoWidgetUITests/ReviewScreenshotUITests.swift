@@ -601,6 +601,31 @@ final class ReviewScreenshotUITests: XCTestCase {
             for _ in 0..<2 { app.swipeLeft(); settle(1.2) }
             return nil
         }
+        let edit = app.buttons["book-edit"]
+        let save = app.buttons["book-save-prints"]
+        let other = app.buttons.matching(identifier: "book-other-print").firstMatch
+        guard edit.waitForExistence(timeout: 5), edit.isHittable else { return XCTFail("No edit button on print") }
+        edit.tap()
+        guard other.waitForExistence(timeout: 5) else { return XCTFail("Missing photo choices") }
+        shot("09e_album_editor", app) { nil }
+        other.tap()
+        XCTAssertTrue(save.isEnabled)
+        save.tap()
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        shot("09f_album_edited", app) { nil }
+        closeTop(app)
+        guard olderBook.waitForExistence(timeout: 8), olderBook.isHittable else { return XCTFail("Lost the book on the shelf") }
+        olderBook.tap()
+        guard anyIdentifier(app, ["monthly-book"]).waitForExistence(timeout: 12) else { return XCTFail("Reader did not reopen") }
+        settle(1.2)
+        for _ in 0..<3 { app.swipeLeft(); settle(1.2) }
+        shot("09g_album_reopened", app) { nil }
+        edit.tap()
+        let reset = app.buttons["book-reset-prints"]
+        guard reset.waitForExistence(timeout: 5) else { return XCTFail("The saved edit was lost") }
+        reset.tap()
+        XCTAssertTrue(save.isEnabled)
+        save.tap()
         app.terminate()
 
         // Non-member: the membership-access fixture pushes the same screens
