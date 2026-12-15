@@ -857,11 +857,7 @@ final class FamilyNotebookPrototype: ObservableObject {
         case .coat: record.coat = stamp(text)
         case .marks: record.marks = stamp(text)
         case .microchip: record.microchip = stamp(text)
-        case .conditions:
-            // Family v1 has one reserved negative answer. Keep the wire value,
-            // including on older devices, and bind its meaning to this edit.
-            record.conditions = stamp(text)
-            record.conditionsNoneEdit = record.conditions?.value == CatCareConditionsStatus.noneText ? record.conditions : nil
+        case .conditions: record.conditions = stamp(text)
         case .specialDiet: record.specialDiet = stamp(text)
         case .water: record.water = stamp(text)
         case .litter: record.litter = stamp(text)

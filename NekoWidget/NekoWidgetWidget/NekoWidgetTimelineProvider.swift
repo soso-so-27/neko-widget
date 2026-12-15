@@ -188,7 +188,7 @@ struct NekoWidgetTimelineProvider: AppIntentTimelineProvider {
             // 11/21m: the newest photo is still on its way: ask again sooner.
             if refreshFailed || keptEarlier { refresh = date.addingTimeInterval(15 * 60) }
             if windowID == "black-cats", Version1.isOn {
-                let cutover = OfficialWindowCatalog.nextBlackCatCutover(after: date)
+                let cutover = state.catalog?.nextEdition(after: date) ?? OfficialWindowCatalog.nextBlackCatCutover(after: date)
                 refresh = min(refresh, cutover)
                 if state.catalog?.upcomingWidgetPhoto(after: date) == nil {
                     // Re-request when tomorrow first fits the 24h prefetch window on a 25h day.

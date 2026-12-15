@@ -162,6 +162,12 @@ class PublicPolicySiteTests(unittest.TestCase):
                 linked.add(target)
             self.assertTrue(expected.issubset(linked), f"{page}: missing {expected - linked}")
 
+    def test_service_language_and_time_zone_notice(self):
+        page = next(p for p in PAGES if p.parent.name == "privacy")
+        html = page.read_text(encoding="utf-8")
+        for phrase in ("言語とタイムゾーンの使い方", "記入は利用者ごと", "代表写真は手帳ごと", "通報ごと", "メールの言語", "GPSの位置情報は使いません"):
+            self.assertIn(phrase, html)
+
     def test_policy_revision_is_valid_and_shared(self):
         revisions: dict[pathlib.Path, str] = {}
         for page in PAGES:
@@ -174,7 +180,7 @@ class PublicPolicySiteTests(unittest.TestCase):
         visible_revision = f"最終更新日：{year}年{month}月{day}日"
         for page in PAGES[1:]:
             # 11/19: the privacy page describes the family notebook's representative photo.
-            pinned = {"privacy": "最終更新日：2026年12月14日", "support": "最終更新日：2026年11月22日", "guide": "最終更新日：2026年11月22日"}
+            pinned = {"privacy": "最終更新日：2026年12月15日", "support": "最終更新日：2026年11月22日", "guide": "最終更新日：2026年11月22日"}
             expected = pinned.get(page.parent.name, visible_revision)
             self.assertIn(expected, "".join(self.parsed(page).text), page)
 

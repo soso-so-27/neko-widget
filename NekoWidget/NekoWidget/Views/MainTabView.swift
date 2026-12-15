@@ -621,6 +621,8 @@ struct MainTabView: View {
     private var albumTab: some View {
         NavigationStack(path: $memoriesPath) {
             albumRoot
+                // Only the shelf owns this preference. Pushed readers can still hide the bar.
+                .toolbar(.visible, for: .tabBar)
                 .navigationDestination(for: AlbumRoute.self) { route in
                     albumDestination(for: route, defaultScope: .everyone)
                 }

@@ -658,3 +658,37 @@ it('keeps the family creation clock even when the first photo comes from another
   await (await familyQuotaClock(db,'photo',family,first.resets_at,'America/New_York')).run();
   expect((await clock())!.resets_at).toBe(first.resets_at+86400);
 });
+
+// 452's relay does not upsert either clock. Exercise the insert triggers directly.
+it('rolls expired notebook and photo limits forward on legacy writes without a second allowance', async()=>{
+  const a=await plusOwner(), f=await create(a);
+  await initialize(a,f);
+  const now=Math.floor(Date.now()/1000), day=Math.floor(now/86400), end=now-60;
+  await db.prepare("INSERT OR REPLACE INTO family_person_quota_clock VALUES (?,?,?,'Asia/Tokyo','America/Chicago')")
+    .bind(a.id,day-1,end).run();
+  await db.prepare("UPDATE family_photo_quota_clock SET day=?,resets_at=? WHERE family_id=?")
+    .bind(day-1,end,f).run();
+  await db.prepare('INSERT INTO family_notebook_daily_usage VALUES (?,?,1,2)').bind(a.id,day-1).run();
+  await db.prepare('INSERT INTO family_representative_daily_usage VALUES (?,?,20)').bind(f,day-1).run();
+  const append=(i:number)=>db.prepare("INSERT INTO family_notebook_crypto_operations VALUES (?,?,?,1,?,?,'{}')")
+    .bind(f,i,crypto.randomUUID(),a.id,a.deviceId).run();
+  const slot=crypto.randomUUID();
+  await db.prepare("INSERT INTO family_representative_slots VALUES (?,?,0,NULL,'active')").bind(f,slot).run();
+  const upload=()=>db.prepare("INSERT INTO family_representative_assets VALUES (?,?,?,?,?,?,1,1,'h',?,100,'hash','reserved',?,?,'req')")
+    .bind(crypto.randomUUID(),f,slot,crypto.randomUUID(),a.id,a.deviceId,crypto.randomUUID(),now,now+600).run();
+  await db.prepare('UPDATE family_notebook_quota_policy SET enabled=1,daily_operations=1 WHERE singleton=1').run();
+  try {
+    await append(1);
+    await expect(append(2)).rejects.toThrow(/family_quota_daily_operations/);
+    expect(await db.prepare('SELECT day,resets_at,next_zone FROM family_person_quota_clock WHERE person_id=?').bind(a.id).first())
+      .toEqual({day,resets_at:end+86400,next_zone:'America/Chicago'});
+    await upload();
+    expect(await db.prepare('SELECT uploads FROM family_representative_daily_usage WHERE family_id=? AND day=?').bind(f,day).first('uploads')).toBe(1);
+    expect(await db.prepare('SELECT uploads FROM family_representative_daily_usage WHERE family_id=? AND day=?').bind(f,day-1).first('uploads')).toBe(20);
+    await db.prepare("UPDATE family_representative_assets SET state='deleted' WHERE family_id=?").bind(f).run();
+    await db.prepare('UPDATE family_representative_daily_usage SET uploads=20 WHERE family_id=? AND day=?').bind(f,day).run();
+    await expect(upload()).rejects.toThrow(/photo_daily_limit/);
+  } finally {
+    await db.prepare('UPDATE family_notebook_quota_policy SET enabled=0,daily_operations=10000 WHERE singleton=1').run();
+  }
+});

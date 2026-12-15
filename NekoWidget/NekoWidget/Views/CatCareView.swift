@@ -1661,7 +1661,8 @@ struct CatCareDraft: Equatable {
             r.setVaccinationStatus(vaccinationStatus, editedAt: now, editedBy: by)
         }
         let details = conditionsStatus == .recorded ? text(conditions) : ""
-        let status = conditionsStatus
+        let status: CatCareConditionsStatus = CatCareConditionsStatus.reading(details) == CatCareConditionsStatus.none
+            ? CatCareConditionsStatus.none : conditionsStatus
         if changed(\.conditionsStatus) || changed(\.conditions),
            (status, details) != (r.conditionsStatus, r.conditionsStatus == .recorded ? r.conditions?.value ?? "" : "") {
             r.setConditions(status: status, text: details, editedAt: now, editedBy: by)

@@ -1,6 +1,57 @@
 {
   "sourceLanguage": "ja",
   "strings": {
+    "言語とタイムゾーンの使い方": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Language and time zone"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "言語とタイムゾーンの使い方"
+          }
+        }
+      }
+    },
+    "のわの写真を切り替えるため、端末のタイムゾーンを送ります。家族の手帳では、1日の上限を更新するためにタイムゾーンを保存します。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your device sends its time zone so Nowa’s photo can change at midnight. We save a time zone for Family Notebook to reset daily limits."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "のわの写真を切り替えるため、端末のタイムゾーンを送ります。家族の手帳では、1日の上限を更新するためにタイムゾーンを保存します。"
+          }
+        }
+      }
+    },
+    "通知や通報への返信、保存期限のメールを送るため、それぞれの言語を保存します。言語やタイムゾーンを変えても、共有相手は変わりません。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We save language preferences for notifications, replies to reports, and backup deadline emails. Changing your language or time zone won’t change who can see your photos or notes."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通知や通報への返信、保存期限のメールを送るため、それぞれの言語を保存します。言語やタイムゾーンを変えても、共有相手は変わりません。"
+          }
+        }
+      }
+    },
     "\n\n記録.txtはそのまま読めます。元の記録.jsonには、保存した内容が入っています。\n": {
       "extractionState": "manual",
       "localizations": {

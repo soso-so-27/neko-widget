@@ -38,9 +38,12 @@ async function groupPhoto(owner:Person,w:Window) {
 }
 async function submittedReport(owner:Person,reporter:Person,w:Window,existingMomentId?:string) {
   const momentId=existingMomentId??await groupPhoto(owner,w),bytes=crypto.getRandomValues(new Uint8Array(93)),root=`/v3/group-windows/${w.windowId}/reports`;
-  const reserved=ok(await send(await signed(reporter,root+'/reserve',{operationId:crypto.randomUUID(),momentId,
-    language:'en',reasonCode:'privacy',moderationKeyId:'moderation-v2',ciphertextSize:bytes.length,ciphertextSHA256:await sha256Base64url(bytes),
-    reporterConsent:{version:1,acceptedAt:Math.floor(Date.now()/1000)}}),settings),201);
+  const request=await signed(reporter,root+'/reserve',{operationId:crypto.randomUUID(),momentId,
+    reasonCode:'privacy',moderationKeyId:'moderation-v2',ciphertextSize:bytes.length,ciphertextSHA256:await sha256Base64url(bytes),
+    reporterConsent:{version:1,acceptedAt:Math.floor(Date.now()/1000)}});
+    // English is metadata. The already signed 452 body must stay unchanged.
+    request.headers.set('X-Neko-Language','en');
+    const reserved=ok(await send(request,settings),201);
   const id=reserved.report.id as string;
   const receiptNumber=reserved.report.receiptNumber as string;
   expect(receiptNumber).toMatch(/^R-[0123456789ABCDEFGHJKMNPQRSTVWXYZ]{4}-[0123456789ABCDEFGHJKMNPQRSTVWXYZ]{4}-[0123456789ABCDEFGHJKMNPQRSTVWXYZ]{2}$/u);

@@ -71,8 +71,8 @@ struct CatCareStamped<Value: Codable & Equatable & Sendable>: Codable, Equatable
 enum CatCareTriState: String, Codable, Equatable, Sendable { case unknown, yes, no }
 enum CatCareSex: String, Codable, Equatable, Sendable { case unknown, male, female }
 
-/// Old clients edit the string alone. Only an exact matching edit can
-/// authorize localizing the negative answer on the new client.
+/// Presentation/editing state derived from the existing string. Do not add a
+/// second persisted flag: an older app can edit the string without updating it.
 enum CatCareConditionsStatus: String, CaseIterable, Sendable {
     case unknown, none, recorded
 
@@ -292,9 +292,6 @@ struct CatCareRecord: Codable, Equatable, Identifiable, Sendable {
     var bodyPhoto: CatCareStamped<CatCarePhotoRef?>?
 
     var conditions: CatCareStamped<String>?
-    // Explicit none only applies to the exact edit it accompanied. Legacy
-    // text and edits from clients that don't send this marker stay literal.
-    var conditionsNoneEdit: CatCareStamped<String>?
     var allergy: CatCareStamped<CatCareAllergy>?
     var weights: [CatCareWeight] = []
     var partialWeights: [CatCarePartialWeight]? = nil
@@ -347,8 +344,7 @@ struct CatCareRecord: Codable, Equatable, Identifiable, Sendable {
     }
 
     var conditionsStatus: CatCareConditionsStatus {
-        guard let conditions, !conditions.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .unknown }
-        return conditions == conditionsNoneEdit && conditions.value == CatCareConditionsStatus.noneText ? .none : .recorded
+        CatCareConditionsStatus.reading(conditions?.value)
     }
 
     var microchipStatus: CatCareMicrochipStatus {
@@ -425,12 +421,11 @@ struct CatCareRecord: Codable, Equatable, Identifiable, Sendable {
         case .none: value = CatCareConditionsStatus.noneText
         case .recorded:
             let details = CatCareLimits.clippedText(text.trimmingCharacters(in: .whitespacesAndNewlines))
-            guard !details.isEmpty else { return false }
+            guard CatCareConditionsStatus.reading(details) == .recorded else { return false }
             value = details
         }
-        if conditions?.value != value || conditionsStatus != status {
+        if conditions?.value != value {
             conditions = .init(value: value, editedAt: editedAt, editedBy: editedBy)
-            conditionsNoneEdit = status == .none ? conditions : nil
         }
         return true
     }
@@ -615,7 +610,6 @@ enum CatCareMerge {
         r.facePhoto = pick(a.facePhoto, b.facePhoto)
         r.bodyPhoto = pick(a.bodyPhoto, b.bodyPhoto)
         r.conditions = pick(a.conditions, b.conditions)
-        r.conditionsNoneEdit = [a.conditionsNoneEdit, b.conditionsNoneEdit].compactMap { $0 }.first { $0 == r.conditions }
         r.allergy = pick(a.allergy, b.allergy)
         r.weights = union(a.weights, b.weights)
         r.medications = union(a.medications, b.medications)

@@ -574,6 +574,27 @@ struct OfficialWindowChecks {
                 caption: nil, photographedOn: nil, publishedAt: at, expiresAt: at.addingTimeInterval(7 * 86400),
                 imageFilename: photo.imageFilename, sha256: photo.sha256, width: photo.width, height: photo.height)
         }
+        // Dec 15 00:00 Pacific is 17:00 JST. A legacy relay is still
+        // publishing the JST edition, including on a non-Japanese device.
+        let pacificMidnight = iso.date(from: "2026-12-15T08:00:00Z")!
+        let jst = iso.date(from: "2026-12-14T15:00:00Z")!
+        func nowa(_ start: Date, _ id: String) -> OfficialCatPhoto {
+            OfficialCatPhoto(id: id, catID: "generated-black-cat", catName: "のわ", credit: photo.credit,
+                             caption: nil, photographedOn: nil, publishedAt: start, expiresAt: start.addingTimeInterval(86400),
+                             imageFilename: photo.imageFilename, sha256: photo.sha256, width: photo.width, height: photo.height)
+        }
+        let first = nowa(jst, "black-20261215")
+        let second = nowa(first.expiresAt, "black-20261216")
+        let japanFeed = OfficialWindowCatalog(schemaVersion: 1, channelID: "black-cats", enabled: true,
+            generatedAt: jst, validUntil: second.expiresAt, photos: [first, second])
+        for hour in 0..<24 {
+            let instant = pacificMidnight.addingTimeInterval(Double(hour) * 3600)
+            let expected = instant < first.expiresAt ? first : second
+            check(japanFeed.widgetPhotos(at: instant, blackCatDailyEnabled: true) == [expected], "452 feed left a gap or showed an unpublished edition")
+        }
+        check(japanFeed.widgetDeadline(for: first, blackCatDailyEnabled: true) == first.expiresAt, "452 deadline")
+        check(japanFeed.upcomingWidgetPhoto(after: pacificMidnight, blackCatDailyEnabled: true)?.photo == second, "452 prefetch")
+        check(japanFeed.widgetPhotos(at: second.expiresAt, blackCatDailyEnabled: true).isEmpty, "452 expiry")
         let yesterday = posted(cutover.addingTimeInterval(-86400), "yesterday"), today = posted(cutover, "today")
         let daily = OfficialWindowCatalog(schemaVersion: 1, channelID: "official-cats", enabled: true,
             generatedAt: cutover, validUntil: cutover.addingTimeInterval(2 * 86400), photos: [yesterday, today])

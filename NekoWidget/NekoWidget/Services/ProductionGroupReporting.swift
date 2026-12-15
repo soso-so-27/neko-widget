@@ -240,8 +240,7 @@ final class ProductionGroupReporting: GroupReportingService {
         struct Commit: Encodable { let operationID: String }
         let reserve = try GroupWire.encode(Reserve(operationID: UUID().uuidString.lowercased(), momentID: photoID,
             reasonCode: reason.rawValue, moderationKeyID: "moderation-v2", ciphertextSize: encrypted.count,
-            ciphertextSHA256: digest, reporterConsent: .init(version: 1, acceptedAt: Int(consent.acceptedAt.timeIntervalSince1970)),
-            language: Bundle.main.localizations.contains("en") && Bundle.main.preferredLocalizations.first == "en" ? "en" : nil))
+            ciphertextSHA256: digest, reporterConsent: .init(version: 1, acceptedAt: Int(consent.acceptedAt.timeIntervalSince1970))))
         let commit = try GroupWire.encode(Commit(operationID: UUID().uuidString.lowercased()))
         let id = UUID().uuidString.lowercased()
         pruneDrafts()
@@ -253,11 +252,11 @@ final class ProductionGroupReporting: GroupReportingService {
         keepCopy(record)
         return id
     }
+    // 452 validates the seven signed fields exactly. GroupHTTPRequest carries language in a header.
     private struct Reserve: Codable {
         struct Consent: Codable { let version: Int; let acceptedAt: Int }
         let operationID: String; let momentID: String; let reasonCode: String; let moderationKeyID: String
         let ciphertextSize: Int; let ciphertextSHA256: String; let reporterConsent: Consent
-        var language: String? = nil
     }
     /// The relay takes consent given within 300 s for a NEW reservation
     /// (group-reports.ts). Renewed a little before that.
@@ -286,7 +285,7 @@ final class ProductionGroupReporting: GroupReportingService {
         }
         draft.reserveBody = try GroupWire.encode(Reserve(operationID: UUID().uuidString.lowercased(), momentID: saved.momentID,
             reasonCode: saved.reasonCode, moderationKeyID: saved.moderationKeyID, ciphertextSize: saved.ciphertextSize,
-            ciphertextSHA256: saved.ciphertextSHA256, reporterConsent: .init(version: 1, acceptedAt: fresh), language: nil))
+            ciphertextSHA256: saved.ciphertextSHA256, reporterConsent: .init(version: 1, acceptedAt: fresh)))
         // The 48-hour limit in submitReport counts from this tap, the latest consent.
         draft.record.sentAt = consent.acceptedAt
         draft.record.progress = .preparing
