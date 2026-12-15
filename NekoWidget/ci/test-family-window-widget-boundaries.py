@@ -1394,7 +1394,8 @@ try MomentSharingStateStore.verifyPrivateAlias()
         self.assertNotIn("case monthlyPhoto", main)
         self.assertIn("refreshedMonthlyWindow(snapshot)", main)
 
-        self.assertIn("static let minimumSceneCount = 5", model)
+        self.assertIn("static let minimumSceneCount = 1", model)
+        self.assertIn("static let fullBookSceneCount = 5", model)
         self.assertIn("static let maximumSceneCount = 7", model)
         self.assertIn("struct MonthlyWindowCollectionPresentation", model)
         self.assertIn("enum MonthlyWindowReadReceipt", model)
@@ -5819,7 +5820,7 @@ class AlbumPurposeTests(unittest.TestCase):
         self.assertIn("selectedProfileIdentifier == nil && !profiles.isEmpty", growth)
         # ふりかえり is always there; before the first summary it says what will come.
         self.assertIn("else if showsReflectionPlaceholder { reflectionPlaceholder }", album)
-        self.assertIn("ひと月に5枚ほどたまると", album)
+        self.assertIn("猫の写真が1枚でも、翌月の1日に", album)
         # Plus is shown before the tap; the tab mark only points to what opens.
         self.assertIn("if summaryNeedsPlus { plusMark", album)
         self.assertIn('membershipAccess.decision(for: .openGrowingSummary) == .allowed', main)
@@ -7683,12 +7684,13 @@ class ScreenTextTrimTests(unittest.TestCase):
         self.assertNotIn("PhotoAssetImageView", no_work)
         # Show the first-volume illustration only after album discovery is final,
         # and only if neither a year nor a monthly work can be displayed.
-        hero = section(album, "if let heroYear {", "                    yearShelf")
+        hero = section(album, "if let heroYear {", "let pending = next?.ready")
         self.assertRegex(hero, r"yearCard\(heroYear\)\s*\} else if let latest = letters\.first \{\s*latestCard\(latest\)\s*\} else if lettersAreFinal, let next \{\s*noWorkYet\(next\)")
         self.assertIn('Image("album-first-volume")', no_work)
         self.assertIn("if ready { return status }", album)
         self.assertIn("MonthlyWindowBuilder.minimumSceneCount", album)
-        self.assertIn('"この月は写真が少なく、作品はありません。"', album)
+        self.assertNotIn('"この月は写真が少なく、作品はありません。"', album)
+        self.assertIn("猫の写真が1枚でも、翌月に作品がとどきます。", album)
 
     def test_one_door_each(self) -> None:
         home = source("NekoWidget/Views/HomeView.swift")
@@ -8647,7 +8649,7 @@ class PlusMomentOfBuying1112Tests(unittest.TestCase):
         self.assertEqual(album.count("sample: .init(letter: letter, catPhotos: catPhotos, assignments: assignments,"), 2)
         self.assertEqual(album.count("year: story.year, sample: .annual(.init(year: story.year, catPhotos: catPhotos,"), 2)
         self.assertIn("presentsImmediately: sample == nil", gate)
-        self.assertIn("isBookSample: sample != nil", gate)
+        self.assertIn("bookSampleLine: sample?.offerLine", gate)
         self.assertRegex(gate, r"if decision == \.allowed \{\s*content\(\)\s*\} else")
         self.assertRegex(gate, r"if decision == \.membershipRequired \{\s*AlbumFirstSpreadView\(key: sample\)\.id\(sample\)\s*\}\s*prompt")
 

@@ -541,13 +541,9 @@ final class ReviewScreenshotUITests: XCTestCase {
             if !next.isHittable { app.swipeUp() }
             next.tap()
             guard progress.waitForExistence(timeout: 8) else { return "closed book did not open" }
-            let idea = app.buttons["album-another-photo-idea"]
-            guard idea.waitForExistence(timeout: 5) else { return "unfinished book did not offer a photo idea" }
-            if !idea.isHittable { app.swipeUp() }
-            let previous = idea.label
-            idea.tap()
-            settle(0.4)
-            guard idea.label != previous else { return "photo idea did not change" }
+            guard !app.buttons["album-another-photo-idea"].exists, !progress.label.contains("あと") else {
+                return "closed book asked for more photos"
+            }
             return nil
         }
         if progress.exists { closeTop(app) }

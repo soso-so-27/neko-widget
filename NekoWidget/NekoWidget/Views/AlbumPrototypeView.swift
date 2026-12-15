@@ -52,23 +52,28 @@ enum AlbumPrototype {
     static func arrivedYears(from catPhotos: [PhotoPresentation], now: Date = Date(), deliverNow: Bool) -> [Int] {
         let calendar = Calendar.nekoGregorian
         let thisYear = calendar.component(.year, from: now)
-        var counts: [Int: Int] = [:]
-        var confidentYears: Set<Int> = []
+        var byYear: [Int: [PhotoPresentation]] = [:]
+        var months: [Int: Set<Int>] = [:]
+        var seen = Set<String>()
         for photo in catPhotos {
-            if let date = photo.creationDate {
-                let year = calendar.component(.year, from: date)
-                counts[year, default: 0] += 1
-                if photo.isConfidentCat { confidentYears.insert(year) }
+            guard let date = photo.creationDate, date <= now,
+                  seen.insert(photo.localIdentifier).inserted else { continue }
+            let year = calendar.component(.year, from: date)
+            byYear[year, default: []].append(photo)
+            if photo.isConfidentCat {
+                months[year, default: []].insert(calendar.component(.month, from: date))
             }
         }
-        return counts.filter { entry in
-            let year = entry.key
-            // 11/15: a year of たぶん猫 alone has no work.
-            guard entry.value >= 9, confidentYears.contains(year) else { return false }
-            if year < thisYear { return true }
-            guard year == thisYear else { return false }
-            return deliverNow || (yearArrivalDate(year).map { now >= $0 } ?? false)
-        }.keys.sorted(by: >)
+        return byYear.keys.filter { year in
+            guard year < thisYear || (year == thisYear &&
+                (deliverNow || (yearArrivalDate(year).map { now >= $0 } ?? false))),
+                let represented = months[year], !represented.isEmpty else { return false }
+            // Two months can tell a story even with one shot each. Keep existing
+            // single-month retrospectives for nine distinct scenes, never a burst.
+            if represented.count >= 2 { return true }
+            guard let photos = byYear[year], photos.count >= 9 else { return false }
+            return yearScenes(year, photos: photos).count >= 9
+        }.sorted(by: >)
     }
 
     /// Every cat photo taken in `year`.
@@ -79,16 +84,87 @@ enum AlbumPrototype {
         }
     }
 
-    /// The preview and the reader start with exactly the same eligible month.
-    /// Keep the year's nine independent of this chronological sequence.
-    static func yearPages(_ year: Int, photos: [PhotoPresentation]) -> [(month: Int, photo: PhotoPresentation)] {
+    /// Use the same month boundaries and duplicate collapse as the monthly books.
+    static func yearScenes(_ year: Int, photos: [PhotoPresentation]) -> [PhotoPresentation] {
         let calendar = Calendar.nekoGregorian
-        return (1...12).compactMap { month in
+        let builder = MonthlyWindowBuilder(timeZone: calendar.timeZone)
+        let scoped = photosInMonths(year, photos: photos)
+        return scoped.keys.sorted().flatMap { month -> [PhotoPresentation] in
             guard let start = calendar.date(from: DateComponents(year: year, month: month, day: 1)),
-                  let best = pick(Self.photos(in: start, from: photos).filter(\.isConfidentCat), count: 1).first
-            else { return nil }
-            return (month, best)
+                  let interval = calendar.dateInterval(of: .month, for: start) else { return [] }
+            return builder.scenes(from: scoped[month] ?? [], in: interval)
         }
+    }
+
+    private static func photosInMonths(_ year: Int, photos: [PhotoPresentation]) -> [Int: [PhotoPresentation]] {
+        let calendar = Calendar.nekoGregorian
+        var result: [Int: [PhotoPresentation]] = [:]
+        var seen = Set<String>()
+        for photo in photos {
+            guard let date = photo.creationDate, calendar.component(.year, from: date) == year,
+                  seen.insert(photo.localIdentifier).inserted else { continue }
+            result[calendar.component(.month, from: date), default: []].append(photo)
+        }
+        return result
+    }
+
+    struct YearPage: Hashable {
+        let month: Int
+        let photos: [PhotoPresentation]
+    }
+
+    /// Give each represented month a place first. Extra prints come from
+    /// distinct scenes, never an invented date, a duplicate or a blank slot.
+    static func yearPages(_ year: Int, photos: [PhotoPresentation]) -> [YearPage] {
+        let scenes = yearScenes(year, photos: photos)
+        return yearLayout(year, scenes: scenes)
+    }
+
+    static func yearLayout(_ year: Int, scenes: [PhotoPresentation]) -> [YearPage] {
+        let grouped = photosInMonths(year, photos: scenes.filter(\.isConfidentCat))
+        let months = grouped.keys.sorted()
+        let rankedMonths = months.map { pick(grouped[$0] ?? [], count: 9) }
+        var selected = Array(repeating: [PhotoPresentation](), count: months.count)
+        var total = 0
+        // Rank additional prints within a round so January doesn't always
+        // receive a third photograph at the expense of December.
+        for round in 0..<9 where total < 30 {
+            let available = months.indices.filter { rankedMonths[$0].indices.contains(round) }
+            let order = available.sorted { lhs, rhs in
+                let a = score(rankedMonths[lhs][round])
+                let b = score(rankedMonths[rhs][round])
+                return a == b ? lhs < rhs : a > b
+            }
+            for i in order.prefix(30 - total) {
+                selected[i].append(rankedMonths[i][round])
+                total += 1
+            }
+        }
+
+        // Keep short years unhurried. For a longer year start with one
+        // composition per month (up to four prints), then split the busiest
+        // groups first. Never put photos from two months on the same leaf.
+        var groups: [YearPage] = []
+        for i in months.indices {
+            let prints = selected[i].sorted {
+                let a = $0.creationDate ?? .distantFuture, b = $1.creationDate ?? .distantFuture
+                return a == b ? $0.localIdentifier < $1.localIdentifier : a < b
+            }
+            for start in stride(from: 0, to: prints.count, by: 4) {
+                groups.append(.init(month: months[i], photos: Array(prints.dropFirst(start).prefix(4))))
+            }
+        }
+        while groups.count < min(total, 16) {
+            guard let index = groups.indices.filter({ groups[$0].photos.count > 1 }).max(by: {
+                groups[$0].photos.count < groups[$1].photos.count
+            }) else { break }
+            let group = groups[index]
+            groups.replaceSubrange(index...index, with: [
+                YearPage(month: group.month, photos: Array(group.photos.prefix(1))),
+                YearPage(month: group.month, photos: Array(group.photos.dropFirst()))
+            ])
+        }
+        return groups
     }
 
     /// The year's nine: the best photos, at most two from one month, so the
@@ -121,9 +197,6 @@ enum AlbumPrototype {
         }
         return chosen
     }
-
-    /// A finished month whose photos were too few for a work.
-    static let fewPhotosLine = "この月は写真が少なく、作品はありません。"
 
     static func cover(of letter: MonthlyWindowPresentation, from catPhotos: [PhotoPresentation]) -> PhotoPresentation? {
         pick(photos(in: letter.monthStart, from: catPhotos), count: 1).first ?? letter.coverPhoto
@@ -273,7 +346,6 @@ struct AlbumMonthProgress {
     let arrivalMonth: Int
     let sceneCount: Int
     let hasConfidentCat: Bool
-    let dayInMonth: Int
 
     init?(photos: [PhotoPresentation], now: Date, calendar: Calendar = .nekoGregorian) {
         guard let interval = calendar.dateInterval(of: .month, for: now) else { return nil }
@@ -282,7 +354,6 @@ struct AlbumMonthProgress {
         year = calendar.component(.year, from: now)
         month = calendar.component(.month, from: now)
         arrivalMonth = calendar.component(.month, from: interval.end)
-        dayInMonth = calendar.component(.day, from: now)
         // Limit the extra grouping work on the main thread to this month's photos.
         let candidates = photos.filter { photo in
             guard let date = photo.creationDate else { return false }
@@ -293,42 +364,16 @@ struct AlbumMonthProgress {
         hasConfidentCat = scenes.contains(where: \.isConfidentCat)
     }
 
-    private var remaining: Int { max(0, MonthlyWindowBuilder.minimumSceneCount - sceneCount) }
-    var ready: Bool { remaining == 0 && hasConfidentCat }
-
-    // Prompts don't infer anything about a cat and never leave the device.
-    private static let ideas = [
-        "いつもの寝場所を、少し引いて。", "名前を呼んで、振り向いた瞬間。",
-        "前足をそろえて座る姿。", "窓の外を眺める後ろ姿。",
-        "お気に入りのおもちゃと一緒に。", "耳の先まで入れて、横顔を一枚。",
-        "あくびが終わった直後の顔。", "しっぽの先まで、ぐーんと伸びたところ。",
-        "床すれすれから、猫の目線で。", "日だまりの中のひげ。",
-        "箱から、ひょっこりのぞく顔。", "毛づくろいをひと休みしたところ。"
-    ]
-
-    func photoIdea(offset: Int = 0) -> String {
-        let index = month + dayInMonth + max(0, offset) % Self.ideas.count
-        return Self.ideas[index % Self.ideas.count]
-    }
+    var ready: Bool { sceneCount >= MonthlyWindowBuilder.minimumSceneCount && hasConfidentCat }
 
     var progressTitle: String {
         if ready { return status }
-        if sceneCount == 0 { return "\(MonthlyWindowBuilder.minimumSceneCount)つの場面で、今月の一冊に" }
-        if !hasConfidentCat { return "猫の姿がはっきり写った一枚を" }
-        return status
+        return "猫の写真が1枚でも、翌月に作品がとどきます。"
     }
 
-    var shelfLabel: String {
-        if ready { return "\(arrivalMonth)月1日お届け" }
-        return hasConfidentCat ? "あと\(remaining)場面" : "準備中"
-    }
+    var shelfLabel: String { ready ? "\(arrivalMonth)月1日お届け" : "準備中" }
 
-    var status: String {
-        if ready { return "\(arrivalMonth)月1日にお届け" }
-        if sceneCount == 0 { return "写真を待っています" }
-        if !hasConfidentCat { return "猫の姿がはっきり写った一枚を含めて、\(MonthlyWindowBuilder.minimumSceneCount)つの場面で一冊に。" }
-        return "あと\(remaining)場面で一冊に"
-    }
+    var status: String { ready ? "\(arrivalMonth)月1日にお届け" : "準備中" }
 }
 
 /// The featured work above this month's binding and the complete monthly shelf.
@@ -384,12 +429,6 @@ struct AlbumPrototypeView: View {
         AlbumPrototype.arrivedYears(from: catPhotos, deliverNow: yearNow)
     }
 
-    /// This year's work, from 12/6 until December's own work arrives on 1/1.
-    private var heroYear: Int? {
-        let thisYear = calendar.component(.year, from: Date())
-        return arrivedYears.first == thisYear ? thisYear : nil
-    }
-
     private var opened: Set<String> {
         Set(openedJSON.split(separator: ",").map(String.init))
     }
@@ -429,6 +468,9 @@ struct AlbumPrototypeView: View {
                     .accessibilityIdentifier("album-photo-access")
                 } else {
                     let next = nextDelivery
+                    let years = arrivedYears
+                    let thisYear = calendar.component(.year, from: Date())
+                    let heroYear = years.first == thisYear ? thisYear : nil
                     if let heroYear {
                         yearCard(heroYear)
                     } else if let latest = letters.first {
@@ -436,7 +478,25 @@ struct AlbumPrototypeView: View {
                     } else if lettersAreFinal, let next {
                         noWorkYet(next)
                     }
-                    yearShelf(next)
+                    let pending = next?.ready == true ? next : nil
+                    if pending != nil || !letters.isEmpty || !years.isEmpty || !movies.isEmpty {
+                        yearShelf(pending, years: years)
+                    }
+                    if heroYear == nil, let year = years.first {
+                        Button { yearStory = YearStory(year: year) } label: {
+                            HStack(spacing: 6) {
+                                Text(verbatim: "\(year)年の一冊を開く")
+                                if workNeedsPlus(AlbumPrototype.yearArrivalDate(year) ?? .distantFuture) {
+                                    Text("試し読み").font(.caption).foregroundStyle(.secondary)
+                                }
+                                Image(systemName: "chevron.right").font(.caption.bold())
+                            }
+                            .font(.subheadline)
+                            .frame(minHeight: 44)
+                            .zoomSource(YearStoryView.periodIdentifier(year), in: zoom)
+                        }
+                        .accessibilityIdentifier("album-latest-year")
+                    }
                     // Keep the new movie reachable without splitting the books.
                     if let movie = movies.first, !movie.isFrozen {
                         newMovieCard(movie)
@@ -508,8 +568,7 @@ struct AlbumPrototypeView: View {
 
     /// One closed book, then the latest delivered months in collection order.
     /// The full archive keeps its calendar, annual books and seasonal movies.
-    private func yearShelf(_ next: AlbumMonthProgress?) -> some View {
-        let years = arrivedYears
+    private func yearShelf(_ next: AlbumMonthProgress?, years: [Int]) -> some View {
         let hasReadableBook = letters.contains { !workNeedsPlus($0.workArrivalDate) }
         let bookCount = letters.count + (next == nil ? 0 : 1)
         return VStack(alignment: .leading, spacing: 4) {
@@ -701,11 +760,13 @@ struct AlbumPrototypeView: View {
 
     private func latestCard(_ letter: MonthlyWindowPresentation) -> some View {
         let photos = AlbumPrototype.photos(in: letter.monthStart, from: catPhotos)
+        let short = letter.availableSceneCount < MonthlyWindowBuilder.fullBookSceneCount
+        let prints = short ? letter.refreshed(from: photos, hasPhotoAccess: hasPhotoAccess).storyPhotos : []
         return arrivalCard(arrival: letter.workArrivalDate, id: letter.periodIdentifier, wrapped: isWrapped(letter),
                            year: letter.yearNumber, month: letter.monthNumber,
                            names: AlbumPrototype.names(for: photos, assignments: assignments, profileNames: profileNames),
                            window: AlbumPrototype.windowPhoto(in: photos, assignments: assignments),
-                           accessibilityTitle: letter.accessibilityTitle) { open(letter) }
+                           accessibilityTitle: letter.accessibilityTitle, prints: prints) { open(letter) }
             .accessibilityIdentifier("album-prototype-latest")
     }
 
@@ -715,13 +776,26 @@ struct AlbumPrototypeView: View {
     /// 「くもり」; the one tap clears it with the Widget's timing, then opens.
     private func arrivalCard(arrival: Date, id: String, wrapped: Bool, year: Int, month: Int?,
                              names: String, window: PhotoPresentation?, accessibilityTitle: String,
-                             open: @escaping () -> Void) -> some View {
+                             prints: [PhotoPresentation] = [], open: @escaping () -> Void) -> some View {
         let workNeedsPlus = self.workNeedsPlus(arrival)
         let frosted = wrapped && !clearedCovers.contains(id)
         let jacket = AlbumJacket(year: year, month: month, names: names, window: window)
         return Button { clearThenOpen(id: id, frosted: frosted, open: open) } label: {
-            jacket.onDesk {
-                CloudyFrostPhoto(isCloudy: frosted, reduceMotion: reduceMotion) { jacket }
+            Group {
+                if let first = prints.first,
+                   let photo = AlbumPrototype.windowPhoto(in: [first], assignments: assignments),
+                   membershipAccess.workDecision(arrival: arrival) == .allowed {
+                    Color.clear.aspectRatio(4.0 / 5.0, contentMode: .fit)
+                        .overlay {
+                            CloudyFrostPhoto(isCloudy: frosted, reduceMotion: reduceMotion) {
+                                AlbumKeepsake(photo: photo, count: prints.count)
+                            }
+                        }
+                } else {
+                    jacket.onDesk {
+                        CloudyFrostPhoto(isCloudy: frosted, reduceMotion: reduceMotion) { jacket }
+                    }
+                }
             }
             .overlay(alignment: .topLeading) {
                 if wrapped {
@@ -887,51 +961,74 @@ private struct AlbumCoverWindow: View {
     }
 }
 
-/// Only the empty shelf and an unfinished book's detail show the daily idea.
 private struct NextBookMessage: View {
     let progress: AlbumMonthProgress
-    @State private var offset = 0
 
     var body: some View {
-        VStack(spacing: 12) {
-            Text(progress.progressTitle)
-                .font(.headline)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("album-month-progress")
-            if !progress.ready {
-                if progress.hasConfidentCat || progress.sceneCount == 0 {
-                    HStack(spacing: 5) {
-                        ForEach(0..<MonthlyWindowBuilder.minimumSceneCount, id: \.self) { step in
-                            Capsule().fill(step < progress.sceneCount ? Color.accentColor : Color(.systemGray4))
-                                .frame(height: 4)
+        Text(progress.progressTitle)
+            .font(.headline)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity)
+            .accessibilityIdentifier("album-month-progress")
+    }
+}
+
+/// A finished, owned month can be a single dated print. Keep the same
+/// arrival overlay, access check and transition as the cloth-bound books.
+private struct AlbumKeepsake: View {
+    let photo: PhotoPresentation
+    let count: Int
+
+    var body: some View {
+        GeometryReader { proxy in
+            let w = proxy.size.width
+            let h = proxy.size.height
+            let paper = Color(red: 1, green: 0.986, blue: 0.956)
+            ZStack {
+                LinearGradient(colors: [Color(red: 0.96, green: 0.92, blue: 0.86),
+                                        Color(red: 0.89, green: 0.81, blue: 0.72)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                if count > 1 {
+                    paper.frame(width: w * 0.81, height: h * 0.84)
+                        .rotationEffect(.degrees(3))
+                        .shadow(color: .black.opacity(0.15), radius: 5, y: 3)
+                }
+                VStack(spacing: 0) {
+                    PhotoAssetImageView(localIdentifier: photo.localIdentifier,
+                                        catBoundingBox: photo.catBoundingBox,
+                                        targetPixelSize: CGSize(width: 900, height: 1100),
+                                        targetAspectRatio: 0.86, networkAccessAllowed: false)
+                        .id(photo.localIdentifier)
+                        .frame(width: w * 0.74, height: h * 0.69)
+                        .clipped()
+                    HStack {
+                        if let date = photo.creationDate {
+                            let parts = Calendar.nekoGregorian.dateComponents([.year, .month, .day], from: date)
+                            let month = "\(parts.year ?? 0)年\(parts.month ?? 0)月"
+                            Text(verbatim: count == 1 ? month + "\(parts.day ?? 0)日" : month)
+                        }
+                        Spacer(minLength: 4)
+                        if count > 1 {
+                            Text(verbatim: "\(count)枚をめくる ›")
+                        } else {
+                            Image(systemName: "cat.fill").accessibilityHidden(true)
                         }
                     }
-                    .frame(maxWidth: 132)
-                    .accessibilityHidden(true)
+                    .font(.system(size: max(13, w * 0.043), design: .serif))
+                    .foregroundStyle(AlbumJacket.navy)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .frame(width: w * 0.72, height: h * 0.12)
                 }
-                Button { offset += 1 } label: {
-                    VStack(spacing: 5) {
-                        HStack(spacing: 5) {
-                            Text("今日の一枚")
-                            Image(systemName: "arrow.triangle.2.circlepath").accessibilityHidden(true)
-                        }
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
-                        Text(progress.photoIdea(offset: offset))
-                            .font(.system(.subheadline, design: .serif))
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity, minHeight: 48)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint("別の撮影のヒントを表示します")
-                .accessibilityIdentifier("album-another-photo-idea")
+                .padding(.top, h * 0.035)
+                .padding(.horizontal, w * 0.04)
+                .background(paper)
+                .shadow(color: .black.opacity(0.2), radius: 7, x: 2, y: 6)
+                .rotationEffect(.degrees(count > 1 ? -1.5 : 0))
             }
         }
-        .frame(maxWidth: .infinity)
+        .accessibilityIdentifier("album-month-print")
     }
 }
 
@@ -1148,6 +1245,13 @@ enum BookPreviewKey: Hashable {
         self = .monthly(.init(letter: letter, catPhotos: catPhotos, assignments: assignments, profileNames: profileNames))
     }
 
+    var offerLine: String {
+        if case let .monthly(key) = self, key.letter.photos.count == 1 {
+            return "Plusで、この一枚を大きく見られます。"
+        }
+        return "続きはPlusで読めます。"
+    }
+
     @MainActor
     func prepare() async -> AlbumFirstSpread? {
         switch self {
@@ -1171,9 +1275,8 @@ struct AlbumFirstSpread {
     let caption: String?
 
     init?(pages: [MonthlyStoryView.Page], year: Int, month: Int) {
-        let leaves = MonthlyBookView.leaves(from: Array(pages.prefix(1)), month: month)
-        guard leaves.count >= 2, case let .cover(names) = leaves[0],
-              case let .photo(photo, date) = leaves[1] else { return nil }
+        guard case let .cover(photo, names)? = pages.first else { return nil }
+        let date = MonthlyBookView.date(photo)
         self.year = year
         self.month = month
         self.names = names
@@ -1183,12 +1286,13 @@ struct AlbumFirstSpread {
 
     init?(year key: YearStoryPreparationKey) {
         let photos = AlbumPrototype.photos(inYear: key.year, from: key.library.catPhotos)
-        guard let first = AlbumPrototype.yearPages(key.year, photos: photos).first else { return nil }
+        guard let first = AlbumPrototype.yearPages(key.year, photos: photos).first,
+              let lead = first.photos.first else { return nil }
         year = key.year
         month = nil
         names = AlbumPrototype.names(for: photos, assignments: key.library.assignments,
                                      profileNames: key.library.profileNames)
-        photo = first.photo
+        photo = lead
         caption = "\(first.month)月"
     }
 }
@@ -1311,7 +1415,7 @@ struct AlbumWorkGate<Content: View>: View {
                 Group {
                     let prompt = PlusOfferPrompt(context: .monthlySummary(month: month), decision: decision,
                                                  presentsImmediately: sample == nil,
-                                                 isBookSample: sample != nil,
+                                                 bookSampleLine: sample?.offerLine,
                                                  reasonOverride: yearReason, onDeclined: { dismiss() })
                         .environment(\.plusOfferPhoto, coverPhoto)
                     if let sample {
@@ -1388,8 +1492,6 @@ struct PastWorksView: View {
         Array(Set(letters.map(\.yearNumber)).union(years)).sorted(by: >)
     }
 
-    private var calendar: Calendar { Calendar.nekoGregorian }
-
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
@@ -1407,29 +1509,24 @@ struct PastWorksView: View {
                         .accessibilityLabel(Text(verbatim: "\(year)年の作品" +
                             (workNeedsPlus(AlbumPrototype.yearArrivalDate(year) ?? .distantFuture) ? "、表紙と最初の1ページを見る" : "")))
                     }
-                    // Twelve places, January first: months still to come and the
-                    // ones without a book stay as empty places on the shelf.
+                    // A month without a work takes no place on the shelf.
                     LazyVGrid(columns: columns, spacing: 8) {
-                        ForEach(1...12, id: \.self) { month in
-                            if let letter = books.first(where: { $0.monthNumber == month }) {
-                                Button { story = letter } label: {
-                                    Color.clear.aspectRatio(0.75, contentMode: .fit)
-                                        .overlay { AlbumJacket(year: year, month: month, names: "", placement: .compact) }
-                                        .overlay(alignment: .topTrailing) {
-                                            if workNeedsPlus(letter.workArrivalDate) { AlbumPlusMark(compact: true) }
-                                        }
-                                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                                        .scrollTransition(.animated(.smooth)) { content, phase in
-                                            content.opacity(phase.isIdentity ? 1 : 0.55)
-                                                .scaleEffect(phase.isIdentity ? 1 : 0.94)
-                                        }
-                                        .zoomSource(letter.periodIdentifier, in: zoom)
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel(letter.accessibilityTitle + (workNeedsPlus(letter.workArrivalDate) ? "、表紙と最初の1ページを見る" : ""))
-                            } else {
-                                emptyPlace(month, isAhead: isAhead(year: year, month: month))
+                        ForEach(books.sorted { $0.monthNumber < $1.monthNumber }) { letter in
+                            Button { story = letter } label: {
+                                Color.clear.aspectRatio(0.75, contentMode: .fit)
+                                    .overlay { AlbumJacket(year: year, month: letter.monthNumber, names: "", placement: .compact) }
+                                    .overlay(alignment: .topTrailing) {
+                                        if workNeedsPlus(letter.workArrivalDate) { AlbumPlusMark(compact: true) }
+                                    }
+                                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                    .scrollTransition(.animated(.smooth)) { content, phase in
+                                        content.opacity(phase.isIdentity ? 1 : 0.55)
+                                            .scaleEffect(phase.isIdentity ? 1 : 0.94)
+                                    }
+                                    .zoomSource(letter.periodIdentifier, in: zoom)
                             }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(letter.accessibilityTitle + (workNeedsPlus(letter.workArrivalDate) ? "、表紙と最初の1ページを見る" : ""))
                         }
                     }
                 }
@@ -1474,28 +1571,6 @@ struct PastWorksView: View {
             }
             .zoomTransition(YearStoryView.periodIdentifier(story.year), in: zoom)
         }
-    }
-
-    /// A month still to come (this one included: its book comes on the 1st)
-    /// is fainter than one that passed without a book.
-    private func isAhead(year: Int, month: Int) -> Bool {
-        let now = calendar.dateComponents([.year, .month], from: Date())
-        return year > (now.year ?? 0) || (year == now.year && month >= (now.month ?? 0))
-    }
-
-    private func emptyPlace(_ month: Int, isAhead: Bool) -> some View {
-        RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .fill(Color(.tertiarySystemFill))
-            .aspectRatio(0.75, contentMode: .fit)
-            .overlay(alignment: .bottomLeading) {
-                Text(verbatim: "\(month)月")
-                    .font(.system(.headline, design: .serif).weight(.bold))
-                    .foregroundStyle(.tertiary)
-                    .padding(8)
-            }
-            .opacity(isAhead ? 0.5 : 1)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(isAhead ? "\(month)月、これから" : "\(month)月、作品はありません")
     }
 
     /// The year's work above its shelf: one row, not a thirteenth book.
@@ -1613,7 +1688,7 @@ struct MonthlyStoryView: View {
 #endif
     var body: some View {
 #if DEBUG || INTERNAL_PRESENTATION
-        if !opensAsSlideshow {
+        if !opensAsSlideshow || letter.availableSceneCount < MonthlyWindowBuilder.fullBookSceneCount {
             MonthlyBookView(letter: letter, catPhotos: catPhotos,
                             assignments: assignments, profileNames: profileNames)
         } else {
@@ -1755,6 +1830,9 @@ struct MonthlyStoryView: View {
     static func printPages(for picked: [PhotoPresentation], names: String,
                            assignments: [String: Set<String>], hashes: [String: UInt64]) -> [Page] {
         guard let lead = picked.first else { return [] }
+        if picked.count < MonthlyWindowBuilder.fullBookSceneCount {
+            return [.cover(lead, names)] + picked.dropFirst().map(Page.single)
+        }
         let prints = [lead] + picked.dropFirst().sorted {
             ($0.creationDate ?? .distantFuture) < ($1.creationDate ?? .distantFuture)
         }
@@ -1806,7 +1884,10 @@ struct MonthlyStoryView: View {
         let month = AlbumPrototype.photos(in: letter.monthStart, from: catPhotos)
         // Only current scoped/readable photos may be requested. A stale route
         // must not restore its old IDs when this month becomes unavailable.
-        let source = month
+        let builder = MonthlyWindowBuilder()
+        let scenes = Calendar.nekoGregorian.dateInterval(of: .month, for: letter.monthStart)
+            .map { builder.scenes(from: month, in: $0) } ?? []
+        let source = MonthlyWindowBuilder.printCandidates(scenes)
         // Look at the best candidates themselves: sharp and well lit beats blurred or dark.
         let candidates = Array(AlbumPrototype.ranked(source).prefix(24))
         var thumbnails: [String: UIImage] = [:]
@@ -1824,8 +1905,13 @@ struct MonthlyStoryView: View {
                 looks[photo.localIdentifier] = Double(look)
             }
         }
-        let picked = AlbumPrototype.pick(candidates.isEmpty ? source : candidates, count: 9) { photo in
-            AlbumPrototype.score(photo) + 6 * (looks[photo.localIdentifier] ?? 0.4)
+        let picked: [PhotoPresentation]
+        if source.count < MonthlyWindowBuilder.fullBookSceneCount {
+            picked = source
+        } else {
+            picked = AlbumPrototype.pick(candidates, count: 9) { photo in
+                AlbumPrototype.score(photo) + 6 * (looks[photo.localIdentifier] ?? 0.4)
+            }
         }
         guard let cover = picked.first else {
             let empty: Prepared = ([], nil)
@@ -1839,12 +1925,14 @@ struct MonthlyStoryView: View {
         }
         let names = AlbumPrototype.names(for: source, assignments: assignments, profileNames: profileNames)
         var result = printPages(for: picked, names: names, assignments: assignments, hashes: hashes)
-        var counts: [String: Int] = [:]
-        for photo in source { for id in assignments[photo.localIdentifier] ?? [] { counts[id, default: 0] += 1 } }
-        let companion = counts.max { $0.value < $1.value }.flatMap { profileNames[$0.key] }
-        result.append(.stats(count: source.count, companion: companion))
-        result.append(.card(picked, AlbumPrototype.names(for: picked, assignments: assignments,
-                                                         profileNames: profileNames)))
+        if picked.count >= MonthlyWindowBuilder.fullBookSceneCount {
+            var counts: [String: Int] = [:]
+            for photo in source { for id in assignments[photo.localIdentifier] ?? [] { counts[id, default: 0] += 1 } }
+            let companion = counts.max { $0.value < $1.value }.flatMap { profileNames[$0.key] }
+            result.append(.stats(count: month.count, companion: companion))
+            result.append(.card(picked, AlbumPrototype.names(for: picked, assignments: assignments,
+                                                             profileNames: profileNames)))
+        }
         let built = (pages: result, backdrop: backdrop)
         guard prepared.publish(built, for: ticket) else { return nil }
         return built
@@ -2217,7 +2305,7 @@ struct YearStoryView: View {
         let input = YearStoryPreparationKey(year: year, catPhotos: catPhotos,
                                             assignments: assignments, profileNames: profileNames)
 #if DEBUG || INTERNAL_PRESENTATION
-        if opensAsSlideshow {
+        if opensAsSlideshow && AlbumPrototype.yearScenes(year, photos: catPhotos).count >= 9 {
             YearStoryContentView(input: input).id(input)
         } else {
             YearBookView(input: input).id(input)
@@ -2228,15 +2316,14 @@ struct YearStoryView: View {
     }
 }
 
-/// The year's work as a book, turned like the month's: a cover, one page per
-/// month, 「2026年の9枚」, and a colophon. Same paper, same page curl.
+/// The annual book uses the same paper and page curl as the monthly reader.
 private struct YearBookView: View {
     let input: YearStoryPreparationKey
     private var year: Int { input.year }
 
     enum Leaf: Hashable {
         case cover
-        case month(Int, PhotoPresentation)
+        case month(AlbumPrototype.YearPage)
         case nine
         case colophon
     }
@@ -2292,15 +2379,16 @@ private struct YearBookView: View {
     private func build() {
         let catPhotos = input.library.catPhotos
         let yearPhotos = AlbumPrototype.photos(inYear: year, from: catPhotos)
-        nine = AlbumPrototype.pickYear(yearPhotos)
+        let scenes = AlbumPrototype.yearScenes(year, photos: yearPhotos)
+        nine = scenes.count >= 9 ? AlbumPrototype.pickYear(scenes) : []
         names = AlbumPrototype.names(for: yearPhotos, assignments: input.library.assignments,
                                      profileNames: input.library.profileNames)
         photoCount = yearPhotos.count
-        let months = AlbumPrototype.yearPages(year, photos: yearPhotos)
-        var result: [Leaf] = nine.isEmpty ? [] : [.cover]
-        result += months.map { Leaf.month($0.month, $0.photo) }
-        monthCount = months.count
-        if !nine.isEmpty { result += [.nine, .colophon] }
+        let pages = AlbumPrototype.yearLayout(year, scenes: scenes)
+        var result: [Leaf] = pages.isEmpty ? [] : [.cover]
+        result += pages.map(Leaf.month)
+        monthCount = Set(pages.map(\.month)).count
+        if !pages.isEmpty && !nine.isEmpty { result += [.nine, .colophon] }
         leaves = result
         isBuilt = true
     }
@@ -2379,8 +2467,31 @@ private struct YearBookView: View {
         switch leaf {
         case .cover:
             AlbumJacket(year: year, month: nil, names: names, placement: .reader)
-        case let .month(month, photo):
-            BookPrint(photo: photo, caption: "\(month)月", shown: shown)
+        case let .month(page):
+            if page.photos.count == 1, let photo = page.photos.first {
+                BookPrint(photo: photo, caption: "\(page.month)月", shown: shown)
+            } else {
+                VStack(alignment: .leading, spacing: 10) {
+                    let columns = page.photos.count == 4 ? 2 : 1
+                    let rows = page.photos.count / columns
+                    GeometryReader { area in
+                        let width = max(1, (area.size.width - CGFloat(columns - 1) * 7) / CGFloat(columns))
+                        let height = max(1, (area.size.height - CGFloat(rows - 1) * 7) / CGFloat(rows))
+                        LazyVGrid(columns: Array(repeating: GridItem(.fixed(width), spacing: 7), count: columns), spacing: 7) {
+                            ForEach(page.photos) { photo in
+                                crop(photo, aspect: width / height, pixels: 1000)
+                                    .frame(width: width, height: height)
+                                    .clipped()
+                            }
+                        }
+                    }
+                    Text(verbatim: "\(page.month)月")
+                        .font(.system(.body, design: .serif))
+                        .foregroundStyle(AlbumJacket.navy)
+                        .layoutPriority(1)
+                }
+                .leafMargins()
+            }
         case .nine:
             VStack(alignment: .leading, spacing: 14) {
                 Spacer(minLength: 0)
@@ -2771,6 +2882,11 @@ struct MonthlyBookView: View {
                      title: "\(names)　\(letter.monthNumber)月の\(photos.count)枚")
     }
 
+    private var hasCover: Bool {
+        if case .cover? = leaves.first { return true }
+        return false
+    }
+
     /// The story's pages as a book: a trio becomes a page and a spread, and
     /// the month's numbers become the colophon at the end.
     static func leaves(from pages: [MonthlyStoryView.Page], month: Int) -> [Leaf] {
@@ -2794,12 +2910,18 @@ struct MonthlyBookView: View {
                 result.append(.nine(photos, cardNames))
             }
         }
-        if !result.isEmpty { result.append(.colophon(count: count, names: names)) }
+        if !result.isEmpty {
+            if count == 0, case .cover = result[0] {
+                result.removeFirst()
+            } else {
+                result.append(.colophon(count: count, names: names))
+            }
+        }
         return result
     }
 
     /// 「10月3日」, as a book prints it (not 「10/3」).
-    private static func date(_ photo: PhotoPresentation) -> String? {
+    static func date(_ photo: PhotoPresentation) -> String? {
         guard let date = photo.creationDate else { return nil }
         let parts = Calendar.nekoGregorian.dateComponents([.month, .day], from: date)
         return "\(parts.month ?? 0)月\(parts.day ?? 0)日"
@@ -2809,7 +2931,13 @@ struct MonthlyBookView: View {
         ZStack {
             Self.paper.ignoresSafeArea()
             if showsLeaves {
-                BookPages(leaves: leaves, index: $index, content: leafView)
+                Group {
+                    if leaves.count == 1, let print = leaves.first {
+                        leafView(print, shown: true).background { AlbumPaper().ignoresSafeArea() }
+                    } else {
+                        BookPages(leaves: leaves, index: $index, startsWithCover: hasCover, content: leafView)
+                    }
+                }
                 .sensoryFeedback(.selection, trigger: index)
                 .onAppear { AlbumPrototype.markOpened(letter.periodIdentifier) }
                 .task(id: index) {
@@ -2859,7 +2987,7 @@ struct MonthlyBookView: View {
                 }
                 .padding(.horizontal, 8)
                 Spacer()
-                if showsLeaves {
+                if showsLeaves && leaves.count > 1 {
                     // 11/7: the first page says how to turn; the number is readable.
                     if index == 0, leaves.count > 1 {
                         Text("めくる ›")
@@ -3035,15 +3163,16 @@ struct MonthlyBookView: View {
 private struct BookPages<Leaf, Content: View>: View {
     let leaves: [Leaf]
     @Binding var index: Int
+    var startsWithCover = true
     let content: (Leaf, Bool) -> Content
 
     var body: some View {
         GeometryReader { viewport in
             PageCurlView(pages: leaves.enumerated().map { position, leaf in
                 content(leaf, position == index)
-                    .padding(position == 0 ? EdgeInsets() : viewport.safeAreaInsets)
+                    .padding(position == 0 && startsWithCover ? EdgeInsets() : viewport.safeAreaInsets)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background { if position != 0 { AlbumPaper() } }
+                    .background { if position != 0 || !startsWithCover { AlbumPaper() } }
             }, index: $index, fullBleed: true)
             .ignoresSafeArea()
         }

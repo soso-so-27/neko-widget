@@ -58,19 +58,17 @@ final class OutputHarnessTests: XCTestCase {
         XCTAssertEqual(AlbumMonthProgress(photos: rapidPair, now: now)?.sceneCount, 1)
         let empty = try XCTUnwrap(AlbumMonthProgress(photos: [], now: now))
         XCTAssertEqual(empty.shelfLabel, "準備中")
-        XCTAssertEqual(empty.status, "写真を待っています")
-        XCTAssertEqual(empty.progressTitle, "5つの場面で、今月の一冊に")
-        XCTAssertNotEqual(empty.photoIdea(), empty.photoIdea(offset: 1))
-        let tomorrow = try XCTUnwrap(calendar.date(byAdding: .day, value: 1, to: now))
-        XCTAssertNotEqual(empty.photoIdea(), AlbumMonthProgress(photos: [], now: tomorrow)?.photoIdea())
+        XCTAssertEqual(empty.status, "準備中")
+        XCTAssertFalse(empty.ready)
+        XCTAssertEqual(empty.progressTitle, "猫の写真が1枚でも、翌月に作品がとどきます。")
+        XCTAssertEqual(AlbumMonthProgress(photos: rapidPair, now: now)?.ready, true)
         let four = (0..<4).map { photo($0) }
         let partial = try XCTUnwrap(AlbumMonthProgress(photos: four + [photo(0), PhotoPresentation(localIdentifier: "unknown")], now: now))
         XCTAssertEqual(partial.sceneCount, 4)
-        XCTAssertFalse(partial.ready)
-        XCTAssertEqual(partial.shelfLabel, "あと1場面")
-        XCTAssertEqual(partial.status, "あと1場面で一冊に")
+        XCTAssertTrue(partial.ready)
+        XCTAssertEqual(partial.shelfLabel, "1月1日お届け")
+        XCTAssertEqual(partial.status, "1月1日にお届け")
         XCTAssertEqual(partial.progressTitle, partial.status)
-        XCTAssertEqual(partial.photoIdea(), empty.photoIdea())
         let nextYear = PhotoPresentation(localIdentifier: "new", creationDate: partial.arrives)
         let ready = try XCTUnwrap(AlbumMonthProgress(photos: four + [photo(4), nextYear], now: now))
         XCTAssertTrue(ready.ready)
@@ -82,7 +80,10 @@ final class OutputHarnessTests: XCTestCase {
         XCTAssertFalse(unsure.ready)
         XCTAssertEqual(unsure.shelfLabel, "準備中")
         XCTAssertFalse(unsure.status.contains("お届け"))
-        XCTAssertEqual(unsure.progressTitle, "猫の姿がはっきり写った一枚を")
+        XCTAssertEqual(unsure.progressTitle, empty.progressTitle)
+        let mixed = MonthlyWindowBuilder.printCandidates([photo(1, confident: false), photo(2)])
+        XCTAssertEqual(mixed, [photo(2)])
+        XCTAssertTrue(MonthlyWindowBuilder.printCandidates([photo(1, confident: false)]).isEmpty)
     }
 
     @MainActor
@@ -125,13 +126,43 @@ final class OutputHarnessTests: XCTestCase {
     }
 
     @MainActor
+    func testShortMonthsOpenOnTheDatedPrintAndUseEverySceneOnce() throws {
+        let calendar = Calendar.nekoGregorian
+        let start = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 1, day: 1)))
+        let february = try XCTUnwrap(calendar.date(byAdding: .month, value: 1, to: start))
+        let builder = MonthlyWindowBuilder(timeZone: calendar.timeZone)
+        for count in 1...4 {
+            let photos = (1...count).map { day in
+                PhotoPresentation(localIdentifier: "print-\(day)",
+                                  creationDate: calendar.date(byAdding: .day, value: day - 1, to: start))
+            }
+            let input = Array(photos.reversed()) + [photos[0]]
+            XCTAssertTrue(builder.buildCompletedCollection(from: input, through: start).letters.isEmpty)
+            let works = builder.buildCompletedCollection(from: input, through: february).letters
+            XCTAssertEqual(works.count, 1)
+            let work = try XCTUnwrap(works.first)
+            XCTAssertEqual(work.photos, photos)
+            let sample = BookPreviewKey(letter: work, catPhotos: photos, assignments: [:], profileNames: [:])
+            XCTAssertEqual(sample.offerLine.contains("続き"), count > 1)
+            let pages = MonthlyStoryView.printPages(for: work.photos, names: "ねこ", assignments: [:], hashes: [:])
+            let leaves = MonthlyBookView.leaves(from: pages, month: 1)
+            XCTAssertEqual(leaves, photos.enumerated().map { index, photo in
+                MonthlyBookView.Leaf.photo(photo, "1月\(index + 1)日")
+            })
+            let preview = try XCTUnwrap(AlbumFirstSpread(pages: pages, year: 2026, month: 1))
+            XCTAssertEqual(preview.photo, photos[0])
+            XCTAssertEqual(preview.caption, "1月1日")
+        }
+    }
+
+    @MainActor
     func testMonthlyPrintsIncludeEveryPickOnceBeforeTheUnchangedGrid() throws {
         let start = try XCTUnwrap(Calendar.nekoGregorian.date(from: DateComponents(year: 2026, month: 1, day: 1)))
         let photos = (0..<9).map { i in
             PhotoPresentation(localIdentifier: "photo-\(i)", creationDate: start.addingTimeInterval(Double(i * 300)))
         }
         XCTAssertTrue(MonthlyStoryView.printPages(for: [], names: "", assignments: [:], hashes: [:]).isEmpty)
-        for count in 1...9 {
+        for count in 5...9 {
             let picked = Array(photos.prefix(count).reversed())
             var pages = MonthlyStoryView.printPages(for: picked, names: "ねこ", assignments: [:], hashes: [:])
             pages.append(.stats(count: 42, companion: nil))
@@ -173,6 +204,42 @@ final class OutputHarnessTests: XCTestCase {
         }
         XCTAssertEqual(MonthlyStoryView.printPages(for: picked, names: "ねこ", assignments: ["a": ["one"], "b": ["two"]],
                                                    hashes: ["a": 0, "b": 0xFFFF]), normal)
+    }
+
+    @MainActor
+    func testAnnualBooksKeepQuietMonthsAndBoundBusyOnes() throws {
+        let calendar = Calendar.nekoGregorian
+        func shots(_ month: Int, _ count: Int) -> [PhotoPresentation] {
+            (1...count).map { day in
+                let parts = DateComponents(year: 2026, month: month, day: day)
+                return PhotoPresentation(localIdentifier: "\(month)-\(day)", creationDate: calendar.date(from: parts))
+            }
+        }
+        let arrival = try XCTUnwrap(AlbumPrototype.yearArrivalDate(2026))
+        func years(_ photos: [PhotoPresentation]) -> [Int] {
+            AlbumPrototype.arrivedYears(from: photos, now: arrival, deliverNow: false)
+        }
+        let one = shots(1, 1)
+        XCTAssertEqual(years(one + one), [])
+        XCTAssertEqual(years(shots(1, 9)), [2026])
+        let two = one + shots(10, 1)
+        XCTAssertEqual(AlbumPrototype.arrivedYears(from: two, now: arrival.addingTimeInterval(-1), deliverNow: false), [])
+        XCTAssertEqual(years(two), [2026])
+        let quiet = AlbumPrototype.yearPages(2026, photos: two + shots(4, 3))
+        XCTAssertEqual(quiet.map(\.month), [1, 4, 4, 4, 10])
+        let monthly = (1...12).flatMap { shots($0, 1) }
+        let sparse = AlbumPrototype.yearPages(2026, photos: monthly + monthly)
+        XCTAssertEqual(sparse.map(\.month), Array(1...12))
+        XCTAssertEqual(sparse.flatMap(\.photos), monthly)
+        let busy = (1...12).flatMap { shots($0, 5) }
+        let pages = AlbumPrototype.yearPages(2026, photos: busy)
+        XCTAssertEqual(pages, AlbumPrototype.yearPages(2026, photos: Array(busy.reversed())))
+        XCTAssertEqual(pages.count, 16)
+        XCTAssertEqual(Set(pages.map(\.month)), Set(1...12))
+        XCTAssertTrue(pages.allSatisfy { (1...4).contains($0.photos.count) })
+        let ids = pages.flatMap(\.photos).map(\.localIdentifier)
+        XCTAssertEqual(ids.count, 30)
+        XCTAssertEqual(Set(ids).count, 30)
     }
 
     @MainActor

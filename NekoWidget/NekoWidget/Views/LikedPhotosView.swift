@@ -1310,7 +1310,7 @@ struct LikedPhotosView: View {
                 monthLink(month, isLatest: true, isWide: true)
                     .overlay(alignment: .topLeading) { if summaryNeedsPlus(arrival: month.workArrivalDate) { plusMark.padding(10) } }
             } else {
-                Label("猫の写真がひと月に5枚ほどたまると、その月の作品がとどきます。", systemImage: "calendar")
+                Label("猫の写真が1枚でも、翌月の1日にその月の作品がとどきます。", systemImage: "calendar")
                     .font(.subheadline).foregroundStyle(.secondary)
             }
             if let movie = seasonalMovies.first {
@@ -1361,7 +1361,7 @@ struct LikedPhotosView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("ふりかえり").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
             VStack(alignment: .leading, spacing: 10) {
-                Text("猫の写真がひと月に5枚ほどたまると、その月の作品がとどきます。")
+                Text("猫の写真が1枚でも、翌月の1日にその月の作品がとどきます。")
                     .font(.subheadline).foregroundStyle(.secondary)
                 if SeasonalMovieRelease.isAvailable {
                     Text("いろいろな日の写真が2か月分たまると、季節のムービーができます。")
