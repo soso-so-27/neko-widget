@@ -565,6 +565,40 @@ final class ReviewScreenshotUITests: XCTestCase {
         // The full-screen container can supply its own identifier to the
         // children. Use their spoken names, just as closeTop does.
         let edit = app.buttons["このページの写真を編集"].firstMatch
+        func previewExport(_ book: String) {
+            let export = app.buttons["この本を書き出す"].firstMatch
+            guard export.waitForExistence(timeout: 6), export.isHittable else {
+                return XCTFail("No export control. \(app.buttons.allElementsBoundByIndex.map(\.label))")
+            }
+            export.tap()
+            let pdf = app.buttons["book-export-pdf"].firstMatch
+            guard pdf.waitForExistence(timeout: 6) else {
+                return XCTFail("No PDF choice. \(app.buttons.allElementsBoundByIndex.map(\.label))")
+            }
+            shot("probe_\(book)_menu", app) { nil }
+            pdf.tap()
+            let send = app.buttons["book-share-pdf"].firstMatch
+            let ready = send.waitForExistence(timeout: 80)
+            shot("probe_\(book)_pdf", app) { nil }
+            guard ready else { return XCTFail("PDF not ready. \(app.staticTexts.allElementsBoundByIndex.map(\.label))") }
+            for i in 1...3 {
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.70)).press(
+                    forDuration: 0.15, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.23)),
+                    withVelocity: .slow, thenHoldForDuration: 0.2)
+                shot("probe_\(book)_pdf_\(i)", app) { nil }
+            }
+            app.navigationBars.buttons["戻る"].firstMatch.tap()
+            let card = app.buttons["book-export-picture"].firstMatch
+            guard card.waitForExistence(timeout: 5) else { return XCTFail("No picture choice") }
+            card.tap()
+            let made = app.buttons["book-share-picture"].firstMatch.waitForExistence(timeout: 40)
+            shot("probe_\(book)_card", app) { nil }
+            guard made else { return XCTFail("Picture not ready") }
+            app.navigationBars.buttons["戻る"].firstMatch.tap()
+            guard pdf.waitForExistence(timeout: 5) else { return XCTFail("Could not return to choices") }
+            app.navigationBars.buttons["閉じる"].firstMatch.tap()
+            XCTAssertTrue(pdf.waitForNonExistence(timeout: 5))
+        }
         let save = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", "book-save-prints", "完了")).firstMatch
         let other = app.buttons.matching(identifier: "book-other-print").firstMatch
         if anyIdentifier(app, ["year-book"]).exists {
@@ -601,6 +635,7 @@ final class ReviewScreenshotUITests: XCTestCase {
                 XCTAssertTrue(save.waitForNonExistence(timeout: 6))
             }
         }
+        previewExport("year")
         closeTop(app)
         XCTAssertTrue(photos.waitForExistence(timeout: 5) && photos.isHittable, "Cannot leave the shelf after closing the book")
         // Six delivered months in this fixture. The oldest must be reachable
@@ -655,6 +690,7 @@ final class ReviewScreenshotUITests: XCTestCase {
         XCTAssertTrue(save.waitForNonExistence(timeout: 6))
         XCTAssertTrue(edit.waitForExistence(timeout: 5))
         shot("09f_album_edited", app) { nil }
+        previewExport("month")
         closeTop(app)
         guard olderBook.waitForExistence(timeout: 8), olderBook.isHittable else { return XCTFail("Lost the book on the shelf") }
         olderBook.tap()
