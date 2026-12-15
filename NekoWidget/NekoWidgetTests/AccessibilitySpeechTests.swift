@@ -1,3 +1,5 @@
+import SwiftUI
+import UIKit
 import XCTest
 @testable import NekoWidget
 
@@ -15,6 +17,78 @@ final class AccessibilitySpeechTests: XCTestCase {
         XCTAssertEqual(Access.turned(0, count: 8, forward: false), 0)
         XCTAssertEqual(Access.turned(0, count: 0, forward: true), 0)
         XCTAssertEqual([Access.next, Access.previous], ["次のページ", "前のページ"])
+    }
+
+    @MainActor
+    func testBookRefreshDoesNotUndoTheVisibleTurnBeforeTheBindingCatchesUp() throws {
+        var index = 2
+        let book = PageCurlView(pages: (0..<4).map { Text(verbatim: "\($0)") },
+                                index: Binding(get: { index }, set: { index = $0 }))
+        let coordinator = book.makeCoordinator()
+        let pager = UIPageViewController(transitionStyle: .pageCurl, navigationOrientation: .horizontal)
+        coordinator.update(book, on: pager)
+        let old = try XCTUnwrap(coordinator.page(at: 2))
+        let next = try XCTUnwrap(coordinator.page(at: 3))
+        coordinator.pageViewController(pager, willTransitionTo: [next])
+        pager.setViewControllers([next], direction: .forward, animated: false)
+        coordinator.update(book, on: pager)
+        XCTAssertTrue(pager.viewControllers?.first === next)
+        XCTAssertEqual(index, 2)
+        coordinator.pageViewController(pager, didFinishAnimating: true, previousViewControllers: [old],
+                                       transitionCompleted: true)
+        XCTAssertEqual(index, 3)
+        XCTAssertTrue(pager.viewControllers?.first === next)
+    }
+
+    @MainActor
+    func testBookWaitsForBothTurnsAndUsesTheLatestLeafCount() throws {
+        var index = 0
+        let binding = Binding(get: { index }, set: { index = $0 })
+        let book = PageCurlView(pages: (0..<4).map { Text(verbatim: "\($0)") }, index: binding)
+        let coordinator = book.makeCoordinator()
+        let pager = UIPageViewController(transitionStyle: .pageCurl, navigationOrientation: .horizontal)
+        coordinator.update(book, on: pager)
+        let cover = try XCTUnwrap(coordinator.page(at: 0))
+        let first = try XCTUnwrap(coordinator.page(at: 1))
+        let second = try XCTUnwrap(coordinator.page(at: 2))
+        coordinator.pageViewController(pager, willTransitionTo: [first])
+        coordinator.pageViewController(pager, willTransitionTo: [second])
+        pager.setViewControllers([second], direction: .forward, animated: false)
+        coordinator.pageViewController(pager, didFinishAnimating: true, previousViewControllers: [cover],
+                                       transitionCompleted: true)
+        coordinator.update(PageCurlView(pages: Array(book.pages.prefix(3)), index: binding), on: pager)
+        coordinator.update(PageCurlView(pages: Array(book.pages.prefix(2)), index: binding), on: pager)
+        XCTAssertTrue(coordinator.page(at: 2) === second)
+        XCTAssertTrue(pager.viewControllers?.first === second)
+        XCTAssertEqual(index, 0)
+        coordinator.pageViewController(pager, didFinishAnimating: true, previousViewControllers: [first],
+                                       transitionCompleted: true)
+        XCTAssertEqual(index, 1)
+        XCTAssertNil(coordinator.page(at: 2))
+        XCTAssertTrue(pager.viewControllers?.first === coordinator.page(at: 1))
+    }
+
+    @MainActor
+    func testCancelledTurnRefreshesTheBookAndStillAcceptsPageNumberActions() throws {
+        var index = 1
+        let binding = Binding(get: { index }, set: { index = $0 })
+        let book = PageCurlView(pages: (0..<3).map { Text(verbatim: "\($0)") }, index: binding)
+        let coordinator = book.makeCoordinator()
+        let pager = UIPageViewController(transitionStyle: .pageCurl, navigationOrientation: .horizontal)
+        coordinator.update(book, on: pager)
+        let original = try XCTUnwrap(coordinator.page(at: 1))
+        let cover = try XCTUnwrap(coordinator.page(at: 0))
+        coordinator.pageViewController(pager, willTransitionTo: [cover])
+        let refreshed = PageCurlView(pages: Array(book.pages.prefix(2)), index: binding)
+        coordinator.update(refreshed, on: pager)
+        coordinator.pageViewController(pager, didFinishAnimating: true, previousViewControllers: [original],
+                                       transitionCompleted: false)
+        XCTAssertEqual(index, 1)
+        XCTAssertNil(coordinator.page(at: 2))
+        XCTAssertTrue(pager.viewControllers?.first === coordinator.page(at: 1))
+        index = BookPageAccess.turned(index, count: 2, forward: false)
+        coordinator.update(refreshed, on: pager)
+        XCTAssertTrue(pager.viewControllers?.first === coordinator.page(at: 0))
     }
 
     func testWindowTileSaysWhoSentItAndWhen() {
