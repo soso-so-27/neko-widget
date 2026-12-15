@@ -207,6 +207,68 @@ final class OutputHarnessTests: XCTestCase {
     }
 
     @MainActor
+    func testOnePrintCanUseAnotherShotFromTheSameDayButNeverLastYears() throws {
+        func shot(_ id: String, year: Int = 2026) -> PhotoPresentation {
+            let day = DateComponents(year: year, month: 1, day: 1)
+            return PhotoPresentation(localIdentifier: id, creationDate: Calendar.nekoGregorian.date(from: day))
+        }
+        let first = shot("first"), next = shot("next"), otherYear = shot("old", year: 2025)
+        let photos = [first, next, otherYear]
+        var single = try XCTUnwrap(BookPrintSelection(month: "2026-01", body: [first], photos: photos, saved: nil))
+        single.choose(otherYear.id, at: 0)
+        XCTAssertNil(single.tokens)
+        single.choose(next.id, at: 0)
+        let tokens = try XCTUnwrap(single.tokens)
+        XCTAssertEqual(BookPrintSelection(month: "2026-01", body: [first], photos: photos, saved: tokens)?.prints, [next])
+        // A library selection can be narrowed while the book is closed.
+        let reduced = try XCTUnwrap(BookPrintSelection(month: "2026-01", body: [first], photos: [first], saved: tokens))
+        XCTAssertEqual(reduced.prints, [first])
+        XCTAssertNil(reduced.tokens)
+    }
+
+    @MainActor
+    func testYearChapterOrderKeepsSparseAndNewMonthsWithoutLosingPrints() {
+        let chapters = BookMonthOrder.resolved([1, 1, 3, 7, 11], saved: "10,7,7,1,x")
+        XCTAssertEqual(chapters, [7, 1, 3, 11])
+        XCTAssertEqual(BookMonthOrder.moving(7, in: chapters, to: 3), [1, 3, 11, 7])
+        XCTAssertEqual(BookMonthOrder.moving(11, in: chapters, to: 0), [11, 7, 1, 3])
+        XCTAssertEqual(BookMonthOrder.moving(2, in: chapters, to: 1), chapters)
+        XCTAssertEqual(BookMonthOrder.resolved([11], saved: "10,7,7,1,x"), [11])
+    }
+
+    @MainActor
+    func testBookReplacementsSwapWithoutDuplicatesAndOnlyRestorePermittedPhotos() throws {
+        let calendar = Calendar.nekoGregorian
+        func shot(_ id: String, _ day: Int, month: Int = 9) -> PhotoPresentation {
+            PhotoPresentation(localIdentifier: id, creationDate: calendar.date(from: DateComponents(year: 2026, month: month, day: day)))
+        }
+        let a = shot("original-a", 1), b = shot("original-b", 2), c = shot("replacement-c", 3)
+        let other = shot("other-month", 1, month: 10)
+        let photos = [a, b, c, other, c, PhotoPresentation(localIdentifier: "undated")]
+        var chapter = try XCTUnwrap(BookPrintSelection(month: "2026-09", body: [a, b, other], photos: photos, saved: nil))
+        XCTAssertEqual(chapter.candidates, [a, b, c])
+        chapter.choose(other.id, at: 1)
+        XCTAssertNil(chapter.tokens)
+        chapter.choose(b.id, at: 0)
+        XCTAssertEqual(chapter.prints, [b, a])
+        chapter.choose(c.id, at: 1)
+        let tokens = try XCTUnwrap(chapter.tokens)
+        XCTAssertFalse(tokens.contains(c.id))
+        let reopened = try XCTUnwrap(BookPrintSelection(month: "2026-09", body: [a, b], photos: photos, saved: tokens))
+        XCTAssertEqual(reopened.prints, [b, c])
+        let scoped = try XCTUnwrap(BookPrintSelection(month: "2026-09", body: [a, b], photos: [a, b], saved: tokens))
+        XCTAssertEqual(scoped.prints, [b, a])
+        XCTAssertNil(BookPrintSelection(month: "2026-09", body: [a, b], photos: [b], saved: tokens))
+        chapter.reset()
+        XCTAssertNil(chapter.tokens)
+        XCTAssertEqual(chapter.prints, [a, b])
+        let pair = MonthlyBookView.Leaf.pair(a, nil, b, nil)
+        XCTAssertEqual(pair.replacing([a.id: c]), .pair(c, "9月3日", b, "9月2日"))
+        let summary = MonthlyBookView.Leaf.nine([a, b], "猫")
+        XCTAssertEqual(summary.replacing([a.id: c]), summary)
+    }
+
+    @MainActor
     func testReadingPositionSurvivesRescanAndFollowsTheSamePrint() {
         typealias Leaf = MonthlyBookView.Leaf
         let photos = (0..<6).map { PhotoPresentation(localIdentifier: String($0)) }

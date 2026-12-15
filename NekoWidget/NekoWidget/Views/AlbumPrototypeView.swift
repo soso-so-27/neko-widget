@@ -2340,10 +2340,37 @@ private struct YearBookView: View {
             if case .nine = self { return true }
             return false
         }
+
+        func replacing(_ edits: [String: PhotoPresentation]) -> Self {
+            guard case .month(let page) = self else { return self }
+            return .month(.init(month: page.month, photos: page.photos.map { edits[$0.id] ?? $0 }))
+        }
     }
 
     @Environment(\.dismiss) private var dismiss
-    private let leaves: [Leaf]
+    private let originalLeaves: [Leaf]
+    @AppStorage private var monthOrder: String
+    private var chapters: [Int] {
+        BookMonthOrder.resolved(originalLeaves.compactMap { leaf in
+            if case .month(let page) = leaf { return page.month }
+            return nil
+        }, saved: monthOrder)
+    }
+
+    private var leaves: [Leaf] {
+        guard !monthOrder.isEmpty else { return originalLeaves }
+        let pages = originalLeaves.compactMap { leaf -> AlbumPrototype.YearPage? in
+            if case .month(let page) = leaf { return page }
+            return nil
+        }
+        let groups = Dictionary(grouping: pages, by: \.month)
+        var ordered = chapters.flatMap { groups[$0] ?? [] }.makeIterator()
+        return originalLeaves.map { leaf in
+            if case .month = leaf, let page = ordered.next() { return .month(page) }
+            return leaf
+        }
+    }
+    private let yearPhotos: [PhotoPresentation]
     @State private var index = 0
     private let nine: [PhotoPresentation]
     private let names: String
@@ -2393,8 +2420,10 @@ private struct YearBookView: View {
     init(input: YearStoryPreparationKey) {
         self.input = input
         let year = input.year
+        self._monthOrder = AppStorage(wrappedValue: "", "album.monthOrder.v1.Y\(year)")
         let catPhotos = input.library.catPhotos
         let yearPhotos = AlbumPrototype.photos(inYear: year, from: catPhotos)
+        self.yearPhotos = yearPhotos
         let scenes = AlbumPrototype.yearScenes(year, photos: yearPhotos)
         let nine = scenes.count >= 9 ? AlbumPrototype.pickYear(scenes) : []
         self.nine = nine
@@ -2406,14 +2435,20 @@ private struct YearBookView: View {
         result += pages.map(Leaf.month)
         monthCount = Set(pages.map(\.month)).count
         if !pages.isEmpty && !nine.isEmpty { result += [.nine(nine), .colophon] }
-        leaves = result
+        originalLeaves = result
     }
 
     var body: some View {
         ZStack {
             paper.ignoresSafeArea()
             if !leaves.isEmpty {
-                BookPages(leaves: leaves, index: $index, content: leafView)
+                EditableBook(period: YearStoryView.periodIdentifier(year), photos: yearPhotos,
+                             leaves: leaves, index: $index, ink: ink, months: chapters,
+                             reorder: { order in
+                                 monthOrder = order == order.sorted() ? "" : order.map(String.init).joined(separator: ",")
+                             }) { edition in
+                    BookPages(leaves: edition, index: $index, content: leafView)
+                }
                 .sensoryFeedback(.selection, trigger: index)
                 .onAppear { AlbumPrototype.markOpened(YearStoryView.periodIdentifier(year)) }
             } else {
@@ -2871,6 +2906,18 @@ struct MonthlyBookView: View {
             if case .nine = self { return true }
             return false
         }
+
+        @MainActor func replacing(_ edits: [String: PhotoPresentation]) -> Self {
+            switch self {
+            case .photo(let photo, _):
+                let print = edits[photo.id] ?? photo
+                return .photo(print, MonthlyBookView.date(print))
+            case .pair(let a, _, let b, _):
+                let left = edits[a.id] ?? a, right = edits[b.id] ?? b
+                return .pair(left, MonthlyBookView.date(left), right, MonthlyBookView.date(right))
+            default: return self
+            }
+        }
     }
 
     @Environment(\.dismiss) private var dismiss
@@ -2963,11 +3010,13 @@ struct MonthlyBookView: View {
         ZStack {
             Self.paper.ignoresSafeArea()
             if showsLeaves {
-                Group {
-                    if leaves.count == 1, let print = leaves.first {
+                EditableBook(period: letter.periodIdentifier,
+                             photos: AlbumPrototype.photos(in: letter.monthStart, from: catPhotos),
+                             leaves: leaves, index: $index, ink: Self.ink) { edition in
+                    if edition.count == 1, let print = edition.first {
                         leafView(print, shown: true).background { AlbumPaper().ignoresSafeArea() }
                     } else {
-                        BookPages(leaves: leaves, index: $index, startsWithCover: hasCover, content: leafView)
+                        BookPages(leaves: edition, index: $index, startsWithCover: hasCover, content: leafView)
                     }
                 }
                 .sensoryFeedback(.selection, trigger: index)
@@ -3193,6 +3242,7 @@ struct MonthlyBookView: View {
 protocol BookLeaf {
     var prints: [PhotoPresentation] { get }
     var isSummary: Bool { get }
+    @MainActor func replacing(_ edits: [String: PhotoPresentation]) -> Self
 }
 
 enum BookReadingPosition {

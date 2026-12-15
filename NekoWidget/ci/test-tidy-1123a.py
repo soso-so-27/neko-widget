@@ -55,13 +55,18 @@ class AlbumTests(unittest.TestCase):
         self.assertIn("onLoadResult: { loaded = $0 }", window)
         self.assertIn(".opacity(loaded ? 1 : 0)", window)
     def test_full_screen_pages_share_edge_to_edge_paper_but_inset_the_print(self):
-        self.assertEqual(ALBUM.count("BookPages(leaves: leaves, index: $index"), 2)
+        # Both readers must page the locally edited edition, not the unedited
+        # selections that still back the independent sharing card.
+        for start in ("private struct YearBookView: View {", "struct MonthlyBookView: View {"):
+            book = section(ALBUM, start, "\n}\n")
+            self.assertIn("EditableBook(period:", book)
+            self.assertIn("BookPages(leaves: edition, index: $index", book)
         self.assertEqual(ALBUM.count("BookPrint(photo: photo, caption:"), 2)
         reader = section(ALBUM, "private struct BookPages<", "private struct BookPrint:")
         self.assertIn("startsWithCover: hasCover", ALBUM)
         self.assertIn(".padding(position == 0 && startsWithCover ? EdgeInsets() : viewport.safeAreaInsets)", reader)
         self.assertIn(".background { if position != 0 || !startsWithCover { AlbumPaper() } }", reader)
-        self.assertIn("if leaves.count == 1, let print = leaves.first", ALBUM)
+        self.assertIn("if edition.count == 1, let print = edition.first", ALBUM)
         self.assertIn("if showsLeaves && leaves.count > 1", ALBUM)
         self.assertIn("fullBleed: true", reader)
         self.assertIn("if parent.fullBleed", ALBUM)
