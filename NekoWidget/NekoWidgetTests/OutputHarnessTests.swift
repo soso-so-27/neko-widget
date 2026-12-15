@@ -207,6 +207,26 @@ final class OutputHarnessTests: XCTestCase {
     }
 
     @MainActor
+    func testOnePrintCanUseAnotherShotFromTheSameDayButNeverLastYears() throws {
+        func shot(_ id: String, year: Int = 2026) -> PhotoPresentation {
+            let day = DateComponents(year: year, month: 1, day: 1)
+            return PhotoPresentation(localIdentifier: id, creationDate: Calendar.nekoGregorian.date(from: day))
+        }
+        let first = shot("first"), next = shot("next"), otherYear = shot("old", year: 2025)
+        let photos = [first, next, otherYear]
+        var single = try XCTUnwrap(BookPrintSelection(month: "2026-01", body: [first], photos: photos, saved: nil))
+        single.choose(otherYear.id, at: 0)
+        XCTAssertNil(single.tokens)
+        single.choose(next.id, at: 0)
+        let tokens = try XCTUnwrap(single.tokens)
+        XCTAssertEqual(BookPrintSelection(month: "2026-01", body: [first], photos: photos, saved: tokens)?.prints, [next])
+        // A library selection can be narrowed while the book is closed.
+        let reduced = try XCTUnwrap(BookPrintSelection(month: "2026-01", body: [first], photos: [first], saved: tokens))
+        XCTAssertEqual(reduced.prints, [first])
+        XCTAssertNil(reduced.tokens)
+    }
+
+    @MainActor
     func testYearChapterOrderKeepsSparseAndNewMonthsWithoutLosingPrints() {
         let chapters = BookMonthOrder.resolved([1, 1, 3, 7, 11], saved: "10,7,7,1,x")
         XCTAssertEqual(chapters, [7, 1, 3, 11])
