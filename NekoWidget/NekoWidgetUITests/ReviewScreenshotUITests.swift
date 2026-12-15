@@ -576,10 +576,26 @@ final class ReviewScreenshotUITests: XCTestCase {
             shot("09h_album_year_editor", app) { nil }
             if other.exists && other.isHittable {
                 other.tap()
+                let position = app.buttons["book-month-position"].firstMatch
+                let canMove = position.exists && position.isHittable
+                if canMove {
+                    position.tap()
+                    let second = app.buttons["2番目"].firstMatch
+                    guard second.waitForExistence(timeout: 6) else { return XCTFail("No month destinations") }
+                    second.tap()
+                    settle(0.6)
+                }
                 XCTAssertTrue(save.isEnabled)
                 save.tap()
                 XCTAssertTrue(save.waitForNonExistence(timeout: 6))
                 shot("09i_album_year_edited", app) { nil }
+                if canMove {
+                    edit.tap()
+                    XCTAssertTrue(position.waitForExistence(timeout: 8))
+                    XCTAssertEqual(position.value as? String, "2番目")
+                    app.navigationBars.buttons["キャンセル"].firstMatch.tap()
+                    XCTAssertTrue(save.waitForNonExistence(timeout: 6))
+                }
             } else {
                 app.navigationBars.buttons["キャンセル"].firstMatch.tap()
                 XCTAssertTrue(save.waitForNonExistence(timeout: 6))

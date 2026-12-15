@@ -140,36 +140,45 @@ struct EditableBook<Leaf: BookLeaf, Content: View>: View {
                             .frame(minWidth: 52, minHeight: 44)
                             .contentShape(Rectangle())
                     }
-                        .padding(.leading, 8)
-                        .accessibilityLabel("このページの写真を編集")
-                        .accessibilityIdentifier("book-edit")
+                    .padding(.leading, 8)
+                    .accessibilityLabel("このページの写真を編集")
+                    .accessibilityIdentifier("book-edit")
                 }
             }
             .sheet(isPresented: $editing) {
-                if let first = current.first, let month = BookPrintSelection.month(first),
-                   let chapter = selection(month, saved: preferences?[month]) {
-                    BookPrintEditor(initial: chapter, page: current.map(\.id), months: months,
-                                    month: Int(month.suffix(2)) ?? 0) { draft, order in
-                        guard var orders = preferences,
-                              order.sorted() == months.sorted(),
-                              selection(month, saved: orders[month]) == chapter else {
-                            saveFailed = true
-                            return
-                        }
-                        orders[month] = draft.tokens
-                        guard let data = try? JSONEncoder().encode(orders) else { saveFailed = true; return }
-                        stored = data
-                        if order != months { reorder(order) }
-                        editing = false
-                    }
-                    .id(current.map(\.id))
-                    .alert("変更を保存できませんでした", isPresented: $saveFailed) {
-                        Button("閉じる", role: .cancel) {}
-                    }
-                } else {
-                    ContentUnavailableView("この写真は選べません", systemImage: "photo")
-                }
+                editor
+                    // The printed page uses dark ink. Match the actual UIKit
+                    // sheet and toolbar to that paper, including in dark mode.
+                    .preferredColorScheme(.light)
+                    .foregroundStyle(Color.primary)
+                    .tint(Color.accentColor)
             }
+    }
+
+    @ViewBuilder private var editor: some View {
+        if let first = current.first, let month = BookPrintSelection.month(first),
+           let chapter = selection(month, saved: preferences?[month]) {
+            BookPrintEditor(initial: chapter, page: current.map(\.id), months: months,
+                            month: Int(month.suffix(2)) ?? 0) { draft, order in
+                guard var orders = preferences,
+                      order.sorted() == months.sorted(),
+                      selection(month, saved: orders[month]) == chapter else {
+                    saveFailed = true
+                    return
+                }
+                orders[month] = draft.tokens
+                guard let data = try? JSONEncoder().encode(orders) else { saveFailed = true; return }
+                stored = data
+                if order != months { reorder(order) }
+                editing = false
+            }
+            .id(current.map(\.id))
+            .alert("変更を保存できませんでした", isPresented: $saveFailed) {
+                Button("閉じる", role: .cancel) {}
+            }
+        } else {
+            ContentUnavailableView("この写真は選べません", systemImage: "photo")
+        }
     }
 }
 
@@ -237,12 +246,14 @@ private struct BookPrintEditor: View {
                             .frame(minHeight: 44)
                         }
                         .accessibilityIdentifier("book-month-position")
+                        .accessibilityLabel("\(month)月の位置")
+                        .accessibilityValue("\(position + 1)番目")
                     }
-                    Text("この本の本文だけを変更します。元の写真や巻末の一覧は変わりません。")
+                    Text("元の写真と巻末の一覧は変わりません。")
                         .font(.footnote).foregroundStyle(.secondary)
                     if draft.candidates.count > 1 {
                         Text("同じ月の写真").font(.headline)
-                        Text("番号はこの月の掲載順です。番号の付いた写真を選ぶと、位置が入れ替わります。")
+                        Text("番号はこの月の掲載順です。番号付きの写真を選ぶと、位置が入れ替わります。")
                             .font(.footnote).foregroundStyle(.secondary)
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 88), spacing: 6)], spacing: 6) {
                             ForEach(draft.candidates) { photo in choice(photo) }
