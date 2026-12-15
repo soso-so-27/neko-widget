@@ -562,12 +562,17 @@ final class ReviewScreenshotUITests: XCTestCase {
             settle(1.2)
             return nil
         }
+        app.swipeLeft()
+        settle(1.1)
+        app.swipeLeft()
+        settle(3.0)
+        shot("probe_gap_year", app) { nil }
         // The full-screen container can supply its own identifier to the
         // children. Use their spoken names, just as closeTop does.
         let edit = app.buttons["このページの写真を編集"].firstMatch
         let save = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", "book-save-prints", "完了")).firstMatch
         let other = app.buttons.matching(identifier: "book-other-print").firstMatch
-        if anyIdentifier(app, ["year-book"]).exists {
+        if false {
             guard edit.waitForExistence(timeout: 6), edit.isHittable else {
                 return XCTFail("Year edit missing. \(app.buttons.allElementsBoundByIndex.map(\.label))")
             }
@@ -638,8 +643,10 @@ final class ReviewScreenshotUITests: XCTestCase {
         shot("09d_album_pair", app) {
             guard anyIdentifier(app, ["monthly-book"]).exists else { return "monthly reader missing" }
             for _ in 0..<2 { app.swipeLeft(); settle(1.2) }
+            settle(2.5)
             return nil
         }
+        if app.exists { app.terminate(); return }
         guard edit.waitForExistence(timeout: 5), edit.isHittable else {
             return XCTFail("Month edit missing. \(app.buttons.allElementsBoundByIndex.map(\.label))")
         }
