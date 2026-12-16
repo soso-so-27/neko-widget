@@ -108,6 +108,74 @@ final class OutputHarnessTests: XCTestCase {
         XCTAssertNil(AlbumPrototype.windowPhoto(in: hidden, assignments: assignments, now: now))
     }
 
+    func testFeaturedWindowPreparesOnlyTheBookDueToday() throws {
+        let calendar = Calendar.nekoGregorian
+        func date(_ month: Int, _ day: Int) throws -> Date {
+            try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: month, day: day)))
+        }
+        let october = PhotoPresentation(localIdentifier: "annual", creationDate: try date(10, 14), isLiked: true)
+        let november = PhotoPresentation(localIdentifier: "monthly", creationDate: try date(11, 8))
+        let pending = PhotoPresentation(localIdentifier: "future", creationDate: try date(12, 1))
+        let photos = [october, november, pending]
+        func predicted(_ day: Int, photos: [PhotoPresentation]) throws -> PhotoPresentation? {
+            AlbumPrototype.featuredWindow(photos: photos, assignments: ["future": ["cat"]],
+                latestMonth: try date(11, 1), now: try date(12, day), deliverNow: false)
+        }
+        XCTAssertEqual(try predicted(5, photos: photos), november)
+        XCTAssertEqual(try predicted(6, photos: photos), october)
+        XCTAssertEqual(try predicted(6, photos: [november]), november)
+        XCTAssertNil(try predicted(6, photos: [pending]))
+    }
+
+    #if DEBUG
+    @MainActor
+    func testFeaturedWindowDrawsOnFirstRenderAndNeverReusesAnotherCrop() async throws {
+        let loader = PhotoAssetImageLoader(isAlbumWindow: true)
+        let photo = PhotoPresentation(localIdentifier: "app-store-screenshot-fixture-1")
+        let other = PhotoPresentation(localIdentifier: "app-store-screenshot-fixture-2")
+        let crop = PhotoPresentation(localIdentifier: photo.localIdentifier,
+                                     catBoundingBox: CGRect(x: 0.1, y: 0.1, width: 0.3, height: 0.3))
+        // Compare the complete visible print on a known opaque backing, not
+        // the alpha byte of an uncomposited 1px crop. Render before any task.
+        @MainActor func printFor(_ target: PhotoPresentation) -> AlbumWindowPrint {
+            AlbumWindowPrint(photo: target, annual: true, unit: 0.4, preview: loader)
+        }
+        @MainActor func pixels(_ print: AlbumWindowPrint?) throws -> Data {
+            let backing = Color(red: 0.15, green: 0.22, blue: 0.31)
+                .frame(width: 256, height: 256).overlay { if let print { print } }
+            let renderer = ImageRenderer(content: backing)
+            renderer.isOpaque = true
+            let image = try XCTUnwrap(renderer.cgImage)
+            var bytes = Data(count: 256 * 256 * 4)
+            try bytes.withUnsafeMutableBytes { (buffer: UnsafeMutableRawBufferPointer) in
+                let context = try XCTUnwrap(CGContext(data: buffer.baseAddress, width: 256, height: 256,
+                    bitsPerComponent: 8, bytesPerRow: 256 * 4, space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+                context.draw(image, in: CGRect(x: 0, y: 0, width: 256, height: 256))
+            }
+            return bytes
+        }
+        let cloth = try pixels(nil)
+        XCTAssertEqual(try pixels(printFor(photo)), cloth)
+        await loader.prepareWindow(photo)
+        let ready = try XCTUnwrap(loader.windowImage(for: photo))
+        XCTAssertTrue(printFor(photo).picture === ready)
+        let visible = try pixels(printFor(photo))
+        XCTAssertNotEqual(visible, cloth)
+        XCTAssertNil(loader.windowImage(for: other))
+        XCTAssertNil(printFor(other).picture)
+        XCTAssertEqual(try pixels(printFor(other)), cloth)
+        XCTAssertNil(loader.windowImage(for: crop))
+        XCTAssertEqual(try pixels(printFor(crop)), cloth)
+        XCTAssertTrue(loader.windowImage(for: photo) === ready)
+        XCTAssertEqual(try pixels(printFor(photo)), visible)
+        loader.cancel()
+        XCTAssertNil(loader.windowImage(for: photo))
+        XCTAssertNil(printFor(photo).picture)
+        XCTAssertEqual(try pixels(printFor(photo)), cloth)
+    }
+    #endif
+
     @MainActor
     func testClothCoverMovesItsPhotoInsideWithoutDroppingTheExistingFirstPage() throws {
         let lead = PhotoPresentation(localIdentifier: "lead")
