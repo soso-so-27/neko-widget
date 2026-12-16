@@ -959,13 +959,20 @@ final class GroupPhotoEntryUITests: XCTestCase {
         XCTAssertTrue(photo.waitForExistence(timeout: 4))
         photo.tap()
         let checking = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "写真を確かめています…")).firstMatch
-        XCTAssertTrue(checking.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["group-library-delivery-send"].exists)
+        let send = app.buttons["group-library-delivery-send"]
+        let seen = checking.waitForExistence(timeout: 5)
+        if !seen { print("Pending fixture snapshot: " + app.debugDescription) }
+        let offered = send.exists
+        print("Pending fixture progress=\(seen) sendVisible=\(offered) sendEnabled=\(offered && send.isEnabled)")
         // A send call would fail the fixture immediately. The paused reply must
         // dismiss the selection and hide both versions of the circle's +.
         let paused = app.staticTexts["このまどは止まっています"]
-        XCTAssertTrue(paused.waitForExistence(timeout: 25))
+        let shown = paused.waitForExistence(timeout: 25)
+        print("Paused fixture result=\(shown) plus=\(plus.exists) sendVisible=\(send.exists)")
+        XCTAssertTrue(shown, app.debugDescription)
         XCTAssertFalse(plus.exists)
         XCTAssertFalse(app.buttons["group-library-delivery-send"].exists)
+        XCTAssertFalse(offered)
+        XCTAssertTrue(seen)
     }
 }
