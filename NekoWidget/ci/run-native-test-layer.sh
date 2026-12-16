@@ -69,7 +69,9 @@ if [[ "$layer" == ui ]]; then
   selection=()
   while IFS= read -r test; do selection+=("-only-testing:$test"); done < "$out/selected.txt"
   # Existing generated fixture photos only; never a user's photo library.
-  if [[ "$route" != empty ]]; then xcrun simctl addmedia "$device" ci/fixtures/cats/*.png; fi
+  if [[ "${NEKO_NATIVE_FILTER:-}" == test458Observe ]]; then
+    xcrun simctl addmedia "$device" ci/fixtures/cats/cat-orange-square.png
+  elif [[ "$route" != empty ]]; then xcrun simctl addmedia "$device" ci/fixtures/cats/*.png; fi
 fi
 status=0
 if [[ "$layer" == unit ]]; then
@@ -93,7 +95,18 @@ elif [[ "$route" == ipad ]]; then
     "${selection[@]}" -parallel-testing-enabled NO -testLanguage ja -testRegion JP \
     2>&1 | tee "$out/xcodebuild.log" || status=$?
 else
-xcodebuild -project NekoWidget.xcodeproj -scheme "$scheme" \
+fixture=()
+if [[ "${NEKO_NATIVE_FILTER:-}" == test458Observe ]]; then
+  fixture=('OTHER_SWIFT_FLAGS=$(inherited) -DMADO_SHARE_CAPTURE'
+    SHARING_RELEASE_MODE=production GROUP_WINDOWS_ENABLED=YES OFFICIAL_WINDOW_FEED_URL=
+    MANAGED_PRESERVATION_ORIGIN= MANAGED_PRESERVATION_ENABLED=NO PLUS_BILLING_API_BASE_URL=
+    PLUS_BILLING_CLIENT_ENABLED=NO PLUS_STOREFRONT_ENABLED=NO PERSONAL_ARCHIVE_ENABLED=NO
+    SHARING_FEATURE_ENABLED=NO SHARING_MEDIA_ENABLED=NO SHARING_SHARE_EXTENSION_HANDOFF_ENABLED=NO
+    SHARING_SHARE_EXTENSION_SEND_ENABLED=NO SHARING_REVIEW_PREVIEW_ENABLED=NO SHARING_API_BASE_URL=
+    SHARING_MODERATION_KEY_ID= SHARING_MODERATION_PUBLIC_KEY=
+    SHARE_EXTENSION_INFOPLIST_FILE=NekoWidgetShareExtension/Info.plist)
+fi
+xcodebuild -project NekoWidget.xcodeproj -scheme "$scheme" "${fixture[@]}" \
   -configuration Debug -sdk iphonesimulator \
   -destination "platform=iOS Simulator,id=$device" \
   -derivedDataPath "$RUNNER_TEMP/Native-$layer-$shard" \

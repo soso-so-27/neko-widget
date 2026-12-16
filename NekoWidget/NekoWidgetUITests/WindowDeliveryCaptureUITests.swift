@@ -420,7 +420,7 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars[roomNames[0]].waitForExistence(timeout: 10))
     }
 
-    func test44WindowCardRemainingRecipient() {
+    func test458ObserveRemainingRecipient() {
         let app = cardApp(count: 3, scene: "pause-multi")
         let button = app.buttons["card-camera-fixture-window"]
         XCTAssertTrue(button.waitForExistence(timeout: 15))
@@ -435,6 +435,14 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [removed], timeout: 15), .completed)
         XCTAssertTrue(second.isSelected)
         let send = app.buttons["group-window-send-confirm"]
+        print("Remaining destination immediate: exists=\(send.exists), enabled=\(send.exists && send.isEnabled)")
+        let usable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND enabled == true AND hittable == true"), object: send)
+        let result = XCTWaiter.wait(for: [usable], timeout: 10)
+        print("Remaining destination ready=\(result == .completed), original=\(original.exists), second=\(second.isSelected)")
+        if result != .completed { print(app.debugDescription) }
+        XCTAssertEqual(result, .completed)
+        XCTAssertFalse(original.exists)
+        XCTAssertTrue(second.isSelected)
         XCTAssertTrue(send.isEnabled)
         send.tap()
         XCTAssertTrue(send.waitForNonExistence(timeout: 5), app.debugDescription)
@@ -460,7 +468,7 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
         XCTAssertFalse(app.buttons["group-window-send-confirm"].exists)
     }
 
-    func test44WindowCardSystemPhoto() {
+    func test458ObserveSystemPhoto() {
         let app = cardApp(count: 3, scene: "system-photo")
         app.buttons["card-photo-fixture-window"].tap()
         XCTAssertTrue(app.navigationBars["届ける写真を選ぶ"].waitForExistence(timeout: 15))
@@ -485,6 +493,7 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
             }
             frame = NSCoder.cgRect(for: String(row[start.lowerBound..<end.upperBound]))
         }
+        print("System picker fixture frame=\(frame)")
         let center = CGPoint(x: frame.midX, y: frame.midY)
         guard !frame.isEmpty, app.frame.contains(center) else {
             XCTFail("Imported photo is outside the picker: \(frame)")
@@ -494,7 +503,10 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
             .withOffset(CGVector(dx: center.x - app.frame.minX, dy: center.y - app.frame.minY)).tap()
         let send = app.buttons["group-library-delivery-send"]
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND enabled == true AND hittable == true"), object: send)
-        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 15), .completed, app.debugDescription)
+        let result = XCTWaiter.wait(for: [ready], timeout: 15)
+        print("Selected system photo: ready=\(result == .completed) exists=\(send.exists) enabled=\(send.exists && send.isEnabled)")
+        if result != .completed { print(app.debugDescription) }
+        XCTAssertEqual(result, .completed, app.debugDescription)
         XCTAssertEqual(app.buttons.matching(identifier: "group-library-delivery-send").count, 1)
         XCTAssertTrue(app.images["届ける写真"].exists)
         XCTAssertFalse(app.buttons["fixture-take-photo"].exists)
