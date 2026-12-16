@@ -942,11 +942,25 @@ struct AlbumPlusMark: View {
 
 /// The window is an inset in the large, delivered book on the desk.
 /// The embroidered cat underneath remains visible until PhotoKit succeeds.
-struct AlbumCoverWindow: View {
+private struct AlbumCoverWindow: View {
     let photo: PhotoPresentation
     let annual: Bool
     let unit: CGFloat
     @EnvironmentObject private var preview: PhotoAssetImageLoader
+
+    var body: some View {
+        AlbumWindowPrint(photo: photo, annual: annual, unit: unit, preview: preview)
+            .task(id: ObjectIdentifier(preview)) { await preview.prepareWindow(photo) }
+    }
+}
+
+/// Rendering must work with the existing snapshot alone. Mounting a live
+/// window can also start a request, including a synchronous fixture hit.
+struct AlbumWindowPrint: View {
+    let photo: PhotoPresentation
+    let annual: Bool
+    let unit: CGFloat
+    @ObservedObject var preview: PhotoAssetImageLoader
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var trim: LinearGradient {
@@ -980,7 +994,6 @@ struct AlbumCoverWindow: View {
                 }
             }
             .animation(picture != nil && !reduceMotion ? .easeOut(duration: 0.16) : nil, value: picture != nil)
-            .task(id: ObjectIdentifier(preview)) { await preview.prepareWindow(photo) }
             .accessibilityHidden(true)
     }
 }

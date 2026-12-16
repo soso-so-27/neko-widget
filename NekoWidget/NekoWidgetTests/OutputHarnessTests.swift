@@ -138,8 +138,7 @@ final class OutputHarnessTests: XCTestCase {
         // Render synchronously, before any SwiftUI appearance task or callback.
         // A transparent centre lets the embroidered cover show through.
         func centreAlpha(_ target: PhotoPresentation) throws -> UInt8 {
-            let view = AlbumCoverWindow(photo: target, annual: true, unit: 0.4)
-                .environmentObject(loader)
+            let view = AlbumWindowPrint(photo: target, annual: true, unit: 0.4, preview: loader)
             let image = try XCTUnwrap(ImageRenderer(content: view).cgImage)
             let centre = try XCTUnwrap(image.cropping(to: CGRect(x: image.width / 2, y: image.height / 2,
                                                                  width: 1, height: 1)))
@@ -151,12 +150,16 @@ final class OutputHarnessTests: XCTestCase {
             return try XCTUnwrap(context.data).load(fromByteOffset: 3, as: UInt8.self)
         }
         await loader.prepareWindow(photo)
-        XCTAssertNotNil(loader.windowImage(for: photo))
+        let ready = try XCTUnwrap(loader.windowImage(for: photo))
         XCTAssertEqual(try centreAlpha(photo), 255)
+        XCTAssertNil(loader.windowImage(for: other))
         XCTAssertEqual(try centreAlpha(other), 0)
+        XCTAssertNil(loader.windowImage(for: crop))
         XCTAssertEqual(try centreAlpha(crop), 0)
+        XCTAssertTrue(loader.windowImage(for: photo) === ready)
         XCTAssertEqual(try centreAlpha(photo), 255)
         loader.cancel()
+        XCTAssertNil(loader.windowImage(for: photo))
         XCTAssertEqual(try centreAlpha(photo), 0)
     }
     #endif
