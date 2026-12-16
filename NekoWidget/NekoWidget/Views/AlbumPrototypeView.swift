@@ -245,6 +245,21 @@ enum AlbumPrototype {
         return value
     }
 
+    // Predict only the single featured window. The shelf still decides what
+    // is eligible when it appears, including the actual date and exclusions.
+    static func featuredWindow(photos: [PhotoPresentation], assignments: [String: Set<String>],
+                               latestMonth: Date?, now: Date, deliverNow: Bool) -> PhotoPresentation? {
+        let year = Calendar.nekoGregorian.component(.year, from: now)
+        if deliverNow || (yearArrivalDate(year).map { now >= $0 } ?? false) {
+            let annual = self.photos(inYear: year, from: photos)
+            if arrivedYears(from: annual, now: now, deliverNow: deliverNow).first == year {
+                return windowPhoto(in: annual, assignments: assignments, now: now)
+            }
+        }
+        guard let latestMonth else { return nil }
+        return windowPhoto(in: self.photos(in: latestMonth, from: photos), assignments: assignments, now: now)
+    }
+
     /// Pass only the scoped photos of the featured work. A yearly book can
     /// already exist in December, but the unfinished month stays closed.
     static func windowPhoto(in photos: [PhotoPresentation], assignments: [String: Set<String>],
@@ -927,11 +942,12 @@ struct AlbumPlusMark: View {
 
 /// The window is an inset in the large, delivered book on the desk.
 /// The embroidered cat underneath remains visible until PhotoKit succeeds.
-private struct AlbumCoverWindow: View {
+struct AlbumCoverWindow: View {
     let photo: PhotoPresentation
     let annual: Bool
     let unit: CGFloat
-    @State private var loaded = false
+    @EnvironmentObject private var preview: PhotoAssetImageLoader
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var trim: LinearGradient {
         let foil = annual ? AlbumJacket.gold : Color(red: 0.50, green: 0.59, blue: 0.66)
@@ -943,23 +959,29 @@ private struct AlbumCoverWindow: View {
         let arch = UnevenRoundedRectangle(topLeadingRadius: 243 * unit, bottomLeadingRadius: 4 * unit,
                                          bottomTrailingRadius: 4 * unit, topTrailingRadius: 243 * unit,
                                          style: .circular)
-        ZStack {
-            arch.fill(trim)
-            arch.fill(annual ? Color.black : Color.white.opacity(0.8)).padding(3 * unit)
-            PhotoAssetImageView(localIdentifier: photo.localIdentifier, catBoundingBox: photo.catBoundingBox,
-                                targetPixelSize: CGSize(width: 600, height: 610), targetAspectRatio: 600.0 / 610,
-                                networkAccessAllowed: false, backdrop: .clear, onLoadResult: { loaded = $0 })
-                .clipShape(arch)
-                .overlay { arch.strokeBorder(trim, lineWidth: 2 * unit) }
-                .padding(12 * unit)
-        }
-        .frame(width: 486 * unit, height: 493 * unit)
-        .overlay(alignment: .bottom) {
-            Capsule().fill(trim).frame(width: 506 * unit, height: 8 * unit)
-        }
-        .shadow(color: .black.opacity(0.3), radius: 2 * unit, y: 2 * unit)
-        .opacity(loaded ? 1 : 0)
-        .accessibilityHidden(true)
+        let picture = preview.windowImage(for: photo)
+        Color.clear
+            .frame(width: 486 * unit, height: 493 * unit)
+            .overlay {
+                if let image = picture {
+                    ZStack {
+                        arch.fill(trim)
+                        arch.fill(annual ? Color.black : Color.white.opacity(0.8)).padding(3 * unit)
+                        Color.clear.overlay { Image(uiImage: image).resizable().scaledToFill() }
+                            .clipShape(arch)
+                            .overlay { arch.strokeBorder(trim, lineWidth: 2 * unit) }
+                            .padding(12 * unit)
+                    }
+                    .overlay(alignment: .bottom) {
+                        Capsule().fill(trim).frame(width: 506 * unit, height: 8 * unit)
+                    }
+                    .shadow(color: .black.opacity(0.3), radius: 2 * unit, y: 2 * unit)
+                    .transition(.opacity)
+                }
+            }
+            .animation(picture != nil && !reduceMotion ? .easeOut(duration: 0.16) : nil, value: picture != nil)
+            .task(id: ObjectIdentifier(preview)) { await preview.prepareWindow(photo) }
+            .accessibilityHidden(true)
     }
 }
 

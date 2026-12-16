@@ -108,6 +108,59 @@ final class OutputHarnessTests: XCTestCase {
         XCTAssertNil(AlbumPrototype.windowPhoto(in: hidden, assignments: assignments, now: now))
     }
 
+    func testFeaturedWindowPreparesOnlyTheBookDueToday() throws {
+        let calendar = Calendar.nekoGregorian
+        func date(_ month: Int, _ day: Int) throws -> Date {
+            try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: month, day: day)))
+        }
+        let october = PhotoPresentation(localIdentifier: "annual", creationDate: try date(10, 14), isLiked: true)
+        let november = PhotoPresentation(localIdentifier: "monthly", creationDate: try date(11, 8))
+        let pending = PhotoPresentation(localIdentifier: "future", creationDate: try date(12, 1))
+        let photos = [october, november, pending]
+        func predicted(_ day: Int, photos: [PhotoPresentation]) throws -> PhotoPresentation? {
+            AlbumPrototype.featuredWindow(photos: photos, assignments: ["future": ["cat"]],
+                latestMonth: try date(11, 1), now: try date(12, day), deliverNow: false)
+        }
+        XCTAssertEqual(try predicted(5, photos: photos), november)
+        XCTAssertEqual(try predicted(6, photos: photos), october)
+        XCTAssertEqual(try predicted(6, photos: [november]), november)
+        XCTAssertNil(try predicted(6, photos: [pending]))
+    }
+
+    #if DEBUG
+    @MainActor
+    func testFeaturedWindowDrawsOnFirstRenderAndNeverReusesAnotherCrop() async throws {
+        let loader = PhotoAssetImageLoader(isAlbumWindow: true)
+        let photo = PhotoPresentation(localIdentifier: "app-store-screenshot-fixture-1")
+        let other = PhotoPresentation(localIdentifier: "app-store-screenshot-fixture-2")
+        let crop = PhotoPresentation(localIdentifier: photo.localIdentifier,
+                                     catBoundingBox: CGRect(x: 0.1, y: 0.1, width: 0.3, height: 0.3))
+        // Render synchronously, before any SwiftUI appearance task or callback.
+        // A transparent centre lets the embroidered cover show through.
+        func centreAlpha(_ target: PhotoPresentation) throws -> UInt8 {
+            let view = AlbumCoverWindow(photo: target, annual: true, unit: 0.4)
+                .environmentObject(loader)
+            let image = try XCTUnwrap(ImageRenderer(content: view).cgImage)
+            let centre = try XCTUnwrap(image.cropping(to: CGRect(x: image.width / 2, y: image.height / 2,
+                                                                 width: 1, height: 1)))
+            let context = try XCTUnwrap(CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8,
+                bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.clear(CGRect(x: 0, y: 0, width: 1, height: 1))
+            context.draw(centre, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            return try XCTUnwrap(context.data).load(fromByteOffset: 3, as: UInt8.self)
+        }
+        await loader.prepareWindow(photo)
+        XCTAssertNotNil(loader.windowImage(for: photo))
+        XCTAssertEqual(try centreAlpha(photo), 255)
+        XCTAssertEqual(try centreAlpha(other), 0)
+        XCTAssertEqual(try centreAlpha(crop), 0)
+        XCTAssertEqual(try centreAlpha(photo), 255)
+        loader.cancel()
+        XCTAssertEqual(try centreAlpha(photo), 0)
+    }
+    #endif
+
     @MainActor
     func testClothCoverMovesItsPhotoInsideWithoutDroppingTheExistingFirstPage() throws {
         let lead = PhotoPresentation(localIdentifier: "lead")

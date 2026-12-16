@@ -550,6 +550,10 @@ struct MainTabView: View {
     @State private var widgetShownAt: Date?
     @State private var albumHighlightsReferenceDate = Date()
     @StateObject private var householdAlbumCatalog = HouseholdAlbumCatalogCoordinator()
+    // Only the arch observes image changes. A finished thumbnail must not
+    // invalidate every tab, or be discarded when SwiftUI unloads the shelf.
+    @State private var albumWindow = PhotoAssetImageLoader(isAlbumWindow: true)
+    @State private var preparedWindowKey: AlbumWindowKey?
     @State private var seasonalMovie: SeasonalMoviePresentation?
     @State private var completedSeasonalMoviePreparationKey: SeasonalMoviePreparationKey?
     @State private var seasonalMovieVideoCatalogDigest = SeasonalMovieVideoCatalogDigestCache()
@@ -605,6 +609,7 @@ struct MainTabView: View {
             albumTab
             toolsTab
         }
+        .task(id: albumWindowKey) { await prepareAlbumWindow() }
 #if DEBUG && MADO_SHARE_CAPTURE && targetEnvironment(simulator)
         .task {
             if CommandLine.arguments.contains("--capture-prior-delivery"),
@@ -1120,6 +1125,55 @@ struct MainTabView: View {
 
     }
 
+    private struct AlbumWindowKey: Equatable {
+        let access: HouseholdAlbumCatalogAccessKey
+        let libraryChange: Int
+        let revision: Int
+        let latestMonth: Date?
+        let day: Date
+        let savedReadFailed: Bool
+    }
+
+    private var albumWindowKey: AlbumWindowKey {
+        AlbumWindowKey(access: householdAlbumAccessKey, libraryChange: photoLibraryChangeCount,
+                       revision: photoPresentationVersion.photoContentRevision,
+                       latestMonth: monthlyWindowCollection?.letters.first?.monthStart,
+                       day: Calendar.nekoGregorian.startOfDay(for: Date()), savedReadFailed: savedPhotoStateReadFailed)
+    }
+
+    @MainActor private func prepareAlbumWindow() async {
+        guard !Task.isCancelled else { return }
+        let key = albumWindowKey
+        if let previous = preparedWindowKey,
+           previous.access != key.access || previous.libraryChange != key.libraryChange ||
+           previous.savedReadFailed != key.savedReadFailed {
+            albumWindow.cancel()
+            albumWindow = PhotoAssetImageLoader(isAlbumWindow: true)
+        }
+        preparedWindowKey = key
+        guard key.access.canBuild, !key.savedReadFailed, selectedTab != .memories else { return }
+        // Resolve the filtered month only when the inputs change, not during
+        // every render of the tab bar. The cached collection can be stale.
+        let latestMonth = albumMonthlyWindowLetters.first?.monthStart
+        let photos = albumWorkPhotos
+        let assignments = currentPhotoLibraryAssignments
+        let now = Date()
+        #if DEBUG || INTERNAL_PRESENTATION
+        let deliverNow = UserDefaults.standard.bool(forKey: AlbumPrototype.yearNowKey)
+        #else
+        let deliverNow = false
+        #endif
+        let selection = Task.detached(priority: .utility) {
+            AlbumPrototype.featuredWindow(photos: photos, assignments: assignments,
+                                          latestMonth: latestMonth, now: now, deliverNow: deliverNow)
+        }
+        let photo = await selection.value
+        // A visible cover's actual choice always wins over a late prediction.
+        guard !Task.isCancelled, selectedTab != .memories, preparedWindowKey == key else { return }
+        guard let photo else { albumWindow.cancel(); return }
+        await albumWindow.prepareWindow(photo)
+    }
+
     private var albumRoot: some View {
         AlbumPrototypeView(
             letters: hasPhotoAccess ? albumMonthlyWindowLetters : [],
@@ -1136,6 +1190,7 @@ struct MainTabView: View {
             lettersAreLoading: albumMonthlyWindowLettersAreLoading,
             openPhotosMonth: openPhotos(atMonthOf:)
         )
+        .environmentObject(albumWindow)
     }
 
     /// 11/22: this month's tile on the album shelf. The 写真 tab's すべて
@@ -2669,25 +2724,29 @@ struct MainTabView: View {
         return excluded.isEmpty ? photos : photos.filter { !excluded.contains($0.localIdentifier) }
     }
 
+    private var householdAlbumAccessKey: HouseholdAlbumCatalogAccessKey {
+        let sourceAlbumIdentifier: String?
+        if case let .selected(album) = photoSourceStatus { sourceAlbumIdentifier = album.localIdentifier }
+        else { sourceAlbumIdentifier = nil }
+        return HouseholdAlbumCatalogAccessKey(
+            canBuild: hasPhotoAccess && photoPresentationVersion.canPresent
+                && photoSourceStatus != .unavailable,
+            isLimitedAccess: isLimitedAccess,
+            analysisFingerprint: photoPresentationVersion.analysisFingerprint,
+            curationMutationRevision: photoPresentationVersion.curationMutationRevision,
+            identityMutationRevision: photoPresentationVersion.identityMutationRevision,
+            sourceResolutionRevision: photoPresentationVersion.sourceResolutionRevision,
+            removedPhotoRevision: photoPresentationVersion.removedPhotoRevision,
+            sourceAlbumIdentifier: sourceAlbumIdentifier
+        )
+    }
+
     private var householdAlbumCatalogKey: HouseholdAlbumCatalogKey {
         let timeZone = TimeZone.current
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
-        let sourceAlbumIdentifier: String?
-        if case let .selected(album) = photoSourceStatus { sourceAlbumIdentifier = album.localIdentifier }
-        else { sourceAlbumIdentifier = nil }
         return HouseholdAlbumCatalogKey(
-            access: HouseholdAlbumCatalogAccessKey(
-                canBuild: hasPhotoAccess && photoPresentationVersion.canPresent
-                    && photoSourceStatus != .unavailable,
-                isLimitedAccess: isLimitedAccess,
-                analysisFingerprint: photoPresentationVersion.analysisFingerprint,
-                curationMutationRevision: photoPresentationVersion.curationMutationRevision,
-                identityMutationRevision: photoPresentationVersion.identityMutationRevision,
-                sourceResolutionRevision: photoPresentationVersion.sourceResolutionRevision,
-                removedPhotoRevision: photoPresentationVersion.removedPhotoRevision,
-                sourceAlbumIdentifier: sourceAlbumIdentifier
-            ),
+            access: householdAlbumAccessKey,
             content: HouseholdAlbumCatalogContentKey(
                 photoContentRevision: photoPresentationVersion.photoContentRevision,
                 photoCount: albumEligibleCatPhotos.count,

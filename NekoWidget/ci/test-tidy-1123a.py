@@ -50,10 +50,15 @@ class AlbumTests(unittest.TestCase):
         card = section(ALBUM, "private func arrivalCard(", "private func clearThenOpen(")
         self.assertIn("names: names, window: window", card)
         self.assertIn("CloudyFrostPhoto(isCloudy: frosted", card)
-        window = section(ALBUM, "private struct AlbumCoverWindow:", "private struct AlbumJacket:")
-        self.assertIn("networkAccessAllowed: false", window)
-        self.assertIn("onLoadResult: { loaded = $0 }", window)
-        self.assertIn(".opacity(loaded ? 1 : 0)", window)
+        window = section(ALBUM, "struct AlbumCoverWindow:", "private struct NextBookMessage:")
+        loader = read("NekoWidget/Views/PhotoAssetImageView.swift")
+        cover = section(loader, "private static func windowKey(", "func windowImage(")
+        self.assertIn("networkAccessAllowed: false", cover)
+        self.assertIn("let picture = preview.windowImage(for: photo)", window)
+        self.assertIn("if let image = picture", window)
+        self.assertIn("await preview.prepareWindow(photo)", window)
+        self.assertNotIn("onLoadResult:", window)
+        self.assertNotIn(".opacity(loaded ? 1 : 0)", window)
     def test_full_screen_pages_share_edge_to_edge_paper_but_inset_the_print(self):
         # Reading and exporting use the same locally edited edition.
         for start in ("private struct YearBookView: View {", "struct MonthlyBookView: View {"):
