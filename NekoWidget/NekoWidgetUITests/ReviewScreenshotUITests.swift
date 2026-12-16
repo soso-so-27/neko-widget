@@ -565,9 +565,54 @@ final class ReviewScreenshotUITests: XCTestCase {
         // The full-screen container can supply its own identifier to the
         // children. Use their spoken names, just as closeTop does.
         let edit = app.buttons["このページの写真を編集"].firstMatch
+        func checkPaperIdea(annual: Bool) {
+            let export = app.buttons["この本を書き出す"].firstMatch
+            guard export.waitForExistence(timeout: 6), export.isHittable else {
+                return XCTFail("Missing export button")
+            }
+            export.tap()
+            let pdf = app.buttons["book-export-pdf"].firstMatch
+            guard pdf.waitForExistence(timeout: 6) else { return XCTFail("Missing PDF option") }
+            XCTAssertTrue(app.buttons["book-export-picture"].firstMatch.exists)
+            let paper = anyIdentifier(app, ["book-paper-interest"])
+            if annual {
+                shot("09y_paper_entry", app) { nil }
+                guard paper.waitForExistence(timeout: 4) else { return XCTFail("No annual proposal") }
+                if !paper.isHittable { app.swipeUp() }
+                paper.tap()
+                let choice = app.buttons["paper-answer-lowerPrice"].firstMatch
+                let share = app.buttons["paper-share-answer"].firstMatch
+                let clear = app.buttons["paper-clear-answer"].firstMatch
+                guard choice.waitForExistence(timeout: 5) else { return XCTFail("No paper choices") }
+                shot("09z_paper_offer", app) { nil }
+                if !choice.isHittable { app.swipeUp() }
+                choice.tap()
+                if !clear.isHittable { app.swipeUp() }
+                XCTAssertTrue(share.waitForExistence(timeout: 5))
+                shot("09z_paper_saved", app) { nil }
+                // Check restoration, then clear. Never open the system share sheet.
+                app.navigationBars.buttons.firstMatch.tap()
+                guard paper.waitForExistence(timeout: 5) else { return XCTFail("Did not return to export") }
+                paper.tap()
+                guard choice.waitForExistence(timeout: 5) else { return XCTFail("Did not reopen idea") }
+                XCTAssertTrue(choice.isSelected)
+                if !clear.isHittable { app.swipeUp() }
+                guard clear.waitForExistence(timeout: 5) else { return XCTFail("No saved answer") }
+                clear.tap()
+                XCTAssertTrue(share.waitForNonExistence(timeout: 5))
+                app.navigationBars.buttons.firstMatch.tap()
+            } else {
+                XCTAssertFalse(paper.exists)
+            }
+            let close = app.navigationBars.buttons["閉じる"].firstMatch
+            guard close.waitForExistence(timeout: 5) else { return XCTFail("No close button") }
+            close.tap()
+            XCTAssertTrue(pdf.waitForNonExistence(timeout: 5))
+        }
         let save = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", "book-save-prints", "完了")).firstMatch
         let other = app.buttons.matching(identifier: "book-other-print").firstMatch
         if anyIdentifier(app, ["year-book"]).exists {
+            checkPaperIdea(annual: true)
             guard edit.waitForExistence(timeout: 6), edit.isHittable else {
                 return XCTFail("Year edit missing. \(app.buttons.allElementsBoundByIndex.map(\.label))")
             }
@@ -655,6 +700,7 @@ final class ReviewScreenshotUITests: XCTestCase {
         XCTAssertTrue(save.waitForNonExistence(timeout: 6))
         XCTAssertTrue(edit.waitForExistence(timeout: 5))
         shot("09f_album_edited", app) { nil }
+        checkPaperIdea(annual: false)
         closeTop(app)
         guard olderBook.waitForExistence(timeout: 8), olderBook.isHittable else { return XCTFail("Lost the book on the shelf") }
         olderBook.tap()

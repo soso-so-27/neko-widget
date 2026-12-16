@@ -159,6 +159,7 @@ struct BookExportSheet<Leaf: BookLeaf>: View {
     let leaves: [Leaf]
     let title: String
     let page: (Leaf) -> AnyView
+    let paperIdea: AnnualPaperIdea?
 
     private enum Format: Hashable { case book, card }
     private enum Output {
@@ -217,6 +218,24 @@ struct BookExportSheet<Leaf: BookLeaf>: View {
                         Section {
                             Text("保存・共有の前に仕上がりを確認できます。Live Photosは静止画になります。")
                                 .font(.footnote).foregroundStyle(.secondary)
+                        }
+                        if let paperIdea {
+                            Section {
+                                NavigationLink {
+                                    PaperInterestView(idea: paperIdea)
+                                } label: {
+                                    Label {
+                                        VStack(alignment: .leading, spacing: 3) {
+                                            Text("紙の本にしたら")
+                                            Text("仕上がり案と価格を見る")
+                                                .font(.footnote).foregroundStyle(.secondary)
+                                        }
+                                    } icon: {
+                                        Image(systemName: "book.closed")
+                                    }
+                                }
+                                .accessibilityIdentifier("book-paper-interest")
+                            }
                         }
                     }
                 }
@@ -281,5 +300,106 @@ struct BookExportSheet<Leaf: BookLeaf>: View {
         }
         .buttonStyle(.borderedProminent)
         .padding(.bottom, 16)
+    }
+}
+
+/// The only persisted value is one of three fixed answers for this offer.
+/// No year, name, photo or saved book title enters the share payload.
+enum PaperInterest: String, CaseIterable {
+    case wouldBuy, lowerPrice, digital
+
+    static let storageKey = "album.paper.a5.20p.5980.v1"
+    static let specification = "A5縦・本文20ページ・ハードカバー"
+    static let price = "5,980円（税込・送料込み）"
+
+    var label: String {
+        switch self {
+        case .wouldBuy: "この価格ならほしい"
+        case .lowerPrice: "もう少し安ければほしい"
+        case .digital: "今はデータだけで十分"
+        }
+    }
+
+    var reply: String {
+        "ねこのまど｜年の本のアンケート\n\(Self.specification)\n想定価格 \(Self.price)\n回答　\(label)"
+    }
+}
+
+struct PaperInterestView: View {
+    let idea: AnnualPaperIdea
+    @AppStorage(PaperInterest.storageKey) private var answer = ""
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                AnnualPaperJacket(idea: idea)
+                VStack(spacing: 5) {
+                    Text("この一年を、手に取れる一冊に。")
+                        .font(.system(.headline, design: .serif))
+                    Text(PaperInterest.specification)
+                    Text("布の風合いと金色の文字を印刷で表現します。")
+                }
+                .font(.footnote)
+                .multilineTextAlignment(.center)
+                VStack(spacing: 4) {
+                    Text("想定価格").font(.caption).foregroundStyle(.secondary)
+                    Text(PaperInterest.price).font(.headline)
+                    Text("アンケートです。注文・決済はありません。")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                .multilineTextAlignment(.center)
+                VStack(spacing: 8) {
+                    Text("選んだ回答はアプリに保存されます。自動送信はされません。")
+                        .font(.footnote).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    ForEach(PaperInterest.allCases, id: \.rawValue) { option in
+                        let selected = answer == option.rawValue
+                        Button {
+                            answer = option.rawValue
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                                    .foregroundStyle(selected ? Color.accentColor : Color.secondary)
+                                    .accessibilityHidden(true)
+                                Text(option.label).multilineTextAlignment(.leading)
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 12)
+                            .frame(minHeight: 48)
+                            .background(Color(uiColor: .secondarySystemGroupedBackground),
+                                        in: RoundedRectangle(cornerRadius: 13))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                        .accessibilityIdentifier("paper-answer-" + option.rawValue)
+                    }
+                }
+                if let saved = PaperInterest(rawValue: answer) {
+                    VStack(spacing: 8) {
+                        Text("回答を保存しました").font(.subheadline.bold())
+                        Text("共有するのはアンケートの文面だけです。写真や名前は含みません。")
+                            .font(.footnote).foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                        ShareLink(item: saved.reply) {
+                            Label("回答文を共有", systemImage: "square.and.arrow.up")
+                        }
+                        .id(saved)
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("paper-share-answer")
+                        Button("回答を消す") { answer = "" }
+                            .font(.footnote).frame(minHeight: 44)
+                            .accessibilityIdentifier("paper-clear-answer")
+                    }
+                }
+            }
+            .frame(maxWidth: 480)
+            .padding(20)
+            .frame(maxWidth: .infinity)
+        }
+        .background(Color(uiColor: .systemGroupedBackground))
+        .navigationTitle("紙の本にしたら")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

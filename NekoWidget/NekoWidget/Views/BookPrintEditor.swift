@@ -85,6 +85,7 @@ struct EditableBook<Leaf: BookLeaf, Content: View>: View {
     let leaves: [Leaf]
     @Binding var index: Int
     let months: [Int]
+    let paperIdea: ([Leaf]) -> AnnualPaperIdea?
     let reorder: ([Int]) -> Void
     let content: ([Leaf], Binding<Bool>, Binding<Bool>) -> Content
     @AppStorage private var stored: Data
@@ -94,7 +95,8 @@ struct EditableBook<Leaf: BookLeaf, Content: View>: View {
 
     init(period: String, title: String, page: @escaping (Leaf) -> AnyView,
          photos: [PhotoPresentation], leaves: [Leaf], index: Binding<Int>,
-         months: [Int] = [], reorder: @escaping ([Int]) -> Void = { _ in },
+         months: [Int] = [], paperIdea: @escaping ([Leaf]) -> AnnualPaperIdea? = { _ in nil },
+         reorder: @escaping ([Int]) -> Void = { _ in },
          @ViewBuilder content: @escaping ([Leaf], Binding<Bool>, Binding<Bool>) -> Content) {
         self.title = title
         self.page = page
@@ -102,6 +104,7 @@ struct EditableBook<Leaf: BookLeaf, Content: View>: View {
         self.leaves = leaves
         self._index = index
         self.months = months
+        self.paperIdea = paperIdea
         self.reorder = reorder
         self.content = content
         self._stored = AppStorage(wrappedValue: Data(), "album.prints.v1." + period)
@@ -136,7 +139,8 @@ struct EditableBook<Leaf: BookLeaf, Content: View>: View {
         let currentEdition = BookEdition.withHighlights(edition)
         content(currentEdition, $editing, $exporting)
             .sheet(isPresented: $exporting) {
-                BookExportSheet(leaves: currentEdition, title: title, page: page)
+                BookExportSheet(leaves: currentEdition, title: title, page: page,
+                                paperIdea: paperIdea(currentEdition))
                     .id(currentEdition)
                     .preferredColorScheme(.light)
                     .foregroundStyle(Color.primary)
