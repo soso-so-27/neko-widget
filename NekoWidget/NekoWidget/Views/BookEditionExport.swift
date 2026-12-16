@@ -219,10 +219,10 @@ struct BookExportSheet<Leaf: BookLeaf>: View {
                             Text("保存・共有の前に仕上がりを確認できます。Live Photosは静止画になります。")
                                 .font(.footnote).foregroundStyle(.secondary)
                         }
-                        if let paperIdea {
+                        if let paperIdea, let poll = PaperPoll.shared {
                             Section {
                                 NavigationLink {
-                                    PaperInterestView(idea: paperIdea)
+                                    PaperInterestView(idea: paperIdea, poll: poll)
                                 } label: {
                                     Label {
                                         VStack(alignment: .leading, spacing: 3) {
@@ -303,9 +303,7 @@ struct BookExportSheet<Leaf: BookLeaf>: View {
     }
 }
 
-/// The only persisted value is one of three fixed answers for this offer.
-/// No year, name, photo or saved book title enters the share payload.
-enum PaperInterest: String, CaseIterable {
+enum PaperInterest: String, CaseIterable, Codable, Sendable {
     case wouldBuy, lowerPrice, digital
 
     static let storageKey = "album.paper.a5.20p.5980.v1"
@@ -319,15 +317,88 @@ enum PaperInterest: String, CaseIterable {
         case .digital: "今はデータだけで十分"
         }
     }
+}
 
-    var reply: String {
-        "ねこのまど｜年の本のアンケート\n\(Self.specification)\n想定価格 \(Self.price)\n回答　\(label)"
+/// One random retry token per explicit submission. No book or account fields.
+struct PaperBallot: Codable, Equatable, Sendable {
+    let choice: PaperInterest
+    let nonce: UUID
+}
+
+/// One offer across all years. Keep an in-flight request alive if the user
+/// closes the sheet. Reopening the book never triggers a request.
+@MainActor
+final class PaperPoll: ObservableObject {
+    static let shared: PaperPoll? = {
+#if DEBUG
+        if ProcessInfo.processInfo.arguments.contains(AppStoreScreenshotFixture.launchArgument) {
+            guard let fixture = UserDefaults(suiteName: "paper-poll-screenshot") else { return nil }
+            fixture.removeObject(forKey: PaperInterest.storageKey)
+            return PaperPoll(defaults: fixture) { _ in true }
+        }
+#endif
+        guard UsageCounter.paperEndpoint(from: UsageCounter.endpoint()) != nil else { return nil }
+        return PaperPoll(defaults: .standard) { ballot in await UsageCounter.submitPaper(ballot) }
+    }()
+
+    enum Phase: Equatable {
+        case draft(PaperInterest?)
+        case sending(PaperBallot)
+        case unconfirmed(PaperBallot)
+        case received
+    }
+
+    @Published private(set) var phase: Phase
+    private let defaults: UserDefaults
+    private let send: @MainActor (PaperBallot) async -> Bool
+    private static let receipt = "received"
+
+    init(defaults: UserDefaults, send: @escaping @MainActor (PaperBallot) async -> Bool) {
+        self.defaults = defaults
+        self.send = send
+        let key = PaperInterest.storageKey
+        if let data = defaults.data(forKey: key),
+           let pending = try? JSONDecoder().decode(PaperBallot.self, from: data) {
+            phase = .unconfirmed(pending)
+        } else if defaults.string(forKey: key) == Self.receipt {
+            phase = .received
+        } else {
+            // 456 saved a local selection, never consent to send it.
+            phase = .draft(defaults.string(forKey: key).flatMap(PaperInterest.init(rawValue:)))
+        }
+    }
+
+    func select(_ choice: PaperInterest?) {
+        guard case .draft = phase else { return }
+        defaults.set(choice?.rawValue, forKey: PaperInterest.storageKey)
+        phase = .draft(choice)
+    }
+
+    func submit() async {
+        let ballot: PaperBallot
+        switch phase {
+        case .draft(.some(let choice)):
+            ballot = PaperBallot(choice: choice, nonce: UUID())
+            guard let data = try? JSONEncoder().encode(ballot) else { return }
+            defaults.set(data, forKey: PaperInterest.storageKey)
+        case .unconfirmed(let pending):
+            ballot = pending
+        case .draft(nil), .sending, .received:
+            return
+        }
+        phase = .sending(ballot)
+        guard await send(ballot) else {
+            phase = .unconfirmed(ballot)
+            return
+        }
+        defaults.set(Self.receipt, forKey: PaperInterest.storageKey)
+        phase = .received
     }
 }
 
 struct PaperInterestView: View {
     let idea: AnnualPaperIdea
-    @AppStorage(PaperInterest.storageKey) private var answer = ""
+    @ObservedObject var poll: PaperPoll
 
     var body: some View {
         ScrollView {
@@ -348,50 +419,53 @@ struct PaperInterestView: View {
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 .multilineTextAlignment(.center)
-                VStack(spacing: 8) {
-                    Text("選んだ回答はアプリに保存されます。自動送信はされません。")
-                        .font(.footnote).foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    ForEach(PaperInterest.allCases, id: \.rawValue) { option in
-                        let selected = answer == option.rawValue
-                        Button {
-                            answer = option.rawValue
-                        } label: {
-                            HStack(spacing: 12) {
-                                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                                    .foregroundStyle(selected ? Color.accentColor : Color.secondary)
-                                    .accessibilityHidden(true)
-                                Text(option.label).multilineTextAlignment(.leading)
-                                Spacer(minLength: 0)
-                            }
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 12)
-                            .frame(minHeight: 48)
-                            .background(Color(uiColor: .secondarySystemGroupedBackground),
-                                        in: RoundedRectangle(cornerRadius: 13))
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(selected ? .isSelected : [])
-                        .accessibilityIdentifier("paper-answer-" + option.rawValue)
-                    }
-                }
-                if let saved = PaperInterest(rawValue: answer) {
+                switch poll.phase {
+                case .draft(let answer):
                     VStack(spacing: 8) {
-                        Text("回答を保存しました").font(.subheadline.bold())
-                        Text("共有するのはアンケートの文面だけです。写真や名前は含みません。")
-                            .font(.footnote).foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                        ShareLink(item: saved.reply) {
-                            Label("回答文を共有", systemImage: "square.and.arrow.up")
+                        ForEach(PaperInterest.allCases, id: \.rawValue) { option in
+                            let selected = answer == option
+                            Button {
+                                poll.select(option)
+                            } label: {
+                                HStack(spacing: 12) {
+                                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                                        .foregroundStyle(selected ? Color.accentColor : Color.secondary)
+                                        .accessibilityHidden(true)
+                                    Text(option.label).multilineTextAlignment(.leading)
+                                    Spacer(minLength: 0)
+                                }
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 12)
+                                .frame(minHeight: 48)
+                                .background(Color(uiColor: .secondarySystemGroupedBackground),
+                                            in: RoundedRectangle(cornerRadius: 13))
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(selected ? .isSelected : [])
+                            .accessibilityIdentifier("paper-answer-" + option.rawValue)
                         }
-                        .id(saved)
-                        .buttonStyle(.borderedProminent)
-                        .accessibilityIdentifier("paper-share-answer")
-                        Button("回答を消す") { answer = "" }
+                    }
+                    Text("選んだ回答をねこのまど運営に匿名で送ります。\n写真や名前は送りません。")
+                        .font(.footnote).foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                    submitButton("回答する").disabled(answer == nil)
+                    if answer != nil {
+                        Button("選択を取り消す") { poll.select(nil) }
                             .font(.footnote).frame(minHeight: 44)
                             .accessibilityIdentifier("paper-clear-answer")
                     }
+                case .sending:
+                    ProgressView("回答を送信中…")
+                case .unconfirmed(let pending):
+                    Text(pending.choice.label).font(.subheadline.bold())
+                    Text("回答の受付を確認できませんでした。\n通信環境を確認し、同じ回答でもう一度お試しください。")
+                        .font(.footnote).multilineTextAlignment(.center)
+                    submitButton("同じ回答を再送する")
+                case .received:
+                    Label("ご回答ありがとうございます", systemImage: "checkmark.circle.fill")
+                        .font(.headline)
+                        .accessibilityIdentifier("paper-received")
                 }
             }
             .frame(maxWidth: 480)
@@ -401,5 +475,15 @@ struct PaperInterestView: View {
         .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle("紙の本にしたら")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func submitButton(_ title: String) -> some View {
+        Button {
+            Task { await poll.submit() }
+        } label: {
+            Text(title).font(.headline).frame(maxWidth: .infinity, minHeight: 36)
+        }
+        .buttonStyle(.borderedProminent)
+        .accessibilityIdentifier("paper-submit")
     }
 }
