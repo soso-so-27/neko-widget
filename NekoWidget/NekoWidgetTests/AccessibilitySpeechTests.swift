@@ -20,6 +20,33 @@ final class AccessibilitySpeechTests: XCTestCase {
     }
 
     @MainActor
+    func testCompletedCurlReopensAtTheSamePrintAfterTheReaderWasTemporarilyRemoved() throws {
+        let leaves = (0..<5).map { MonthlyBookView.Leaf.photo(PhotoPresentation(localIdentifier: String($0)), nil) }
+        let reading = BookReadingPosition()
+        let selection = reading.selection(for: "Y2026", in: leaves)
+        selection.wrappedValue = 2
+        let pages = leaves.indices.map { Text(verbatim: String($0)) }
+        let book = PageCurlView(pages: pages, index: selection)
+        let coordinator = book.makeCoordinator()
+        let pager = UIPageViewController(transitionStyle: .pageCurl, navigationOrientation: .horizontal)
+        coordinator.update(book, on: pager)
+        let previous = try XCTUnwrap(coordinator.page(at: 2))
+        let next = try XCTUnwrap(coordinator.page(at: 3))
+        coordinator.pageViewController(pager, willTransitionTo: [next])
+        pager.setViewControllers([next], direction: .forward, animated: false)
+        coordinator.pageViewController(pager, didFinishAnimating: true, previousViewControllers: [previous],
+                                       transitionCompleted: true)
+        XCTAssertEqual(selection.wrappedValue, 3)
+        XCTAssertEqual(reading.selection(for: "Y2026", in: [MonthlyBookView.Leaf]()).wrappedValue, 0)
+
+        let restored = PageCurlView(pages: pages, index: reading.selection(for: "Y2026", in: leaves))
+        let newCoordinator = restored.makeCoordinator()
+        let newPager = UIPageViewController(transitionStyle: .pageCurl, navigationOrientation: .horizontal)
+        newCoordinator.update(restored, on: newPager)
+        XCTAssertTrue(newPager.viewControllers?.first === newCoordinator.page(at: 3))
+    }
+
+    @MainActor
     func testBookRefreshDoesNotUndoTheVisibleTurnBeforeTheBindingCatchesUp() throws {
         var index = 2
         let book = PageCurlView(pages: (0..<4).map { Text(verbatim: "\($0)") },

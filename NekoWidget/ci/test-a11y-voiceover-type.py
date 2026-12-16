@@ -67,8 +67,9 @@ class Books(unittest.TestCase):
         access = block(ALBUM, "enum BookPageAccess {")
         self.assertIn('static let label = "ページをめくる"', access)
         self.assertIn('"\\(count)ページ中\\(index + 1)ページ目"', access)
-        # Both books use it; the curl itself is unchanged.
-        self.assertEqual(ALBUM.count("BookPageNumber(index: $index, count: leaves.count)"), 2)
+        # VoiceOver turns and native curls must use the same live bookmark.
+        self.assertEqual(ALBUM.count("BookPageNumber(index: pageSelection, count: leaves.count)"), 2)
+        self.assertEqual(ALBUM.count("BookPages(leaves: edition, index: pageSelection"), 2)
         self.assertIn("UIPageViewController(transitionStyle: .pageCurl, navigationOrientation: .horizontal)", ALBUM)
 
     def test_plus_on_the_shelf_reads_as_its_button(self):

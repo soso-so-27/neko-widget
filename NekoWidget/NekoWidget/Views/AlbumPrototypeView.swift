@@ -437,7 +437,8 @@ struct AlbumPrototypeView: View {
     private var calendar: Calendar { Calendar.nekoGregorian }
 
     private var latestPreparationKey: MonthlyStoryPreparationKey? {
-        letters.first.map { .init(letter: $0, catPhotos: catPhotos,
+        guard story == nil, yearStory == nil else { return nil }
+        return letters.first.map { .init(letter: $0, catPhotos: catPhotos,
                                   assignments: assignments, profileNames: profileNames) }
     }
 
@@ -1394,6 +1395,7 @@ struct AlbumWorkGate<Content: View>: View {
     var cover: PhotoPresentation? = nil
     var sample: BookPreviewKey? = nil
     @ViewBuilder let content: () -> Content
+    @State private var reading = BookReadingPosition()
     @Environment(\.membershipAccess) private var access
     @Environment(\.dismiss) private var dismiss
     @Environment(\.plusOfferPhoto) private var placePhoto
@@ -1410,7 +1412,7 @@ struct AlbumWorkGate<Content: View>: View {
     var body: some View {
         let decision = access.workDecision(arrival: arrival)
         if decision == .allowed {
-            content()
+            content().environment(reading)
         } else {
             NavigationStack {
                 Group {
@@ -2371,7 +2373,9 @@ private struct YearBookView: View {
         }
     }
     private let yearPhotos: [PhotoPresentation]
-    @State private var index = 0
+    @Environment(BookReadingPosition.self) private var reading
+    private var pageSelection: Binding<Int> { reading.selection(for: YearStoryView.periodIdentifier(year), in: leaves) }
+    private var index: Int { pageSelection.wrappedValue }
     private let nine: [PhotoPresentation]
     private let names: String
     private let photoCount: Int
@@ -2386,7 +2390,7 @@ private struct YearBookView: View {
     private var cardTitle: String { "\(year)年の\(nine.count)枚" }
 
     private var shareInput: StoryCardShareInput? {
-        guard !nine.isEmpty else { return nil }
+        guard leaves.indices.contains(index), leaves[index].isSummary, !nine.isEmpty else { return nil }
         return .init(library: input.library, periodIdentifier: YearStoryView.periodIdentifier(year),
                      photos: nine, title: "\(names)　\(cardTitle)")
     }
@@ -2443,11 +2447,12 @@ private struct YearBookView: View {
             paper.ignoresSafeArea()
             if !leaves.isEmpty {
                 EditableBook(period: YearStoryView.periodIdentifier(year), photos: yearPhotos,
-                             leaves: leaves, index: $index, ink: ink, months: chapters,
+                             leaves: leaves, index: pageSelection, months: chapters,
                              reorder: { order in
                                  monthOrder = order == order.sorted() ? "" : order.map(String.init).joined(separator: ",")
-                             }) { edition in
-                    BookPages(leaves: edition, index: $index, content: leafView)
+                             }) { edition, editing in
+                    BookPages(leaves: edition, index: pageSelection, coverInk: AlbumJacket.gold,
+                              editing: editing, close: { dismiss() }, content: leafView)
                 }
                 .sensoryFeedback(.selection, trigger: index)
                 .onAppear { AlbumPrototype.markOpened(YearStoryView.periodIdentifier(year)) }
@@ -2469,12 +2474,14 @@ private struct YearBookView: View {
                     Spacer()
                     // 11/26: only on the nine's page, as the month's book.
                     if leaves.indices.contains(index), case .nine = leaves[index] { shareButton }
-                    Button { dismiss() } label: {
-                        Image(systemName: "xmark").font(.headline)
-                            .foregroundStyle(index == 0 && !leaves.isEmpty ? AlbumJacket.gold : ink)
-                            .frame(width: 44, height: 44)
+                    if leaves.isEmpty {
+                        Button { dismiss() } label: {
+                            Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44)
+                        }
+                        .accessibilityLabel("閉じる")
+                    } else {
+                        Color.clear.frame(width: 44, height: 44).allowsHitTesting(false)
                     }
-                    .accessibilityLabel("閉じる")
                 }
                 .padding(.horizontal, 8)
                 Spacer()
@@ -2487,7 +2494,7 @@ private struct YearBookView: View {
                             .padding(.bottom, 4)
                             .accessibilityHidden(true)
                     }
-                    BookPageNumber(index: $index, count: leaves.count)
+                    BookPageNumber(index: pageSelection, count: leaves.count)
                 }
             }
         }
@@ -2495,9 +2502,6 @@ private struct YearBookView: View {
         .environment(\.colorScheme, .light)
         .statusBarHidden()
         .accessibilityIdentifier("year-book")
-        .onChange(of: leaves) { previous, next in
-            index = BookReadingPosition.updated(index, from: previous, to: next)
-        }
         .task(id: BookShareTaskID(input: shareInput, attempt: shareAttempt)) {
             shareFailed = nil
             guard let request = cardShare.begin(shareInput) else { return }
@@ -2881,9 +2885,16 @@ private struct BookShareRetryButton: View {
 
 struct MonthlyBookView: View {
     let letter: MonthlyWindowPresentation
-    let catPhotos: [PhotoPresentation]
-    let assignments: [String: Set<String>]
-    let profileNames: [String: String]
+    private let key: MonthlyStoryPreparationKey
+    private let monthPhotos: [PhotoPresentation]
+
+    init(letter: MonthlyWindowPresentation, catPhotos: [PhotoPresentation],
+         assignments: [String: Set<String>], profileNames: [String: String]) {
+        self.letter = letter
+        // A page turn does not need a fresh lookup table of the entire library.
+        key = .init(letter: letter, catPhotos: catPhotos, assignments: assignments, profileNames: profileNames)
+        monthPhotos = AlbumPrototype.photos(in: letter.monthStart, from: catPhotos)
+    }
 
     enum Leaf: Hashable, BookLeaf {
         case cover(String)
@@ -2923,7 +2934,9 @@ struct MonthlyBookView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var leaves: [Leaf] = []
     @State private var shownKey: MonthlyStoryPreparationKey?
-    @State private var index = 0
+    @Environment(BookReadingPosition.self) private var reading
+    private var pageSelection: Binding<Int> { reading.selection(for: letter.periodIdentifier, in: leaves) }
+    private var index: Int { pageSelection.wrappedValue }
     @State private var cardShare = StoryCardShareState<UIImage>()
     /// 11/21: every wait ends: a month that could not be built says so once,
     /// with a retry; so does a share picture that could not be made.
@@ -2939,10 +2952,6 @@ struct MonthlyBookView: View {
     static let paper = Color(red: 0.985, green: 0.98, blue: 0.97)
     static let ink = Color(red: 0.11, green: 0.10, blue: 0.09)
 
-    private var key: MonthlyStoryPreparationKey {
-        .init(letter: letter, catPhotos: catPhotos, assignments: assignments, profileNames: profileNames)
-    }
-
     private var isShown: Bool { shownKey == key }
 
     /// 11/21: new cat photos rebuild the same month behind the open page,
@@ -2950,13 +2959,13 @@ struct MonthlyBookView: View {
     private var showsLeaves: Bool {
         guard shownKey?.letter.periodIdentifier == letter.periodIdentifier, !leaves.isEmpty else { return false }
         if isShown { return true }
-        let allowed = Set(AlbumPrototype.photos(in: letter.monthStart, from: catPhotos).map(\.id))
+        let allowed = Set(monthPhotos.map(\.id))
         return leaves.allSatisfy { $0.prints.allSatisfy { allowed.contains($0.id) } }
     }
 
     private var shareInput: StoryCardShareInput? {
-        guard isShown, let nine = leaves.first(where: { if case .nine = $0 { return true } else { return false } }),
-              case let .nine(photos, names) = nine else { return nil }
+        guard isShown, leaves.indices.contains(index),
+              case let .nine(photos, names) = leaves[index] else { return nil }
         return .init(library: key.library, periodIdentifier: letter.periodIdentifier, photos: photos,
                      title: "\(names)　\(letter.monthNumber)月の\(photos.count)枚")
     }
@@ -3011,12 +3020,19 @@ struct MonthlyBookView: View {
             Self.paper.ignoresSafeArea()
             if showsLeaves {
                 EditableBook(period: letter.periodIdentifier,
-                             photos: AlbumPrototype.photos(in: letter.monthStart, from: catPhotos),
-                             leaves: leaves, index: $index, ink: Self.ink) { edition in
+                             photos: monthPhotos,
+                             leaves: leaves, index: pageSelection) { edition, editing in
                     if edition.count == 1, let print = edition.first {
-                        leafView(print, shown: true).background { AlbumPaper().ignoresSafeArea() }
+                        leafView(print, shown: true)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .background { AlbumPaper().ignoresSafeArea() }
+                            .overlay(alignment: .top) {
+                                BookControls(ink: Self.ink, editable: !print.prints.isEmpty,
+                                             editing: editing, close: { dismiss() })
+                            }
                     } else {
-                        BookPages(leaves: edition, index: $index, startsWithCover: hasCover, content: leafView)
+                        BookPages(leaves: edition, index: pageSelection, startsWithCover: hasCover,
+                                  editing: editing, close: { dismiss() }, content: leafView)
                     }
                 }
                 .sensoryFeedback(.selection, trigger: index)
@@ -3060,11 +3076,14 @@ struct MonthlyBookView: View {
                     // 11/26: only on the nine's page, the picture it shares
                     // (on the cover it read as sharing the whole album).
                     if showsLeaves, leaves.indices.contains(index), case .nine = leaves[index] { shareButton }
-                    Button { dismiss() } label: {
-                        Image(systemName: "xmark").font(.headline).foregroundStyle(Self.ink)
-                            .frame(width: 44, height: 44)
+                    if !showsLeaves {
+                        Button { dismiss() } label: {
+                            Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44)
+                        }
+                        .accessibilityLabel("閉じる")
+                    } else {
+                        Color.clear.frame(width: 44, height: 44).allowsHitTesting(false)
                     }
-                    .accessibilityLabel("閉じる")
                 }
                 .padding(.horizontal, 8)
                 Spacer()
@@ -3077,7 +3096,7 @@ struct MonthlyBookView: View {
                             .padding(.bottom, 4)
                             .accessibilityHidden(true)
                     }
-                    BookPageNumber(index: $index, count: leaves.count)
+                    BookPageNumber(index: pageSelection, count: leaves.count)
                 }
             }
         }
@@ -3093,10 +3112,7 @@ struct MonthlyBookView: View {
                 if let result = await MonthlyStoryView.prepare(current) {
                     guard !Task.isCancelled else { return }
                     let next = Self.leaves(from: result.pages, month: letter.monthNumber)
-                    let samePeriod = shownKey?.letter.periodIdentifier == current.letter.periodIdentifier
-                    let position = samePeriod ? BookReadingPosition.updated(index, from: leaves, to: next) : 0
                     leaves = next
-                    index = position
                     shownKey = current
                     failedKey = nil
                     return
@@ -3245,20 +3261,59 @@ protocol BookLeaf {
     @MainActor func replacing(_ edits: [String: PhotoPresentation]) -> Self
 }
 
-enum BookReadingPosition {
-    // An earlier month can appear during scanning. Follow the print, never a
-    // second occurrence of the same photo on the share card.
-    static func updated<L: BookLeaf>(_ index: Int, from previous: [L], to next: [L]) -> Int {
-        let bounded = min(max(0, index), max(0, next.count - 1))
-        guard previous.indices.contains(index), !next.isEmpty else { return bounded }
-        let page = previous[index]
-        if page.isSummary { return next.firstIndex(where: \.isSummary) ?? bounded }
-        for photo in page.prints {
-            if let match = next.firstIndex(where: { !$0.isSummary && $0.prints.contains { $0.id == photo.id } }) {
-                return match
-            }
+/// Only an intentional turn changes the bookmark. The library may briefly
+/// publish no pages or only the first few while the reader is on screen.
+/// Keep neither an old edition nor its images across that gap.
+@MainActor @Observable
+final class BookReadingPosition {
+    private struct Mark {
+        let period: String
+        let page: Int
+        let ids: [String]
+        let summary: Bool
+        let last: Bool
+
+        init<L: BookLeaf>(_ page: Int, in leaves: [L], period: String) {
+            self.period = period
+            self.page = page
+            let leaf = leaves.indices.contains(page) ? leaves[page] : nil
+            summary = leaf?.isSummary == true
+            ids = summary ? [] : (leaf?.prints.map(\.id) ?? [])
+            last = page > 0 && page == leaves.count - 1 && ids.isEmpty && !summary
         }
-        return bounded
+
+        func resolve<L: BookLeaf>(_ leaves: [L]) -> Int {
+            guard !leaves.isEmpty else { return 0 }
+            let bounded = min(max(0, page), leaves.count - 1)
+            if summary { return leaves.firstIndex(where: \.isSummary) ?? bounded }
+            if last { return leaves.count - 1 }
+            for id in ids {
+                if let match = leaves.firstIndex(where: { !$0.isSummary && $0.prints.contains { $0.id == id } }) {
+                    return match
+                }
+            }
+            guard !ids.isEmpty else { return bounded }
+            // A short month has no cover. If a cover appears later, never
+            // substitute it for a missing print when a body page is available.
+            return leaves.indices.filter { !leaves[$0].isSummary && !leaves[$0].prints.isEmpty }
+                .min { abs($0 - bounded) < abs($1 - bounded) } ?? bounded
+        }
+    }
+
+    private var mark: Mark?
+
+    func selection<L: BookLeaf>(for period: String, in leaves: [L]) -> Binding<Int> {
+        Binding(get: {
+            guard let mark = self.mark, mark.period == period else { return 0 }
+            return mark.resolve(leaves)
+        }, set: { page in
+            guard leaves.indices.contains(page) else { return }
+            self.mark = Mark(page, in: leaves, period: period)
+        })
+    }
+
+    static func updated<L: BookLeaf>(_ index: Int, from previous: [L], to next: [L]) -> Int {
+        Mark(index, in: previous, period: "").resolve(next)
     }
 
     static func nearby<L: BookLeaf>(_ leaves: [L], at index: Int) -> [String] {
@@ -3329,12 +3384,46 @@ private struct BookCrop: View {
     }
 }
 
+/// These controls are printed on the turning leaf. Capture the dismissal
+/// from the outer presentation, not the embedded hosting controller.
+private struct BookControls: View {
+    let ink: Color
+    let editable: Bool
+    @Binding var editing: Bool
+    let close: () -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            if editable {
+                Button { editing = true } label: {
+                    Image(systemName: "pencil")
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .accessibilityLabel("このページの写真を編集")
+                .accessibilityIdentifier("book-edit")
+            }
+            Spacer()
+            Button(action: close) {
+                Image(systemName: "xmark")
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .accessibilityLabel("閉じる")
+        }
+        .font(.headline)
+        .foregroundStyle(ink)
+        .padding(.horizontal, 8)
+    }
+}
+
 /// Measure the controls' safe area once outside UIKit. Paper goes to the edge
 /// of every turning leaf, while the print stays below the close/share buttons.
 private struct BookPages<Leaf: BookLeaf, Content: View>: View {
     let leaves: [Leaf]
     @Binding var index: Int
     var startsWithCover = true
+    var coverInk = MonthlyBookView.ink
+    @Binding var editing: Bool
+    let close: () -> Void
     let content: (Leaf, Bool) -> Content
     @State private var previews = BookPhotoPreviews()
 
@@ -3347,6 +3436,11 @@ private struct BookPages<Leaf: BookLeaf, Content: View>: View {
                     .padding(position == 0 && startsWithCover ? EdgeInsets() : viewport.safeAreaInsets)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background { if position != 0 || !startsWithCover { AlbumPaper() } }
+                    .overlay(alignment: .top) {
+                        BookControls(ink: position == 0 && startsWithCover ? coverInk : MonthlyBookView.ink,
+                                     editable: !leaf.isSummary && !leaf.prints.isEmpty, editing: $editing, close: close)
+                            .padding(.top, viewport.safeAreaInsets.top)
+                    }
             }, index: $index, fullBleed: true)
             .ignoresSafeArea()
         }
@@ -3468,7 +3562,13 @@ struct PageCurlView<Page: View>: UIViewControllerRepresentable {
     @MainActor
     final class Coordinator: NSObject, UIPageViewControllerDataSource, UIPageViewControllerDelegate {
         private var parent: PageCurlView
-        private var pages: [UIHostingController<Page>] = []
+        // UIKit owns the displayed and pending hosts. A weak slot preserves
+        // their identities without keeping every print in memory after a turn.
+        private final class Slot {
+            weak var host: UIHostingController<Page>?
+        }
+        private var pages: [Slot] = []
+        private var source: [Page] = []
         private var turnsInFlight = 0
         private var didTurn = false
         private var refreshPending = false
@@ -3493,7 +3593,8 @@ struct PageCurlView<Page: View>: UIViewControllerRepresentable {
             if pages.count != parent.pages.count {
                 rebuild(parent.pages)
             } else {
-                for (host, view) in zip(pages, parent.pages) { host.rootView = view }
+                source = parent.pages
+                for (slot, view) in zip(pages, source) { slot.host?.rootView = view }
             }
             // A smaller edition can arrive a render before the clamped binding.
             guard let target = page(at: min(index, pages.count - 1)), shown !== target else { return }
@@ -3501,24 +3602,23 @@ struct PageCurlView<Page: View>: UIViewControllerRepresentable {
         }
 
         func rebuild(_ views: [Page]) {
-            pages = views.map { view in
-                let host = UIHostingController(rootView: view)
-                // The desk preview keeps its own bounds. BookPages supplies
-                // the actual device insets to the print, never to the paper.
-                if parent.fullBleed {
-                    host.safeAreaRegions = []
-                }
-                host.view.backgroundColor = UIColor(MonthlyBookView.paper)
-                return host
-            }
+            source = views
+            pages = views.map { _ in Slot() }
         }
 
         func page(at position: Int) -> UIHostingController<Page>? {
-            pages.indices.contains(position) ? pages[position] : nil
+            guard pages.indices.contains(position) else { return nil }
+            if let host = pages[position].host { return host }
+            // Do not force a hosting view to load for every page at launch.
+            let host = UIHostingController(rootView: source[position])
+            if parent.fullBleed { host.safeAreaRegions = [] }
+            host.view.backgroundColor = UIColor(MonthlyBookView.paper)
+            pages[position].host = host
+            return host
         }
 
         func position(of controller: UIViewController) -> Int? {
-            pages.firstIndex { $0 === controller }
+            pages.firstIndex { $0.host === controller }
         }
 
         func pageViewController(_ pageViewController: UIPageViewController,
