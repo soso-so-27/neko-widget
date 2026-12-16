@@ -954,14 +954,18 @@ private struct AlbumCoverWindow: View {
     }
 }
 
-/// Rendering must work with the existing snapshot alone. Mounting a live
-/// window can also start a request, including a synchronous fixture hit.
+/// Freeze only the exact matching image for this render pass. Do not retain
+/// a transitioning layer with an old photo when the current scope changes.
 struct AlbumWindowPrint: View {
-    let photo: PhotoPresentation
+    let picture: UIImage?
     let annual: Bool
     let unit: CGFloat
-    @ObservedObject var preview: PhotoAssetImageLoader
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @MainActor init(photo: PhotoPresentation, annual: Bool, unit: CGFloat, preview: PhotoAssetImageLoader) {
+        self.picture = preview.windowImage(for: photo)
+        self.annual = annual
+        self.unit = unit
+    }
 
     private var trim: LinearGradient {
         let foil = annual ? AlbumJacket.gold : Color(red: 0.50, green: 0.59, blue: 0.66)
@@ -973,7 +977,6 @@ struct AlbumWindowPrint: View {
         let arch = UnevenRoundedRectangle(topLeadingRadius: 243 * unit, bottomLeadingRadius: 4 * unit,
                                          bottomTrailingRadius: 4 * unit, topTrailingRadius: 243 * unit,
                                          style: .circular)
-        let picture = preview.windowImage(for: photo)
         Color.clear
             .frame(width: 486 * unit, height: 493 * unit)
             .overlay {
@@ -990,10 +993,8 @@ struct AlbumWindowPrint: View {
                         Capsule().fill(trim).frame(width: 506 * unit, height: 8 * unit)
                     }
                     .shadow(color: .black.opacity(0.3), radius: 2 * unit, y: 2 * unit)
-                    .transition(.opacity)
                 }
             }
-            .animation(picture != nil && !reduceMotion ? .easeOut(duration: 0.16) : nil, value: picture != nil)
             .accessibilityHidden(true)
     }
 }

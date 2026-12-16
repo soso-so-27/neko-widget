@@ -135,32 +135,44 @@ final class OutputHarnessTests: XCTestCase {
         let other = PhotoPresentation(localIdentifier: "app-store-screenshot-fixture-2")
         let crop = PhotoPresentation(localIdentifier: photo.localIdentifier,
                                      catBoundingBox: CGRect(x: 0.1, y: 0.1, width: 0.3, height: 0.3))
-        // Render synchronously, before any SwiftUI appearance task or callback.
-        // A transparent centre lets the embroidered cover show through.
-        func centreAlpha(_ target: PhotoPresentation) throws -> UInt8 {
-            let view = AlbumWindowPrint(photo: target, annual: true, unit: 0.4, preview: loader)
-            let image = try XCTUnwrap(ImageRenderer(content: view).cgImage)
-            let centre = try XCTUnwrap(image.cropping(to: CGRect(x: image.width / 2, y: image.height / 2,
-                                                                 width: 1, height: 1)))
-            let context = try XCTUnwrap(CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8,
-                bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-            context.clear(CGRect(x: 0, y: 0, width: 1, height: 1))
-            context.draw(centre, in: CGRect(x: 0, y: 0, width: 1, height: 1))
-            return try XCTUnwrap(context.data).load(fromByteOffset: 3, as: UInt8.self)
+        // Compare the complete visible print on a known opaque backing, not
+        // the alpha byte of an uncomposited 1px crop. Render before any task.
+        @MainActor func printFor(_ target: PhotoPresentation) -> AlbumWindowPrint {
+            AlbumWindowPrint(photo: target, annual: true, unit: 0.4, preview: loader)
         }
+        @MainActor func pixels(_ print: AlbumWindowPrint?) throws -> Data {
+            let backing = Color(red: 0.15, green: 0.22, blue: 0.31)
+                .frame(width: 256, height: 256).overlay { if let print { print } }
+            let renderer = ImageRenderer(content: backing)
+            renderer.isOpaque = true
+            let image = try XCTUnwrap(renderer.cgImage)
+            var bytes = Data(count: 256 * 256 * 4)
+            try bytes.withUnsafeMutableBytes { (buffer: UnsafeMutableRawBufferPointer) in
+                let context = try XCTUnwrap(CGContext(data: buffer.baseAddress, width: 256, height: 256,
+                    bitsPerComponent: 8, bytesPerRow: 256 * 4, space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+                context.draw(image, in: CGRect(x: 0, y: 0, width: 256, height: 256))
+            }
+            return bytes
+        }
+        let cloth = try pixels(nil)
+        XCTAssertEqual(try pixels(printFor(photo)), cloth)
         await loader.prepareWindow(photo)
         let ready = try XCTUnwrap(loader.windowImage(for: photo))
-        XCTAssertEqual(try centreAlpha(photo), 255)
+        XCTAssertTrue(printFor(photo).picture === ready)
+        let visible = try pixels(printFor(photo))
+        XCTAssertNotEqual(visible, cloth)
         XCTAssertNil(loader.windowImage(for: other))
-        XCTAssertEqual(try centreAlpha(other), 0)
+        XCTAssertNil(printFor(other).picture)
+        XCTAssertEqual(try pixels(printFor(other)), cloth)
         XCTAssertNil(loader.windowImage(for: crop))
-        XCTAssertEqual(try centreAlpha(crop), 0)
+        XCTAssertEqual(try pixels(printFor(crop)), cloth)
         XCTAssertTrue(loader.windowImage(for: photo) === ready)
-        XCTAssertEqual(try centreAlpha(photo), 255)
+        XCTAssertEqual(try pixels(printFor(photo)), visible)
         loader.cancel()
         XCTAssertNil(loader.windowImage(for: photo))
-        XCTAssertEqual(try centreAlpha(photo), 0)
+        XCTAssertNil(printFor(photo).picture)
+        XCTAssertEqual(try pixels(printFor(photo)), cloth)
     }
     #endif
 

@@ -54,10 +54,12 @@ class AlbumTests(unittest.TestCase):
         loader = read("NekoWidget/Views/PhotoAssetImageView.swift")
         cover = section(loader, "private static func windowKey(", "func windowImage(")
         self.assertIn("networkAccessAllowed: false", cover)
-        self.assertIn("let picture = preview.windowImage(for: photo)", window)
+        self.assertIn("self.picture = preview.windowImage(for: photo)", window)
         self.assertIn("if let image = picture", window)
         self.assertIn("await preview.prepareWindow(photo)", window)
-        self.assertNotIn(".task(", window.split("struct AlbumWindowPrint: View {", 1)[1])
+        drawing = window.split("struct AlbumWindowPrint: View {", 1)[1]
+        self.assertNotIn(".task(", drawing)
+        self.assertNotIn(".transition(", drawing)
         self.assertNotIn("onLoadResult:", window)
         self.assertNotIn(".opacity(loaded ? 1 : 0)", window)
     def test_full_screen_pages_share_edge_to_edge_paper_but_inset_the_print(self):
