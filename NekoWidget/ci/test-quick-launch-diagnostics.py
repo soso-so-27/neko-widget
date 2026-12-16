@@ -245,7 +245,11 @@ bash() {
         launch = "reboot_simulator() {" + launch
         bash = shutil.which("bash") if not Path("C:/Program Files/Git/bin/bash.exe").exists() else "C:/Program Files/Git/bin/bash.exe"
         self.assertIsNotNone(bash)
-        for scenario, expected_status, expected_launches in (("error", 37, 1), ("timeout", 124, 2), ("recovered", 0, 2), ("alive-failed", 1, 1), ("install-timeout", 124, 0), ("install-error", 37, 0)):
+        for scenario, expected_status, expected_launches in (
+            ("error", 37, 1), ("timeout", 124, 2), ("recovered", 0, 2), ("alive-failed", 1, 1),
+            ("install-timeout", 124, 0), ("install-error", 37, 0), ("install-recovered", 0, 1),
+            ("reinstall-error", 37, 0), ("reboot-timeout", 124, 0), ("recovered-not-alive", 1, 1),
+        ):
             with self.subTest(scenario=scenario):
                 directory = self.root / scenario; directory.mkdir()
                 preamble = r'''set -euo pipefail
@@ -256,11 +260,19 @@ RUNNER_TEMP="$PWD"
 GITHUB_OUTPUT="$PWD/outputs"
 python3() { echo "diagnostic $*" >> trace; if [[ "$*" == *" collect "* ]]; then return 42; fi; }
 sleep() { :; }
-xcrun() { echo "xcrun $*" >> trace; if [[ "$*" == *"launchctl list"* && "$scenario" != alive-failed ]]; then echo "1234 0 jp.nekowidget.app"; fi; }
+xcrun() { echo "xcrun $*" >> trace; if [[ "$*" == *"launchctl list"* && "$scenario" != alive-failed && "$scenario" != recovered-not-alive ]]; then echo "1234 0 jp.nekowidget.app"; fi; }
 bounded() {
   echo "bounded $*" >> trace
-  if [[ "$*" == *"simctl install"* && "$scenario" == install-timeout ]]; then return 124; fi
-  if [[ "$*" == *"simctl install"* && "$scenario" == install-error ]]; then return 37; fi
+  if [[ "$*" == *"simctl install"* ]]; then
+    if [[ "$scenario" == install-error ]]; then return 37; fi
+    if [[ "$scenario" == install-timeout ]]; then return 124; fi
+    case "$scenario" in
+      install-recovered|reinstall-error|reboot-timeout|recovered-not-alive)
+        if [[ ! -f attempted ]]; then touch attempted; return 124; fi
+        if [[ "$scenario" == reinstall-error ]]; then return 37; fi ;;
+    esac
+  fi
+  if [[ "$*" == *"simctl bootstatus"* && "$scenario" == reboot-timeout ]]; then return 124; fi
   if [[ "$*" == *"simctl launch"* ]]; then
     count=0; if [[ -f count ]]; then read -r count < count; fi
     count=$((count+1)); echo "$count" > count
@@ -277,6 +289,18 @@ bounded() {
                 result = subprocess.run([bash, "case.sh"], cwd=directory, capture_output=True, text=True, timeout=15)
                 self.assertEqual(result.returncode, expected_status, result.stderr)
                 trace = (directory / "trace").read_text()
+                first = "bounded 240 xcrun simctl install AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE NekoWidget.app"
+                retry = first.replace("bounded 240", "bounded 180")
+                self.assertEqual(trace.count(first), 1)
+                retry_install = scenario in ("install-recovered", "install-timeout", "reinstall-error", "recovered-not-alive")
+                self.assertEqual(trace.count(retry), int(retry_install))
+                if retry_install:
+                    self.assertLess(trace.index("first-install-failure"), trace.index("bounded 30 xcrun simctl shutdown"))
+                    self.assertLess(trace.index("bounded 120 xcrun simctl bootstatus"), trace.index(retry))
+                    if expected_launches:
+                        self.assertLess(trace.index(retry), trace.index("bounded 90 xcrun simctl launch"))
+                if scenario == "install-error":
+                    self.assertNotIn("bounded 30 xcrun simctl shutdown", trace)
                 self.assertEqual(trace.count("bounded 90 xcrun simctl launch"), expected_launches)
                 self.assertIn("xcrun simctl delete", trace)
                 output = directory / "outputs"
@@ -285,8 +309,6 @@ bounded() {
                     self.assertEqual(output.read_text().strip(), "launch_timeout=true")
                 if scenario == "install-timeout":
                     self.assertEqual(output.read_text().strip(), "install_timeout=true")
-                    self.assertEqual(trace.count("bounded 90 xcrun simctl install"), 1)
-                    self.assertNotIn("bounded 30 xcrun simctl shutdown", trace)
                 if expected_status:
                     self.assertIn(f"--exit-status {expected_status}", trace)
                     self.assertLess(trace.index(" collect "), trace.index("xcrun simctl delete"))
