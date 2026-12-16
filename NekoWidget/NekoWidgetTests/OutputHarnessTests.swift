@@ -1,4 +1,5 @@
 import XCTest
+import SwiftUI
 import UIKit
 @testable import NekoWidget
 
@@ -283,6 +284,63 @@ final class OutputHarnessTests: XCTestCase {
         XCTAssertEqual(BookReadingPosition.updated(7, from: old, to: new), 3)
         XCTAssertEqual(BookReadingPosition.updated(3, from: old, to: []), 0)
         XCTAssertEqual(BookReadingPosition.updated(4, from: old, to: [body[0]]), 0)
+    }
+
+    @MainActor
+    func testExportUsesEveryEditedPrintAndNoOldSummarySelection() async throws {
+        typealias Leaf = MonthlyBookView.Leaf
+        let photos = (0..<30).map { PhotoPresentation(localIdentifier: "photo-\($0)") }
+        let old = PhotoPresentation(localIdentifier: "excluded")
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 50, height: 60)).image { context in
+            UIColor.blue.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 50, height: 60))
+        }
+        for count in [1, 3, 5, 7, 8, 9, 30] {
+            let edited = Array(photos.prefix(count).reversed())
+            let body = edited.map { Leaf.photo($0, nil) }
+            let pages = BookEdition.withHighlights(body + [.nine([old], "むぎ")])
+            let highlights = BookEdition.highlights(pages)
+            XCTAssertEqual(pages.last?.prints, highlights)
+            XCTAssertEqual(highlights.count, min(count, 9))
+            XCTAssertEqual(highlights.first, edited.first)
+            XCTAssertEqual(highlights.last, edited.last)
+            if count <= 9 { XCTAssertEqual(highlights, edited) }
+            var requested: [String] = []
+            let card = try await BookEditionRenderer.card(highlights) { id, _ in
+                requested.append(id)
+                return image
+            }
+            XCTAssertEqual(requested, highlights.map(\.id))
+            XCTAssertFalse(requested.contains(old.id))
+            XCTAssertGreaterThan(card.size.width, 0)
+        }
+    }
+
+    @MainActor
+    func testBookPDFPageCountReadingOrderAndFailureOnMissingPrint() async throws {
+        typealias Leaf = MonthlyBookView.Leaf
+        let a = PhotoPresentation(localIdentifier: "a")
+        let b = PhotoPresentation(localIdentifier: "b")
+        let book: [Leaf] = [.cover("猫"), .pair(b, nil, a, nil), .colophon(count: 2, names: "猫")]
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).image { _ in }
+        var order: [String] = []
+        var completed: [Int] = []
+        let data = try await BookEditionRenderer.pdf(book, page: { _ in AnyView(Color.orange) }, load: { id, _ in
+            order.append(id)
+            return image
+        }, progress: { completed.append($0) })
+        XCTAssertEqual(order, ["b", "a"])
+        XCTAssertEqual(completed, [1, 2, 3])
+        let provider = try XCTUnwrap(CGDataProvider(data: data as CFData))
+        let document = try XCTUnwrap(CGPDFDocument(provider))
+        XCTAssertEqual(document.numberOfPages, book.count)
+        do {
+            _ = try await BookEditionRenderer.pdf(book, page: { _ in AnyView(Color.orange) },
+                load: { id, _ in id == "a" ? nil : image }, progress: { XCTAssertEqual($0, 1) })
+            XCTFail("Missing prints must not be silently omitted")
+        } catch let error as PhotoBookPDFExportError {
+            XCTAssertEqual(error, .photosNotReadable)
+        }
     }
 
     @MainActor

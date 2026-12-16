@@ -6127,9 +6127,18 @@ class PhotoScanStatusTests(unittest.TestCase):
         # 349: 「あめとむぎ　10月の9枚」 on the shared image was in the way; the
         # name stays in the share sheet's preview title only.
         album = source("NekoWidget/Views/AlbumPrototypeView.swift")
-        self.assertEqual(album.count("BestNineComposer.image(images, title: nil)"), 4)
-        self.assertNotIn("BestNineComposer.image(images, title: request.input.title)", album)
-        self.assertIn("SharePreview(input.title, image:", album)
+        # The two legacy readers still use the composer. Month and year
+        # editions now share a single photo-only card renderer.
+        calls = re.findall(r"BestNineComposer\.image\((.*?)\)", album, re.S)
+        self.assertEqual(len(calls), 2)
+        for args in calls:
+            self.assertRegex(args, r"\btitle:\s*nil\s*$")
+        export = source("NekoWidget/Views/BookEditionExport.swift")
+        card = section(export, "static func card(", "private struct BookPDFPreview:")
+        self.assertIn("BookPrintCrop.preview(image,", card)
+        self.assertNotRegex(card, r"\b(?:Text|Label)\s*\(|\btitle\b")
+        self.assertIn("BookEditionRenderer.card(highlights, load: load)", export)
+        self.assertIn("SharePreview(title, image: Image(uiImage: image))", export)
 
 
 class SettingsLayoutTests(unittest.TestCase):

@@ -77,22 +77,27 @@ struct BookPrintSelection: Equatable {
 }
 
 /// The sheet belongs to the reader so it survives a change in page order.
-/// Only a full reader constructs this view; the Plus sample and share card keep
-/// their own independent selection.
+/// Only a full reader constructs this view. The Plus sample has no export.
 struct EditableBook<Leaf: BookLeaf, Content: View>: View {
+    let title: String
+    let page: (Leaf) -> AnyView
     let photos: [PhotoPresentation]
     let leaves: [Leaf]
     @Binding var index: Int
     let months: [Int]
     let reorder: ([Int]) -> Void
-    let content: ([Leaf], Binding<Bool>) -> Content
+    let content: ([Leaf], Binding<Bool>, Binding<Bool>) -> Content
     @AppStorage private var stored: Data
+    @State private var exporting = false
     @State private var editing = false
     @State private var saveFailed = false
 
-    init(period: String, photos: [PhotoPresentation], leaves: [Leaf], index: Binding<Int>,
+    init(period: String, title: String, page: @escaping (Leaf) -> AnyView,
+         photos: [PhotoPresentation], leaves: [Leaf], index: Binding<Int>,
          months: [Int] = [], reorder: @escaping ([Int]) -> Void = { _ in },
-         @ViewBuilder content: @escaping ([Leaf], Binding<Bool>) -> Content) {
+         @ViewBuilder content: @escaping ([Leaf], Binding<Bool>, Binding<Bool>) -> Content) {
+        self.title = title
+        self.page = page
         self.photos = photos
         self.leaves = leaves
         self._index = index
@@ -128,7 +133,16 @@ struct EditableBook<Leaf: BookLeaf, Content: View>: View {
     }
 
     var body: some View {
-        content(edition, $editing)
+        let currentEdition = BookEdition.withHighlights(edition)
+        content(currentEdition, $editing, $exporting)
+            .sheet(isPresented: $exporting) {
+                BookExportSheet(leaves: currentEdition, title: title, page: page)
+                    .id(currentEdition)
+                    .preferredColorScheme(.light)
+                    .foregroundStyle(Color.primary)
+                    .tint(Color.accentColor)
+            }
+            .onChange(of: currentEdition) { _, _ in exporting = false }
             .sheet(isPresented: $editing) {
                 editor
                     // The printed page uses dark ink. Match the actual UIKit
@@ -233,7 +247,7 @@ private struct BookPrintEditor: View {
                         .accessibilityLabel("\(month)月の位置")
                         .accessibilityValue("\(position + 1)番目")
                     }
-                    Text("元の写真と巻末の一覧は変わりません。")
+                    Text("変更はこの本と書き出しに反映されます。元の写真は変わりません。")
                         .font(.footnote).foregroundStyle(.secondary)
                     if draft.candidates.count > 1 {
                         Text("同じ月の写真").font(.headline)
