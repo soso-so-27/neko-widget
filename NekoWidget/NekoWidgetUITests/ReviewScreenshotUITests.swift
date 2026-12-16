@@ -581,16 +581,19 @@ final class ReviewScreenshotUITests: XCTestCase {
                 if !paper.isHittable { app.swipeUp() }
                 paper.tap()
                 let choice = app.buttons["paper-answer-lowerPrice"].firstMatch
-                let share = app.buttons["paper-share-answer"].firstMatch
+                let submit = app.buttons["paper-submit"].firstMatch
                 let clear = app.buttons["paper-clear-answer"].firstMatch
+                let received = anyIdentifier(app, ["paper-received"])
                 guard choice.waitForExistence(timeout: 5) else { return XCTFail("No paper choices") }
+                XCTAssertFalse(app.buttons["paper-share-answer"].firstMatch.exists)
+                XCTAssertTrue(submit.exists && !submit.isEnabled)
                 shot("09z_paper_offer", app) { nil }
                 if !choice.isHittable { app.swipeUp() }
                 choice.tap()
                 if !clear.isHittable { app.swipeUp() }
-                XCTAssertTrue(share.waitForExistence(timeout: 5))
-                shot("09z_paper_saved", app) { nil }
-                // Check restoration, then clear. Never open the system share sheet.
+                XCTAssertTrue(submit.isEnabled)
+                XCTAssertFalse(received.exists)
+                // Check draft restoration. This debug fixture never contacts the Worker.
                 app.navigationBars.buttons.firstMatch.tap()
                 guard paper.waitForExistence(timeout: 5) else { return XCTFail("Did not return to export") }
                 paper.tap()
@@ -599,7 +602,19 @@ final class ReviewScreenshotUITests: XCTestCase {
                 if !clear.isHittable { app.swipeUp() }
                 guard clear.waitForExistence(timeout: 5) else { return XCTFail("No saved answer") }
                 clear.tap()
-                XCTAssertTrue(share.waitForNonExistence(timeout: 5))
+                XCTAssertFalse(submit.isEnabled)
+                if !choice.isHittable { app.swipeDown() }
+                choice.tap()
+                if !submit.isHittable { app.swipeUp() }
+                submit.tap()
+                XCTAssertTrue(received.waitForExistence(timeout: 5))
+                XCTAssertFalse(submit.exists)
+                shot("09z_paper_saved", app) { nil }
+                app.navigationBars.buttons.firstMatch.tap()
+                guard paper.waitForExistence(timeout: 5) else { return XCTFail("Missing survey entry") }
+                paper.tap()
+                XCTAssertTrue(received.waitForExistence(timeout: 5))
+                XCTAssertFalse(choice.exists)
                 app.navigationBars.buttons.firstMatch.tap()
             } else {
                 XCTAssertFalse(paper.exists)

@@ -70,17 +70,25 @@ reboot_simulator() {
   bounded 60 xcrun simctl boot "$device"
   bounded 120 xcrun simctl bootstatus "$device" -b
 }
-if bounded 90 xcrun simctl install "$device" "$app"; then
+# A fresh simulator can still be busy after bootstatus. A timeout leaves
+# installation indeterminate. Require a successful install before launch.
+if bounded 240 xcrun simctl install "$device" "$app"; then
   :
 else
   install_status=$?
-  quick_observe install-failure
-  # Only this first-install timeout may move to another hosted Mac. The
-  # explicit output distinguishes it from any other command returning 124.
+  quick_observe first-install-failure
   if [ "$install_status" -ne 124 ]; then exit "$install_status"; fi
-  if [[ -n "${GITHUB_OUTPUT:-}" ]]; then echo "install_timeout=true" >> "$GITHUB_OUTPUT"; fi
-  echo "First install timed out; end this Mac attempt without launching." >&2
-  exit 124
+  echo "Install timed out; rebooting the disposable Simulator and reinstalling the same product once." >&2
+  reboot_simulator
+  if bounded 180 xcrun simctl install "$device" "$app"; then
+    echo "Reinstall succeeded; proceeding to the normal launch check." >&2
+  else
+    retry_status=$?
+    if [[ "$retry_status" == 124 && -n "${GITHUB_OUTPUT:-}" ]]; then
+      echo "install_timeout=true" >> "$GITHUB_OUTPUT"
+    fi
+    exit "$retry_status"
+  fi
 fi
 quick_snapshot before-launch
 if launch=$(bounded 90 xcrun simctl launch "$device" "$bundle"); then

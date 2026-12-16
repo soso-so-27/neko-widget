@@ -26,12 +26,81 @@ final class OutputHarnessTests: XCTestCase {
         XCTAssertNil(try XCTUnwrap(proposal(edited)).window)
     }
 
-    func testPaperReplyContainsOnlyFixedOfferAndOneChoice() {
-        let prefix = "ねこのまど｜年の本のアンケート\nA5縦・本文20ページ・ハードカバー\n想定価格 5,980円（税込・送料込み）\n回答　"
-        XCTAssertEqual(PaperInterest.allCases.map(\.reply),
-                       ["この価格ならほしい", "もう少し安ければほしい", "今はデータだけで十分"].map { prefix + $0 })
-        XCTAssertNil(PaperInterest(rawValue: ""))
-        XCTAssertNil(PaperInterest(rawValue: "unknown"))
+    func testPaperTransportHasOnlyTheChoiceAndAnIndependentRetryToken() throws {
+        XCTAssertEqual(PaperInterest.allCases.map(\.rawValue), ["wouldBuy", "lowerPrice", "digital"])
+        for choice in PaperInterest.allCases {
+            let ballot = PaperBallot(choice: choice, nonce: UUID())
+            let data = try JSONEncoder().encode(ballot)
+            XCTAssertEqual(try JSONDecoder().decode([String: String].self, from: data),
+                           ["choice": choice.rawValue, "nonce": ballot.nonce.uuidString])
+        }
+        XCTAssertNil(UsageCounter.paperEndpoint(from: nil))
+        for url in ["http://example.org/v1/usage", "https://example.org/wrong",
+                    "https://example.org/v1/usage?name=abc", "https://abc@example.org/v1/usage"] {
+            XCTAssertNil(UsageCounter.paperEndpoint(from: URL(string: url)))
+        }
+        XCTAssertEqual(UsageCounter.paperEndpoint(from: URL(string: "https://example.org/v1/usage"))?.absoluteString,
+                       "https://example.org/v1/paper-a5-20p-5980")
+    }
+
+    @MainActor
+    func testPaperDraftFrom456NeedsAnExplicitSubmitAndRetriesOnlyOnTap() async throws {
+        let suite = "test.paper." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set("lowerPrice", forKey: "album.paper.a5.20p.5980.v1")
+        var calls: [PaperBallot] = []
+        let poll = PaperPoll(defaults: defaults) { ballot in
+            calls.append(ballot)
+            return false
+        }
+        XCTAssertEqual(poll.phase, .draft(.lowerPrice))
+        poll.select(nil)
+        await poll.submit()
+        poll.select(.wouldBuy)
+        poll.select(.digital)
+        XCTAssertTrue(calls.isEmpty)
+        await poll.submit()
+        let original = try XCTUnwrap(calls.first)
+        XCTAssertEqual(original.choice, .digital)
+        XCTAssertEqual(poll.phase, .unconfirmed(original))
+        let reopened = PaperPoll(defaults: defaults) { ballot in
+            calls.append(ballot)
+            return true
+        }
+        reopened.select(.wouldBuy)
+        XCTAssertEqual(reopened.phase, .unconfirmed(original))
+        XCTAssertEqual(calls, [original])
+        await reopened.submit()
+        XCTAssertEqual(reopened.phase, .received)
+        await reopened.submit()
+        let received = PaperPoll(defaults: defaults) { _ in XCTFail("Received answer was sent again"); return false }
+        received.select(.lowerPrice)
+        await received.submit()
+        XCTAssertEqual(received.phase, .received)
+        XCTAssertEqual(calls, [original, original])
+        XCTAssertEqual(defaults.string(forKey: PaperInterest.storageKey), "received")
+    }
+
+    @MainActor
+    func testPaperDoubleTapWhileSendingDoesNotSendAgain() async throws {
+        let suite = "test.paper." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var calls = 0
+        weak var current: PaperPoll?
+        let poll = PaperPoll(defaults: defaults) { ballot in
+            calls += 1
+            guard calls == 1 else { return false }
+            XCTAssertEqual(current?.phase, .sending(ballot))
+            await current?.submit()
+            return true
+        }
+        current = poll
+        poll.select(.wouldBuy)
+        await poll.submit()
+        XCTAssertEqual(calls, 1)
+        XCTAssertEqual(poll.phase, .received)
     }
 
     func testTrialStagesAreScopedToFirstLaunchAndItsReportingBuild() throws {
