@@ -2519,20 +2519,30 @@ final class SoloMemoriesUITests: XCTestCase {
         // The menu stays in the bar; the other むぎ opens in place.
         chooseVetCat(sameNameOtherCat, app: app)
         XCTAssertTrue(recordsStep.waitForExistence(timeout: 5))
+        revealVetElement(recordsStep, app: app)
         // The page is redrawn for the other むぎ in place; read the row once
         // it has settled (run 45146319025 read it mid-redraw, with no value).
         let otherCatRecords = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             recordsValue().contains("なし") || recordsValue().contains("件")
         }, object: nil)
         _ = XCTWaiter.wait(for: [otherCatRecords], timeout: 5)
-        XCTAssertTrue(recordsValue().contains("なし"), "Same name must not carry the other cat's records: " + recordsValue())
+        // Read the row, but also inspect the destination before a missing spoken
+        // value can end this diagnostic. Keep the accessibility check below.
+        let switchedSummary = recordsValue()
+        print("Vet switch summary: " + switchedSummary)
         openVetRow("vet-step-records", title: "見せる写真・記録", app: app)
+        XCTAssertTrue(app.buttons["vet-pick-records"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "vet-remove-")).firstMatch.exists)
+        XCTAssertFalse(app.staticTexts["memory-note-weight"].exists)
+        XCTAssertFalse(app.staticTexts["食べる量が少なかった。"].exists)
+        print("Vet switch: other cat's record page has no retained entries or weight.")
         revealVetElement(app.buttons["vet-pick-records"], app: app); app.buttons["vet-pick-records"].tap()
         XCTAssertTrue(picker.waitForExistence(timeout: 5), app.debugDescription)
         revealVetPickerMemos(app)
         XCTAssertFalse(measuredSource.waitForExistence(timeout: 3), "Same name must not reuse the other cat's weight")
         capture("vet-same-name-other-cat-keeps-separate-records")
+        print("Vet switch: first cat's measured source is absent in the second cat's picker.")
+        XCTAssertTrue(switchedSummary.contains("なし"), "Same name must not carry the other cat's records: " + switchedSummary)
         app.terminate()
     }
 
