@@ -4,6 +4,36 @@ import UIKit
 @testable import NekoWidget
 
 final class OutputHarnessTests: XCTestCase {
+    @MainActor
+    func testPaperIdeaRespectsEditsEligibilityAndExactShelfCrop() throws {
+        typealias Leaf = MonthlyBookView.Leaf
+        let photos = (0..<9).map { PhotoPresentation(localIdentifier: "paper-\($0)") }
+        let cover = photos[0]
+        let summary = Leaf.nine(photos, "名前")
+        func proposal(_ prints: [PhotoPresentation]) -> AnnualPaperIdea? {
+            let body = prints.map { Leaf.photo($0, nil) }
+            return AnnualPaperIdea(year: 2026, names: "名前", shelfWindow: cover,
+                                   leaves: [.cover("名前")] + body + [summary])
+        }
+        XCTAssertNil(proposal(Array(photos.dropFirst())))
+        XCTAssertNil(proposal(Array(repeating: cover, count: 9)))
+        XCTAssertEqual(proposal(Array(photos.reversed()))?.window, cover)
+        var edited = photos
+        edited[0] = PhotoPresentation(localIdentifier: "replacement")
+        XCTAssertNil(try XCTUnwrap(proposal(edited)).window)
+        edited[0] = PhotoPresentation(localIdentifier: cover.localIdentifier,
+                                      catBoundingBox: CGRect(x: 0, y: 0, width: 0.25, height: 0.25))
+        XCTAssertNil(try XCTUnwrap(proposal(edited)).window)
+    }
+
+    func testPaperReplyContainsOnlyFixedOfferAndOneChoice() {
+        let prefix = "ねこのまど｜年の本のアンケート\nA5縦・本文20ページ・ハードカバー\n想定価格 5,980円（税込・送料込み）\n回答　"
+        XCTAssertEqual(PaperInterest.allCases.map(\.reply),
+                       ["この価格ならほしい", "もう少し安ければほしい", "今はデータだけで十分"].map { prefix + $0 })
+        XCTAssertNil(PaperInterest(rawValue: ""))
+        XCTAssertNil(PaperInterest(rawValue: "unknown"))
+    }
+
     func testTrialStagesAreScopedToFirstLaunchAndItsReportingBuild() throws {
         let build = "1.0.4 (452)"
         let day = "2026-12-13"

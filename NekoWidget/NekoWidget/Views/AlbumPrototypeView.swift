@@ -1200,6 +1200,62 @@ private struct AlbumJacket: View {
     }
 }
 
+/// Only the annual reader supplies this proposal. Never substitute a different
+/// pet if the photo from the shelf is absent from the edited book.
+struct AnnualPaperIdea {
+    let year: Int
+    let names: String
+    let window: PhotoPresentation?
+
+    init?<L: BookLeaf>(year: Int, names: String, shelfWindow: PhotoPresentation?, leaves: [L]) {
+        let prints = leaves.filter { !$0.isSummary }.flatMap(\.prints)
+        guard Set(prints.map(\.id)).count >= 9 else { return nil }
+        self.year = year
+        self.names = names
+        self.window = shelfWindow.flatMap { candidate in
+            prints.first { $0 == candidate }
+        }
+    }
+}
+
+/// A separate, short-lived loader keeps this preview independent of the
+/// featured year on the shelf, even if an older year is being considered.
+struct AnnualPaperJacket: View {
+    let idea: AnnualPaperIdea
+    @Environment(\.scenePhase) private var phase
+    @State private var loader = PhotoAssetImageLoader(isAlbumWindow: true)
+
+    var body: some View {
+        // The loader rechecks authorization before fetching a real PHAsset.
+        let window = phase == .active ? idea.window : nil
+        let jacket = AlbumJacket(year: idea.year, month: nil, names: idea.names, window: window)
+        VStack(spacing: 8) {
+            jacket.onDesk { jacket }
+                .environmentObject(loader)
+                .frame(maxWidth: 188)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: "\(idea.year)年、\(idea.names)の一年の表紙案"))
+            if idea.window == nil {
+                Text("本棚の写真が含まれていないため、刺繍の表紙で表示しています。")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .onDisappear { loader.cancel() }
+        .onChange(of: phase) { _, next in
+            if next != .active { invalidate() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .photoLibraryContentDidChange)) { _ in
+            invalidate()
+        }
+    }
+
+    private func invalidate() {
+        loader.cancel()
+        loader = PhotoAssetImageLoader(isAlbumWindow: true)
+    }
+}
+
 private struct AlbumPaper: View {
     var body: some View {
         GeometryReader { proxy in
@@ -2450,6 +2506,12 @@ private struct YearBookView: View {
                 EditableBook(period: YearStoryView.periodIdentifier(year), title: "\(year)年の一冊",
                              page: exportPage, photos: yearPhotos,
                              leaves: leaves, index: pageSelection, months: chapters,
+                             paperIdea: { edition in
+                                 AnnualPaperIdea(year: year, names: names,
+                                     shelfWindow: AlbumPrototype.windowPhoto(
+                                         in: yearPhotos, assignments: input.library.assignments
+                                     ), leaves: edition)
+                             },
                              reorder: { order in
                                  monthOrder = order == order.sorted() ? "" : order.map(String.init).joined(separator: ",")
                              }) { edition, editing, exporting in
