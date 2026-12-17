@@ -58,6 +58,9 @@ jobs:
       - name: Verify the public policy and invitation site
         if: steps.scope.outputs.docs == 'true'
         run: python3 NekoWidget/ci/test-public-policy-site.py
+      - name: Check album disclosures on site-only changes
+        if: steps.scope.outputs.docs == 'true'
+        run: python3 NekoWidget/ci/test-hide-movie-1122b.py PublicPageTests
       - name: Verify the iOS and Worker contracts
         if: steps.scope.outputs.sharing == 'true'
         run: |
