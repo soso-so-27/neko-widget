@@ -1,6 +1,6 @@
 # U.S. English decisions
 
-Product names and commercial terms are provisional. See [the maintenance guide](maintenance-ja.md) for release and testing rules.
+The owner approved Whisker Window as the English name on 2026-12-17. Keep ねこのまど in Japanese. The proposed U.S. price and trial remain provisional. See [the maintenance guide](maintenance-ja.md) for release and testing rules.
 
 | Item | Decision |
 | --- | --- |
