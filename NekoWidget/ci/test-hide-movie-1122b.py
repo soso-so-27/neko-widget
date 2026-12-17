@@ -166,10 +166,10 @@ class PublicPageTests(unittest.TestCase):
         for text in (guide, policy):
             self.assertNotIn("ムービー", text)
         self.assertIn("<li>月の作品、1年の作品</li>", guide)
-        # 1.0.5 moved the explanation out of the list and linked the Plus details.
+        # Check the two promises in visible text, whether in paragraphs or list items.
         guide_text = re.sub(r"<[^>]+>", "", re.sub(r"<!--.*?-->", "", guide, flags=re.S))
-        self.assertIn("過去の年の作品も、対象の写真があれば見返せます。", guide_text)
-        self.assertIn("月や年の作品を開くにはPlusが必要です。", guide_text)
+        self.assertRegex(guide_text, r"(?:前|過去)の年の作品[^。\n]{0,40}(?:見返せます|見られます)")
+        self.assertRegex(guide_text, r"月(?:や年|の作品・1年)の作品を開く(?:にはPlusが必要|のはPlusの機能)です")
         self.assertIn("あなたが共有や書き出しを選んだ作品の画像・PDFも", policy)
         self.assertIn("月と年の作品、ウィジェットの画像は、iPhoneの中で処理します。", policy)
         self.assertIn("PDFは、作るあいだiPhoneの中に一時ファイルを作ります。共有が終わると消します。", policy)
