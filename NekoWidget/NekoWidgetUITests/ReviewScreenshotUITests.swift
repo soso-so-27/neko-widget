@@ -780,6 +780,61 @@ final class ReviewScreenshotUITests: XCTestCase {
     // MARK: - アルバム
 
     @MainActor
+    func testLocalizedBookExport() {
+        let year = Calendar(identifier: .gregorian).component(.year, from: Date())
+        for (english, region) in [(true, "US"), (true, "JP"), (false, "US")] {
+            let app = launch(fixture + ["--app-store-screenshot-album", "-debug.albumPrototype.yearNow.v1", "YES",
+                                        "-debug.albumPrototype.opened.v1", "Y\(year)"],
+                             environment: ["NEKO_UX_RECOVERY_CASE": "album-shelf"], english: english, region: region)
+            defer { app.terminate() }
+            guard tapTab(app, "main-tab-memories", english ? "Albums" : "アルバム") else { return XCTFail("Missing albums") }
+            let annual = anyIdentifier(app, ["album-prototype-year", "album-latest-year"])
+            guard annual.waitForExistence(timeout: 18) else { return XCTFail("Annual book unavailable") }
+            if !annual.isHittable { app.swipeUp() }
+            annual.tap()
+            guard anyIdentifier(app, ["year-book"]).waitForExistence(timeout: 15) else { return XCTFail("Missing reader") }
+            settle(1.3)
+            if english && region == "US" {
+                let edit = app.buttons["Edit photos on this page"].firstMatch
+                if !edit.exists || !edit.isHittable { app.swipeLeft(); settle(1.2) }
+                guard edit.waitForExistence(timeout: 6), edit.isHittable else { return XCTFail("Missing edit action") }
+                edit.tap()
+                let cancel = app.navigationBars.buttons["Cancel"].firstMatch
+                guard cancel.waitForExistence(timeout: 8) else { return XCTFail("Editor missing") }
+                shot("locale_en_year_editor", app) { nil }
+                cancel.tap()
+                XCTAssertTrue(cancel.waitForNonExistence(timeout: 5))
+            }
+            let export = app.buttons[english ? "Export this book" : "この本を書き出す"].firstMatch
+            guard export.waitForExistence(timeout: 6), export.isHittable else { return XCTFail("Missing export action") }
+            export.tap()
+            let pdf = app.buttons["book-export-pdf"].firstMatch
+            guard pdf.waitForExistence(timeout: 8) else { return XCTFail("No PDF option") }
+            XCTAssertEqual(pdf.label, english ? "Create a PDF" : "一冊をPDFにする")
+            let survey = anyIdentifier(app, ["book-paper-interest"])
+            if region == "JP" {
+                guard survey.waitForExistence(timeout: 5) else { return XCTFail("Missing Japan survey") }
+                if !survey.isHittable { app.swipeUp() }
+                survey.tap()
+                XCTAssertTrue(app.buttons["paper-answer-lowerPrice"].firstMatch.waitForExistence(timeout: 6))
+                shot("locale_en_jp_paper", app) { nil }
+            } else {
+                XCTAssertFalse(survey.waitForExistence(timeout: 2))
+                if english {
+                    shot("locale_en_us_export", app) { nil }
+                    pdf.tap()
+                    guard app.buttons["book-share-pdf"].firstMatch.waitForExistence(timeout: 50) else {
+                        return XCTFail("Could not render PDF")
+                    }
+                    shot("locale_en_pdf_preview", app) { nil }
+                } else {
+                    shot("locale_ja_us_export", app) { nil }
+                }
+            }
+        }
+    }
+
+    @MainActor
     func test03Albums() {
         let year = Calendar(identifier: .gregorian).component(.year, from: Date())
         let app = launch(fixture + ["--app-store-screenshot-album", "-debug.albumPrototype.opened.v1", "Y\(year)"],
@@ -807,13 +862,9 @@ final class ReviewScreenshotUITests: XCTestCase {
             if !next.isHittable { app.swipeUp() }
             next.tap()
             guard progress.waitForExistence(timeout: 8) else { return "closed book did not open" }
-            let idea = app.buttons["album-another-photo-idea"]
-            guard idea.waitForExistence(timeout: 5) else { return "unfinished book did not offer a photo idea" }
-            if !idea.isHittable { app.swipeUp() }
-            let previous = idea.label
-            idea.tap()
-            settle(0.4)
-            guard idea.label != previous else { return "photo idea did not change" }
+            guard !app.buttons["album-another-photo-idea"].exists, !progress.label.contains("あと") else {
+                return "closed book asked for more photos"
+            }
             return nil
         }
         if progress.exists { closeTop(app) }
@@ -831,6 +882,105 @@ final class ReviewScreenshotUITests: XCTestCase {
             app.swipeLeft()
             settle(1.2)
             return nil
+        }
+        // The full-screen container can supply its own identifier to the
+        // children. Use their spoken names, just as closeTop does.
+        let edit = app.buttons["このページの写真を編集"].firstMatch
+        func checkPaperIdea(annual: Bool) {
+            let export = app.buttons["この本を書き出す"].firstMatch
+            guard export.waitForExistence(timeout: 6), export.isHittable else {
+                return XCTFail("Missing export button")
+            }
+            export.tap()
+            let pdf = app.buttons["book-export-pdf"].firstMatch
+            guard pdf.waitForExistence(timeout: 6) else { return XCTFail("Missing PDF option") }
+            XCTAssertTrue(app.buttons["book-export-picture"].firstMatch.exists)
+            let paper = anyIdentifier(app, ["book-paper-interest"])
+            if annual {
+                shot("09y_paper_entry", app) { nil }
+                guard paper.waitForExistence(timeout: 4) else { return XCTFail("No annual proposal") }
+                if !paper.isHittable { app.swipeUp() }
+                paper.tap()
+                let choice = app.buttons["paper-answer-lowerPrice"].firstMatch
+                let submit = app.buttons["paper-submit"].firstMatch
+                let clear = app.buttons["paper-clear-answer"].firstMatch
+                let received = anyIdentifier(app, ["paper-received"])
+                guard choice.waitForExistence(timeout: 5) else { return XCTFail("No paper choices") }
+                XCTAssertFalse(app.buttons["paper-share-answer"].firstMatch.exists)
+                XCTAssertTrue(submit.exists && !submit.isEnabled)
+                shot("09z_paper_offer", app) { nil }
+                if !choice.isHittable { app.swipeUp() }
+                choice.tap()
+                if !clear.isHittable { app.swipeUp() }
+                XCTAssertTrue(submit.isEnabled)
+                XCTAssertFalse(received.exists)
+                // Check draft restoration. This debug fixture never contacts the Worker.
+                app.navigationBars.buttons.firstMatch.tap()
+                guard paper.waitForExistence(timeout: 5) else { return XCTFail("Did not return to export") }
+                paper.tap()
+                guard choice.waitForExistence(timeout: 5) else { return XCTFail("Did not reopen idea") }
+                XCTAssertTrue(choice.isSelected)
+                if !clear.isHittable { app.swipeUp() }
+                guard clear.waitForExistence(timeout: 5) else { return XCTFail("No saved answer") }
+                clear.tap()
+                XCTAssertFalse(submit.isEnabled)
+                if !choice.isHittable { app.swipeDown() }
+                choice.tap()
+                if !submit.isHittable { app.swipeUp() }
+                submit.tap()
+                XCTAssertTrue(received.waitForExistence(timeout: 5))
+                XCTAssertFalse(submit.exists)
+                shot("09z_paper_saved", app) { nil }
+                app.navigationBars.buttons.firstMatch.tap()
+                guard paper.waitForExistence(timeout: 5) else { return XCTFail("Missing survey entry") }
+                paper.tap()
+                XCTAssertTrue(received.waitForExistence(timeout: 5))
+                XCTAssertFalse(choice.exists)
+                app.navigationBars.buttons.firstMatch.tap()
+            } else {
+                XCTAssertFalse(paper.exists)
+            }
+            let close = app.navigationBars.buttons["閉じる"].firstMatch
+            guard close.waitForExistence(timeout: 5) else { return XCTFail("No close button") }
+            close.tap()
+            XCTAssertTrue(pdf.waitForNonExistence(timeout: 5))
+        }
+        let save = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", "book-save-prints", "完了")).firstMatch
+        let other = app.buttons.matching(identifier: "book-other-print").firstMatch
+        if anyIdentifier(app, ["year-book"]).exists {
+            checkPaperIdea(annual: true)
+            guard edit.waitForExistence(timeout: 6), edit.isHittable else {
+                return XCTFail("Year edit missing. \(app.buttons.allElementsBoundByIndex.map(\.label))")
+            }
+            edit.tap()
+            guard save.waitForExistence(timeout: 8) else { return XCTFail("Missing year editor") }
+            shot("09h_album_year_editor", app) { nil }
+            if other.exists && other.isHittable {
+                other.tap()
+                let position = app.buttons["book-month-position"].firstMatch
+                let canMove = position.exists && position.isHittable
+                if canMove {
+                    position.tap()
+                    let second = app.buttons["2番目"].firstMatch
+                    guard second.waitForExistence(timeout: 6) else { return XCTFail("No month destinations") }
+                    second.tap()
+                    settle(0.6)
+                }
+                XCTAssertTrue(save.isEnabled)
+                save.tap()
+                XCTAssertTrue(save.waitForNonExistence(timeout: 6))
+                shot("09i_album_year_edited", app) { nil }
+                if canMove {
+                    edit.tap()
+                    XCTAssertTrue(position.waitForExistence(timeout: 8))
+                    XCTAssertEqual(position.value as? String, "2番目")
+                    app.navigationBars.buttons["キャンセル"].firstMatch.tap()
+                    XCTAssertTrue(save.waitForNonExistence(timeout: 6))
+                }
+            } else {
+                app.navigationBars.buttons["キャンセル"].firstMatch.tap()
+                XCTAssertTrue(save.waitForNonExistence(timeout: 6))
+            }
         }
         closeTop(app)
         XCTAssertTrue(photos.waitForExistence(timeout: 5) && photos.isHittable, "Cannot leave the shelf after closing the book")
@@ -871,6 +1021,37 @@ final class ReviewScreenshotUITests: XCTestCase {
             for _ in 0..<2 { app.swipeLeft(); settle(1.2) }
             return nil
         }
+        guard edit.waitForExistence(timeout: 5), edit.isHittable else {
+            return XCTFail("Month edit missing. \(app.buttons.allElementsBoundByIndex.map(\.label))")
+        }
+        edit.tap()
+        guard save.waitForExistence(timeout: 8) else { return XCTFail("Missing month editor") }
+        shot("09e_album_editor", app) { nil }
+        guard other.waitForExistence(timeout: 5) else {
+            return XCTFail("Missing photo choices. \(app.buttons.allElementsBoundByIndex.map(\.label))")
+        }
+        other.tap()
+        XCTAssertTrue(save.isEnabled)
+        save.tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: 6))
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        shot("09f_album_edited", app) { nil }
+        checkPaperIdea(annual: false)
+        closeTop(app)
+        guard olderBook.waitForExistence(timeout: 8), olderBook.isHittable else { return XCTFail("Lost the book on the shelf") }
+        olderBook.tap()
+        guard anyIdentifier(app, ["monthly-book"]).waitForExistence(timeout: 12) else { return XCTFail("Reader did not reopen") }
+        settle(1.2)
+        for _ in 0..<3 { app.swipeLeft(); settle(1.2) }
+        shot("09g_album_reopened", app) { nil }
+        edit.tap()
+        let reset = app.buttons["この月の写真をおまかせに戻す"].firstMatch
+        guard reset.waitForExistence(timeout: 5), reveal(reset, app) else { return XCTFail("The saved edit was lost") }
+        reset.tap()
+        XCTAssertTrue(save.isEnabled)
+        save.tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: 6))
+        shot("09j_album_reset", app) { nil }
         app.terminate()
 
         // Non-member: the membership-access fixture pushes the same screens

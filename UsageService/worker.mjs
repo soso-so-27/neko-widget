@@ -102,13 +102,50 @@ async function storeReaches(db, r, key, now=Date.now()) {
   await db.batch(statements);
   return await complete() ? 204 : 429;
 }
+// Explicit paper-book survey. No daily batch, usage state or book contents.
+const paperScope = 'paper-a5-20p-5980-v1';
+const paperChoices = new Set(['wouldBuy','lowerPrice','digital']);
+async function submitPaper(request, env) {
+  if (request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') return reply(415);
+  let response;
+  try { response = await boundedBody(request); } catch { return reply(400); }
+  if (!object(response) || Object.keys(response).length !== 2 ||
+      !paperChoices.has(response.choice) || typeof response.nonce !== 'string' ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(response.nonce)) return reply(400);
+
+  const {DB:db, HMAC_KEY:key} = env;
+  const hash = await digest(key, paperScope, response.nonce.toLowerCase());
+  const now = Date.now(), today = new Date(now).toISOString().slice(0,10);
+  const marker = crypto.randomUUID();
+  const inserted = 'EXISTS(SELECT 1 FROM usage_dedup WHERE day=? AND digest=? AND marker=?)';
+  // Scope the receipt to the offer across midnight. Only the request that
+  // inserted it may increment the total. Never retain the choice on a receipt.
+  const receipt = [paperScope,hash,marker];
+  const results = await db.batch([
+    db.prepare('DELETE FROM usage_dedup WHERE expires<=?').bind(now),
+    db.prepare('INSERT OR IGNORE INTO usage_dedup(day,digest,marker,expires) SELECT ?,?,?,? WHERE COALESCE((SELECT accepted FROM usage_quota WHERE day=?),0)<5000')
+      .bind(...receipt,now+7*DAY+23*3600000,today),
+    db.prepare('INSERT INTO usage_quota(day,accepted) SELECT ?,1 WHERE '+inserted+' ON CONFLICT(day) DO UPDATE SET accepted=accepted+1')
+      .bind(today,...receipt),
+    db.prepare('INSERT INTO paper_a5_20p_5980_v1(choice,total) SELECT ?,1 WHERE '+inserted+' ON CONFLICT(choice) DO UPDATE SET total=total+1')
+      .bind(response.choice,...receipt),
+    db.prepare('UPDATE usage_dedup SET marker=NULL WHERE day=? AND digest=? AND marker=?').bind(...receipt),
+    db.prepare('SELECT 1 FROM usage_dedup WHERE day=? AND digest=?').bind(paperScope,hash)
+  ]);
+  return reply(results.at(-1).results.length === 1 ? 204 : 429);
+}
 export default {
  async fetch(request,env){
-  if(new URL(request.url).pathname!=='/v1/usage')return reply(404);
+  const url = new URL(request.url);
+  const paper = url.pathname === '/v1/paper-a5-20p-5980' && !url.search;
+  if(!paper && url.pathname!=='/v1/usage')return reply(404);
   if(request.method!=='POST')return reply(405);
   if(!env.HMAC_KEY||env.HMAC_KEY.length<43)return reply(503);
   // A constant key: neither IP nor User-Agent enters storage or limiter keys.
   if(!(await env.LIMIT.limit({key:'all-reports'})).success)return reply(429);
+  if (paper) {
+    try { return await submitPaper(request, env); } catch { return reply(503); }
+  }
   let r;try{if(!request.headers.get('content-type')?.startsWith('application/json'))return reply(415);r=validate(await boundedBody(request));}catch{return reply(400);}
     try {
       if (r.names) return reply(await storeReaches(env.DB,r,env.HMAC_KEY));

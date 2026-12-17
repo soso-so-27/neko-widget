@@ -114,11 +114,11 @@ class AlbumStripTests(unittest.TestCase):
         self.assertIn('lettersAreFinal ? next.shelfLabel : NSLocalizedString("準備中", comment: "")', shelf)
         self.assertRegex(shelf, r'if lettersAreFinal \{\s*NextBookMessage\(progress: next\)\s*\} else \{\s*Text\("準備中"\)')
         prompt = section(ALBUM, "private struct NextBookMessage:", "private struct AlbumJacket:")
-        self.assertLess(prompt.index("if !progress.ready"), prompt.index("progress.photoIdea("))
-        empty = section(ALBUM, "private func emptyPlace(", "private func yearRow(")
-        self.assertNotIn("Button", empty)
-        self.assertIn('Text(verbatim: AlbumPrototype.shelfMonthTitle(month))', empty)
-
+        self.assertIn("Text(progress.progressTitle)", prompt)
+        self.assertNotIn("progress.photoIdea(", prompt)
+        self.assertIn("let pending = next?.ready == true ? next : nil", ALBUM)
+        self.assertNotIn("private func emptyPlace(", ALBUM)
+        self.assertIn("ForEach(books.sorted", ALBUM)
 
 class DeliverButtonTests(unittest.TestCase):
     def test_always_the_prominent_style(self):

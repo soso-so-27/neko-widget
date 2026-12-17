@@ -494,8 +494,8 @@ private final class PhotoAssetDisplayCacheKey: NSObject {
 }
 
 @MainActor
-private final class PhotoAssetImageLoader: ObservableObject {
-    @Published private(set) var state: PhotoAssetImageLoadState = .loading
+final class PhotoAssetImageLoader: ObservableObject {
+    @Published fileprivate var state: PhotoAssetImageLoadState = .loading
     @Published private(set) var isLoadingFullImage = false
     @Published private(set) var fullImageLoadFailed = false
 
@@ -504,6 +504,13 @@ private final class PhotoAssetImageLoader: ObservableObject {
     private var finalImageGeneration: Int?
     private var displayedImageGeneration: Int?
     private var lastLoadKey: LoadKey?
+    // An album window has its own one-image lifetime. A cached PHAsset or
+    // thumbnail must not survive a change in the permitted library scope.
+    private let isAlbumWindow: Bool
+
+    init(isAlbumWindow: Bool = false) {
+        self.isAlbumWindow = isAlbumWindow
+    }
 #if DEBUG
     private let screenshotFixtureLoaderIdentifier = UUID()
     private var injectedFixtureFailure = false
@@ -576,7 +583,7 @@ private final class PhotoAssetImageLoader: ObservableObject {
         }
 #endif
 
-        if !showsFullImage,
+        if !isAlbumWindow, !showsFullImage,
            let cached = PhotoAssetDisplayCache.shared.thumbnail(for: loadKey) {
             state = .loaded(cached)
             return
@@ -584,16 +591,18 @@ private final class PhotoAssetImageLoader: ObservableObject {
 
         guard let asset = await PhotoAssetResolver.shared.asset(
             localIdentifier: localIdentifier,
-            bypassingCache: preservesDisplayedImage
+            bypassingCache: preservesDisplayedImage || isAlbumWindow
         ) else {
-            guard loadGeneration == generation, !Task.isCancelled else { return }
+            guard loadGeneration == generation, isAlbumWindow || !Task.isCancelled else { return }
             isLoadingFullImage = false
             fullImageLoadFailed = true
             displayedImageGeneration = nil
             state = .failed
             return
         }
-        guard loadGeneration == generation, !Task.isCancelled else { return }
+        // The same window may now be visible even if its prefetching task
+        // ended. Only the tab owner's explicit generation can revoke it.
+        guard loadGeneration == generation, isAlbumWindow || !Task.isCancelled else { return }
 
         let options = PHImageRequestOptions()
         // Opportunistic delivery gives the grid a quick preview followed by a
@@ -654,7 +663,7 @@ private final class PhotoAssetImageLoader: ObservableObject {
                 finalImageGeneration = generation
                 isLoadingFullImage = false
                 fullImageLoadFailed = false
-                if !loadKey.showsFullImage {
+                if !isAlbumWindow, !loadKey.showsFullImage {
                     PhotoAssetDisplayCache.shared.storeThumbnail(image, for: loadKey)
                 }
                 return
@@ -683,4 +692,33 @@ private final class PhotoAssetImageLoader: ObservableObject {
         }
     }
 
+}
+
+// The tabs own this loader, not the short-lived cover. The prefetch and the
+// visible window join the same request. Only a matching rendition may draw.
+extension PhotoAssetImageLoader {
+    private static func windowKey(_ photo: PhotoPresentation) -> LoadKey {
+        LoadKey(localIdentifier: photo.localIdentifier, boundingBox: photo.catBoundingBox,
+                targetSize: CGSize(width: 600, height: 610), targetAspectRatio: 600.0 / 610,
+                showsFullImage: false, networkAccessAllowed: false)
+    }
+
+    func windowImage(for photo: PhotoPresentation) -> UIImage? {
+        guard lastLoadKey == Self.windowKey(photo), case let .loaded(image) = state else { return nil }
+        return image
+    }
+
+    func prepareWindow(_ photo: PhotoPresentation) async {
+        guard !Task.isCancelled else { return }
+        let key = Self.windowKey(photo)
+        if lastLoadKey == key {
+            switch state {
+            case .loaded, .loading: return
+            case .failed: break
+            }
+        }
+        await load(localIdentifier: key.localIdentifier, catBoundingBox: key.boundingBox,
+                   targetPixelSize: key.targetSize, targetAspectRatio: key.targetAspectRatio,
+                   showsFullImage: key.showsFullImage, networkAccessAllowed: key.networkAccessAllowed)
+    }
 }

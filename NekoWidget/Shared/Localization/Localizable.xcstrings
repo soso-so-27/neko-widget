@@ -1,6 +1,1009 @@
 {
   "sourceLanguage": "ja",
   "strings": {
+    "猫の写真が1枚でも、翌月に作品がとどきます。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Even one cat photo is enough for a collection next month."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "猫の写真が1枚でも、翌月に作品がとどきます。"
+          }
+        }
+      }
+    },
+    "猫の写真が1枚でも、翌月の1日にその月の作品がとどきます。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Even one cat photo is enough. Your collection arrives on the first of the next month."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "猫の写真が1枚でも、翌月の1日にその月の作品がとどきます。"
+          }
+        }
+      }
+    },
+    "%@年の一冊を開く": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open the %@ photo book"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@年の一冊を開く"
+          }
+        }
+      }
+    },
+    "%@枚をめくる ›": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Browse %@ ›"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@枚をめくる ›"
+          }
+        }
+      }
+    },
+    "%@年、%@の一年の表紙案": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cover idea for %2$@’s %1$@ photo book"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@年、%@の一年の表紙案"
+          }
+        }
+      }
+    },
+    "本棚の写真が含まれていないため、刺繍の表紙で表示しています。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The shelf photo isn’t in this book, so the cover uses an embroidered design."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本棚の写真が含まれていないため、刺繍の表紙で表示しています。"
+          }
+        }
+      }
+    },
+    "Plusで、この一枚を大きく見られます。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See this photo full size with Plus."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plusで、この一枚を大きく見られます。"
+          }
+        }
+      }
+    },
+    "%@月に撮った猫の写真": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cat photos taken in %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@月に撮った猫の写真"
+          }
+        }
+      }
+    },
+    "%@年に撮った猫の写真": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cat photos taken in %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@年に撮った猫の写真"
+          }
+        }
+      }
+    },
+    "いちばん写っていた子": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Most photographed cat"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "いちばん写っていた子"
+          }
+        }
+      }
+    },
+    "%@年の一冊": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ Photo Book"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@年の一冊"
+          }
+        }
+      }
+    },
+    "このページの写真を編集": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit photos on this page"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このページの写真を編集"
+          }
+        }
+      }
+    },
+    "この本を書き出す": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export this book"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この本を書き出す"
+          }
+        }
+      }
+    },
+    "変更を保存できませんでした": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t save changes"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変更を保存できませんでした"
+          }
+        }
+      }
+    },
+    "この写真は選べません": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This photo isn’t available"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この写真は選べません"
+          }
+        }
+      }
+    },
+    "このページの写真、%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo on this page, %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このページの写真、%@"
+          }
+        }
+      }
+    },
+    "%@番目": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@番目"
+          }
+        }
+      }
+    },
+    "%@月の位置": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position of %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@月の位置"
+          }
+        }
+      }
+    },
+    "、この月の%@枚目": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ", photo %@ this month"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "、この月の%@枚目"
+          }
+        }
+      }
+    },
+    "すべての月を日付順に戻す": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Put all months back in date order"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべての月を日付順に戻す"
+          }
+        }
+      }
+    },
+    "変更はこの本と書き出しに反映されます。元の写真は変わりません。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changes apply to this book and its exports. Your original photos stay the same."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変更はこの本と書き出しに反映されます。元の写真は変わりません。"
+          }
+        }
+      }
+    },
+    "同じ月の写真": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos from the same month"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同じ月の写真"
+          }
+        }
+      }
+    },
+    "番号はこの月の掲載順です。番号付きの写真を選ぶと、位置が入れ替わります。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Numbers show the order of photos this month. Choose a numbered photo to swap positions."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "番号はこの月の掲載順です。番号付きの写真を選ぶと、位置が入れ替わります。"
+          }
+        }
+      }
+    },
+    "この月に選べる写真は今の1枚です。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is the only photo available for this month."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この月に選べる写真は今の1枚です。"
+          }
+        }
+      }
+    },
+    "この月の写真をおまかせに戻す": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore automatic picks for this month"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この月の写真をおまかせに戻す"
+          }
+        }
+      }
+    },
+    "書き出せませんでした": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t export the book"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "書き出せませんでした"
+          }
+        }
+      }
+    },
+    "写真の読み込みとiCloudへの接続を確認してください。写真を省いて書き出すことはありません。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check that your photos load and iCloud is connected. Export stops if any photo is missing."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真の読み込みとiCloudへの接続を確認してください。写真を省いて書き出すことはありません。"
+          }
+        }
+      }
+    },
+    "もう一度選ぶ": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose again"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "もう一度選ぶ"
+          }
+        }
+      }
+    },
+    "本を準備中　%@ / %@ページ": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing book · page %1$@ of %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本を準備中　%@ / %@ページ"
+          }
+        }
+      }
+    },
+    "画像を準備中": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing image"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画像を準備中"
+          }
+        }
+      }
+    },
+    "一冊をPDFにする": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create a PDF"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一冊をPDFにする"
+          }
+        }
+      }
+    },
+    "今の本を、ページ順にそのまま残します。全1ページ。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save this one-page book as it is."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今の本を、ページ順にそのまま残します。全1ページ。"
+          }
+        }
+      }
+    },
+    "今の本を、ページ順にそのまま残します。全%@ページ。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save all %@ pages in their current order."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今の本を、ページ順にそのまま残します。全%@ページ。"
+          }
+        }
+      }
+    },
+    "1枚の画像にする": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create an image"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1枚の画像にする"
+          }
+        }
+      }
+    },
+    "写真%@枚を1枚の画像にする": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Combine %@ photos into one image"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真%@枚を1枚の画像にする"
+          }
+        }
+      }
+    },
+    "本の中から選んだ写真を、家族に送りやすい画像にします。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create an image from selected photos in this book to share with family."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本の中から選んだ写真を、家族に送りやすい画像にします。"
+          }
+        }
+      }
+    },
+    "保存・共有の前に仕上がりを確認できます。Live Photosは静止画になります。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview before saving or sharing. Live Photos appear as still images."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存・共有の前に仕上がりを確認できます。Live Photosは静止画になります。"
+          }
+        }
+      }
+    },
+    "紙の本にしたら": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A printed photo book"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "紙の本にしたら"
+          }
+        }
+      }
+    },
+    "仕上がり案と価格を見る": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View the design and estimated price"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仕上がり案と価格を見る"
+          }
+        }
+      }
+    },
+    "書き出す": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "書き出す"
+          }
+        }
+      }
+    },
+    "仕上がりを確認": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仕上がりを確認"
+          }
+        }
+      }
+    },
+    "PDFを保存・共有": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save or share PDF"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDFを保存・共有"
+          }
+        }
+      }
+    },
+    "画像を保存・共有": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save or share image"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画像を保存・共有"
+          }
+        }
+      }
+    },
+    "A5縦・本文20ページ・ハードカバー": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A5 portrait · 20 interior pages · Hardcover"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A5縦・本文20ページ・ハードカバー"
+          }
+        }
+      }
+    },
+    "5,980円（税込・送料込み）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¥5,980 (including tax and shipping)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "5,980円（税込・送料込み）"
+          }
+        }
+      }
+    },
+    "この価格ならほしい": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I’d buy it at this price"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この価格ならほしい"
+          }
+        }
+      }
+    },
+    "もう少し安ければほしい": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I’d buy it for a little less"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "もう少し安ければほしい"
+          }
+        }
+      }
+    },
+    "今はデータだけで十分": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A digital copy is enough for now"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今はデータだけで十分"
+          }
+        }
+      }
+    },
+    "この一年を、手に取れる一冊に。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A year of memories in a book you can hold."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この一年を、手に取れる一冊に。"
+          }
+        }
+      }
+    },
+    "布の風合いと金色の文字を印刷で表現します。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The fabric texture and gold lettering would be printed."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "布の風合いと金色の文字を印刷で表現します。"
+          }
+        }
+      }
+    },
+    "想定価格": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estimated price"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "想定価格"
+          }
+        }
+      }
+    },
+    "アンケートです。注文・決済はありません。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is a survey. No order will be placed and you won’t be charged."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アンケートです。注文・決済はありません。"
+          }
+        }
+      }
+    },
+    "選んだ回答をねこのまど運営に匿名で送ります。\n写真や名前は送りません。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your answer goes to the Whisker Window team anonymously.\nNo photos or names are sent."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選んだ回答をねこのまど運営に匿名で送ります。\n写真や名前は送りません。"
+          }
+        }
+      }
+    },
+    "回答する": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Submit answer"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回答する"
+          }
+        }
+      }
+    },
+    "選択を取り消す": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear selection"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択を取り消す"
+          }
+        }
+      }
+    },
+    "回答を送信中…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sending answer…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回答を送信中…"
+          }
+        }
+      }
+    },
+    "回答の受付を確認できませんでした。\n通信環境を確認し、同じ回答でもう一度お試しください。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We couldn’t confirm receipt of your answer.\nCheck your connection and try sending the same answer again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回答の受付を確認できませんでした。\n通信環境を確認し、同じ回答でもう一度お試しください。"
+          }
+        }
+      }
+    },
+    "同じ回答を再送する": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resend the same answer"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同じ回答を再送する"
+          }
+        }
+      }
+    },
+    "ご回答ありがとうございます": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thank you for your feedback"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ご回答ありがとうございます"
+          }
+        }
+      }
+    },
     "言語とタイムゾーンの使い方": {
       "extractionState": "manual",
       "localizations": {

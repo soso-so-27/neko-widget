@@ -32,6 +32,37 @@ The Worker deduplicates each stage via a separate day-scoped HMAC in the existin
 - `milestones.csv` counts each first reach in the observation window by day, reporting build and first_day/subsequent. Include later first offers and trials here. A return is an active day after the first local day. Do not join users across days or divide later counts by that day's installs. No user-level cohort or attribution is possible.
 - Daily schema 1 separates first_open, trial_ready, trial_tapped, trial_verified. Ready/tapped are occurrences, verified is a first verified free trial on this installation. Paid purchases and restores are not trial starts. Existing purchase result totals still reflect application confirmation separately.
 
+## Optional paper-book poll
+
+The button in the annual book calls POST /v1/paper-a5-20p-5980 only after a
+manual confirmation. The two JSON fields are choice (wouldBuy, lowerPrice,
+digital) and nonce (a fresh random UUID for that submission). No name, photo,
+book title, year, account, analytics batch or app state. A selection saved in
+456 is an unsent draft. A missing endpoint hides the entry. Screenshot
+fixtures use local responses only.
+
+Before distributing the client, apply paper-interest.sql to the existing
+usage D1 for the intended environment, then deploy the matching Worker.
+Do not rerun schema.sql on an existing database. The small migration can
+be reapplied without resetting totals. A missing table fails closed with 503.
+Keep the offer, price, table, path and local key version together if these
+terms change. Roll back the Worker independently, retaining the counts.
+
+Only a committed vote or its retry returns 204. The random nonce is used
+only for a scoped HMAC in usage_dedup, expiring after 7 days 23 hours.
+The existing global request limit, quota and expiry cleanup also apply.
+The app keeps only a completion flag after success. It never automatically
+retries. These are response counts, not verified unique people. Reinstalls
+and retries after expiry can count again.
+
+Read the three all-time totals through authenticated D1 access only.
+In order these mean yes at ¥5,980, yes at a lower price and digital only.
+
+~~~sql
+SELECT choice, total FROM paper_a5_20p_5980_v1
+ORDER BY CASE choice WHEN 'wouldBuy' THEN 1 WHEN 'lowerPrice' THEN 2 ELSE 3 END;
+~~~
+
 ## Deployment / rollback
 
 Existing Workers Standard account; separate new Workers and D1 databases for staging/production. No existing business service, DNS, Access, Apple setting or customer data is changed. Configs contain resource IDs, never secrets. Fixed cost does not increase; included-plan limits and overage charges still apply.

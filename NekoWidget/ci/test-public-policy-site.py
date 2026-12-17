@@ -180,7 +180,7 @@ class PublicPolicySiteTests(unittest.TestCase):
         visible_revision = f"最終更新日：{year}年{month}月{day}日"
         for page in PAGES[1:]:
             # 11/19: the privacy page describes the family notebook's representative photo.
-            pinned = {"privacy": "最終更新日：2026年12月15日", "support": "最終更新日：2026年11月22日", "guide": "最終更新日：2026年11月22日"}
+            pinned = {"privacy": "最終更新日：2026年12月17日", "support": "最終更新日：2026年11月22日", "guide": "最終更新日：2026年11月22日"}
             expected = pinned.get(page.parent.name, visible_revision)
             self.assertIn(expected, "".join(self.parsed(page).text), page)
 
@@ -371,6 +371,16 @@ class PublicPolicySiteTests(unittest.TestCase):
             "gmail.com",
         ):
             self.assertNotIn(forbidden, lowered)
+
+    def test_optional_paper_book_survey_disclosure(self):
+        privacy = (SITE / "privacy" / "index.html").read_text(encoding="utf-8")
+        section = privacy.partition('<h3 id="paper-book">')[2].split("<h", 1)[0]
+        self.assertIn("任意のアンケート", section)
+        self.assertIn("iPhoneの地域設定が日本の場合だけ", section)
+        self.assertIn("地域設定は回答に含めません", section)
+        self.assertIn("ランダムな番号", section)
+        self.assertIn("写真、猫の名前、アカウント情報は送りません", section)
+        self.assertIn("受付から7日と23時間", section)
 
     def test_deletion_name_and_owner_proof_match_the_app(self):
         # 11/16: the policy names the deletion the way 設定 shows it, and the

@@ -1390,7 +1390,7 @@ struct PlusOfferPrompt: View {
     let context: PlusOfferContext
     let decision: MembershipAccessDecision
     var presentsImmediately = true
-    var isBookSample = false
+    var bookSampleLine: String? = nil
     /// In place of the context's own line (the year's work, 11/12).
     var reasonOverride: String? = nil
     /// Closing the Plus screen without Plus also closes the place itself, so
@@ -1413,12 +1413,12 @@ struct PlusOfferPrompt: View {
         if decision == .membershipRequired {
             VStack(spacing: 14) {
                 if let reason = reasonOverride ?? context.reason {
-                    Text(isBookSample ? NSLocalizedString("続きはPlusで読めます。", comment: "") : reason)
+                    Text(bookSampleLine ?? reason)
                         .font(.subheadline).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Group {
-                    if isBookSample {
+                    if bookSampleLine != nil {
                         Button("Plusの内容と料金を見る") { showsOffer = true }
                             .buttonBorderShape(.capsule)
                             .controlSize(.large)

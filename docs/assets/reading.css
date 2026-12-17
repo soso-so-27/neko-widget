@@ -66,3 +66,17 @@ footer { border-top:1px solid var(--line) }
   .paper { margin:0; padding:0; width:100%; border:0; box-shadow:none; background:none }
   .template { line-height:3.5; background:none }
 }
+
+.story-heading { width:min(680px,89%); margin:clamp(32px,6vw,74px) auto 40px }
+.story-heading figure { margin:2em auto 1.5em }
+.story-heading .square { max-width:400px }
+.story-heading figure + p:has(strong) { text-align:center }
+.essay .opening img { object-position:50% 36% }
+.essay .sample { padding:1.1em; background:var(--paper); border-left:3px solid var(--mark); margin:1.3em 0; font-size:.95em }
+.essay aside { padding-top:2em }
+.essay header, .essay section, .essay aside { text-wrap:pretty }
+@media print {
+  .essay header,.essay section { display:block }
+  .essay img { width:auto; max-height:66mm; max-width:100%; margin:auto }
+  .essay h2,.essay figure { break-after:avoid }
+}

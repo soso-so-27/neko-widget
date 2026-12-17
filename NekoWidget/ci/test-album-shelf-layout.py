@@ -47,7 +47,9 @@ class AlbumShelfLayoutTests(unittest.TestCase):
         self.assertIn("AlbumPrototype.coverTitle(year: year, month: month)", source)
         self.assertIn("Text(verbatim: AlbumPrototype.shelfMonthTitle(month))", source)
         self.assertIn(".accessibilityLabel(book.accessibilityTitle", source)
-        self.assertIn('NSLocalizedString("%@月、これから", comment: ""), AlbumPrototype.monthName(month)', source)
+        self.assertIn('NSLocalizedString("%@月、", comment: ""), AlbumPrototype.monthName(next.month)', source)
+        self.assertIn('lettersAreFinal ? next.status : NSLocalizedString("準備中", comment: "")', source)
+        self.assertIn('NSLocalizedString("%@月1日にお届け", comment: ""), AlbumPrototype.monthName(arrivalMonth)', source)
 
     def test_secondary_disclosure_identifier_belongs_only_to_label(self):
         source = read("NekoWidget/Views/LikedPhotosView.swift")

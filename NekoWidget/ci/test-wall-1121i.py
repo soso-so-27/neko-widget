@@ -89,12 +89,16 @@ class AlbumPermissionTests(unittest.TestCase):
 
 class AlbumWaitsEndTests(unittest.TestCase):
     def test_monthly_book_build_ends_and_keeps_its_page(self):
-        book = section(ALBUM, "struct MonthlyBookView: View {", "@ViewBuilder private var shareButton")
+        book = section(ALBUM, "struct MonthlyBookView: View {", "private func exportPage(")
         self.assertIn(".task(id: BookBuildID(key: key, attempt: buildAttempt)) {", book)
         self.assertIn("failedKey = current", book)
         self.assertIn('Text("作品を開けませんでした")', book)
         self.assertIn('Button("もう一度試す")', book)
-        self.assertIn("index = samePeriod ? min(index, max(0, next.count - 1)) : 0", book)
+        self.assertIn("reading.selection(for: letter.periodIdentifier, in: leaves)", book)
+        rebuilt = section(book, "let next = Self.leaves(", "shownKey = current")
+        self.assertIn("leaves = next", rebuilt)
+        self.assertNotIn("index =", rebuilt)
+        self.assertNotIn("pageSelection.wrappedValue =", rebuilt)
         self.assertIn("if showsLeaves {", book)
 
     def test_an_invitation_reads_the_window_once(self):
@@ -111,16 +115,26 @@ class AlbumWaitsEndTests(unittest.TestCase):
         self.assertLess(sync.index("} catch is CancellationError {"),
                         sync.index("message = GroupWindowPresentation.message(for: error)"))
 
-    def test_book_share_only_on_the_nine_page(self):
-        # 11/26: on the cover it read as sharing the whole album.
-        self.assertIn("if showsLeaves, leaves.indices.contains(index), case .nine = leaves[index] { shareButton }", ALBUM)
-        self.assertIn("if leaves.indices.contains(index), case .nine = leaves[index] { shareButton }", ALBUM)
-        self.assertEqual(ALBUM.count("{ shareButton }"), 2)
+    def test_export_separates_the_entire_book_from_the_picture_and_tracks_edits(self):
+        editor = (ROOT / "NekoWidget/Views/BookPrintEditor.swift").read_text(encoding="utf-8")
+        export = (ROOT / "NekoWidget/Views/BookEditionExport.swift").read_text(encoding="utf-8")
+        self.assertIn("BookEdition.withHighlights(edition)", editor)
+        self.assertIn("BookExportSheet(leaves: currentEdition", editor)
+        self.assertIn(".onChange(of: currentEdition) { _, _ in exporting = false }", editor)
+        self.assertIn("BookEditionRenderer.pdf(leaves,", export)
+        self.assertIn("BookEditionRenderer.card(highlights,", export)
+        self.assertNotIn("BestNineComposer", export)
+        self.assertNotIn("BookShareTaskID", ALBUM)
+        self.assertIn("case let .nine(nine):", ALBUM)
 
     def test_share_buttons_never_spin_forever(self):
-        self.assertEqual(ALBUM.count(".task(id: BookShareTaskID(input: shareInput, attempt: shareAttempt)) {"), 2)
-        self.assertEqual(ALBUM.count("shareFailed = request.input"), 2)
-        self.assertEqual(ALBUM.count("} else if shareFailed == input {"), 2)
+        export = (ROOT / "NekoWidget/Views/BookEditionExport.swift").read_text(encoding="utf-8")
+        self.assertIn(".task(id: choice)", export)
+        self.assertIn("if !Task.isCancelled { failed = true }", export)
+        self.assertIn('Button("もう一度選ぶ") { reset() }', export)
+        self.assertIn("try Task.checkCancellation()", export)
+        self.assertIn("throw PhotoBookPDFExportError.photosNotReadable", export)
+        self.assertIn("CGPDFDocument(provider)?.numberOfPages == leaves.count", export)
 
 
 class SeasonalMovieExportTests(unittest.TestCase):

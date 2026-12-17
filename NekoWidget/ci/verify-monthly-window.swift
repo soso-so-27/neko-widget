@@ -109,7 +109,7 @@ private func verifyMinimumAndExactDuplicateBoundary() throws {
     }
     let proposal = try ready(builder.build(from: Array(five.reversed()), monthContaining: august))
 
-    try require(proposal.photos.count == 5, "the minimum ready proposal was not 5 scenes")
+    try require(proposal.photos.count == 5, "a full book lost a scene")
     try require(proposal.photos.map(\.localIdentifier) == (1...5).map { "photo-\($0)" },
                 "ready photos were not ordered as a story from oldest to newest")
     try require(proposal.title == "8月の作品", "monthly title changed")
@@ -119,16 +119,12 @@ private func verifyMinimumAndExactDuplicateBoundary() throws {
                 "monthly read receipt identifier changed")
 
     let fourPlusDuplicate = Array(five.prefix(4)) + [five[0]]
-    let insufficient = try unavailable(builder.build(
-        from: fourPlusDuplicate,
-        monthContaining: august
-    ))
-    try require(insufficient.reason == .notEnoughDistinctScenes,
-                "an exact duplicate was counted as a fifth scene")
-    try require(insufficient.availableSceneCount == 4,
-                "automatic-album identifier deduplication was not reused")
-    try require(insufficient.remainingSceneCount == 1,
-                "remaining-scene guidance changed")
+    let short = try ready(builder.build(from: fourPlusDuplicate, monthContaining: august))
+    try require(short.photos.count == 4 && short.availableSceneCount == 4,
+                "an exact duplicate changed a short book into a full one")
+    let single = try ready(builder.build(from: [five[0], five[0]], monthContaining: august))
+    try require(single.photos.map(\.localIdentifier) == ["photo-1"] && single.availableSceneCount == 1,
+                "a single print was dropped or repeated")
 }
 
 private func verifyLatestMonthlyLetterReadReceipt() throws {
@@ -343,24 +339,24 @@ private func verifyCompletedCollectionContainsEveryReadyPastMonth() throws {
     let august = (1...7).map {
         photo("august-archive-\($0)", date(2026, 8, $0))
     }
-    let insufficientJune = (1...4).map {
+    let shortJune = (1...4).map {
         photo("june-\($0)", date(2026, 6, $0))
     }
     let currentSeptember = (1...5).map {
         photo("current-september-\($0)", date(2026, 9, $0))
     }
-    let input = insufficientJune + july + august + currentSeptember
+    let input = shortJune + july + august + currentSeptember
 
     let collection = builder.buildCompletedCollection(
         from: input,
         through: date(2026, 9, 15)
     )
-    try require(collection.letters.map(\.monthNumber) == [8, 7],
+    try require(collection.letters.map(\.monthNumber) == [8, 7, 6],
                 "completed letters were not newest-first or skipped a ready month")
-    try require(collection.letters.map(\.yearNumber) == [2026, 2026],
+    try require(collection.letters.map(\.yearNumber) == [2026, 2026, 2026],
                 "completed letters lost their calendar year")
-    try require(collection.letters.allSatisfy { $0.photos.count >= 5 },
-                "an insufficient month entered the completed collection")
+    try require(collection.letters.map { $0.photos.count } == [7, 5, 4],
+                "a short month was dropped or padded")
     try require(!collection.letters.contains { $0.monthNumber == 9 },
                 "the current changing month entered the completed collection")
     try require(collection.unavailable == nil,
@@ -377,13 +373,13 @@ private func verifyCompletedCollectionContainsEveryReadyPastMonth() throws {
     )
 
     let unavailableCollection = builder.buildCompletedCollection(
-        from: insufficientJune,
+        from: [],
         through: date(2026, 7, 10)
     )
     try require(unavailableCollection.letters.isEmpty,
-                "an insufficient month produced a completed letter")
+                "an empty month produced a completed letter")
     try require(
-        unavailableCollection.unavailable?.reason == .notEnoughDistinctScenes,
+        unavailableCollection.unavailable?.reason == .noDatedPhotos,
         "an empty collection lost its previous-month progress"
     )
 }

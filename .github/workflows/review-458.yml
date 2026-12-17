@@ -1,0 +1,38 @@
+name: Review 1.0.5 (458)
+run-name: Review 458 - ${{ inputs.stage }}
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: "Fixed iOS 1.0.5 (458) only. No public release."
+        required: true
+        type: choice
+        default: inspect
+        options: [inspect, prepare, submit]
+permissions:
+  contents: read
+concurrency:
+  group: manual-review-458
+  cancel-in-progress: false
+jobs:
+  review:
+    if: github.ref == 'refs/heads/main' && github.repository == 'soso-so-27/neko-widget'
+    runs-on: ubuntu-24.04
+    environment: asc-metadata
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+      - name: Test review boundaries offline
+        run: node --test NekoWidget/ci/test-review-458.mjs
+      - name: Check or submit only 1.0.5 (458) with manual release
+        env:
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_PRIVATE_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY_BASE64 }}
+          REVIEW_STAGE: ${{ inputs.stage }}
+        run: node NekoWidget/ci/review-458.mjs

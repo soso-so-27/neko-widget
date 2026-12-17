@@ -603,7 +603,9 @@ class ReviewScreenshotWorkflowTests(unittest.TestCase):
         self.assertEqual(set(self.collector.expected_screens("se", methods, self.ui_test)), entry | small_dark)
         captured |= entry
         details = {"locale_en_" + name for name in ("received", "family_entry", "vet", "flyer", "trial", "backup")}
-        self.assertEqual(captured, set(self.collector.FULL_SCREENS) | details | {"locale_en_album"})
+        book = {"locale_en_year_editor", "locale_en_us_export", "locale_en_pdf_preview",
+                "locale_en_jp_paper", "locale_ja_us_export"}
+        self.assertEqual(captured, set(self.collector.FULL_SCREENS) | details | book | {"locale_en_album"})
         self.assertEqual(len(self.collector.FULL_SCREENS), len(set(self.collector.FULL_SCREENS)))
         se_block = self.ui_test.split("static let seScreens: Set<String> = [", 1)[1].split("]", 1)[0]
         self.assertEqual(set(re.findall(r'"([A-Za-z0-9_]+)"', se_block)), set(self.collector.SE_SCREENS))
@@ -612,8 +614,9 @@ class ReviewScreenshotWorkflowTests(unittest.TestCase):
         self.assertEqual(len(methods), len(set(methods)))
         full_run = self.workflow.split("else\n            methods=(", 1)[1].split(")", 1)[0].split()
         # Localization compares two languages with its own explicitly selected fixture walk.
-        self.assertEqual(set(full_run) | {"testLocalizedJourney", "testUSDetails", "testUSFirstRun", "testUSStoreAlbum", "testUSContextualUnits"}, set(methods))
+        self.assertEqual(set(full_run) | {"testLocalizedJourney", "testUSDetails", "testUSFirstRun", "testUSStoreAlbum", "testUSContextualUnits", "testLocalizedBookExport"}, set(methods))
         for size in ("light", "se"):
+            self.assertEqual(set(self.collector.expected_screens(size, "testLocalizedBookExport", self.ui_test)), book)
             localized = self.collector.expected_screens(size, "testLocalizedJourney", self.ui_test)
             self.assertEqual(set(self.collector.expected_screens(size, "testUSDetails", self.ui_test)), details)
             self.assertEqual(self.collector.expected_screens(size, "testUSStoreAlbum", self.ui_test), ("locale_en_album",))

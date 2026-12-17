@@ -273,6 +273,27 @@ final class UsageCounter: @unchecked Sendable {
         return url
     }
 
+    // Use the archive's reviewed environment, never a URL from the book.
+    // A missing endpoint disables the survey. No fallback to production.
+    static func paperEndpoint(from base: URL?) -> URL? {
+        guard let base, var parts = URLComponents(url: base, resolvingAgainstBaseURL: false),
+              parts.scheme == "https", parts.host?.isEmpty == false, parts.port == nil,
+              parts.user == nil, parts.password == nil, parts.query == nil, parts.fragment == nil,
+              parts.percentEncodedPath == "/v1/usage" else { return nil }
+        parts.path = "/v1/paper-a5-20p-5980"
+        return parts.url
+    }
+
+    // Only the explicit survey button calls this. No ledger, background send
+    // or automatic retry. Require a receipt from the dedicated route.
+    static func submitPaper(_ ballot: PaperBallot) async -> Bool {
+        guard PaperInterest.availableHere, let url = paperEndpoint(from: endpoint()),
+              let data = try? JSONEncoder().encode(ballot) else { return false }
+        let sender = UsageReportSender(endpoint: url)
+        defer { sender.finish() }
+        return await sender.statusCode(data) == 204
+    }
+
     private static func appVersion() -> String {
         let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0"
@@ -296,6 +317,7 @@ private final class UsageReportSender: Sendable {
         configuration.httpCookieStorage = nil
         configuration.httpCookieAcceptPolicy = .never
         configuration.httpShouldSetCookies = false
+        configuration.urlCredentialStorage = nil
         configuration.urlCache = nil
         configuration.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
         configuration.timeoutIntervalForRequest = 15
@@ -305,14 +327,18 @@ private final class UsageReportSender: Sendable {
 
     /// True only for 200 or 204.
     func post(_ body: Data) async -> Bool {
+        let status = await statusCode(body)
+        return status == 200 || status == 204
+    }
+
+    func statusCode(_ body: Data) async -> Int? {
         var request = URLRequest(url: endpoint, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData, timeoutInterval: 15)
         request.httpMethod = "POST"
         request.httpShouldHandleCookies = false
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = body
-        guard let reply = try? await session.data(for: request),
-              let status = (reply.1 as? HTTPURLResponse)?.statusCode else { return false }
-        return status == 200 || status == 204
+        guard let reply = try? await session.data(for: request) else { return nil }
+        return (reply.1 as? HTTPURLResponse)?.statusCode
     }
 
     func finish() { session.finishTasksAndInvalidate() }

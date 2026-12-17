@@ -15,7 +15,7 @@ test('packs both exact invitation paths from docs with hash-scoped active conten
     assert.equal(await readFile(join(out,file),'utf8'), (await readFile(new URL('../../../docs/'+file,import.meta.url),'utf8')).replace(/\r\n/g,'\n'));
   }
   const redirects = await readFile(join(out,'_redirects'),'utf8');
-  assert.equal(redirects, '/ /index.html 200\n/privacy/ /privacy/index.html 200\n/privacy /privacy/ 301\n/support/ /support/index.html 200\n/support /support/ 301\n/community/ /community/index.html 200\n/community /community/ 301\n/guide/ /guide/index.html 200\n/guide /guide/ 301\n/tokushoho/ /tokushoho/index.html 200\n/tokushoho /tokushoho/ 301\n/guide/first-week/ /guide/first-week/index.html 200\n/guide/first-week /guide/first-week/ 301\n/guide/vet-visit/ /guide/vet-visit/index.html 200\n/guide/vet-visit /guide/vet-visit/ 301\n/press/ /press/index.html 200\n/press /press/ 301\n');
+  assert.equal(redirects, '/ /index.html 200\n/privacy/ /privacy/index.html 200\n/privacy /privacy/ 301\n/support/ /support/index.html 200\n/support /support/ 301\n/community/ /community/index.html 200\n/community /community/ 301\n/guide/ /guide/index.html 200\n/guide /guide/ 301\n/tokushoho/ /tokushoho/index.html 200\n/tokushoho /tokushoho/ 301\n/guide/first-week/ /guide/first-week/index.html 200\n/guide/first-week /guide/first-week/ 301\n/guide/vet-visit/ /guide/vet-visit/index.html 200\n/guide/vet-visit /guide/vet-visit/ 301\n/guide/first-apps/ /guide/first-apps/index.html 200\n/guide/first-apps /guide/first-apps/ 301\n/guide/choosing-photos/ /guide/choosing-photos/index.html 200\n/guide/choosing-photos /guide/choosing-photos/ 301\n/press/ /press/index.html 200\n/press /press/ 301\n');
   const aasa=JSON.parse(await readFile(join(out,'.well-known/apple-app-site-association'),'utf8'));
   assert.deepEqual(aasa.applinks.details,[{appIDs:[applicationIdentifier],components:[{'/':'/join'},{'/':'/family-join'}]}]);
   for (const path of ['join','family-join']) {
@@ -38,7 +38,7 @@ test('packs both exact invitation paths from docs with hash-scoped active conten
   // Host-qualify the root so its restrictive default is removed after it is set.
   assert.match(h, /\nhttps:\/\/nekonomado\.com\/\n/u);
   assert.doesNotMatch(h, /\n\/\n/u);
-  const articles = ['/guide/first-week/', '/guide/vet-visit/'];
+  const articles = ['/guide/first-week/', '/guide/vet-visit/', '/guide/first-apps/', '/guide/choosing-photos/'];
   const sitemap = await readFile(join(out, 'sitemap.xml'), 'utf8');
   const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/gu)].map(m => m[1]);
   assert.deepEqual(urls.sort(), [...policyPaths, ...articles, '/press/'].map(p => 'https://nekonomado.com' + p).sort());
@@ -52,8 +52,17 @@ test('packs both exact invitation paths from docs with hash-scoped active conten
     const rules = h.split('\n' + target + '\n')[1].split(/\n(?=\S)/)[0];
     assert.match(rules, /default-src 'none'.*img-src 'self'/);
   }
+  const home = await readFile(join(out, 'index.html'), 'utf8');
+  await access(join(out, 'assets/home.css'));
+  assert.match(home, /href="assets\/home\.css"/);
+  assert.doesNotMatch(home, /<script|<iframe|<form|noindex/iu);
+  for (const target of ['https://nekonomado.com/', '/index.html']) {
+    const rules = h.split('\n' + target + '\n')[1].split(/\n(?=\S)/)[0];
+    assert.match(rules, /default-src 'none'.*img-src 'self'/);
+  }
   await access(join(out, 'assets/reading.css'));
   for (const article of articles) {
+    assert.ok(home.includes('href="' + article.slice(1) + '"'));
     const html = await readFile(join(out, policyFile(article)), 'utf8');
     assert.ok(html.includes('rel="canonical" href="https://nekonomado.com' + article + '"'));
     assert.ok(html.includes('../../assets/reading.css'));

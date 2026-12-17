@@ -101,6 +101,60 @@ test('opening stages stay anonymous and never inflate device-days, even on overl
  } finally {await mf.dispose();}
 });
 
+test('paper poll: explicit anonymous answers, independent totals, atomic retries and expiry',async()=>{
+ const mf=new Miniflare(convertV4MiniflareOptions({cf:false,modules:true,script:'export default {fetch(){return new Response("ok")}}',compatibilityDate:'2026-08-17',d1Databases:{DB:'paper-test'}}));
+ try {
+  const db=await mf.getD1Database('DB');
+  await db.exec(readFileSync(new URL('./schema.sql',import.meta.url),'utf8').replace(/^\uFEFF/,''));
+  const schema=readFileSync(new URL('./paper-interest.sql',import.meta.url),'utf8');
+  const env={DB:db,HMAC_KEY:'z'.repeat(43),LIMIT:{limit:async()=>({success:true})}};
+  const path='https://usage.test/v1/paper-a5-20p-5980';
+  const send=async (body, url=path, type='application/json')=>{
+    const response=await worker.fetch(new Request(url,{method:'POST',headers:{'content-type':type},body:JSON.stringify(body)}),env);
+    assert.equal(await response.text(),'');
+    return response.status;
+  };
+  const vote={choice:'lowerPrice',nonce:crypto.randomUUID()};
+  assert.equal((await worker.fetch(new Request(path),env)).status,405);
+  assert.equal(await send(vote,path+'?name=private'),404);
+  assert.equal(await send(vote,path,'text/plain'),415);
+  assert.equal(await send(vote,'https://usage.test/v1/usage'),400);
+  for (const invalid of [sample(),null,{},[vote],{...vote,app:'1.0.5 (456)'},{...vote,photo:'private'},
+    {...vote,name:'private'},{...vote,choice:'other'},{...vote,nonce:'device'},{choice:'digital'}]) {
+    assert.equal(await send(invalid),400);
+  }
+  assert.equal(await send(vote),503); // Missing migration must not acknowledge or consume a vote.
+  await db.exec(schema);
+  const totals=async()=> (await db.prepare('SELECT * FROM paper_a5_20p_5980_v1 ORDER BY choice').all()).results;
+  assert.deepEqual(await Promise.all([send(vote),send(vote),send(vote)]),[204,204,204]);
+  assert.equal(await send({...vote,nonce:vote.nonce.toUpperCase()}),204);
+  assert.deepEqual(await totals(),[{choice:'digital',total:0},{choice:'lowerPrice',total:1},{choice:'wouldBuy',total:0}]);
+  const dedup=(await db.prepare('SELECT * FROM usage_dedup').all()).results;
+  assert.equal(dedup.length,1);
+  assert.equal(dedup[0].marker,null);
+  assert(!JSON.stringify(dedup).includes(vote.nonce));
+  assert(!JSON.stringify(dedup).includes(vote.choice));
+  assert(dedup[0].expires <= Date.now()+8*86400000);
+  const next={choice:'wouldBuy',nonce:crypto.randomUUID()};
+  await db.exec("CREATE TRIGGER unavailable BEFORE INSERT ON paper_a5_20p_5980_v1 BEGIN SELECT RAISE(ABORT,'temporary'); END;");
+  assert.equal(await send(next),503);
+  assert.equal((await db.prepare('SELECT SUM(accepted) n FROM usage_quota').first()).n,1);
+  await db.exec('DROP TRIGGER unavailable;');
+  assert.equal(await send(next),204);
+  assert.equal(await send({choice:'digital',nonce:crypto.randomUUID()}),204);
+  await db.exec(schema);
+  assert.deepEqual((await totals()).map(row=>row.total),[1,1,1]);
+  for(const table of ['usage_days','usage_events','usage_states']) assert.equal(await db.prepare('SELECT * FROM '+table).first(),null);
+  await db.exec('UPDATE usage_quota SET accepted=5000;');
+  assert.equal(await send(vote),204);
+  assert.equal(await send({...vote,nonce:crypto.randomUUID()}),429);
+  await db.exec('UPDATE usage_dedup SET expires=0;');
+  await worker.scheduled({},env);
+  assert.equal(await db.prepare('SELECT * FROM usage_dedup').first(),null);
+  assert.deepEqual((await totals()).map(row=>row.total),[1,1,1]);
+ }finally{await mf.dispose();}
+});
+
 test('real D1 transaction: parallel retry once, rollback, aggregation, expiry and cap',async()=>{
  const mf=new Miniflare(convertV4MiniflareOptions({cf:false,modules:true,script:'export default {fetch(){return new Response("ok")}}',compatibilityDate:'2026-08-17',d1Databases:{DB:'usage-test'}}));
  try{
