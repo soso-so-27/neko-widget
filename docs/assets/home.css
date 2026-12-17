@@ -141,3 +141,10 @@ footer h2{font-size:17px;margin-bottom:6px}
 @media(min-width:771px) and (max-width:880px){.hero{grid-template-columns:48% 52%}.stage{align-self:center}.install{align-self:start}.lead{font-size:13px}.install .badge{width:128px}.try{width:45%}}
 @media(max-width:375px){.feature h3{font-size:16px}.tag .action{display:block;width:6.1em}.try-note .wrap{grid-template-columns:15% 1fr}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(min-width:771px){
+ .story-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px;margin-top:34px}
+ .story-list a{display:grid;grid-template-columns:84px 1fr;gap:2px 16px;align-items:center;padding:18px 0;border-top:1px solid #d4deed}
+ .story-list img{grid-row:1/3;aspect-ratio:1;border-radius:12px}
+ .story-list span{align-self:end;margin:0}
+ .story-list h3{align-self:start;font-size:16px}
+}
