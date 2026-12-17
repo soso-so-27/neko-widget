@@ -138,7 +138,7 @@ test("only the official overview links to press and both overview and guide may 
     const html = pageHtml(profile, page, { links: [...profileUrls(profile), ...links] });
     return check(profile, new Map([[name, html]]));
   };
-  await linked(site, "overview", ["guide/first-week/", "guide/vet-visit/", "guide/first-apps/", "guide/choosing-photos/", "guide/cat-care-note/", "press/"]);
+  await linked(site, "overview", ["guide/first-week/", "guide/vet-visit/", "guide/first-apps/", "guide/choosing-photos/", "guide/cat-care-note/", "guide/adoption-update/", "guide/cat-id-photos/", "guide/two-cats/", "press/"]);
   await linked(site, "guide", ["first-week/", "vet-visit/", "first-apps/", "choosing-photos/"]);
   for (const [profile, name, path] of [
     [site, "overview", "guide/other/"],
