@@ -8,7 +8,7 @@ export const applicationIdentifier = 'FF96XYPPH2.jp.nekowidget.app';
 export const invitationPaths = ['/join', '/family-join'];
 export const policyPaths = ['/', '/privacy/', '/support/', '/community/', '/guide/', '/tokushoho/'];
 // These pages live on the official static host only. Keep legacy GitHub redirects unchanged.
-export const readingPaths = ['/guide/first-week/', '/guide/vet-visit/', '/guide/first-apps/', '/guide/choosing-photos/'];
+export const readingPaths = ['/guide/first-week/', '/guide/vet-visit/', '/guide/first-apps/', '/guide/choosing-photos/', '/guide/cat-care-note/'];
 const pressPath = '/press/';
 // Like LP photos, only the explicitly listed exports from outside Git belong in the full package.
 const pressImages = ['nekonomado-icon.png', 'nekonomado-widget.jpg', 'nekonomado-family.jpg', 'nekonomado-photos.jpg'];
