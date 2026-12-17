@@ -80,3 +80,15 @@ footer { border-top:1px solid var(--line) }
   .essay img { width:auto; max-height:66mm; max-width:100%; margin:auto }
   .essay h2,.essay figure { break-after:avoid }
 }
+
+.photo-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(14px,3vw,28px); margin-bottom:1.5em }
+.photo-pair img { aspect-ratio:1; object-fit:cover; object-position:50% 75% }
+.photo-pair figcaption span { display:block }
+.essay details summary { cursor:pointer; color:var(--brand); font-weight:700 }
+.essay details[open] summary { margin-bottom:.8em }
+.essay .template + p { margin-top:1em }
+.pair-story .opening img { aspect-ratio:1; object-position:center }
+@media print {
+  .essay:has(.paper) header,.essay:has(.paper) section:not(.paper) { display:none }
+  .essay:has(.paper) .template { line-height:2.5 }
+}
