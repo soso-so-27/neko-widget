@@ -1,14 +1,14 @@
 # U.S. English decisions
 
-Provisional for the English draft. The product owner can revise these values here.
+Product names and commercial terms are provisional. See [the maintenance guide](maintenance-ja.md) for release and testing rules.
 
 | Item | Decision |
 | --- | --- |
 | App, Home Screen and widget name | Whisker Window |
 | Monthly price | Proposed U.S. storefront price $4.99. Show StoreKit’s localized price in the app. |
 | Trial | Proposed 14 days, as in Japan. Display only an eligible offer returned by StoreKit. |
-| Day boundaries | Use the device time zone for English calendar days, including DST. Preserve Japanese behavior. Delivery and retention deadlines still represent absolute instants. |
-| Cat Day tags | Japan, February 22. U.S., National Cat Day on October 29 and International Cat Day on August 8. Existing Japanese-language behavior takes precedence. |
+| Day boundaries | Use the device time zone for local calendar days in either language, including DST. Honor server-defined quota boundaries and the legacy JST feed. Delivery and retention deadlines still represent absolute instants. |
+| Cat Day tags | Japan, February 22. U.S., National Cat Day on October 29 and International Cat Day on August 8. Device region selects these tags independently of app language. |
 | Legal text | Internal English drafts only. California privacy and renewal provisions require review. |
 
 | Japanese | English |

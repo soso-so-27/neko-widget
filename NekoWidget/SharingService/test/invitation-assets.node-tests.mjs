@@ -23,7 +23,7 @@ test('packs both exact invitation paths from docs with hash-scoped active conten
     assert.match(html, /<meta name="referrer" content="no-referrer">/u);
     assert.match(html, /App Store で入れる/u);
     assert.match(html, /window.location.hash/u);
-    assert.match(html, /https:\/\/apps\.apple\.com\/app\/id6801962436/u);
+    assert.match(html, /https:\/\/apps\.apple\.com\/jp\/app\/id6801962436/u);
     // 11/24: no Smart App Banner; its 「開く」 would open the app without the fragment.
     assert.doesNotMatch(html, /apple-itunes-app/u);
     assert.doesNotMatch(html, /<ol\b|招待の鍵は/u);
@@ -139,4 +139,59 @@ test('packages exactly the landing page resources, and requires its private expo
   const incomplete = join(parent, 'incomplete');
   await assert.rejects(prepareInvitationAssets(incomplete, store), {code: 'ENOENT'});
   await assert.rejects(access(incomplete), {code: 'ENOENT'});
+});
+
+test('the generated pages pass the production policy checker before publication', async t => {
+  const {checkPublicPolicySite} = await import('../scripts/public-policy-site-check-lib.mjs');
+  const parent = await mkdtemp(join(tmpdir(), 'neko-policy-'));
+  t.after(() => rm(parent, {recursive: true, force: true}));
+  const out = join(parent, 'assets');
+  await preparePublicDocuments(out);
+  const headers = await readFile(join(out, '_headers'), 'utf8');
+  const check = (omitDisclosure = false) => checkPublicPolicySite({
+    profile: 'public-1.0', siteBase: 'https://nekonomado.com/', expectedRevision: '2026-11-09',
+    lookupImpl: async () => [{address:'8.8.8.8',family:4}],
+    fetchImpl: async url => {
+      const path = new URL(url).pathname;
+      assert.ok(policyPaths.includes(path));
+      const prefix = path === '/' ? 'https://nekonomado.com/' : path;
+      const section = headers.split('\n' + prefix + '\n')[1]?.split(/\n(?=\S)/u)[0];
+      const csp = section?.match(/  Content-Security-Policy: (.+)/u)?.[1];
+      assert.ok(csp, 'no generated CSP for ' + path);
+      const html = await readFile(join(out, policyFile(path)), 'utf8');
+      return new Response(omitDisclosure ? html.replace('言語とタイムゾーンの使い方', '') : html,
+        {headers: {'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':csp}});
+    },
+  });
+  const result = await check();
+  assert.equal(result.pages.length, policyPaths.length);
+  await assert.rejects(check(true), /privacy is missing required policy content/u);
+});
+
+test('Japanese and English invitations keep the same destination and private fragment', async () => {
+  const {runInNewContext} = await import('node:vm');
+  for (const path of ['join','family-join']) {
+    const html = await readFile(new URL('../../../docs/'+path+'.html',import.meta.url),'utf8');
+    const script = html.match(/<script>([\s\S]+?)<\/script>/u)[1];
+    for (const language of ['ja-JP','en-JP','ja-US','en-US']) {
+      for (const userAgent of ['iPhone', 'iPhone Instagram', 'Android', 'Desktop']) {
+        const nodes = new Map();
+        const node = key => {
+          if (!nodes.has(key)) nodes.set(key, {setAttribute() {}});
+          return nodes.get(key);
+        };
+        const store = html.match(/class="button primary" href="([^"]+)"/u)[1];
+        node('#steps .primary').href = store;
+        const hash = '#synthetic-invite%2Bkey';
+        const document = {documentElement:{lang:'ja'},querySelector:node,getElementById:id=>node('#'+id)};
+        runInNewContext(script, {document, navigator:{language,userAgent}, window:{location:{hash}}}, {timeout:1000});
+        assert.equal(document.documentElement.lang, language.slice(0,2));
+        assert.equal(node('#open-app').href, 'nekowidget://' + path + hash);
+        assert.equal(node('#steps').hidden === true, !userAgent.startsWith('iPhone'));
+        assert.equal(node('#in-app-note').hidden === false, userAgent.includes('Instagram'));
+        assert.equal(node('#steps .primary').href, 'https://apps.apple.com/jp/app/id6801962436');
+        assert.equal([...nodes.values()].some(el => el.textContent?.includes(hash)), false);
+      }
+    }
+  }
 });

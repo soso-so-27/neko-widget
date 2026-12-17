@@ -102,7 +102,10 @@ jobs:
           if [[ "$REVIEW_ONLY" == *testUS* ]]; then language=en; region=US; fi
           echo "REVIEW_LANGUAGE=$language" >> "$GITHUB_ENV"
           echo "REVIEW_REGION=$region" >> "$GITHUB_ENV"
-          if [[ "$REVIEW_ONLY" == *testUS* || ("$REVIEW_ONLY" == *test01Photos* && "$REVIEW_ONLY" == *testLocalizedJourney*) ]]; then
+          # Contextual units already launch all four combinations. Do not let
+          # that method restrict the shared journey to its English half.
+          system_tests="${REVIEW_ONLY//testUSContextualUnits/}"
+          if [[ "$system_tests" == *testUS* || ("$REVIEW_ONLY" == *test01Photos* && "$REVIEW_ONLY" == *testLocalizedJourney*) ]]; then
             echo "REVIEW_JOURNEY_LANGUAGE=$language" >> "$GITHUB_ENV"
           fi
           xcrun simctl spawn "$device" defaults write NSGlobalDomain AppleLanguages -array "$language-$region"
@@ -275,7 +278,7 @@ jobs:
             run_tests 2 "${retry[@]}"
             for method in "${retry[@]}"; do
               case "$method" in
-                test12Onboarding|test33RecordedExpiredPurchase|test34LostDraftSaveFailure|test35PlusFeatureRows|test36WindowEntry|test37WindowCreation|test38WindowPlusLargestText|test40VaccinePhotoRemoval|test41VetPhotoRemoval)
+                testLocalizedJourney|testLocalizedBookExport|testUS*|test12Onboarding|test33RecordedExpiredPurchase|test34LostDraftSaveFailure|test35PlusFeatureRows|test36WindowEntry|test37WindowCreation|test38WindowPlusLargestText|test40VaccinePhotoRemoval|test41VetPhotoRemoval)
                   grep -Fq "ReviewScreenshotUITests $method]' passed" "$WORK/test-2.log" || exit 1 ;;
               esac
             done
@@ -297,6 +300,22 @@ jobs:
           else
             printf 'MISSING   %s/*  no result bundle (the Simulator or build did not run)\n' \
               "$REVIEW_SET" > "$WORK/shots/index-$REVIEW_SET.txt"
+          fi
+
+      - name: Require every requested bilingual capture
+        if: contains(inputs.only, 'testLocalized') || contains(inputs.only, 'testUS')
+        shell: bash
+        run: |
+          set -euo pipefail
+          index="$RUNNER_TEMP/review/shots/index-$REVIEW_SET.txt"
+          test -s "$index"
+          if grep '^MISSING' "$index"; then exit 1; fi
+          if [[ "$REVIEW_ONLY" == *testLocalizedJourney* ]]; then
+            for language in ${REVIEW_JOURNEY_LANGUAGE:-en ja}; do
+              for page in onboarding sample widget photos window shelf cat settings notebook plus; do
+                test -s "$RUNNER_TEMP/review/shots/$REVIEW_SET/locale_${language}_$page.png"
+              done
+            done
           fi
 
       - name: Collect the English flyer exported by the synthetic review fixture

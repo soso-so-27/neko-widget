@@ -286,9 +286,11 @@ def expected_screens(review_set: str, only: str = "", source: str | None = None)
 def collect(review_set: str, output: Path, bundles: list[Path], only: str = "") -> int:
     expected = expected_screens(review_set, only)
     language = os.environ.get("REVIEW_JOURNEY_LANGUAGE")
-    if language in ("en", "ja"):
+    if language in ("en", "ja") and "testLocalizedJourney" in only.split(","):
         prefix = "locale_" + ("ja" if language == "en" else "en") + "_"
-        expected = tuple(name for name in expected if not name.startswith(prefix))
+        # Mixed-region book checks still require their own Japanese and English images.
+        journey = expected_screens(review_set, "testLocalizedJourney")
+        expected = tuple(name for name in expected if name not in journey or not name.startswith(prefix))
     shots: dict[str, Path] = {}
     debug: dict[str, Path] = {}
     reasons: dict[str, str] = {}

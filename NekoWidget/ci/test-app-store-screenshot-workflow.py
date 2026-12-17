@@ -570,6 +570,22 @@ class ReviewScreenshotWorkflowTests(unittest.TestCase):
             self.assertIn("captured: 1  MISSING: 1", index)
             self.assertIn("MISSING   light/15_lost_preview", index)
 
+    def test_bilingual_main_walk_covers_both_languages_and_four_combinations(self):
+        automatic = source(".github/workflows/bilingual-screens.yml")
+        self.assertIn("branches: [main]", automatic)
+        self.assertIn("contents: read", automatic)
+        self.assertNotIn("secrets:", automatic)
+        methods = automatic.split("only: ", 1)[1].splitlines()[0].strip()
+        expected = self.collector.expected_screens("light", methods, self.ui_test)
+        self.assertEqual(len(set(expected)), 31)
+        for lang in ("ja", "en"):
+            self.assertIn(f"locale_{lang}_plus", expected)
+            for region in ("jp", "us"):
+                self.assertIn(f"locale_document_{lang}_{region}", expected)
+        self.assertIn("locale_ja_us_export", expected)
+        self.assertIn("locale_en_jp_paper", expected)
+        self.assertIn("if grep '^MISSING'", self.workflow)
+
     def test_review_sets_devices_and_appearance(self) -> None:
         self.assertIn('\'["light","dark","se"]\'', self.workflow)
         self.assertIn("fail-fast: false", self.workflow)

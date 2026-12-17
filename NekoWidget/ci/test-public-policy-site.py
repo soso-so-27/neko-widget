@@ -165,7 +165,7 @@ class PublicPolicySiteTests(unittest.TestCase):
     def test_service_language_and_time_zone_notice(self):
         page = next(p for p in PAGES if p.parent.name == "privacy")
         html = page.read_text(encoding="utf-8")
-        for phrase in ("言語とタイムゾーンの使い方", "記入は利用者ごと", "代表写真は手帳ごと", "通報ごと", "メールの言語", "GPSの位置情報は使いません"):
+        for phrase in ("日本語と英語の両方に対応するバージョンから", "言語とタイムゾーンの使い方", "記入は利用者ごと", "代表写真は手帳ごと", "通報ごと", "メールの言語", "GPSの位置情報は使いません"):
             self.assertIn(phrase, html)
 
     def test_policy_revision_is_valid_and_shared(self):
