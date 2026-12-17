@@ -97,6 +97,8 @@ elif [[ "$route" == ipad ]]; then
     "${selection[@]}" -parallel-testing-enabled NO -testLanguage ja -testRegion JP \
     2>&1 | tee "$out/xcodebuild.log" || status=$?
 else
+# The public-presentation fixtures hide internal tools. Use the shipping
+# layout for this isolated Debug simulator, with every remote client off.
 xcodebuild -project NekoWidget.xcodeproj -scheme "$scheme" \
   -configuration Debug -sdk iphonesimulator \
   -destination "platform=iOS Simulator,id=$device" \
@@ -106,6 +108,14 @@ xcodebuild -project NekoWidget.xcodeproj -scheme "$scheme" \
   -testLanguage ja -testRegion JP \
   CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- AD_HOC_CODE_SIGNING_ALLOWED=YES \
   ONLY_ACTIVE_ARCH=YES ENABLE_TESTABILITY=YES \
+  SHARING_RELEASE_MODE=production GROUP_WINDOWS_ENABLED=YES \
+  OFFICIAL_WINDOW_FEED_URL= MANAGED_PRESERVATION_ORIGIN= MANAGED_PRESERVATION_ENABLED=NO \
+  PLUS_BILLING_API_BASE_URL= PLUS_BILLING_CLIENT_ENABLED=NO PLUS_STOREFRONT_ENABLED=NO \
+  PERSONAL_ARCHIVE_ENABLED=NO SHARING_FEATURE_ENABLED=NO SHARING_MEDIA_ENABLED=NO \
+  SHARING_SHARE_EXTENSION_HANDOFF_ENABLED=NO SHARING_SHARE_EXTENSION_SEND_ENABLED=NO \
+  SHARING_REVIEW_PREVIEW_ENABLED=NO SHARING_API_BASE_URL= \
+  SHARING_MODERATION_KEY_ID= SHARING_MODERATION_PUBLIC_KEY= \
+  SHARE_EXTENSION_INFOPLIST_FILE=NekoWidgetShareExtension/Info.Disabled.plist \
   test 2>&1 | tee "$out/xcodebuild.log" || status=$?
 fi
 if [[ "$layer" == ui ]]; then

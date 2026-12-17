@@ -4519,6 +4519,9 @@ private struct WindowCardComposer: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @State private var ready = false
+    // A cached room may open the picker immediately. Do not expose a send
+    // action for that selection until the first detail response confirms it.
+    @State private var verifiedInitialTarget = false
     @State private var detailRooms: [GroupWindow]?
     @State private var reloadID = 0
     @State private var blocked: String?
@@ -4562,7 +4565,10 @@ private struct WindowCardComposer: View {
 
     var body: some View {
         ZStack {
-            if let prepared {
+            if !verifiedInitialTarget && (working || prepared != nil) {
+                ProgressView("写真を確かめています…")
+                    .accessibilityIdentifier("group-window-checking-photo")
+            } else if let prepared {
                 confirmation(prepared)
             } else if working || !ready || blocked != nil || problem != nil {
                 ProgressView()
@@ -4599,11 +4605,26 @@ private struct WindowCardComposer: View {
             }
             let loaded = await model.loadWindow()
             guard !Task.isCancelled else { return }
+            if !verifiedInitialTarget {
+                guard loaded else {
+                    problem = model.message ?? unavailableMessage
+                    return
+                }
+                guard targetAvailable else {
+                    if model.shownWindow.map(GroupWindowPresentation.isPaused) == true {
+                        dismiss()
+                    } else {
+                        problem = unavailableMessage
+                    }
+                    return
+                }
+                verifiedInitialTarget = true
+            }
             if ready {
                 reconcileRecipients()
                 return
             }
-            guard loaded || rooms == nil, targetAvailable else { problem = model.message ?? unavailableMessage; return }
+            guard targetAvailable else { problem = unavailableMessage; return }
             if action.camera {
 #if DEBUG && targetEnvironment(simulator)
                 if model.client is GroupWindowScreenFixture, CommandLine.arguments.contains("--window-camera-fixture") {
@@ -4636,7 +4657,7 @@ private struct WindowCardComposer: View {
             Button("キャンセル", role: .cancel) { dismiss() }
         }
         .alert(problem ?? "", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
-            Button("閉じる") { if prepared == nil { dismiss() } }
+            Button("閉じる") { if !verifiedInitialTarget || prepared == nil { dismiss() } }
         }
     }
 
@@ -4792,7 +4813,7 @@ private struct WindowCardComposer: View {
     }
 
     @MainActor private func send(_ photo: GroupWindowScreenModel.PreparedPhoto) async {
-        guard !working else { return }
+        guard !working, verifiedInitialTarget else { return }
         working = true
         defer { working = false }
         let targets = partial?.failures.map(\.window) ?? eligibleRooms.filter { recipients.selected.contains($0.id) }

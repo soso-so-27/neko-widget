@@ -1901,7 +1901,7 @@ struct SavedMemoriesGalleryView: View {
                                     .accessibilityIdentifier("saved-memory-photo-\(photo.localIdentifier)")
                             }
                             .id(row.id)
-                            .photoLibraryReadingRow(row.id, index: index)
+                            .photoLibraryReadingRow(row.id, index: index, isGrid: true)
                         }
                     }
                 }

@@ -950,16 +950,21 @@ final class GroupPhotoEntryUITests: XCTestCase {
         let tab = app.tabBars.buttons["まど"]
         (tab.exists ? tab : app.buttons["main-tab-windows"]).tap()
         let card = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "実家のまど")).firstMatch
-        XCTAssertTrue(card.waitForExistence(timeout: 15))
-        card.tap()
+        let members = app.buttons["group-window-open-members"]
+        if !members.waitForExistence(timeout: 3) {
+            XCTAssertTrue(card.waitForExistence(timeout: 15), app.debugDescription)
+            card.tap()
+        }
+        XCTAssertTrue(members.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["実家のまど"].exists)
         let plus = app.buttons["group-window-send-photo"]
         XCTAssertTrue(plus.waitForExistence(timeout: 4))
         plus.tap()
         let photo = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "group-window-cat-photo-")).firstMatch
         XCTAssertTrue(photo.waitForExistence(timeout: 4))
         photo.tap()
-        let checking = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "写真を確かめています…")).firstMatch
-        XCTAssertTrue(checking.waitForExistence(timeout: 5))
+        let checking = app.descendants(matching: .any)["group-window-checking-photo"].firstMatch
+        XCTAssertTrue(checking.waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertFalse(app.buttons["group-library-delivery-send"].exists)
         // A send call would fail the fixture immediately. The paused reply must
         // dismiss the selection and hide both versions of the circle's +.

@@ -268,7 +268,14 @@ final class ReviewScreenshotUITests: XCTestCase {
                 }
             }
         }
-        XCTAssertEqual(starts.count, 4, "Feature text starts in points: \(starts)")
+        // One featured card uses album artwork, the other three rows use
+        // tinted symbols. Check all four benefits, then align the symbol rows.
+        let copy = rows.label + " " + (rows.value as? String ?? "")
+        for benefit in ["月の作品、1年の作品", "まどを作って、家族と写真を届け合う",
+                        "家族の手帳を作って、家族と一緒に書く", "新しいiPhoneに戻せる"] {
+            XCTAssertTrue(copy.contains(benefit), "Missing benefit: " + benefit + " in " + copy)
+        }
+        XCTAssertEqual(starts.count, 3, "Feature text starts in points: \(starts)")
         if let left = starts.min(), let right = starts.max() {
             XCTAssertLessThanOrEqual(right - left, 3, "Feature text starts in points: \(starts)")
         }
@@ -674,18 +681,31 @@ final class ReviewScreenshotUITests: XCTestCase {
         back(app); back(app); back(app)
         XCTAssertTrue(tapTab(app, "main-tab-windows", "Window"))
         XCTAssertTrue(tapTab(app, "main-tab-tools", "Your cat"))
-        guard tap("tools-settings-button"), tap("settings-family-notebook") else { return }
-        XCTAssertTrue(app.navigationBars["Family Notebook"].waitForExistence(timeout: 10))
-        let closeNotebook = app.navigationBars["Family Notebook"].buttons["Close"].firstMatch
-        guard closeNotebook.waitForExistence(timeout: 8) else { XCTFail("Family Notebook close button missing"); return }
-        closeNotebook.tap()
-        guard app.navigationBars["Settings"].waitForExistence(timeout: 10) else { XCTFail("Settings did not return after Family Notebook"); return }
+        guard tap("tools-settings-button") else { return }
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
+        // No family, pending invitation or recovery on this fresh account.
+        XCTAssertFalse(app.buttons["settings-family-notebook"].exists)
         guard tap("settings-membership-offer") else { return }
         XCTAssertTrue(app.staticTexts["membership-offer-heading"].waitForExistence(timeout: 12))
         let close = app.buttons["membership-offer-close"].firstMatch
         if close.exists { close.tap() } else { app.swipeDown() }
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
         app.terminate()
+
+        // Separately verify entry, dismissal and return for an existing family.
+        let joined = launch(fixture + ["--family-report-replies-fixture"], tools: true, english: true)
+        defer { joined.terminate() }
+        XCTAssertTrue(tapTab(joined, "main-tab-tools", "Your cat"))
+        let gear = joined.buttons["tools-settings-button"]
+        guard reveal(gear, joined) else { return XCTFail("Missing settings after joining") }
+        gear.tap()
+        let notebook = joined.buttons["settings-family-notebook"]
+        guard reveal(notebook, joined, maximumSwipes: 14) else { return XCTFail("Missing joined Family Notebook") }
+        notebook.tap()
+        let closeNotebook = joined.navigationBars["Family Notebook"].buttons["Close"].firstMatch
+        guard closeNotebook.waitForExistence(timeout: 10) else { return XCTFail("Missing Family Notebook close button") }
+        closeNotebook.tap()
+        XCTAssertTrue(joined.navigationBars["Settings"].waitForExistence(timeout: 10))
     }
 
     // MARK: - 写真
@@ -3222,10 +3242,10 @@ final class ReviewScreenshotUITests: XCTestCase {
 
     @MainActor
     private func tapTab(_ app: XCUIApplication, _ identifier: String, _ label: String) -> Bool {
-        let identified = app.buttons[identifier]
+        let labelled = app.tabBars.buttons[label].firstMatch
+        if labelled.waitForExistence(timeout: 3) { labelled.tap(); return true }
+        let identified = app.buttons[identifier].firstMatch
         if identified.waitForExistence(timeout: 15) { identified.tap(); return true }
-        let labelled = app.tabBars.buttons[label]
-        if labelled.waitForExistence(timeout: 5) { labelled.tap(); return true }
         return false
     }
 

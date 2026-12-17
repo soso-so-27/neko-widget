@@ -231,7 +231,10 @@ final class AppStoreScreenshotUITests: XCTestCase {
         let start = app.buttons["onboarding-purpose-start"]
         XCTAssertTrue(start.waitForExistence(timeout: 15))
         XCTAssertEqual(start.label, "Find cat photos")
-        XCTAssertTrue(app.staticTexts["Find your cat photos."].exists)
+        let title = app.staticTexts.matching(NSPredicate(
+            format: "label BEGINSWITH %@ AND label ENDSWITH %@",
+            "A photo of your cat", "on your Home Screen every day.")).firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 5), app.debugDescription)
         captureScreenshot(named: "onboarding-english")
         start.tap()
         let next = app.buttons["initial-scan-continue"]
@@ -759,9 +762,13 @@ final class AppStoreScreenshotUITests: XCTestCase {
         }
         XCTAssertTrue(tapTab(application: app, identifier: "main-tab-windows", fallbackLabel: "まど"), app.debugDescription)
         let room = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "実家のまど")).firstMatch
-        XCTAssertTrue(room.waitForExistence(timeout: 20), app.debugDescription)
-        room.tap()
-        XCTAssertTrue(app.buttons["group-window-open-members"].waitForExistence(timeout: 15), app.debugDescription)
+        let members = app.buttons["group-window-open-members"]
+        if !members.waitForExistence(timeout: 4) {
+            XCTAssertTrue(room.waitForExistence(timeout: 20), app.debugDescription)
+            room.tap()
+        }
+        XCTAssertTrue(members.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(app.navigationBars["実家のまど"].exists, app.debugDescription)
         // Let the fixture's photos draw before the capture.
         _ = app.images.firstMatch.waitForExistence(timeout: 10)
         sleep(2)
