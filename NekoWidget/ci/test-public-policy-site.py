@@ -162,6 +162,12 @@ class PublicPolicySiteTests(unittest.TestCase):
                 linked.add(target)
             self.assertTrue(expected.issubset(linked), f"{page}: missing {expected - linked}")
 
+    def test_service_language_and_time_zone_notice(self):
+        page = next(p for p in PAGES if p.parent.name == "privacy")
+        html = page.read_text(encoding="utf-8")
+        for phrase in ("日本語と英語の両方に対応するバージョンから", "言語とタイムゾーンの使い方", "記入は利用者ごと", "代表写真は手帳ごと", "通報ごと", "メールの言語", "GPSの位置情報は使いません"):
+            self.assertIn(phrase, html)
+
     def test_policy_revision_is_valid_and_shared(self):
         revisions: dict[pathlib.Path, str] = {}
         for page in PAGES:
@@ -370,6 +376,8 @@ class PublicPolicySiteTests(unittest.TestCase):
         privacy = (SITE / "privacy" / "index.html").read_text(encoding="utf-8")
         section = privacy.partition('<h3 id="paper-book">')[2].split("<h", 1)[0]
         self.assertIn("任意のアンケート", section)
+        self.assertIn("iPhoneの地域設定が日本の場合だけ", section)
+        self.assertIn("地域設定は回答に含めません", section)
         self.assertIn("ランダムな番号", section)
         self.assertIn("写真、猫の名前、アカウント情報は送りません", section)
         self.assertIn("受付から7日と23時間", section)

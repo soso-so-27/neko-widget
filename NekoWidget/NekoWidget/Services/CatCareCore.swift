@@ -1008,14 +1008,14 @@ enum CatCareLostCat {
                            today: CatCareDay? = CatCareDay(date: Date())) -> String? {
         var parts: [String] = []
         switch record?.sex?.value ?? .unknown {
-        case .male: parts.append("オス")
-        case .female: parts.append("メス")
+        case .male: parts.append(NSLocalizedString("オス", comment: ""))
+        case .female: parts.append(NSLocalizedString("メス", comment: ""))
         case .unknown: break
         }
         if let age = age(record?.birthday?.value, today: today) { parts.append(age) }
-        if record?.indoorOnly?.value == .yes { parts.append("室内飼い") }
-        if record?.microchipStatus == .recorded { parts.append("マイクロチップあり") }
-        return parts.isEmpty ? nil : parts.joined(separator: "・")
+        if record?.indoorOnly?.value == .yes { parts.append(NSLocalizedString("室内飼い", comment: "")) }
+        if record?.microchipStatus == .recorded { parts.append(NSLocalizedString("マイクロチップあり", comment: "")) }
+        return parts.isEmpty ? nil : parts.joined(separator: NSLocalizedString("・", comment: ""))
     }
 
     /// 「3歳」, or 「5か月」 under one year. Nil for an unknown or future birthday.
@@ -1023,6 +1023,10 @@ enum CatCareLostCat {
         guard let birthday, let today, birthday <= today else { return nil }
         var months = (today.year - birthday.year) * 12 + (today.month - birthday.month)
         if today.day < birthday.day { months -= 1 }
+        if NekoOutput.english {
+            let count = months < 12 ? max(0, months) : months / 12
+            return "\(count) " + (months < 12 ? "month" : "year") + (count == 1 ? "" : "s")
+        }
         return months < 12 ? "\(max(months, 0))か月" : "\(months / 12)歳"
     }
 }
@@ -1169,5 +1173,62 @@ enum CatCareDecoding {
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.sortedKeys]
         return try encoder.encode(state)
+    }
+}
+
+enum ReportUnits {
+    static let weightKey = "report.weightUnit.v1"
+    static let temperatureKey = "report.temperatureUnit.v1"
+    static var english: Bool { NekoOutput.english }
+    static var weight: String {
+        if ["kg", "lb"].contains(NekoOutput.weight) { return NekoOutput.weight }
+        if let value = UserDefaults.standard.string(forKey: weightKey), ["kg","lb"].contains(value) { return value }
+        return deviceWeight
+    }
+    static var deviceWeight: String {
+        Locale.current.measurementSystem == .us ? "lb" : "kg"
+    }
+    static var temperature: String {
+        if ["°C", "°F"].contains(NekoOutput.temperature) { return NekoOutput.temperature }
+        if let value = UserDefaults.standard.string(forKey: temperatureKey), ["°C","°F"].contains(value) { return value }
+        return deviceTemperature
+    }
+    static var deviceTemperature: String {
+        let formatter = MeasurementFormatter()
+        formatter.locale = .current
+        formatter.unitOptions = .naturalScale
+        formatter.unitStyle = .short
+        let sample = formatter.string(from: Measurement(value: 20, unit: UnitTemperature.celsius))
+        if sample.contains("68") || sample.contains("℉") { return "°F" }
+        if sample.contains("20") || sample.contains("℃") { return "°C" }
+        return Locale.current.region?.identifier == "US" ? "°F" : "°C"
+    }
+    static func displayWeight(_ grams: Int) -> String {
+        let unit = weight
+        let digits = unit == "lb" ? 2...2 : 0...3
+        return weightValue(grams: grams, unit: unit).formatted(.number.precision(.fractionLength(digits))) + " " + unit
+    }
+
+    static func inputText(_ grams: Int, unit: String) -> String {
+        String(format: "%.3f", locale: Locale.current, weightValue(grams: grams, unit: unit))
+            .replacingOccurrences(of: "0+$", with: "", options: .regularExpression)
+            .replacingOccurrences(of: "[.,]$", with: "", options: .regularExpression)
+    }
+    static func inputGrams(_ input: String, unit: String) -> Int? {
+        let number = (input.applyingTransform(.fullwidthToHalfwidth, reverse: false) ?? input)
+            .trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
+        guard number.range(of: "^[0-9]{1,3}(\\.[0-9]{1,3})?$", options: .regularExpression) != nil,
+              let value = Double(number) else { return nil }
+        let grams = Int((value * (unit == "lb" ? 453.59237 : 1000)).rounded())
+        return (1...100000).contains(grams) ? grams : nil
+    }
+    static func weightValue(grams: Int, unit: String) -> Double {
+        Double(grams) / (unit == "lb" ? 453.59237 : 1000)
+    }
+    static func displayTemperature(_ celsius: Double, unit: String) -> Double {
+        unit == "°F" ? celsius * 9 / 5 + 32 : celsius
+    }
+    static func celsius(_ reading: Double, unit: String) -> Double {
+        unit == "°F" ? (reading - 32) * 5 / 9 : reading
     }
 }

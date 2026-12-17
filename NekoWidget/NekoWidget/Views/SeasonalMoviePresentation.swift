@@ -161,13 +161,13 @@ struct SeasonalMoviePresentation: Codable, Identifiable, Hashable, Sendable {
     let scenes: [SeasonalMovieCandidate]
 
     var id: Date { quarterStart }
-    var title: String { "季節のムービー" }
+    var title: String { NSLocalizedString("季節のムービー", comment: "") }
 
     var periodTitle: String {
         if startYearNumber == endYearNumber {
-            return "\(startYearNumber)年\(startMonthNumber)月–\(endMonthNumber)月"
+            return String(format: NSLocalizedString("%@年%@月–%@月", comment: ""), "\(startYearNumber)", "\(startMonthNumber)", "\(endMonthNumber)")
         }
-        return "\(startYearNumber)年\(startMonthNumber)月–\(endYearNumber)年\(endMonthNumber)月"
+        return String(format: NSLocalizedString("%@年%@月–%@年%@月", comment: ""), "\(startYearNumber)", "\(startMonthNumber)", "\(endYearNumber)", "\(endMonthNumber)")
     }
 
     var movingSceneCount: Int {

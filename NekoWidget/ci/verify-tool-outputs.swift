@@ -110,6 +110,13 @@ struct ToolOutputVerifier {
         try check(CatCareFormat.neutered(.no, sex: .male) == "去勢はまだ", "not yet reads as not yet")
         try check(CatCareFormat.neutered(.unknown, sex: .male) == nil, "unknown is left out")
         var record = CatCareRecord(catID: UUID())
+        for value in ["Unknown", "Unknown trigger", "未確認", "未記入"] {
+            record.conditions = stamp(value)
+            let vet = CatCareSummary.veterinaryFields(record, household: nil)
+            try check(has(vet, "持病", value), "written conditions survive placeholder collisions")
+            try check(has(vet, "アレルギー", ""), "unconfirmed allergy stays separate")
+        }
+        record.conditions = nil
         record.sex = stamp(.male); record.neutered = stamp(.yes)
         let rows = CatCareSummary.evacuationFields(record, today: nil)
         try check(has(rows, "性別・年齢・体重", "オス・去勢済み"), "the evacuation sheet uses the plain words")
@@ -136,9 +143,9 @@ struct ToolOutputVerifier {
         disclosure.food = true; disclosure.handling = true; disclosure.medical = true; disclosure.contact = true
         let all = CatCareSummary.evacuationShareFields(record, legacy: EvacuationCat(), household: nil,
                                                        planContact: "", disclosure: disclosure)
-        try check(all.contains { $0.1.hasPrefix("未記入") }, "the fixture has unwritten rows to leave out")
+        try check(all.contains { $0.1.isEmpty }, "the fixture has unwritten rows to leave out")
         let shown = CatCareSummary.shown(all)
-        try check(!shown.contains { $0.1.hasPrefix("未記入") || $0.1.hasPrefix("未確認") }, "no 未記入 or 未確認 is shown")
+        try check(!shown.contains { $0.1.isEmpty }, "no 未記入 or 未確認 is shown")
         try check(shown.contains { $0.0 == "性別・年齢・体重" && $0.1.hasPrefix("メス") }, "what is written stays")
     }
 
@@ -240,6 +247,8 @@ struct ToolOutputVerifier {
         try check(days("11月10日 夜〜11月12日 朝") == ["11/10（火）", "11/11（水）", "11/12（木）"],
                   "the example on the make page is a range of three days")
         try check(days("12/30〜1/2") == ["12/30（水）", "12/31（木）", "1/1（金）", "1/2（土）"], "a range over New Year")
+        try check(days("November 3 in the evening to November 5 in the morning") == days("11/3〜11/5"), "US dates with month names")
+        try check(days("11/3/2026 to 11/5/2026") == days("2026/11/3〜2026/11/5"), "US dates with explicit years")
         try check(days("１１／３〜５日") == ["11/3（火）", "11/4（水）", "11/5（木）"], "full-width digits and an end without its month")
         try check(days("1月3日〜1月5日") == ["1/3（日）", "1/4（月）", "1/5（火）"], "a date half a year back is next year's")
         try check(days("2027年2月27日〜3月1日") == ["2/27（土）", "2/28（日）", "3/1（月）"], "a year written is used")
@@ -315,7 +324,7 @@ struct ToolOutputVerifier {
         let text = CareHandoffDisclosure.plainText(heading: "お世話メモ",
             common: [("お願いする期間", "11月10日〜11月12日"), ("キャリーの場所", "玄関の物入れ"), ("水", "")],
             cats: [(name: "むぎ", fields: [("まず伝えたいこと", "玄関に注意"), ("ごはん 1", "時間：8時\nフード：カリカリ"),
-                                         ("トイレ", "未記入（飼い主に聞いてください）")]),
+                                         ("トイレ", "")]),
                    (name: "あめ", fields: [("接し方・苦手なこと", "大きな音が苦手")])],
             notes: CareHandoffDisclosure.closingNotes(health: false, contacts: true))
         try check(text.hasPrefix("お世話メモ\n\nお願いする期間：11月10日〜11月12日\nキャリーの場所：玄関の物入れ\n\n【むぎ】"),
@@ -382,6 +391,9 @@ struct ToolOutputVerifier {
         try check(draft.incident == nil && draft.incidentLog.stateLine(now: now, calendar: calendar) == nil,
                   "nothing recorded: no line")
         var log = draft.incidentLog
+        log.searchRegion = "US"
+        try check(log.offices == [.animalCenter, .nearbyVet], "local contacts only")
+        log.searchRegion = "JP"
         log.setContacted(.police, on: now, now: now, calendar: calendar)
         try check(log.nextCheckAt == calendar.date(from: DateComponents(year: 2026, month: 11, day: 9)),
                   "the first office sets the next day to check to tomorrow")
@@ -401,6 +413,9 @@ struct ToolOutputVerifier {
         try check(log.stateLine(now: now, calendar: calendar) == "連絡済み 2/4・次に確かめる日 今日", "today reads 今日")
         log.nextCheckAt = nil
         try check(log.stateLine(now: now, calendar: calendar) == "連絡済み 2/4", "the next day is optional")
+        log.searchRegion = "US"
+        try check(log.offices.contains(.healthCenter), "a previous contact stays visible")
+        log.searchRegion = "JP"
         draft.incidentLog = log
         try check(draft.incident == log, "a log is saved with the draft")
         let encoded = try JSONEncoder().encode(draft)
@@ -469,11 +484,17 @@ struct ToolOutputVerifier {
     /// The four outputs and the small flyer's 2 x 2 page.
     static func lostCatOutputSizes() throws {
         func ratio(_ size: CGSize) -> CGFloat { size.width / size.height }
-        try check(LostCatOutput.allCases.map(\.title) == ["SNS・LINE", "ストーリー", "A4チラシ", "小さいチラシ"], "the switch")
+        try check(LostCatOutput.allCases.map(\.title) == ["SNS・LINE", "ストーリー", NekoDisplayLocale.inUS ? "レターサイズのチラシ" : "A4判のチラシ", "小さいチラシ"], "the switch")
         try check(LostCatOutput.social.canvas == CGSize(width: 1080, height: 1350), "SNS stays 1080 x 1350 (4:5)")
         try check(LostCatOutput.story.canvas == CGSize(width: 1080, height: 1920), "the story is 1080 x 1920 (9:16)")
-        try check(LostCatOutput.paper.canvas == LostCatOutput.smallPaper.canvas, "both flyers are one A4 page")
-        try check(abs(ratio(LostCatOutput.paper.canvas) - 210.0 / 297.0) < 0.001, "A4")
+        try check(LostCatOutput.paper.canvas == LostCatOutput.smallPaper.canvas, "both flyers use the same page")
+        try check(abs(ratio(LostCatOutput.paper.canvas) - (NekoDisplayLocale.inUS ? 8.5 / 11.0 : 210.0 / 297.0)) < 0.001, "regional paper size")
+        let saved = UserDefaults.standard.string(forKey: LostCatOutput.paperKey)
+        defer { UserDefaults.standard.set(saved, forKey: LostCatOutput.paperKey) }
+        for (choice, size) in [("letter", CGSize(width: 612, height: 792)), ("a4", CGSize(width: 595.2, height: 841.8))] {
+            UserDefaults.standard.set(choice, forKey: LostCatOutput.paperKey)
+            try check(LostCatOutput.paper.canvas == size && LostCatOutput.smallPaper.canvas == size, "explicit paper size")
+        }
         let insets = LostCatOutput.story.safeInsets
         try check(LostCatOutput.story.canvas.height - insets.top - insets.bottom >= LostCatOutput.social.canvas.height + 200,
                   "the story has more room for the photo than the SNS image")

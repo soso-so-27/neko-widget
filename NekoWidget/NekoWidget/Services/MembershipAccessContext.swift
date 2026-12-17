@@ -176,9 +176,9 @@ struct MembershipAccessNotice: View {
     private var title: String {
         switch decision {
         case .allowed: ""
-        case .membershipRequired: "Plusの機能です"
-        case .verificationRequired: "Plusを確かめられませんでした"
-        case .windowSupportRequired: "いまはこのまどに写真を届けられません"
+        case .membershipRequired: NSLocalizedString("Plusの機能です", comment: "")
+        case .verificationRequired: NSLocalizedString("Plusを確かめられませんでした", comment: "")
+        case .windowSupportRequired: NSLocalizedString("いまはこのまどに写真を届けられません", comment: "")
         }
     }
 }
@@ -257,7 +257,7 @@ struct MembershipRestoreButton: View {
     @State private var running = false
     @State private var found = false
 
-    init(title: String = "購入を復元", look: Look = .prominent,
+    init(title: String = NSLocalizedString("購入を復元", comment: ""), look: Look = .prominent,
          identifier: String = "membership-restore-submit", showsFound: Bool = true,
          restored: @escaping () -> Void = {}) {
         self.title = title
@@ -302,7 +302,7 @@ struct MembershipRestoreButton: View {
     /// is about the purchase (the unknown state's, or a restore's answer); not
     /// the Plus screen's price note.
     private var rowLine: String? {
-        if found { return showsFound ? "Plusを確認できました。" : nil }
+        if found { return showsFound ? NSLocalizedString("Plusを確認できました。", comment: "") : nil }
         guard !running, let message = model.message, !message.isEmpty,
               message != PlusOfferReloadPolicy.unavailableMessage else { return nil }
         return message

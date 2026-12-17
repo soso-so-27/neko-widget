@@ -287,7 +287,7 @@ final class UsageCounter: @unchecked Sendable {
     // Only the explicit survey button calls this. No ledger, background send
     // or automatic retry. Require a receipt from the dedicated route.
     static func submitPaper(_ ballot: PaperBallot) async -> Bool {
-        guard let url = paperEndpoint(from: endpoint()),
+        guard PaperInterest.availableHere, let url = paperEndpoint(from: endpoint()),
               let data = try? JSONEncoder().encode(ballot) else { return false }
         let sender = UsageReportSender(endpoint: url)
         defer { sender.finish() }

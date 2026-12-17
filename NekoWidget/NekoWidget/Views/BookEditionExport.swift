@@ -29,7 +29,7 @@ private struct BookPDF: Transferable {
 
     static var transferRepresentation: some TransferRepresentation {
         DataRepresentation(exportedContentType: .pdf) { (file: BookPDF) in file.data }
-            .suggestedFileName { file in file.title + ".pdf" }
+            .suggestedFileName { file in file.title.replacingOccurrences(of: "/", with: "-") + ".pdf" }
     }
 }
 
@@ -161,6 +161,16 @@ struct BookExportSheet<Leaf: BookLeaf>: View {
     let page: (Leaf) -> AnyView
     let paperIdea: AnnualPaperIdea?
 
+    private var pageSummary: String {
+        if leaves.count == 1 { return NSLocalizedString("今の本を、ページ順にそのまま残します。全1ページ。", comment: "") }
+        return String(format: NSLocalizedString("今の本を、ページ順にそのまま残します。全%@ページ。", comment: ""), String(leaves.count))
+    }
+
+    private var imageTitle: String {
+        if highlights.count == 1 { return NSLocalizedString("1枚の画像にする", comment: "") }
+        return String(format: NSLocalizedString("写真%@枚を1枚の画像にする", comment: ""), String(highlights.count))
+    }
+
     private enum Format: Hashable { case book, card }
     private enum Output {
         case book(BookPDF, PDFDocument)
@@ -168,6 +178,7 @@ struct BookExportSheet<Leaf: BookLeaf>: View {
     }
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
     @State private var choice: Format?
     @State private var result: Output?
     @State private var completed = 0
@@ -190,7 +201,7 @@ struct BookExportSheet<Leaf: BookLeaf>: View {
                     }
                 } else if let choice {
                     if choice == .book {
-                        ProgressView("本を準備中　\(completed) / \(leaves.count)ページ",
+                        ProgressView(String(format: NSLocalizedString("本を準備中　%@ / %@ページ", comment: ""), String(completed), String(leaves.count)),
                                      value: Double(completed), total: Double(leaves.count))
                             .padding(30)
                     } else {
@@ -204,11 +215,11 @@ struct BookExportSheet<Leaf: BookLeaf>: View {
                             }
                             .accessibilityIdentifier("book-export-pdf")
                         } footer: {
-                            Text("今の本を、ページ順にそのまま残します。全\(leaves.count)ページ。")
+                            Text(pageSummary)
                         }
                         Section {
                             Button { choice = .card } label: {
-                                Label(highlights.count == 1 ? "1枚の画像にする" : "写真\(highlights.count)枚を1枚の画像にする",
+                                Label(imageTitle,
                                       systemImage: "square.grid.3x3")
                             }
                             .accessibilityIdentifier("book-export-picture")
@@ -219,7 +230,7 @@ struct BookExportSheet<Leaf: BookLeaf>: View {
                             Text("保存・共有の前に仕上がりを確認できます。Live Photosは静止画になります。")
                                 .font(.footnote).foregroundStyle(.secondary)
                         }
-                        if let paperIdea, let poll = PaperPoll.shared {
+                        if PaperInterest.isAvailable(in: locale.region?.identifier), let paperIdea, let poll = PaperPoll.shared {
                             Section {
                                 NavigationLink {
                                     PaperInterestView(idea: paperIdea, poll: poll)
@@ -240,11 +251,11 @@ struct BookExportSheet<Leaf: BookLeaf>: View {
                     }
                 }
             }
-            .navigationTitle(choice == nil ? "書き出す" : "仕上がりを確認")
+            .navigationTitle(choice == nil ? NSLocalizedString("書き出す", comment: "") : NSLocalizedString("仕上がりを確認", comment: ""))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(choice == nil ? "閉じる" : "戻る") {
+                    Button(choice == nil ? NSLocalizedString("閉じる", comment: "") : NSLocalizedString("戻る", comment: "")) {
                         if choice == nil { dismiss() } else { reset() }
                     }
                 }
@@ -306,15 +317,19 @@ struct BookExportSheet<Leaf: BookLeaf>: View {
 enum PaperInterest: String, CaseIterable, Codable, Sendable {
     case wouldBuy, lowerPrice, digital
 
+    // Region is a device preference, independent of the app language and account.
+    static func isAvailable(in region: String?) -> Bool { region == "JP" }
+    static var availableHere: Bool { isAvailable(in: Locale.autoupdatingCurrent.region?.identifier) }
+
     static let storageKey = "album.paper.a5.20p.5980.v1"
-    static let specification = "A5縦・本文20ページ・ハードカバー"
-    static let price = "5,980円（税込・送料込み）"
+    static let specification = NSLocalizedString("A5縦・本文20ページ・ハードカバー", comment: "")
+    static let price = NSLocalizedString("5,980円（税込・送料込み）", comment: "")
 
     var label: String {
         switch self {
-        case .wouldBuy: "この価格ならほしい"
-        case .lowerPrice: "もう少し安ければほしい"
-        case .digital: "今はデータだけで十分"
+        case .wouldBuy: NSLocalizedString("この価格ならほしい", comment: "")
+        case .lowerPrice: NSLocalizedString("もう少し安ければほしい", comment: "")
+        case .digital: NSLocalizedString("今はデータだけで十分", comment: "")
         }
     }
 }
@@ -353,7 +368,11 @@ final class PaperPoll: ObservableObject {
     private let send: @MainActor (PaperBallot) async -> Bool
     private static let receipt = "received"
 
-    init(defaults: UserDefaults, send: @escaping @MainActor (PaperBallot) async -> Bool) {
+    private let isEligible: () -> Bool
+
+    init(defaults: UserDefaults, isEligible: @escaping () -> Bool = { PaperInterest.availableHere },
+         send: @escaping @MainActor (PaperBallot) async -> Bool) {
+        self.isEligible = isEligible
         self.defaults = defaults
         self.send = send
         let key = PaperInterest.storageKey
@@ -369,12 +388,13 @@ final class PaperPoll: ObservableObject {
     }
 
     func select(_ choice: PaperInterest?) {
-        guard case .draft = phase else { return }
+        guard isEligible(), case .draft = phase else { return }
         defaults.set(choice?.rawValue, forKey: PaperInterest.storageKey)
         phase = .draft(choice)
     }
 
     func submit() async {
+        guard isEligible() else { return }
         let ballot: PaperBallot
         switch phase {
         case .draft(.some(let choice)):
@@ -399,6 +419,8 @@ final class PaperPoll: ObservableObject {
 struct PaperInterestView: View {
     let idea: AnnualPaperIdea
     @ObservedObject var poll: PaperPoll
+    @Environment(\.locale) private var locale
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         ScrollView {
@@ -449,7 +471,7 @@ struct PaperInterestView: View {
                     Text("選んだ回答をねこのまど運営に匿名で送ります。\n写真や名前は送りません。")
                         .font(.footnote).foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
-                    submitButton("回答する").disabled(answer == nil)
+                    submitButton(NSLocalizedString("回答する", comment: "")).disabled(answer == nil)
                     if answer != nil {
                         Button("選択を取り消す") { poll.select(nil) }
                             .font(.footnote).frame(minHeight: 44)
@@ -461,7 +483,7 @@ struct PaperInterestView: View {
                     Text(pending.choice.label).font(.subheadline.bold())
                     Text("回答の受付を確認できませんでした。\n通信環境を確認し、同じ回答でもう一度お試しください。")
                         .font(.footnote).multilineTextAlignment(.center)
-                    submitButton("同じ回答を再送する")
+                    submitButton(NSLocalizedString("同じ回答を再送する", comment: ""))
                 case .received:
                     Label("ご回答ありがとうございます", systemImage: "checkmark.circle.fill")
                         .font(.headline)
@@ -474,6 +496,9 @@ struct PaperInterestView: View {
         }
         .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle("紙の本にしたら")
+        .onChange(of: locale.region?.identifier, initial: true) { _, region in
+            if !PaperInterest.isAvailable(in: region) { dismiss() }
+        }
         .navigationBarTitleDisplayMode(.inline)
     }
 

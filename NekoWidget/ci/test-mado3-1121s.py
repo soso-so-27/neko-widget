@@ -88,7 +88,7 @@ class WithdrawnPhotoWidgetTests(unittest.TestCase):
 
 class UnsentReportTests(unittest.TestCase):
     def test_unsent_is_said_and_can_be_sent_again(self):
-        self.assertIn('case .retryable: return "未送信です。"', WINDOW)
+        self.assertIn('case .retryable: return NSLocalizedString("未送信です。", comment: "")', WINDOW)
         reports = section(WINDOW, "struct GroupReportsView: View", "static func text(")
         self.assertIn("[.retryable, .authenticationRequired, .unavailable].contains(record.progress)", reports)
 

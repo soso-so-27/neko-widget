@@ -386,7 +386,7 @@ struct PhotoLibraryMonthDestination: Identifiable {
             guard let date = photo.creationDate else { return nil }
             let components = Calendar.nekoGregorian.dateComponents([.year, .month], from: date)
             guard let year = components.year, let month = components.month else { return nil }
-            let label = "\(year)年\(month)月"
+            let label = String(format: NSLocalizedString("%@年%@月", comment: ""), "\(year)", NekoDisplayLocale.monthName(month))
             guard seen.insert(label).inserted else { return nil }
             return PhotoLibraryMonthDestination(label: label, identifier: photo.localIdentifier, year: year)
         }
@@ -411,7 +411,7 @@ struct PhotoLibraryMonthJumpMenu: View {
                     let years = Self.years(of: months)
                     monthButtons(months.filter { $0.year == years.first })
                     ForEach(years.dropFirst(), id: \.self) { year in
-                        Menu("\(year)年") { monthButtons(months.filter { $0.year == year }) }
+                        Menu(String(format: NSLocalizedString("%@年", comment: ""), "\(year)")) { monthButtons(months.filter { $0.year == year }) }
                     }
                 }
             } label: {
@@ -471,7 +471,7 @@ struct PhotoCountWithScanActivity: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Text("\(count.formatted())枚")
+            Text(NekoDisplayLocale.photoCount(count.formatted()))
                 .font(.subheadline.monospacedDigit())
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
@@ -485,7 +485,7 @@ struct PhotoCountWithScanActivity: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(activity.isChecking
-            ? "\(count.formatted())枚、新しい写真を確かめています" : "\(count.formatted())枚")
+            ? String(format: NSLocalizedString("%@枚、新しい写真を確かめています", comment: ""), "\(count.formatted())") : NekoDisplayLocale.photoCount(count.formatted()))
         .accessibilityIdentifier("photo-hub-detected-grid")
     }
 }
@@ -516,8 +516,8 @@ struct PhotosPreparingPlaceholder: View {
 /// Someone in a まど is shown where the family's photos are; everyone else
 /// keeps the usual empty state. People with photos never see either.
 enum PhotosEmptyStatePolicy {
-    static let windowMemberLine = "まどに届いた写真は、まどのタブで見られます。"
-    static let openWindowsAction = "まどを開く"
+    static let windowMemberLine = NSLocalizedString("まどに届いた写真は、まどのタブで見られます。", comment: "")
+    static let openWindowsAction = NSLocalizedString("まどを開く", comment: "")
 
     static func pointsToWindows(scanFinished: Bool, catPhotoCount: Int, isWindowMember: Bool) -> Bool {
         scanFinished && catPhotoCount == 0 && isWindowMember
@@ -637,9 +637,9 @@ struct HomeView: View {
 
     private var widgetPlacementHint: String {
         if #available(iOS 18.0, *) {
-            "長押し →「編集」→「ウィジェットを追加」"
+            NSLocalizedString("長押し →「編集」→「ウィジェットを追加」", comment: "")
         } else {
-            "長押し →「＋」→ ねこのまど"
+            NSLocalizedString("長押し →「＋」→ ねこのまど", comment: "")
         }
     }
 
@@ -817,14 +817,14 @@ struct HomeView: View {
             // 11/14: the same row while a search runs (no words swapped in, no
             // button taken away), so its height never changes during a pass.
             Group {
-                Label(scan.hasFailed ? "写真を最後まで探せませんでした"
-                      : scan.isPaused ? "写真を探すのを一時停止しています" : "猫の写真を探しています",
+                Label(scan.hasFailed ? NSLocalizedString("写真を最後まで探せませんでした", comment: "")
+                      : scan.isPaused ? NSLocalizedString("写真を探すのを一時停止しています", comment: "") : NSLocalizedString("猫の写真を探しています", comment: ""),
                       systemImage: scan.hasFailed ? "exclamationmark.triangle" : "photo.badge.clock")
                     .font(.subheadline)
                 if scan.hasFailed || scan.isPaused {
                     // Continues from where it stopped (photos already looked
                     // at are reused).
-                    Button(scan.isPaused ? "続きを探す" : "もう一度探す", action: resumeScan ?? rescan)
+                    Button(scan.isPaused ? NSLocalizedString("続きを探す", comment: "") : NSLocalizedString("もう一度探す", comment: ""), action: resumeScan ?? rescan)
                         .frame(minHeight: 44)
                         .accessibilityIdentifier("photo-library-partial-retry")
                 }
@@ -931,7 +931,7 @@ struct HomeView: View {
                     } label: {
                         CatProfileNavigationLabel(profile: profile)
                     }
-                    .accessibilityLabel("\(profile.displayName)の写真、\(profile.confirmedPhotoCount.formatted())枚")
+                    .accessibilityLabel(String(format: NSLocalizedString("%@の写真、%@枚", comment: ""), "\(profile.displayName)", "\(profile.confirmedPhotoCount.formatted())"))
                     .accessibilityIdentifier("photo-hub-cat-\(profile.identifier)")
                 }
             } more: {
@@ -1001,8 +1001,8 @@ struct HomeView: View {
     }
 
     private func detectedPhotoAccessibilityLabel(_ photo: PhotoPresentation) -> String {
-        guard let creationDate = photo.creationDate else { return "撮影日不明の猫の写真" }
-        return "\(creationDate.formatted(.dateTime.year().month().day()))の猫の写真"
+        guard let creationDate = photo.creationDate else { return NSLocalizedString("撮影日不明の猫の写真", comment: "") }
+        return String(format: NSLocalizedString("%@の猫の写真", comment: ""), "\(creationDate.formatted(.dateTime.year().month().day()))")
     }
 
     /// 11/20: the app's own records could not be read at start, so nothing
@@ -1023,12 +1023,12 @@ struct HomeView: View {
     private func scopedEmptyLine(_ key: String) -> String {
         let parts = key.split(separator: "-", maxSplits: 1)
         let identifier = parts.count == 2 ? String(parts[1]) : ""
-        if identifier == "unassigned" { return "未分類の写真はありません。" }
+        if identifier == "unassigned" { return NSLocalizedString("未分類の写真はありません。", comment: "") }
         if let name = catProfilesPresentation.profiles.first(where: { $0.identifier == identifier })?.displayName,
            !name.isEmpty {
-            return "\(name)の写真はまだありません。"
+            return String(format: NSLocalizedString("%@の写真はまだありません。", comment: ""), "\(name)")
         }
-        return "写真はまだありません。"
+        return NSLocalizedString("写真はまだありません。", comment: "")
     }
 
     @ViewBuilder
@@ -1097,8 +1097,8 @@ struct HomeView: View {
                 Label("猫の写真を探しています", systemImage: "photo.on.rectangle")
             } description: {
                 Text(scan.isPaused
-                    ? "アプリに戻ると、探すのを続けます。"
-                    : "見つかるとここに表示します。")
+                    ? NSLocalizedString("アプリに戻ると、探すのを続けます。", comment: "")
+                    : NSLocalizedString("見つかるとここに表示します。", comment: ""))
             }
             .frame(maxWidth: .infinity, minHeight: 280)
         }

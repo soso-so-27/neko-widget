@@ -1,0 +1,30 @@
+name: Bilingual screen checks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'NekoWidget/NekoWidget/Views/**'
+      - 'NekoWidget/NekoWidget/App/**'
+      - 'NekoWidget/NekoWidget/Services/*Offer*.swift'
+      - 'NekoWidget/NekoWidget/Services/CatCare*.swift'
+      - 'NekoWidget/NekoWidget/Services/*Exporter.swift'
+      - 'NekoWidget/NekoWidgetWidget/**'
+      - 'NekoWidget/NekoWidgetShareExtension/**'
+      - 'NekoWidget/Shared/Localization/**'
+      - 'NekoWidget/Shared/Models/NekoCalendar.swift'
+      - 'NekoWidget/NekoWidgetUITests/ReviewScreenshotUITests.swift'
+      - 'NekoWidget/ci/collect-review-screenshots.py'
+      - '.github/workflows/review-screenshots.yml'
+      - '.github/workflows/bilingual-screens.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bilingual:
+    uses: ./.github/workflows/review-screenshots.yml
+    with:
+      sets: light
+      only: testLocalizedJourney,testLocalizedBookExport,testUSContextualUnits

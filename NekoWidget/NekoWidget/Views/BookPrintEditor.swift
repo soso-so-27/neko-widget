@@ -217,7 +217,7 @@ private struct BookPrintEditor: View {
                                 tile(draft.prints[i], selected: i == slot && page.count > 1)
                                     .frame(maxWidth: 154)
                             }
-                            .accessibilityLabel("このページの写真、\(MonthlyBookView.date(draft.prints[i]) ?? "")")
+                            .accessibilityLabel(String(format: NSLocalizedString("このページの写真、%@", comment: ""), MonthlyBookView.date(draft.prints[i]) ?? ""))
                             .accessibilityAddTraits(i == slot ? .isSelected : [])
                         }
                     }
@@ -229,9 +229,9 @@ private struct BookPrintEditor: View {
                                     order = BookMonthOrder.moving(month, in: order, to: i)
                                 } label: {
                                     if i == position {
-                                        Label("\(i + 1)番目", systemImage: "checkmark")
+                                        Label(positionLabel(i), systemImage: "checkmark")
                                     } else {
-                                        Text("\(i + 1)番目")
+                                        Text(positionLabel(i))
                                     }
                                 }
                             }
@@ -240,16 +240,16 @@ private struct BookPrintEditor: View {
                             }
                         } label: {
                             HStack {
-                                Text("\(month)月の位置").foregroundStyle(.primary)
+                                Text(monthPosition).foregroundStyle(.primary)
                                 Spacer()
-                                Text("\(position + 1)番目")
+                                Text(positionLabel(position))
                                 Image(systemName: "chevron.up.chevron.down").font(.caption)
                             }
                             .frame(minHeight: 44)
                         }
                         .accessibilityIdentifier("book-month-position")
-                        .accessibilityLabel("\(month)月の位置")
-                        .accessibilityValue("\(position + 1)番目")
+                        .accessibilityLabel(monthPosition)
+                        .accessibilityValue(positionLabel(position))
                     }
                     Text("変更はこの本と書き出しに反映されます。元の写真は変わりません。")
                         .font(.footnote).foregroundStyle(.secondary)
@@ -285,11 +285,19 @@ private struct BookPrintEditor: View {
         }
     }
 
+    private var monthPosition: String {
+        String(format: NSLocalizedString("%@月の位置", comment: ""), AlbumPrototype.monthName(month))
+    }
+
+    private func positionLabel(_ index: Int) -> String {
+        String(format: NSLocalizedString("%@番目", comment: ""), String(index + 1))
+    }
+
     private func choice(_ photo: PhotoPresentation) -> some View {
         let selected = draft.prints[slot].id == photo.id
         let used = draft.prints.firstIndex { $0.id == photo.id }
-        let date = MonthlyBookView.date(photo) ?? "猫の写真"
-        let position = used.map { "、この月の\($0 + 1)枚目" } ?? ""
+        let date = MonthlyBookView.date(photo) ?? NSLocalizedString("猫の写真", comment: "")
+        let position = used.map { String(format: NSLocalizedString("、この月の%@枚目", comment: ""), String($0 + 1)) } ?? ""
         return Button { draft.choose(photo.id, at: slot) } label: {
             tile(photo, selected: selected)
                 .overlay(alignment: .bottomTrailing) {

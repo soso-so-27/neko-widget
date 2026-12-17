@@ -193,6 +193,16 @@ struct VerifyCatCare {
         let object = try JSONSerialization.jsonObject(with: bytes) as! [String: Any]
         let rawCat = (object["cats"] as! [[String: Any]])[0]
         try check(object["schemaVersion"] as? Int == 1 && rawCat["conditionsStatus"] == nil, "no new stored field or schema")
+        // 1.0.4 (452) and family v1 both encode a single stamped value.
+        try check(rawCat["conditionsNoneEdit"] == nil, "legacy records must not acquire a second source of truth")
+        let reopened = try CatCareDecoding.decode(bytes)
+        try check(reopened.unreadableCatCount == 0 && reopened.state.cats[0].conditionsStatus == .none
+                  && reopened.state.cats[0].conditions == cat.conditions, "452 negative answer survives opening")
+        var legacy = cat
+        for text in ["なし（投薬歴あり）", "None", "None reported", "症状なし"] {
+            legacy.conditions = .init(value: text, editedAt: t0, editedBy: "legacy")
+            try check(legacy.conditionsStatus == .recorded && legacy.conditions?.value == text, "free text stays literal")
+        }
         struct LegacyRecord: Decodable { let conditions: CatCareStamped<String>? }
         let decoder = JSONDecoder(); decoder.dateDecodingStrategy = .iso8601
         let old = try decoder.decode(LegacyRecord.self, from: JSONSerialization.data(withJSONObject: rawCat))

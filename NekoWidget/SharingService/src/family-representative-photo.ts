@@ -1,3 +1,4 @@
+import { familyQuotaClock, familyQuotaFailure } from './family-notebook-quota';
 import {putGroupUpload} from './group-identity-upload';
 import {familyPhotoStopped} from './family-photo-report-operations';
 import {requireCurrentIdentity} from './group-identity-service';
@@ -75,12 +76,20 @@ export async function familyRepresentativePhoto(request:Request,env:Env):Promise
    if(old){if(old.person_id!==actor.personId||old.device_id!==actor.deviceId||old.request_hash!==actor.requestHash)fail('idempotency_conflict');await env.DB.batch(guards('read'));return jsonResponse(receipt(old));}
    if(generation!==current.generation||epoch!==current.epoch||b.rosterHash!==current.roster_hash)fail('key_epoch_pending');
    const expires=actor.now+86400,key=`family-representative/v1/${family}/${assetId}/${randomBase64url(24)}`;
-   await env.DB.batch([...guards('operation'),
+   try { await env.DB.batch([...guards('operation'),
     env.DB.prepare(`INSERT INTO family_representative_slots VALUES (?,?,0,NULL,'active') ON CONFLICT(family_id,slot_id) DO NOTHING`).bind(family,slot),
     env.DB.prepare(`SELECT json(CASE WHEN EXISTS(SELECT 1 FROM family_representative_slots WHERE family_id=? AND slot_id=? AND revision=0 AND state='retired')
      AND (SELECT COUNT(*) FROM family_representative_slots WHERE family_id=? AND state='active')>=10 THEN 'photo_slots_full' ELSE 'true' END)`).bind(family,slot,family),
     env.DB.prepare("UPDATE family_representative_slots SET state='active' WHERE family_id=? AND slot_id=? AND revision=0 AND state='retired' AND NOT EXISTS(SELECT 1 FROM family_representative_assets WHERE family_id=? AND slot_id=? AND state<>'deleted')").bind(family,slot,family,slot),
+    await familyQuotaClock(env.DB,'photo',family,actor.now,request.headers.get('X-Window-Time-Zone')),
     env.DB.prepare(`INSERT INTO family_representative_assets VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'reserved',?,?,?)`).bind(assetId,family,slot,operation,actor.personId,actor.deviceId,revision+1,epoch,b.rosterHash,key,size,b.ciphertextSHA256,actor.now,expires,actor.requestHash)]);
+   } catch(error) {
+    if(error instanceof Error && error.message.includes('photo_daily_limit')) {
+     const resetsAt = await env.DB.prepare('SELECT resets_at FROM family_photo_quota_clock WHERE family_id=?').bind(family).first<number>('resets_at');
+     throw new ApiError(409,'photo_daily_limit','Representative photo is unavailable.',{resetsAt:resetsAt ?? 0});
+    }
+    throw error;
+   }
    return jsonResponse(receipt(await asset(env,family,assetId)),201);
   }
   if(route==='uploads'&&id){
@@ -130,13 +139,15 @@ export async function familyRepresentativePhoto(request:Request,env:Env):Promise
     const stored=await env.MEDIA.head(a.object_key);
     if(!stored||stored.size!==a.bytes||!stored.checksums.sha256||base64urlEncode(new Uint8Array(stored.checksums.sha256))!==a.hash)fail('temporarily_unavailable',503);
     const response={schemaVersion:1,assetId:id,revision:a.revision,operationId};
-    await env.DB.batch([...guards('operation'),...photoChecks(env,a,'commit'),
+    try { await env.DB.batch([...guards('operation'),...photoChecks(env,a,'commit'),
      env.DB.prepare(`INSERT INTO family_notebook_write_policy VALUES (?,1) ON CONFLICT(family_id) DO NOTHING`).bind(family),
      env.DB.prepare(`UPDATE family_representative_assets SET state='retired',expires_at=? WHERE asset_id=(SELECT asset_id FROM family_representative_slots WHERE family_id=? AND slot_id=?) AND state='active'`).bind(actor.now,family,a.slot_id),
      env.DB.prepare(`UPDATE family_representative_slots SET asset_id=?,revision=? WHERE family_id=? AND slot_id=? AND state='active' AND revision=?`).bind(id,a.revision,family,a.slot_id,prior),
      env.DB.prepare(`UPDATE family_representative_assets SET state='active' WHERE asset_id=? AND state='uploaded'`).bind(id),
-     env.DB.prepare(`INSERT INTO family_notebook_crypto_operations SELECT ?,COALESCE(MAX(sequence),0)+1,?,?,?,?,? FROM family_notebook_crypto_operations WHERE family_id=?`).bind(family,operationId,current.epoch,actor.personId,actor.deviceId,JSON.stringify(packet),family),
+     await familyQuotaClock(env.DB,'person',actor.personId,actor.now,request.headers.get('X-Window-Time-Zone'), request.headers.get('X-Window-Next-Zone')),
+    env.DB.prepare(`INSERT INTO family_notebook_crypto_operations SELECT ?,COALESCE(MAX(sequence),0)+1,?,?,?,?,? FROM family_notebook_crypto_operations WHERE family_id=?`).bind(family,operationId,current.epoch,actor.personId,actor.deviceId,JSON.stringify(packet),family),
      env.DB.prepare(`INSERT INTO family_notebook_crypto_receipts VALUES (?,?,?,?,'operation',?,?)`).bind(actor.deviceId,operationId,actor.personId,family,actor.requestHash,JSON.stringify(response))]);
+    } catch(error) { await familyQuotaFailure(env.DB,family,actor.personId,error); throw error; }
     return jsonResponse(response);
    }
   }
@@ -159,7 +170,7 @@ export async function cleanupFamilyRepresentativePhotos(env:Env,now=Math.floor(D
  await env.DB.batch([
   env.DB.prepare(`UPDATE family_representative_assets SET state='retired',expires_at=? WHERE state<>'deleted' AND family_id IN
    (SELECT f.id FROM family_notebook_spaces f JOIN (${deadlines}) d ON d.family_id=f.id AND d.generation=f.generation WHERE f.state='closed' AND d.closed_at<=?)`).bind(now,now-30*86400),
-  env.DB.prepare('DELETE FROM family_representative_daily_usage WHERE day<?').bind(Math.floor((now+32400)/86400)-1),
+  env.DB.prepare('DELETE FROM family_representative_daily_usage WHERE day<?').bind(Math.floor(now/86400)-3),
  ]);
  const rows=await env.DB.prepare(`SELECT * FROM family_representative_assets WHERE state='retired' OR (state IN ('reserved','uploaded') AND expires_at<=?) ORDER BY expires_at LIMIT 20`).bind(now).all<Asset>();
  let removed=0;

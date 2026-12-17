@@ -44,13 +44,48 @@ final class OutputHarnessTests: XCTestCase {
     }
 
     @MainActor
+    func testPaperAvailabilityFollowsRegionEvenForPendingAnswers() async throws {
+        for id in ["en_JP", "ja_JP", "en_US", "ja_US", "fr_FR"] {
+            XCTAssertEqual(PaperInterest.isAvailable(in: Locale(identifier: id).region?.identifier), id.hasSuffix("_JP"))
+        }
+        XCTAssertFalse(PaperInterest.isAvailable(in: nil))
+        let suite = "test.paper." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var region = "US"
+        var calls: [PaperBallot] = []
+        let poll = PaperPoll(defaults: defaults, isEligible: { PaperInterest.isAvailable(in: region) }) { ballot in
+            calls.append(ballot)
+            return calls.count == 2
+        }
+        poll.select(.digital)
+        XCTAssertNil(defaults.object(forKey: PaperInterest.storageKey))
+        region = "JP"
+        poll.select(.wouldBuy)
+        region = "US"
+        await poll.submit()
+        XCTAssertTrue(calls.isEmpty)
+        region = "JP"
+        await poll.submit()
+        let pending = try XCTUnwrap(defaults.data(forKey: PaperInterest.storageKey))
+        region = "US"
+        await poll.submit()
+        XCTAssertEqual(calls.count, 1)
+        XCTAssertEqual(defaults.data(forKey: PaperInterest.storageKey), pending)
+        region = "JP"
+        await poll.submit()
+        XCTAssertEqual(calls.count, 2)
+        XCTAssertEqual(calls.first, calls.last)
+    }
+
+    @MainActor
     func testPaperDraftFrom456NeedsAnExplicitSubmitAndRetriesOnlyOnTap() async throws {
         let suite = "test.paper." + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         defaults.set("lowerPrice", forKey: "album.paper.a5.20p.5980.v1")
         var calls: [PaperBallot] = []
-        let poll = PaperPoll(defaults: defaults) { ballot in
+        let poll = PaperPoll(defaults: defaults, isEligible: { true }) { ballot in
             calls.append(ballot)
             return false
         }
@@ -64,7 +99,7 @@ final class OutputHarnessTests: XCTestCase {
         let original = try XCTUnwrap(calls.first)
         XCTAssertEqual(original.choice, .digital)
         XCTAssertEqual(poll.phase, .unconfirmed(original))
-        let reopened = PaperPoll(defaults: defaults) { ballot in
+        let reopened = PaperPoll(defaults: defaults, isEligible: { true }) { ballot in
             calls.append(ballot)
             return true
         }
@@ -74,7 +109,7 @@ final class OutputHarnessTests: XCTestCase {
         await reopened.submit()
         XCTAssertEqual(reopened.phase, .received)
         await reopened.submit()
-        let received = PaperPoll(defaults: defaults) { _ in XCTFail("Received answer was sent again"); return false }
+        let received = PaperPoll(defaults: defaults, isEligible: { true }) { _ in XCTFail("Received answer was sent again"); return false }
         received.select(.lowerPrice)
         await received.submit()
         XCTAssertEqual(received.phase, .received)
@@ -89,7 +124,7 @@ final class OutputHarnessTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suite) }
         var calls = 0
         weak var current: PaperPoll?
-        let poll = PaperPoll(defaults: defaults) { ballot in
+        let poll = PaperPoll(defaults: defaults, isEligible: { true }) { ballot in
             calls += 1
             guard calls == 1 else { return false }
             XCTAssertEqual(current?.phase, .sending(ballot))
@@ -157,28 +192,28 @@ final class OutputHarnessTests: XCTestCase {
         }
         XCTAssertEqual(AlbumMonthProgress(photos: rapidPair, now: now)?.sceneCount, 1)
         let empty = try XCTUnwrap(AlbumMonthProgress(photos: [], now: now))
-        XCTAssertEqual(empty.shelfLabel, "準備中")
-        XCTAssertEqual(empty.status, "準備中")
+        XCTAssertEqual(empty.shelfLabel, NekoDisplayLocale.usesEnglish ? "Getting ready" : "準備中")
+        XCTAssertEqual(empty.status, NekoDisplayLocale.usesEnglish ? "Getting ready" : "準備中")
         XCTAssertFalse(empty.ready)
-        XCTAssertEqual(empty.progressTitle, "猫の写真が1枚でも、翌月に作品がとどきます。")
+        XCTAssertEqual(empty.progressTitle, NekoDisplayLocale.usesEnglish ? "Even one cat photo is enough for a collection next month." : "猫の写真が1枚でも、翌月に作品がとどきます。")
         XCTAssertEqual(AlbumMonthProgress(photos: rapidPair, now: now)?.ready, true)
         let four = (0..<4).map { photo($0) }
         let partial = try XCTUnwrap(AlbumMonthProgress(photos: four + [photo(0), PhotoPresentation(localIdentifier: "unknown")], now: now))
         XCTAssertEqual(partial.sceneCount, 4)
         XCTAssertTrue(partial.ready)
-        XCTAssertEqual(partial.shelfLabel, "1月1日お届け")
-        XCTAssertEqual(partial.status, "1月1日にお届け")
+        XCTAssertEqual(partial.shelfLabel, NekoDisplayLocale.usesEnglish ? "Arrives Jan 1" : "1月1日お届け")
+        XCTAssertEqual(partial.status, NekoDisplayLocale.usesEnglish ? "Arrives January 1" : "1月1日にお届け")
         XCTAssertEqual(partial.progressTitle, partial.status)
         let nextYear = PhotoPresentation(localIdentifier: "new", creationDate: partial.arrives)
         let ready = try XCTUnwrap(AlbumMonthProgress(photos: four + [photo(4), nextYear], now: now))
         XCTAssertTrue(ready.ready)
         XCTAssertEqual(ready.sceneCount, 5)
-        XCTAssertEqual(ready.shelfLabel, "1月1日お届け")
-        XCTAssertEqual(ready.status, "1月1日にお届け")
+        XCTAssertEqual(ready.shelfLabel, NekoDisplayLocale.usesEnglish ? "Arrives Jan 1" : "1月1日お届け")
+        XCTAssertEqual(ready.status, NekoDisplayLocale.usesEnglish ? "Arrives January 1" : "1月1日にお届け")
         XCTAssertEqual(ready.progressTitle, ready.status)
         let unsure = try XCTUnwrap(AlbumMonthProgress(photos: (0..<5).map { photo($0, confident: false) }, now: now))
         XCTAssertFalse(unsure.ready)
-        XCTAssertEqual(unsure.shelfLabel, "準備中")
+        XCTAssertEqual(unsure.shelfLabel, NekoDisplayLocale.usesEnglish ? "Getting ready" : "準備中")
         XCTAssertFalse(unsure.status.contains("お届け"))
         XCTAssertEqual(unsure.progressTitle, empty.progressTitle)
         let mixed = MonthlyWindowBuilder.printCandidates([photo(1, confident: false), photo(2)])
@@ -311,15 +346,15 @@ final class OutputHarnessTests: XCTestCase {
             let work = try XCTUnwrap(works.first)
             XCTAssertEqual(work.photos, photos)
             let sample = BookPreviewKey(letter: work, catPhotos: photos, assignments: [:], profileNames: [:])
-            XCTAssertEqual(sample.offerLine.contains("続き"), count > 1)
+            XCTAssertEqual(sample.offerLine.contains(NekoDisplayLocale.usesEnglish ? "Read the rest" : "続き"), count > 1)
             let pages = MonthlyStoryView.printPages(for: work.photos, names: "ねこ", assignments: [:], hashes: [:])
             let leaves = MonthlyBookView.leaves(from: pages, month: 1)
             XCTAssertEqual(leaves, photos.enumerated().map { index, photo in
-                MonthlyBookView.Leaf.photo(photo, "1月\(index + 1)日")
+                MonthlyBookView.Leaf.photo(photo, NekoDisplayLocale.usesEnglish ? "Jan \(index + 1)" : "1月\(index + 1)日")
             })
             let preview = try XCTUnwrap(AlbumFirstSpread(pages: pages, year: 2026, month: 1))
             XCTAssertEqual(preview.photo, photos[0])
-            XCTAssertEqual(preview.caption, "1月1日")
+            XCTAssertEqual(preview.caption, NekoDisplayLocale.usesEnglish ? "Jan 1" : "1月1日")
         }
     }
 
@@ -431,7 +466,7 @@ final class OutputHarnessTests: XCTestCase {
         XCTAssertNil(chapter.tokens)
         XCTAssertEqual(chapter.prints, [a, b])
         let pair = MonthlyBookView.Leaf.pair(a, nil, b, nil)
-        XCTAssertEqual(pair.replacing([a.id: c]), .pair(c, "9月3日", b, "9月2日"))
+        XCTAssertEqual(pair.replacing([a.id: c]), .pair(c, NekoDisplayLocale.usesEnglish ? "Sep 3" : "9月3日", b, NekoDisplayLocale.usesEnglish ? "Sep 2" : "9月2日"))
         let summary = MonthlyBookView.Leaf.nine([a, b], "猫")
         XCTAssertEqual(summary.replacing([a.id: c]), summary)
     }
@@ -609,7 +644,7 @@ final class OutputHarnessTests: XCTestCase {
         let key = YearStoryPreparationKey(year: 2026, catPhotos: photos, assignments: [:], profileNames: [:])
         let sample = try XCTUnwrap(AlbumFirstSpread(year: key))
         XCTAssertEqual(sample.photo, march)
-        XCTAssertEqual(sample.caption, "3月")
+        XCTAssertEqual(sample.caption, NekoDisplayLocale.usesEnglish ? "March" : "3月")
         XCTAssertNil(sample.month)
         XCTAssertNil(AlbumFirstSpread(year: .init(year: 2024, catPhotos: photos, assignments: [:], profileNames: [:])))
     }

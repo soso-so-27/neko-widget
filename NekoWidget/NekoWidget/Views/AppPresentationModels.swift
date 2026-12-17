@@ -5,6 +5,15 @@ import Foundation
 struct PhotoPresentation: Identifiable, Hashable, Sendable {
     let localIdentifier: String
     let creationDate: Date?
+    // Only a verified capture zone is eligible. An absolute Photos date
+    // alone does not identify where a photo was taken.
+    let captureTimeZone: TimeZone?
+    func photoCalendar(_ fallback: Calendar) -> Calendar {
+        guard let captureTimeZone else { return fallback }
+        var calendar = fallback
+        calendar.timeZone = captureTimeZone
+        return calendar
+    }
     let catBoundingBox: CGRect?
     let isLiked: Bool
     let likedAt: Date?
@@ -35,6 +44,7 @@ struct PhotoPresentation: Identifiable, Hashable, Sendable {
     init(
         localIdentifier: String,
         creationDate: Date? = nil,
+        captureTimeZone: TimeZone? = nil,
         catBoundingBox: CGRect? = nil,
         isLiked: Bool = false,
         likedAt: Date? = nil,
@@ -50,6 +60,7 @@ struct PhotoPresentation: Identifiable, Hashable, Sendable {
     ) {
         self.localIdentifier = localIdentifier
         self.creationDate = creationDate
+        self.captureTimeZone = captureTimeZone
         self.catBoundingBox = catBoundingBox
         self.isLiked = isLiked
         self.likedAt = likedAt
@@ -75,10 +86,10 @@ enum CuratedAlbumGroup: String, CaseIterable, Identifiable, Hashable, Sendable {
 
     var title: String {
         switch self {
-        case .all: "すべて"
-        case .time: "時間"
-        case .cuteness: "かわいさ"
-        case .special: "特別"
+        case .all: NSLocalizedString("すべて", comment: "")
+        case .time: NSLocalizedString("時間", comment: "")
+        case .cuteness: NSLocalizedString("かわいさ", comment: "")
+        case .special: NSLocalizedString("特別", comment: "")
         }
     }
 
@@ -100,25 +111,29 @@ enum CuratedAlbumID: Hashable, Identifiable, Sendable {
     case multipleCats
     case outing
     case catDay
+    case nationalCatDay
+    case internationalCatDay
 
     var id: Self { self }
 
     var title: String {
         switch self {
-        case .allCatPhotos: "すべての猫写真"
-        case .householdGrowth: "昔と最近"
-        case .growth: "成長"
-        case let .profileGrowth(_, displayName): "\(displayName)の成長"
-        case .kitten: "子猫のころ"
-        case let .age(years): "\(years)歳のころ"
-        case .adoptionStart: "お迎えしたころ"
-        case let .yearsTogether(years): "いっしょに暮らして\(years)年"
-        case let .calendarYear(year): "\(year)年"
-        case .closeUp: "大きく写った猫"
-        case .together: "人といっしょ"
-        case .multipleCats: "猫たちがいっしょ"
-        case .outing: "おでかけ"
-        case .catDay: "2月22日"
+        case .allCatPhotos: NSLocalizedString("すべての猫写真", comment: "")
+        case .householdGrowth: NSLocalizedString("昔と最近", comment: "")
+        case .growth: NSLocalizedString("成長", comment: "")
+        case let .profileGrowth(_, displayName): String(format: NSLocalizedString("%@の成長", comment: ""), displayName)
+        case .kitten: NSLocalizedString("子猫のころ", comment: "")
+        case let .age(years): String(format: NSLocalizedString("%d歳のころ", comment: ""), years)
+        case .adoptionStart: NSLocalizedString("お迎えしたころ", comment: "")
+        case let .yearsTogether(years): years == 1 ? NSLocalizedString("いっしょに暮らして1年", comment: "") : String(format: NSLocalizedString("いっしょに暮らして%d年", comment: ""), years)
+        case let .calendarYear(year): String(format: NSLocalizedString("%d年", comment: ""), year)
+        case .closeUp: NSLocalizedString("大きく写った猫", comment: "")
+        case .together: NSLocalizedString("人といっしょ", comment: "")
+        case .multipleCats: NSLocalizedString("猫たちがいっしょ", comment: "")
+        case .outing: NSLocalizedString("おでかけ", comment: "")
+        case .nationalCatDay: NSLocalizedString("米国の猫の日（10月29日）", comment: "")
+        case .internationalCatDay: NSLocalizedString("世界猫の日（8月8日）", comment: "")
+        case .catDay: NSLocalizedString("猫の日（2月22日）", comment: "")
         }
     }
 
@@ -138,6 +153,8 @@ enum CuratedAlbumID: Hashable, Identifiable, Sendable {
         case .multipleCats: "multiple_cats"
         case .outing: "outing"
         case .catDay: "cat_day"
+        case .nationalCatDay: "national_cat_day"
+        case .internationalCatDay: "international_cat_day"
         }
     }
 
@@ -180,8 +197,8 @@ struct CuratedAlbumPresentation: Identifiable, Hashable, Sendable {
     }
     var countLabel: String {
         id.isGrowthComparison
-            ? "\(photos.count.formatted())年分"
-            : "\(photos.count.formatted())枚"
+            ? String(format: NSLocalizedString("%@年分", comment: ""), "\(photos.count.formatted())")
+            : NekoDisplayLocale.photoCount(photos.count.formatted())
     }
 }
 
@@ -213,7 +230,7 @@ enum AlbumShelfLayoutPolicy {
     }
 
     static func dateAlbums(in sections: [CuratedAlbumSectionPresentation]) -> [CuratedAlbumPresentation] {
-        sections.flatMap(\.albums).filter { $0.id == .catDay && !$0.photos.isEmpty }
+        sections.flatMap(\.albums).filter { [.catDay, .nationalCatDay, .internationalCatDay].contains($0.id) && !$0.photos.isEmpty }
     }
 }
 
@@ -228,9 +245,17 @@ struct HomeAlbumHighlightSelector {
         from sections: [CuratedAlbumSectionPresentation],
         prefersMultipleCats: Bool
     ) -> [CuratedAlbumPresentation] {
+        let calendar = Calendar.nekoGregorian
+        let today = calendar.dateComponents([.month, .day], from: Date())
         let candidates = sections
             .flatMap(\.albums)
-            .filter { $0.id != .allCatPhotos && isEligible($0) }
+            .filter { album in
+                guard album.id != .allCatPhotos else { return false }
+                if album.id == .internationalCatDay {
+                    return today.month == 8 && (7...9).contains(today.day ?? 0) && !album.photos.isEmpty
+                }
+                return isEligible(album)
+            }
         var selected: [CuratedAlbumPresentation] = []
 
         let relationshipIDs: [CuratedAlbumID] = prefersMultipleCats
@@ -251,7 +276,7 @@ struct HomeAlbumHighlightSelector {
         }
         appendFirst(growth ?? latestTimeAlbum, to: &selected)
 
-        let fallbackIDs: [CuratedAlbumID] = [.outing, .closeUp, .catDay]
+        let fallbackIDs: [CuratedAlbumID] = [.outing, .closeUp, .catDay, .nationalCatDay, .internationalCatDay]
         for id in fallbackIDs where selected.count < Self.maximumHighlights {
             appendFirst(candidates.first { $0.id == id }, to: &selected)
         }
@@ -433,11 +458,27 @@ struct CuratedAlbumBuilder {
 
     private let calendar: Calendar
 
-    init(timeZone: TimeZone = .current) {
+    private let includesUSCatDays: Bool
+    private let includesJapaneseCatDay: Bool
+
+    init(timeZone: TimeZone = .current, includesJapaneseCatDay: Bool = NekoDisplayLocale.includesJapaneseCatDay(),
+         includesUSCatDays: Bool = NekoDisplayLocale.includesUSCatDay()) {
+        self.includesUSCatDays = includesUSCatDays
+        self.includesJapaneseCatDay = includesJapaneseCatDay
         var calendar = Calendar(identifier: .gregorian)
         calendar.locale = Locale(identifier: "en_US_POSIX")
         calendar.timeZone = timeZone
         self.calendar = calendar
+    }
+
+    private func catDayAlbum(_ id: CuratedAlbumID, month: Int, day: Int, enabled: Bool,
+                             photos: [PhotoPresentation]) -> CuratedAlbumPresentation? {
+        guard enabled else { return nil }
+        return album(id, group: .special, photos: photos.filter {
+            guard let captured = $0.creationDate else { return false }
+            let date = $0.photoCalendar(calendar).dateComponents([.month, .day], from: captured)
+            return date.month == month && date.day == day
+        })
     }
 
     func sections(
@@ -476,11 +517,9 @@ struct CuratedAlbumBuilder {
             album(.outing, group: .special, photos: analyzed.filter {
                 $0.albumIsOuting == true
             }),
-            album(.catDay, group: .special, photos: photos.filter {
-                guard let capturedAt = $0.creationDate else { return false }
-                return calendar.component(.month, from: capturedAt) == 2
-                    && calendar.component(.day, from: capturedAt) == 22
-            })
+            catDayAlbum(.catDay, month: 2, day: 22, enabled: includesJapaneseCatDay, photos: photos),
+            catDayAlbum(.nationalCatDay, month: 10, day: 29, enabled: includesUSCatDays, photos: photos),
+            catDayAlbum(.internationalCatDay, month: 8, day: 8, enabled: true, photos: photos)
         ])
 
         return [
@@ -554,7 +593,7 @@ struct CuratedAlbumBuilder {
             var grouped: [Int: [PhotoPresentation]] = [:]
             for photo in datedPhotos {
                 guard let capturedAt = photo.creationDate else { continue }
-                grouped[calendar.component(.year, from: capturedAt), default: []]
+                grouped[photo.photoCalendar(calendar).component(.year, from: capturedAt), default: []]
                     .append(photo)
             }
             for year in grouped.keys.sorted() {
@@ -655,6 +694,7 @@ extension PhotoPresentation {
         return PhotoPresentation(
             localIdentifier: localIdentifier,
             creationDate: creationDate,
+            captureTimeZone: captureTimeZone,
             catBoundingBox: catBoundingBox,
             isLiked: isLiked,
             likedAt: likedAt,
@@ -726,6 +766,7 @@ enum PhotoRangePresentation: String, CaseIterable, Identifiable {
     case recentYear = "この1年"
 
     var id: String { rawValue }
+    var displayTitle: String { NSLocalizedString(rawValue, comment: "") }
 }
 
 struct SettingsPresentation: Equatable {
@@ -774,7 +815,7 @@ struct AlbumHighlightPresentation: Identifiable, Hashable, Sendable {
     let photos: [PhotoPresentation]
     let sourceAlbumID: CuratedAlbumID
 
-    var subtitle: String { "\(photos.count.formatted())枚" }
+    var subtitle: String { NekoDisplayLocale.photoCount(photos.count.formatted()) }
     var coverPhoto: PhotoPresentation {
         photos.first(where: \.isConfidentCat) ?? photos[0]
     }
@@ -786,7 +827,7 @@ struct AlbumHighlightBuilder {
 
     private static let sceneGap: TimeInterval = 30 * 60
     private static let themeIDs: [CuratedAlbumID] = [
-        .closeUp, .together, .multipleCats, .outing, .catDay
+        .closeUp, .together, .multipleCats, .outing, .catDay, .nationalCatDay, .internationalCatDay
     ]
 
     private struct Month: Hashable {
@@ -831,7 +872,7 @@ struct AlbumHighlightBuilder {
             var seen = Set<String>()
             var months: [Month: [PhotoPresentation]] = [:]
             for photo in dated where seen.insert(photo.id).inserted {
-                let components = calendar.dateComponents([.year, .month], from: photo.creationDate!)
+                let components = photo.photoCalendar(calendar).dateComponents([.year, .month], from: photo.creationDate!)
                 guard let year = components.year, year > 0,
                       let month = components.month else { continue }
                 months[Month(year: year, month: month), default: []].append(photo)
@@ -846,8 +887,8 @@ struct AlbumHighlightBuilder {
                 highlights.append(AlbumHighlightPresentation(
                     id: "highlight-\(month.key)-\(themeID.logKey)",
                     title: themeID == .catDay
-                        ? "\(month.year)年2月22日"
-                        : "\(month.year)年\(month.month)月の\(themeID.title)",
+                        ? String(format: NSLocalizedString("%@年2月22日", comment: ""), "\(month.year)")
+                        : String(format: NSLocalizedString("%@年%@月の%@", comment: ""), "\(month.year)", "\(month.month)", "\(themeID.title)"),
                     photos: spreadAcrossTime(scenes),
                     sourceAlbumID: themeID
                 ))
@@ -1035,7 +1076,7 @@ struct AlbumHighlightRecommendationSelector {
 
     private func isEligible(_ highlight: AlbumHighlightPresentation, on date: Date) -> Bool {
         guard validKey(highlight.id),
-              [.closeUp, .together, .multipleCats, .outing, .catDay].contains(highlight.sourceAlbumID),
+              [.closeUp, .together, .multipleCats, .outing, .catDay, .nationalCatDay, .internationalCatDay].contains(highlight.sourceAlbumID),
               (AlbumHighlightBuilder.minimumSceneCount...AlbumHighlightBuilder.maximumPhotoCount)
                 .contains(highlight.photos.count),
               Set(highlight.photos.map(\.id)).count == highlight.photos.count else { return false }
@@ -1166,7 +1207,7 @@ enum MainTabStartupPolicy {
 enum FavoritePhotoOrigin: String, CaseIterable {
     case all, ownCats, received
     var title: String {
-        switch self { case .all: "すべて"; case .ownCats: "自分の猫"; case .received: "まどから届いた" }
+        switch self { case .all: NSLocalizedString("すべて", comment: ""); case .ownCats: NSLocalizedString("自分の猫", comment: ""); case .received: NSLocalizedString("まどから届いた", comment: "") }
     }
     func includes(isReceived: Bool, hasOwnCat: Bool = false) -> Bool {
         switch self { case .all: true; case .ownCats: !isReceived || hasOwnCat; case .received: isReceived }
@@ -1179,7 +1220,8 @@ enum DayText {
     static func japanese(_ day: String) -> String {
         let parts = day.split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3 else { return day }
-        return "\(parts[0])年\(parts[1])月\(parts[2])日"
+        if NekoOutput.english { return NekoDisplayLocale.englishDay(month: parts[1], day: parts[2], year: parts[0]) }
+        return String(format: NekoOutput.label("%@年%@月%@日", comment: ""), "\(parts[0])", "\(parts[1])", "\(parts[2])")
     }
 }
 

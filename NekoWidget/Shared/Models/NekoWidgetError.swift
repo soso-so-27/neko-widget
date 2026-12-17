@@ -12,15 +12,15 @@ enum NekoWidgetError: LocalizedError, Sendable {
         case .appGroupUnavailable:
             // 11/22 (1122n): people never see setup words. The group's
             // identifier stays in the case value for logs and tests.
-            return "うまくいきませんでした。アプリを開き直してください。"
+            return NSLocalizedString("うまくいきませんでした。アプリを開き直してください。", comment: "")
         case .photoAccessDenied:
-            return "写真へのアクセスが許可されていません。"
+            return NSLocalizedString("写真へのアクセスが許可されていません。", comment: "")
         case .albumCreationFailed:
-            return "アルバムを作れませんでした。"
+            return NSLocalizedString("アルバムを作れませんでした。", comment: "")
         case .noCatPhotos:
-            return "表示できる猫の写真がまだありません。"
+            return NSLocalizedString("表示できる猫の写真がまだありません。", comment: "")
         case .exportFailed:
-            return "データを書き出せませんでした。"
+            return NSLocalizedString("データを書き出せませんでした。", comment: "")
         }
     }
 }

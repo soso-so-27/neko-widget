@@ -17,6 +17,7 @@ Nothing else from the runner (logs, hierarchies, result bundles) is copied.
 from __future__ import annotations
 
 import argparse
+import os
 import json
 import re
 import shutil
@@ -269,11 +270,27 @@ def expected_screens(review_set: str, only: str = "", source: str | None = None)
         return expected
     by_method = screens_by_method(source if source is not None else UI_TEST.read_text(encoding="utf-8"))
     selected = {name for method in methods for name in by_method.get(method, [])}
-    return tuple(name for name in expected if name in selected)
+    names = tuple(name for name in expected if name in selected)
+    if "testLocalizedJourney" in methods:
+        names += tuple("locale_" + lang + "_" + screen for lang in ("en", "ja") for screen in
+                       ("onboarding", "sample", "widget", "photos", "window", "shelf", "cat", "settings", "notebook", "plus"))
+    if "testUSContextualUnits" in methods:
+        names += ("locale_settings_en_us", "locale_settings_ja_jp")
+        names += tuple("locale_document_" + lang + "_" + region for lang in ("en", "ja") for region in ("us", "jp"))
+    for method in ("testUSDetails", "testUSStoreAlbum", "testLocalizedBookExport"):
+        if method in methods:
+            names += tuple(by_method[method])
+    return names
 
 
 def collect(review_set: str, output: Path, bundles: list[Path], only: str = "") -> int:
     expected = expected_screens(review_set, only)
+    language = os.environ.get("REVIEW_JOURNEY_LANGUAGE")
+    if language in ("en", "ja") and "testLocalizedJourney" in only.split(","):
+        prefix = "locale_" + ("ja" if language == "en" else "en") + "_"
+        # Mixed-region book checks still require their own Japanese and English images.
+        journey = expected_screens(review_set, "testLocalizedJourney")
+        expected = tuple(name for name in expected if name not in journey or not name.startswith(prefix))
     shots: dict[str, Path] = {}
     debug: dict[str, Path] = {}
     reasons: dict[str, str] = {}

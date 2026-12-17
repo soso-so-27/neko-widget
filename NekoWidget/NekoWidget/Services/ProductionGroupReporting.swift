@@ -252,6 +252,7 @@ final class ProductionGroupReporting: GroupReportingService {
         keepCopy(record)
         return id
     }
+    // 452 validates the seven signed fields exactly. GroupHTTPRequest carries language in a header.
     private struct Reserve: Codable {
         struct Consent: Codable { let version: Int; let acceptedAt: Int }
         let operationID: String; let momentID: String; let reasonCode: String; let moderationKeyID: String

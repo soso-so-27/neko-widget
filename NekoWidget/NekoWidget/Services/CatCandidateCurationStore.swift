@@ -8,9 +8,9 @@ enum CatCandidateCurationError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .unsupportedSchema:
-            "出さない写真の一覧を読み込めません。App Storeでアプリを最新にしてください。"
+            NSLocalizedString("出さない写真の一覧を読み込めません。App Storeでアプリを最新にしてください。", comment: "")
         case .selectedSourceUnavailable:
-            "選んだアルバムが見つかりません。設定で使う写真を選び直してください。"
+            NSLocalizedString("選んだアルバムが見つかりません。設定で使う写真を選び直してください。", comment: "")
         }
     }
 }
@@ -21,7 +21,7 @@ enum CatProfilePhotoAlbumError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .unavailable:
-            "選んだアルバムを開けません。写真へのアクセスを見直すか、別のアルバムを選んでください。"
+            NSLocalizedString("選んだアルバムを開けません。写真へのアクセスを見直すか、別のアルバムを選んでください。", comment: "")
         }
     }
 }
@@ -225,6 +225,6 @@ enum PhotoSourceAlbumCatalog {
 
     private static func normalizedTitle(_ input: String?) -> String {
         let value = input?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return value.isEmpty ? "名前のないアルバム" : value
+        return value.isEmpty ? NSLocalizedString("名前のないアルバム", comment: "") : value
     }
 }

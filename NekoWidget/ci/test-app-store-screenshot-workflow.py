@@ -570,6 +570,22 @@ class ReviewScreenshotWorkflowTests(unittest.TestCase):
             self.assertIn("captured: 1  MISSING: 1", index)
             self.assertIn("MISSING   light/15_lost_preview", index)
 
+    def test_bilingual_main_walk_covers_both_languages_and_four_combinations(self):
+        automatic = source(".github/workflows/bilingual-screens.yml")
+        self.assertIn("branches: [main]", automatic)
+        self.assertIn("contents: read", automatic)
+        self.assertNotIn("secrets:", automatic)
+        methods = automatic.split("only: ", 1)[1].splitlines()[0].strip()
+        expected = self.collector.expected_screens("light", methods, self.ui_test)
+        self.assertEqual(len(set(expected)), 31)
+        for lang in ("ja", "en"):
+            self.assertIn(f"locale_{lang}_plus", expected)
+            for region in ("jp", "us"):
+                self.assertIn(f"locale_document_{lang}_{region}", expected)
+        self.assertIn("locale_ja_us_export", expected)
+        self.assertIn("locale_en_jp_paper", expected)
+        self.assertIn("if grep '^MISSING'", self.workflow)
+
     def test_review_sets_devices_and_appearance(self) -> None:
         self.assertIn('\'["light","dark","se"]\'', self.workflow)
         self.assertIn("fail-fast: false", self.workflow)
@@ -602,7 +618,10 @@ class ReviewScreenshotWorkflowTests(unittest.TestCase):
         self.assertEqual(set(self.collector.expected_screens("light", methods, self.ui_test)), entry)
         self.assertEqual(set(self.collector.expected_screens("se", methods, self.ui_test)), entry | small_dark)
         captured |= entry
-        self.assertEqual(captured, set(self.collector.FULL_SCREENS))
+        details = {"locale_en_" + name for name in ("received", "family_entry", "vet", "flyer", "trial", "backup")}
+        book = {"locale_en_year_editor", "locale_en_us_export", "locale_en_pdf_preview",
+                "locale_en_jp_paper", "locale_ja_us_export"}
+        self.assertEqual(captured, set(self.collector.FULL_SCREENS) | details | book | {"locale_en_album"})
         self.assertEqual(len(self.collector.FULL_SCREENS), len(set(self.collector.FULL_SCREENS)))
         se_block = self.ui_test.split("static let seScreens: Set<String> = [", 1)[1].split("]", 1)[0]
         self.assertEqual(set(re.findall(r'"([A-Za-z0-9_]+)"', se_block)), set(self.collector.SE_SCREENS))
@@ -610,7 +629,19 @@ class ReviewScreenshotWorkflowTests(unittest.TestCase):
         methods = re.findall(r"\bfunc\s+(test\w+)\s*\(", self.ui_test)
         self.assertEqual(len(methods), len(set(methods)))
         full_run = self.workflow.split("else\n            methods=(", 1)[1].split(")", 1)[0].split()
-        self.assertEqual(sorted(full_run), sorted(methods))
+        # Localization compares two languages with its own explicitly selected fixture walk.
+        self.assertEqual(set(full_run) | {"testLocalizedJourney", "testUSDetails", "testUSFirstRun", "testUSStoreAlbum", "testUSContextualUnits", "testLocalizedBookExport"}, set(methods))
+        for size in ("light", "se"):
+            self.assertEqual(set(self.collector.expected_screens(size, "testLocalizedBookExport", self.ui_test)), book)
+            localized = self.collector.expected_screens(size, "testLocalizedJourney", self.ui_test)
+            self.assertEqual(set(self.collector.expected_screens(size, "testUSDetails", self.ui_test)), details)
+            self.assertEqual(self.collector.expected_screens(size, "testUSStoreAlbum", self.ui_test), ("locale_en_album",))
+            self.assertEqual(set(self.collector.expected_screens(size, "testUSContextualUnits", self.ui_test)),
+                             {"locale_settings_en_us", "locale_settings_ja_jp",
+                              "locale_document_en_us", "locale_document_en_jp", "locale_document_ja_us", "locale_document_ja_jp"})
+            self.assertEqual(len(localized), 20)
+            self.assertIn("locale_en_notebook", localized)
+            self.assertIn("locale_ja_notebook", localized)
         se_run = self.workflow.split('if [[ "$REVIEW_SET" == se ]]; then\n            methods=(', 1)[1]
         self.assertTrue(set(se_run.split(")", 1)[0].split()) <= set(methods))
         # A miss is recorded and the walk goes on.

@@ -8,7 +8,7 @@ struct ClientUpgradeRequiredError: LocalizedError, Sendable {
 /// requests for this process. Never clears identity, pending work, or local data.
 final class ClientUpgradeRequirement: @unchecked Sendable {
     static let shared = ClientUpgradeRequirement()
-    static let message = "App Storeでアプリを最新にしてください。"
+    static let message = NSLocalizedString("App Storeでアプリを最新にしてください。", comment: "")
     static let notification = Notification.Name("NekoClientUpgradeRequired")
     private let lock = NSLock()
     private var required = false
@@ -52,11 +52,11 @@ enum AppStoreListing {
     static let isPagePublished = Bundle.main.object(forInfoDictionaryKey: "AppStorePagePublished") as? String == "YES"
     static var pageURL: URL? { pageURL(isPublished: isPagePublished) }
 
-    static func pageURL(isPublished: Bool) -> URL? {
+    static func pageURL(isPublished: Bool, region: String? = Locale.current.region?.identifier) -> URL? {
         guard isPublished else { return nil }
-        return URL(string: "https://apps.apple.com/jp/app/id6801962436")
+        return URL(string: region == "JP" ? "https://apps.apple.com/jp/app/id6801962436" : "https://apps.apple.com/app/id6801962436")
     }
-    static let recommendMessage = "うちの猫の写真が、ホーム画面に。ねこのまど"
+    static let recommendMessage = NSLocalizedString("うちの猫の写真が、ホーム画面に。ねこのまど", comment: "")
 }
 
 #if os(iOS) && canImport(SwiftUI)

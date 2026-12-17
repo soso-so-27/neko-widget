@@ -275,6 +275,7 @@ actor FamilyNotebookRepresentativePhotoClient {
         let ciphertext: Data
         let ciphertextSHA256: Data
         let consentedAt: Int64
+        var language: String? = nil
     }
     struct ReportReceipt: Decodable, Sendable {
         let schemaVersion: Int
@@ -301,14 +302,17 @@ actor FamilyNotebookRepresentativePhotoClient {
             reasonCode: reasonCode, keyID: moderationKeyID, publicKey: moderationPublicKey)
         return PendingReport(schemaVersion: 1, operationID: UUID(), assetID: assetID,
             reasonCode: reasonCode, moderationKeyID: moderationKeyID, ciphertext: encrypted,
-            ciphertextSHA256: GroupCanonical.hash(encrypted), consentedAt: Int64(Date().timeIntervalSince1970))
+            ciphertextSHA256: GroupCanonical.hash(encrypted), consentedAt: Int64(Date().timeIntervalSince1970),
+            language: Bundle.main.localizations.contains("en") && Bundle.main.preferredLocalizations.first == "en" ? "en" : nil)
     }
     func report(_ pending: PendingReport) async throws -> ReportReceipt {
         guard pending.schemaVersion == 1, pending.ciphertext.count <= GroupReportCrypto.maximumEnvelopeBytes,
               GroupCanonical.hash(pending.ciphertext) == pending.ciphertextSHA256 else {
             throw FamilyNotebookCryptoError.invalid
         }
-        let receipt = try GroupWire.decode(ReportReceipt.self, await call("/reports", body: GroupWire.encode(pending)))
+        var wire = pending
+        wire.language = nil
+        let receipt = try GroupWire.decode(ReportReceipt.self, await call("/reports", body: GroupWire.encode(wire)))
         guard receipt.schemaVersion == 1, receipt.familyID == familyID, receipt.assetID == pending.assetID,
               receipt.state == "committed", receipt.committedAt > 0,
               receipt.committedAt <= Int64.max - 604_800,

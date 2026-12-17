@@ -83,8 +83,8 @@ class ShowcaseForACat(unittest.TestCase):
         picker = block(SHOWCASE, "private struct ShowcaseCandidatePicker: View")
         self.assertNotIn("この子の写真だけ", picker)
         self.assertNotIn("onlyThisCat", picker)
-        self.assertIn('heading("ほかの猫の写真")', picker)
-        self.assertIn('heading("最近の写真")', picker)
+        self.assertIn('heading(NSLocalizedString("ほかの猫の写真", comment: ""))', picker)
+        self.assertIn('heading(NSLocalizedString("最近の写真", comment: ""))', picker)
         self.assertIn("if own.contains(photo.localIdentifier) { mine.append(photo) } else { others.append(photo) }",
                       picker)
         self.assertIn("let ordered = (split.own + split.others).map(\\.localIdentifier)", picker)
@@ -133,7 +133,7 @@ class KeyPhotoGrid(unittest.TestCase):
         self.assertLess(cell.index("Color.clear\n            .aspectRatio(1, contentMode: .fit)"),
                         cell.index("PhotoAssetImageView("))
         self.assertIn(".clipped()", cell)
-        self.assertIn('"\\(photo.detectedCatCount)匹"', cell)
+        self.assertIn('"\\(photo.detectedCatCount)")', cell)
         self.assertIn("LazyVGrid(columns: columns, spacing: 3)", grid)
 
 

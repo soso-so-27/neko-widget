@@ -11,7 +11,7 @@ extension Notification.Name {
 enum CloudyWindowStrength: String, Codable, CaseIterable, Sendable {
     case light, medium, strong
     var title: String {
-        switch self { case .light: "うすめ"; case .medium: "ふつう"; case .strong: "こいめ" }
+        switch self { case .light: NSLocalizedString("うすめ", comment: ""); case .medium: NSLocalizedString("ふつう", comment: ""); case .strong: NSLocalizedString("こいめ", comment: "") }
     }
     var radius: Double {
         switch self { case .light: 6; case .medium: 10; case .strong: 16 }
@@ -85,13 +85,24 @@ struct CloudyWindowMilestone: Codable, Equatable, Sendable {
 /// never a cut word. Nothing on other days, nor on a monthly work's day.
 enum CloudyWindowDayText {
     static let maximumNameLength = 20
-    private static let catDay = "猫の日"
+    private static var catDay: String { NSLocalizedString("猫の日", comment: "") }
+    #if PERSONAL_REDISCOVERY_CHECKS
+    static var regionOverride: Locale.Region?
+    private static var region: Locale.Region? { regionOverride ?? Locale.current.region }
+    #else
+    private static var region: Locale.Region? { Locale.current.region }
+    #endif
 
     private static func showsCatDay(_ selection: CloudyWindowSelection) -> Bool {
         guard selection.albumPeriod == nil,
               milestoneOf(selection)?.kind != CloudyWindowMilestoneKind.birthday.rawValue else { return false }
         let local = CloudyWindowStore.calendar.dateComponents([.month, .day], from: selection.day)
-        return local.month == 2 && local.day == 22
+        switch (local.month, local.day) {
+        case (2, 22): return NekoDisplayLocale.includesJapaneseCatDay(region: region)
+        case (10, 29): return NekoDisplayLocale.includesUSCatDay(region: region)
+        case (8, 8): return true
+        default: return false
+        }
     }
 
     private static func names(_ cats: [CloudyWindowMilestone.Cat]) -> [String] {
@@ -113,17 +124,17 @@ enum CloudyWindowDayText {
         let catNames = names(milestone.cats)
         if milestone.kind == CloudyWindowMilestoneKind.birthday.rawValue {
             switch catNames.count {
-            case 1: return ["きょうは \(catNames[0])の誕生日", "\(catNames[0])の誕生日", "きょうは 誕生日", "誕生日"]
-            case 2: return ["きょうは \(catNames[0])と\(catNames[1])の誕生日", "きょうは 誕生日", "誕生日"]
-            default: return ["きょうは \(catNames.count)匹の誕生日", "\(catNames.count)匹の誕生日", "誕生日"]
+            case 1: return [String(format: NSLocalizedString("きょうは %@の誕生日", comment: ""), "\(catNames[0])"), String(format: NSLocalizedString("%@の誕生日", comment: ""), "\(catNames[0])"), NSLocalizedString("きょうは 誕生日", comment: ""), NSLocalizedString("誕生日", comment: "")]
+            case 2: return [String(format: NSLocalizedString("きょうは %@と%@の誕生日", comment: ""), "\(catNames[0])", "\(catNames[1])"), NSLocalizedString("きょうは 誕生日", comment: ""), NSLocalizedString("誕生日", comment: "")]
+            default: return [String(format: NSLocalizedString("きょうは %@匹の誕生日", comment: ""), "\(catNames.count)"), String(format: NSLocalizedString("%@匹の誕生日", comment: ""), "\(catNames.count)"), NSLocalizedString("誕生日", comment: "")]
             }
         }
         if catNames.count == 1 {
             let years = milestone.cats[0].years
-            return ["\(catNames[0])が来て \(years)年", "うちに来て \(years)年", "うちに来た日"]
+            return [String(format: NSLocalizedString("%@が来て %@年", comment: ""), "\(catNames[0])", "\(years)"), String(format: NSLocalizedString("うちに来て %@年", comment: ""), String(years)), NSLocalizedString("うちに来た日", comment: "")]
         }
         let years = Set(milestone.cats.map { $0.years })
-        return years.count == 1 ? ["うちに来て \(milestone.cats[0].years)年", "うちに来た日"] : ["うちに来た日"]
+        return years.count == 1 ? [String(format: NSLocalizedString("うちに来て %@年", comment: ""), String(milestone.cats[0].years)), NSLocalizedString("うちに来た日", comment: "")] : [NSLocalizedString("うちに来た日", comment: "")]
     }
 
     /// Every form of the cloudy tag, longest first: a 節目 day's, else
@@ -131,7 +142,8 @@ enum CloudyWindowDayText {
     /// 「作品がとどきました」 / 「作品がとどいた」.
     static func revealForms(_ selection: CloudyWindowSelection) -> [String] {
         if let tag = tag(selection) { return tag }
-        return selection.albumPeriod == nil ? ["タップで、きょうの1枚", "きょうの1枚"] : ["作品がとどきました", "作品がとどいた"]
+        let forms = selection.albumPeriod == nil ? ["タップで、きょうの1枚", "きょうの1枚"] : ["作品がとどきました", "作品がとどいた"]
+        return forms.map { NSLocalizedString($0, comment: "") }
     }
 
     /// The tapping hand, the tag's own symbol on every other day.
@@ -155,28 +167,34 @@ enum CloudyWindowDayText {
         guard selection.revealedAt != nil, selection.albumPeriod == nil else { return nil }
         if showsCatDay(selection) { return [catDay] }
         if selection.kind == .date, let years = selection.dateYearsAgo, years >= 1 {
-            return ["\(years)年前の" + (selection.dateSameDay == true ? "きょう" : "今ごろ")]
+            if NekoDisplayLocale.usesEnglish {
+                let key = selection.dateSameDay == true
+                    ? (years == 1 ? "1年前のきょう" : "%d年前のきょう")
+                    : (years == 1 ? "1年前の今ごろ" : "%d年前の今ごろ")
+                return [String(format: NSLocalizedString(key, comment: ""), years)]
+            }
+            return [String(format: NSLocalizedString("%@年前の", comment: ""), "\(years)") + (selection.dateSameDay == true ? "きょう" : NSLocalizedString("今ごろ", comment: ""))]
         }
         guard let milestone = milestoneOf(selection) else { return nil }
         let shown = milestone.cats.filter { $0.inPhoto }
         guard !shown.isEmpty else { return nil }
         let years = Set(shown.map { $0.years })
         if milestone.kind == CloudyWindowMilestoneKind.birthday.rawValue {
-            let long = zip(names(shown), shown).map { "\($0.0) \($0.1.years)歳" }.joined(separator: "・")
-            return [long, years.count == 1 ? "\(shown[0].years)歳の誕生日" : "きょうは 誕生日"]
+            let long = zip(names(shown), shown).map { String(format: NSLocalizedString("%@ %@歳", comment: ""), "\($0.0)", "\($0.1.years)") }.joined(separator: NSLocalizedString("・", comment: ""))
+            return [long, years.count == 1 ? String(format: NSLocalizedString("%@歳の誕生日", comment: ""), "\(shown[0].years)") : NSLocalizedString("きょうは 誕生日", comment: "")]
         }
-        return [years.count == 1 ? "うちに来て \(shown[0].years)年" : "うちに来た日"]
+        return [years.count == 1 ? String(format: NSLocalizedString("うちに来て %@年", comment: ""), String(shown[0].years)) : NSLocalizedString("うちに来た日", comment: "")]
     }
 
     /// VoiceOver for the tag: 「きょうは むぎの誕生日。」 before what clearing
     /// does; empty on other days.
     static func spokenTagPrefix(_ selection: CloudyWindowSelection) -> String {
-        tag(selection).map { $0[0] + "。" } ?? ""
+        tag(selection).map { $0[0] + (NekoDisplayLocale.usesEnglish ? ". " : "。") } ?? ""
     }
 
     /// VoiceOver after clearing, added to the photo: 「、1年前のきょう」.
     static func spokenPhotoSuffix(_ selection: CloudyWindowSelection?) -> String {
-        selection.flatMap(revealedLine).map { "、" + $0[0] } ?? ""
+        selection.flatMap(revealedLine).map { NSLocalizedString("、", comment: "") + $0[0] } ?? ""
     }
 }
 
@@ -731,7 +749,7 @@ struct CloudyWindowStore: Sendable {
     /// from yesterday on), so a bounded authority keeps them.
     func photoIDsInUse(now: Date = .now) -> Set<String> {
         guard internalPresentation else { return [] }
-        let yesterday = Self.calendar.startOfDay(for: now).addingTimeInterval(-86_400)
+        let yesterday = Self.calendar.date(byAdding: .day, value: -1, to: Self.calendar.startOfDay(for: now)) ?? Self.calendar.startOfDay(for: now)
         return (try? authorityStore.withAuthoritySnapshot(now: now) { _ in
             let state = try read()
             return Set(state.photos.map(\.photoID))
@@ -744,7 +762,7 @@ struct CloudyWindowStore: Sendable {
     /// (a favorite, an edit), so the day's photo stays all day.
     func photoIDsChosenRecently(now: Date = .now) -> Set<String> {
         guard internalPresentation else { return [] }
-        let yesterday = Self.calendar.startOfDay(for: now).addingTimeInterval(-86_400)
+        let yesterday = Self.calendar.date(byAdding: .day, value: -1, to: Self.calendar.startOfDay(for: now)) ?? Self.calendar.startOfDay(for: now)
         return (try? authorityStore.withAuthoritySnapshot(now: now) { _ in
             let state = try read()
             return Set(state.selections.filter { $0.day >= yesterday }.map(\.photoID))

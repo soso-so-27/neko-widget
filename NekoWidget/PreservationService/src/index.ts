@@ -110,7 +110,8 @@ export async function route(request: Request, services: Services, context?: Pick
     const verified = await services.verifier.verifyNativeAuthorization({ challengeId: string(input.challengeId),
       challengeProof: string(input.challengeProof), identityToken: string(input.identityToken), authorizationCode: string(input.authorizationCode),
       origin: url.origin, ...(input.deviceProof === undefined ? {} : { deviceProof: string(input.deviceProof) }) });
-    return response(await services.auth.establish(verified));
+    const language = request.headers.get('X-Neko-Notice-Language');
+    return response(await services.auth.establish(verified, language === 'en' || language === 'ja' ? language : undefined));
   }
   if (request.method === 'POST' && path === '/v1/auth/session-challenges') {
     const input = await body(request, 1024);
@@ -192,8 +193,15 @@ export async function route(request: Request, services: Services, context?: Pick
       || input.confirmation !== 'delete-service-account') throw new ServiceError('INVALID_REQUEST');
     return response(await services.ownerDeletion.request(token, input.receipt), 202);
   }
+  if (request.method === 'POST' && path === '/v1/notice-language') {
+    const input = await body(request, 128);
+    if (Object.keys(input).join() !== 'language' || (input.language !== 'ja' && input.language !== 'en')) {
+      throw new ServiceError('INVALID_REQUEST');
+    }
+    return response({ version: 1, ...await services.auth.setNoticeLanguage(token, input.language) });
+  }
   if (request.method === 'GET' && path === '/v1/notice-contact') {
-    return response({ version: 1, ...await services.auth.noticeContact(token) });
+    return response({ version: 1, ...await services.auth.noticeContact(token, request.headers.get('X-Neko-Include-Language') === '1') });
   }
   if (request.method === 'GET' && path === '/v1/retention') {
     if (!services.membership || !services.retention) throw new ServiceError('RETENTION_UNAVAILABLE', 503);

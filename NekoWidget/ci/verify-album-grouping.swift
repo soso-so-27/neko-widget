@@ -363,7 +363,7 @@ private func verifyMultipleCatsAndCatDay() throws {
         photo("three-cats", date(2024, 2, 21), catCount: 3),
         photo("ordinary", date(2024, 2, 20))
     ]
-    let albums = allAlbums(CuratedAlbumBuilder(timeZone: utc).sections(
+    let albums = allAlbums(CuratedAlbumBuilder(timeZone: utc, includesJapaneseCatDay: true, includesUSCatDays: false).sections(
         from: photos,
         lifeReference: nil,
         includesGrowth: false

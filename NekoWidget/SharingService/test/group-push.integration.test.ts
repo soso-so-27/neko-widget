@@ -21,10 +21,12 @@ async function setup() {
     APNS_TOKEN_KEYRING_JSON:JSON.stringify({current:'test',keys:{test:randomBase64url(32)}})};
   return {owner,bob,w,settings};
 }
-async function register(p:Person,w:Window,settings:Env,token=randomBase64url(32),remove=false) {
+async function register(p:Person,w:Window,settings:Env,token=randomBase64url(32),remove=false,language?:string) {
   const path=`/v3/group-windows/${w.windowId}/push-subscription${remove?'/remove':''}`;
-  const body=remove?{operationId:crypto.randomUUID()}:{operationId:crypto.randomUUID(),token,environment:'production'};
-  const result=await send(await signed(p,path,body),settings);return {token,result};
+  const body=remove?{operationId:crypto.randomUUID()}:{operationId:crypto.randomUUID(),token,environment:'production',...(language && language!=='header'?{language}:{})};
+  const req=await signed(p,path,body);
+  if(language==='header')req.headers.set('X-Neko-Language','en');
+  const result=await send(req,settings);return {token,result};
 }
 async function photo(owner:Person,w:Window,settings:Env) {
   const bytes=crypto.getRandomValues(new Uint8Array(48)),hash=await sha256Base64url(bytes),clientMomentId=randomBase64url(16);
@@ -49,6 +51,24 @@ async function apnsGate(active:boolean) {
 }
 const noNetwork:typeof fetch=async()=>{throw new Error('Unexpected APNs request');};
 describe('group-only push registration and just-before-send eligibility',()=>{
+  it('uses the recipient’s current app language even for a queued photo',async()=>{
+    const {owner,bob,w,settings}=await setup();
+    const token=randomBase64url(32);
+    for(const language of ['en','header',undefined]) {
+      await register(bob,w,settings,token,false,language?undefined:'en');
+      await photo(owner,w,settings);
+      ok((await register(bob,w,settings,token,false,language)).result);
+      let sent;
+      const drain=await drainGroupNotifications(settings,undefined,async(_,init)=>{
+        sent=JSON.parse(String(init?.body)).aps.alert;
+        return new Response(null,{status:200});
+      });
+      expect(drain.accepted).toBe(1);
+      expect(sent).toEqual(language
+        ?{title:'Whisker Window',body:'You have a new photo.'}
+        :{title:'ねこのまど',body:'新しい一枚が届きました。'});
+    }
+  });
   it('coalesces two-minute cohorts across concurrent drains while preserving retry and send-time revocation',async()=>{
     const {owner,bob,w,settings}=await setup();settings.GROUP_NOTIFICATION_COALESCING_ENABLED='YES';
     ok((await register(bob,w,settings)).result);

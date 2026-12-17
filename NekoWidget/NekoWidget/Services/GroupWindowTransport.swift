@@ -95,7 +95,7 @@ struct GroupDeliveryFailure: Codable, Equatable, Sendable {
 /// relay's clock: neither the reply's `Date` nor its `serverNow` is signed.
 enum GroupClockSkew {
     static let limit: TimeInterval = 300
-    static let message = "iPhoneの「日付と時刻」を自動設定にしてから、もう一度お試しください。"
+    static let message = NSLocalizedString("iPhoneの「日付と時刻」を自動設定にしてから、もう一度お試しください。", comment: "")
     private final class Noticed: @unchecked Sendable {
         let lock = NSLock()
         var at: Date?
@@ -518,6 +518,16 @@ final class GroupURLSessionTransport: GroupHTTPTransport, Sendable {
                 guard data.count < maximumBytes else { throw GroupClientError.invalidResponse }
                 data.append(byte)
             }
+            if let raw = http.value(forHTTPHeaderField: "X-Window-Reset-At"), let end = Int(raw),
+               end > 0, (1.0...90000.0).contains(Double(end) - Date().timeIntervalSince1970) {
+                if [409, 429].contains(http.statusCode) {
+                    UserDefaults.standard.set(end, forKey: "sharedQuotaResetAt")
+                }
+                if let device = request.value(forHTTPHeaderField: "Neko-Device-Id"),
+                   let left = http.value(forHTTPHeaderField: "X-Window-Photos-Left"), let count = Int(left) {
+                    GroupPhotoAllowance.shared.receive(device: device, count: count, reset: Date(timeIntervalSince1970: Double(end)))
+                }
+            }
             replied(http.statusCode, http.value(forHTTPHeaderField: "Retry-After"))
             do { try ClientUpgradeRequirement.shared.checkResponse(status: http.statusCode, data: data) }
             catch { throw GroupDeliveryFailure.classify(error, as: .http(http.statusCode)) }
@@ -546,6 +556,22 @@ enum GroupHTTPRequest {
         var request = URLRequest(url: url)
         let verb = method ?? (body == nil ? "GET" : "POST")
         guard ["GET", "POST", "PUT"].contains(verb), verb != "GET" || body == nil else { throw GroupClientError.invalidResponse }
+        // Keep signed request bodies compatible with relays that reject extra keys.
+        if verb == "POST", path.hasPrefix("/v3/"),
+           path.hasSuffix("push-subscription") || path.hasSuffix("/reports/reserve") || path.hasSuffix("/reports"),
+           Bundle.main.preferredLocalizations.first == "en", Bundle.main.localizations.contains("en") {
+            request.setValue("en", forHTTPHeaderField: "X-Neko-Language")
+        }
+        if verb == "POST", path == "/v3/family-notebooks" ||
+            (path.hasPrefix("/v3/family-notebooks/") && (path.hasSuffix("/crypto/operations") ||
+              path.hasSuffix("/uploads") || path.hasSuffix("/commit"))) {
+            request.setValue(TimeZone.current.identifier, forHTTPHeaderField: "X-Window-Time-Zone")
+            if let identity, path.hasSuffix("/crypto/operations") || path.hasSuffix("/commit"),
+               let zone = UserDefaults.standard.string(forKey: "notebook.nextZone." + identity.personID),
+               TimeZone(identifier: zone) != nil {
+                request.setValue(zone, forHTTPHeaderField: "X-Window-Next-Zone")
+            }
+        }
         request.httpMethod = verb
         request.httpBody = body
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")

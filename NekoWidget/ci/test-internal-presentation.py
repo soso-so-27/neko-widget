@@ -117,7 +117,7 @@ class InternalPresentationBoundaryTests(unittest.TestCase):
         # 11/24: the same Apple button restores what this account saved (no separate box).
         self.assertIn('SignInWithAppleButton(.continue)', saving)
         self.assertIn('if membership.canSave || (membership.linked && !enabled) { return .enable }', saving)
-        self.assertIn('NavigationLink("自動保存のアカウント") { ManagedPreservationView() }', saving)
+        self.assertIn('NavigationLink(NSLocalizedString("自動保存のアカウント", comment: "")) { ManagedPreservationView() }', saving)
         report = public[str(Path('NekoWidget/Views/GroupWindowView.swift'))]
         self.assertIn('Text(GroupReportUnavailableText.message)', report)
         client = public[str(Path('NekoWidget/Services/ManagedPreservationClient.swift'))]

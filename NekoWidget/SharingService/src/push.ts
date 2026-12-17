@@ -30,6 +30,8 @@ const APNS_LEASE_SECONDS = 90;
 const maximumAPNsResponseBytes = 1_024;
 
 type APNsEnvironment = "development" | "production";
+import { photoAlert, recipientLanguage } from './photo-notification';
+
 type NotificationKind = "new_moment" | "heart";
 type NotificationRouteSchemaVersion = 1 | 2;
 
@@ -271,8 +273,9 @@ function parseRegistrationBody(
 ): {
   token: Uint8Array;
   environment: APNsEnvironment;
+  language: "en" | "ja";
 } {
-  exactKeys(object, ["environment", "protocolVersion", "token"]);
+  exactKeys(object, ["environment", "protocolVersion", "token", ...(Object.hasOwn(object, "language") ? ["language"] : [])]);
   if (object.protocolVersion !== protocolVersion) {
     throw new ApiError(
       400,
@@ -293,7 +296,7 @@ function parseRegistrationBody(
   if (token.length < 16 || token.length > 256) {
     throw new ApiError(400, "invalid_field", "token has an invalid decoded length.");
   }
-  return { token, environment };
+  return { token, environment, language: recipientLanguage(object.language) };
 }
 
 function parseDeleteBody(object: JsonRecord, protocolVersion: number): void {
@@ -437,8 +440,8 @@ async function putPushSubscription(
         `INSERT INTO apns_subscriptions(
            device_id, participant_id, environment,
            token_ciphertext, token_nonce, token_digest, encryption_key_id,
-           created_at, updated_at, expires_at, route_schema_version
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           created_at, updated_at, expires_at, route_schema_version, language
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(device_id) DO UPDATE SET
            participant_id = excluded.participant_id,
            environment = excluded.environment,
@@ -448,6 +451,7 @@ async function putPushSubscription(
            encryption_key_id = excluded.encryption_key_id,
            updated_at = excluded.updated_at,
            expires_at = excluded.expires_at,
+           language = excluded.language,
            route_schema_version = excluded.route_schema_version`,
       ).bind(
         member.deviceId,
@@ -461,6 +465,7 @@ async function putPushSubscription(
         member.now,
         member.now + APNS_SUBSCRIPTION_TTL_SECONDS,
         routeSchemaVersion,
+        parsed.language,
       ),
     );
     if (registrationMode === "additiveTargeted") {
@@ -660,13 +665,10 @@ function tokenHex(token: Uint8Array): string {
   return [...token].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-function notificationPayload(row: DispatchRow): string {
-  const body = row.kind === "new_moment"
-    ? "新しい一枚が届きました。"
-    : "届けた写真にハートが届きました。";
+function notificationPayload(row: DispatchRow, language: string): string {
   return JSON.stringify({
     aps: {
-      alert: { title: "ねこのまど", body },
+      alert: photoAlert(row.kind, language),
       "content-available": 1,
     },
     neko: {
@@ -956,13 +958,12 @@ export async function drainNotificationOutbox(
       continue;
     }
 
-    const payload = notificationPayload(row);
     // A foreground/background sync can delete this physical token's delivery
     // after candidate selection (or even after the lease is acquired). Check
     // the event, lease, token CAS, and live subscription immediately before
     // making an irreversible APNs request.
     const stillCurrent = await env.DB.prepare(
-      `SELECT 1 AS present
+      `SELECT subscription.language
          FROM notification_deliveries AS delivery
          JOIN notification_events AS event ON event.id = delivery.event_id
          JOIN apns_subscriptions AS subscription
@@ -988,7 +989,7 @@ export async function drainNotificationOutbox(
       credential.environment,
       row.route_schema_version,
       runtimeGate.generation,
-    ).first<{ present: number }>();
+    ).first<{ language: string }>();
     if (stillCurrent === null) {
       summary.skipped += 1;
       continue;
@@ -1008,7 +1009,7 @@ export async function drainNotificationOutbox(
             "apns-collapse-id": collapseID(row),
             "content-type": "application/json",
           },
-          body: payload,
+          body: notificationPayload(row, stillCurrent.language),
         },
       );
     } catch {

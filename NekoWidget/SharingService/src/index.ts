@@ -1,3 +1,4 @@
+import { quotaResetAt } from './daily-quota-day';
 import { drainFamilyNotifications,cleanupExpiredFamilyPush } from './family-notebook-push';
 import {cleanupFamilyRepresentativePhotos} from './family-representative-photo';
 import { clientUpgradeResponse } from './client-upgrade-required';
@@ -717,7 +718,18 @@ export default {
     try {
       return await route(request, env, ctx);
     } catch (error) {
-      return errorResponse(error);
+      const failure = errorResponse(error);
+      if (error instanceof ApiError && ['daily_limit', 'report_daily_quota_exceeded'].includes(error.code)
+          && new URL(request.url).pathname.startsWith('/v3/')) {
+        try {
+          const path = new URL(request.url).pathname;
+          const photo = path.endsWith('/moments/reserve') || path.endsWith('/commit');
+          const end = await quotaResetAt(env, Math.floor(Date.now() / 1000), photo);
+          if (photo) failure.headers.set('X-Window-Photos-Left', '0');
+          failure.headers.set('X-Window-Reset-At', String(end));
+        } catch { /* Legacy policy unavailable: keep the original quota refusal. */ }
+      }
+      return failure;
     }
   },
   async scheduled(controller, env, ctx): Promise<void> {
@@ -756,7 +768,7 @@ export default {
       // Withdrawals remain cleanup-eligible even when the pilot gate is off.
       ctx.waitUntil(runFamilyRecordCleanup(env));
       ctx.waitUntil(cleanupDissolvedFamilyRosters(env));
-      ctx.waitUntil(env.DB.prepare('DELETE FROM family_notebook_daily_usage WHERE day<(unixepoch()+32400)/86400-1').run());
+      ctx.waitUntil(env.DB.prepare('DELETE FROM family_notebook_daily_usage WHERE day<unixepoch()/86400-3').run());
       ctx.waitUntil(runGroupRelayCleanup(env));
     } else if (controller.cron === APNS_DRAIN_CRON) {
       if (env.REPORT_DEADLINE_MONITOR_ENABLED === 'YES') ctx.waitUntil((async () => {

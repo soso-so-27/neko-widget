@@ -6,7 +6,7 @@ extension GroupShareDeliveryPreview {
     /// Use the reserved ID as soon as it exists so receipt and preview coalesce.
     var displayEntry: GroupWindowLocalPhotoStore.Entry {
         .init(id: photoID ?? ("share:" + operationID.uuidString), senderParticipantID: participantID,
-              senderDisplayName: "あなた", createdAt: createdAt, isHidden: false, isOwn: true)
+              senderDisplayName: NSLocalizedString("あなた", comment: ""), createdAt: createdAt, isHidden: false, isOwn: true)
     }
 
     func entries(alongside kept: [GroupWindowLocalPhotoStore.Entry]) -> [GroupWindowLocalPhotoStore.Entry] {
@@ -570,7 +570,7 @@ extension GroupDisplayName {
     /// The relay takes up to 80 bytes (GroupWire.name), about 26 kana.
     static func fits(_ name: String) -> Bool { name.utf8.count <= 80 }
 
-    static let tooLongMessage = "名前が長すぎます。短くしてください。"
+    static let tooLongMessage = NSLocalizedString("名前が長すぎます。短くしてください。", comment: "")
 }
 
 /// A rename or close that was sent but not settled (#591), kept so a retry,

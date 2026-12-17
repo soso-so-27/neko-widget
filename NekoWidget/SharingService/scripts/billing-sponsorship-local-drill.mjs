@@ -113,6 +113,11 @@ const expectedMigrationNames = [
   "0093_group_recovery_pending_expiry.sql",
   "0094_report_deadline_heartbeat.sql",
   "0095_mado_push_registration_lifetime.sql",
+  "0096_notification_language.sql",
+  "0097_family_local_day.sql",
+  "0098_us_language.sql",
+  "0099_stable_quota_zones.sql",
+  "0100_family_legacy_rollover.sql",
 ];
 
 const databaseGateColumns = [

@@ -22,7 +22,7 @@ class MonthMenuTests(unittest.TestCase):
         menu = section(HOME, "struct PhotoLibraryMonthJumpMenu: View {", "/// 11/14: whether a pass over Photos")
         self.assertIn("if months.count <= 12 {", menu)
         self.assertIn("monthButtons(months.filter { $0.year == years.first })", menu)
-        self.assertIn('Menu("\(year)年") { monthButtons(months.filter { $0.year == year }) }', menu)
+        self.assertIn('Menu(String(format: NSLocalizedString("%@年", comment: ""), "\\(year)")) { monthButtons(months.filter { $0.year == year }) }', menu)
         self.assertIn('.accessibilityIdentifier("photo-library-month-jump")', menu)
 
 

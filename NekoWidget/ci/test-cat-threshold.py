@@ -111,7 +111,7 @@ class CatThresholdTests(unittest.TestCase):
         self.assertIn("await launchScan(forceFullAnalysis: scanState.requiresFullRescan)", resume)
         self.assertNotIn("analysisRevision", resume)
         status = section(HOME, "private var partialScanStatus: some View {", "private var monthDestinations")
-        self.assertIn('Button(scan.isPaused ? "続きを探す" : "もう一度探す", action: resumeScan ?? rescan)', status)
+        self.assertIn('Button(scan.isPaused ? NSLocalizedString("続きを探す", comment: "") : NSLocalizedString("もう一度探す", comment: ""), action: resumeScan ?? rescan)', status)
         # 11/26: unreadable photos no longer get a row or a button here.
         self.assertNotIn("scan.hasDeferredAssets", status)
         self.assertIn("var resumeScan: (() async -> Void)? = nil", MAIN)

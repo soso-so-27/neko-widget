@@ -327,7 +327,7 @@ private struct OnboardingPurposePage: View {
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 8) {
                     Button(action: continueAction) {
-                        Text(isReplay ? "写真を選ぶ" : OnboardingPresentationCopy.purposeAction)
+                        Text(isReplay ? NSLocalizedString("写真を選ぶ", comment: "") : OnboardingPresentationCopy.purposeAction)
                             .font(.headline).frame(maxWidth: .infinity)
                             .padding(.vertical, 5)
                     }
@@ -357,7 +357,7 @@ private struct OnboardingPurposePage: View {
 
     @ViewBuilder
     private var secondaryActions: some View {
-        Button(isReplay ? "閉じる" : "写真はあとで", action: skip)
+        Button(isReplay ? NSLocalizedString("閉じる", comment: "") : NSLocalizedString("写真はあとで", comment: ""), action: skip)
             .buttonStyle(.plain)
             .font(.subheadline)
             .foregroundStyle(.secondary)
@@ -473,8 +473,8 @@ private struct OnboardingPhotoPermissionPage: View {
                     .accessibilityIdentifier("onboarding-photo-permission-allow")
                     .accessibilityHint(
                         isRequestReady
-                            ? "写真へのアクセス方法を選びます"
-                            : "アプリの準備が終わると操作できます"
+                            ? NSLocalizedString("写真へのアクセス方法を選びます", comment: "")
+                            : NSLocalizedString("アプリの準備が終わると操作できます", comment: "")
                     )
                 }
 
@@ -520,7 +520,7 @@ private struct OnboardingScanPage: View {
 
     /// From the first cat on, the title says it was found (11/12).
     private var title: String {
-        if isReplay { return "写真を選ぶ" }
+        if isReplay { return NSLocalizedString("写真を選ぶ", comment: "") }
         if isFinalZero { return OnboardingPresentationCopy.scanZeroTitle }
         // 11/21: never 「見つかりました」 over 0 cats (a final 0 while the
         // search is still finishing flashed it).
@@ -626,7 +626,7 @@ private struct OnboardingScanPage: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("onboarding-partial-scan-error")
                     } else if scan.hasDeferredAssets, scan.hasFinalResult {
-                        Text("読み込めなかった写真が\(scan.deferredAssets.formatted())枚あります。")
+                        Text(String(format: NSLocalizedString("読み込めなかった写真が%@枚あります。", comment: ""), "\(scan.deferredAssets.formatted())"))
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
@@ -681,8 +681,8 @@ private struct OnboardingScanPage: View {
     }
 
     private var continueButton: some View {
-        labeledContinueButton(isReplay ? "閉じる" :
-            (scan.displayedCatCount > 0 ? "先に写真を見る" : OnboardingPresentationCopy.scanContinueAction))
+        labeledContinueButton(isReplay ? NSLocalizedString("閉じる", comment: "") :
+            (scan.displayedCatCount > 0 ? NSLocalizedString("先に写真を見る", comment: "") : OnboardingPresentationCopy.scanContinueAction))
     }
 
     private func labeledContinueButton(_ title: String) -> some View {
@@ -696,7 +696,7 @@ private struct OnboardingScanPage: View {
     /// 「32枚」, with 「まだ探しています」 under it until the scan is final.
     private var countLabel: some View {
         VStack(alignment: .trailing, spacing: 2) {
-            Text("\(scan.displayedCatCount.formatted())枚")
+            Text(NekoDisplayLocale.photoCount(scan.displayedCatCount.formatted()))
                 .font(.title2.monospacedDigit().weight(.semibold))
                 .foregroundStyle(.secondary)
                 .contentTransition(.numericText())
@@ -723,7 +723,7 @@ private struct OnboardingScanPage: View {
             // 11/20: zero found can mean many photos could not be read; say
             // so with the same line the result with cats shows.
             if scan.hasDeferredAssets {
-                Text("読み込めなかった写真が\(scan.deferredAssets.formatted())枚あります。")
+                Text(String(format: NSLocalizedString("読み込めなかった写真が%@枚あります。", comment: ""), "\(scan.deferredAssets.formatted())"))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -875,7 +875,11 @@ struct HomeWidgetSample: View {
                     let unit = proxy.size.width / 1152
                     ZStack {
                         Image(showsLargeWidget ? "onboarding-home-large" : "onboarding-home-device").resizable()
-                        Image(showsLargeWidget ? "onboarding-home-large-interface" : "onboarding-home-interface").resizable()
+                        if NekoDisplayLocale.usesEnglish {
+                            englishInterface(unit)
+                        } else {
+                            Image(showsLargeWidget ? "onboarding-home-large-interface" : "onboarding-home-interface").resizable()
+                        }
                     }
                     .frame(width: 1254 * unit, height: plateHeight * unit)
                     .position(x: 576 * unit, y: plateHeight * unit / 2)
@@ -893,7 +897,7 @@ struct HomeWidgetSample: View {
             .frame(maxWidth: .infinity)
             .allowsHitTesting(false)
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(family ? "家族のホーム画面の表示例" : "ホーム画面の大きなウィジェットの表示例")
+            .accessibilityLabel(family ? NSLocalizedString("家族のホーム画面の表示例", comment: "") : NSLocalizedString("ホーム画面の大きなウィジェットの表示例", comment: ""))
             .accessibilityIdentifier("home-widget-sample")
     }
 
@@ -929,6 +933,45 @@ struct HomeWidgetSample: View {
                     .foregroundStyle(Color(red: 0.22, green: 0.33, blue: 0.47))
                 }
         }
+    }
+
+    // The Japanese plate includes lettering. Keep only its status bar and
+    // three text-free icons. Both layouts use the same 1254-point design grid.
+    private func englishInterface(_ unit: CGFloat) -> some View {
+        let iconY: CGFloat = showsLargeWidget ? 1307 : 839
+        let names = ["Calendar", "Clock", "Mail", "Camera"]
+        return ZStack {
+            Image(showsLargeWidget ? "onboarding-home-large-interface" : "onboarding-home-interface")
+                .resizable()
+                .mask {
+                    ZStack {
+                        Rectangle().frame(height: 220 * unit)
+                            .position(x: 627 * unit, y: 110 * unit)
+                        Rectangle().frame(width: 630 * unit, height: 162 * unit)
+                            .position(x: 738 * unit, y: iconY * unit)
+                    }
+                }
+            Text("ねこのまど")
+                .position(x: 627 * unit, y: (iconY - 139) * unit)
+            RoundedRectangle(cornerRadius: 34 * unit, style: .continuous)
+                .fill(.white)
+                .frame(width: 150 * unit, height: 150 * unit)
+                .overlay {
+                    VStack(spacing: 0) {
+                        Text(verbatim: "SUN").font(.system(size: 25 * unit, weight: .semibold)).foregroundStyle(.red)
+                        Text(verbatim: "13").font(.system(size: 83 * unit, weight: .light)).foregroundStyle(.black)
+                    }
+                }
+                .position(x: 294 * unit, y: iconY * unit)
+            ForEach(names.indices, id: \.self) { index in
+                Text(verbatim: names[index])
+                    .position(x: CGFloat(294 + 222 * index) * unit, y: (iconY + 103) * unit)
+            }
+        }
+        .font(.system(size: 30 * unit, weight: .medium))
+        .foregroundStyle(.white)
+        .shadow(color: .black.opacity(0.4), radius: 5 * unit, y: 3 * unit)
+        .lineLimit(1)
     }
 
     // Decorative marks mirror the revealed widget. Only the real widget acts.
@@ -973,6 +1016,7 @@ private struct OnboardingWidgetSample: View {
         VStack(spacing: 14) {
             HomeWidgetSample(localIdentifier: picked.localIdentifier, catBoundingBox: picked.catBoundingBox,
                              showsLargeWidget: true)
+                .containerRelativeFrame(.horizontal) { width, _ in min(272, width * 0.62) }
             if photos.count > 1 {
                 ScrollViewReader { proxy in
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -1019,7 +1063,7 @@ private struct OnboardingWidgetSample: View {
                 }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("写真\(index + 1)")
+        .accessibilityLabel(String(format: NSLocalizedString("写真%@", comment: ""), String(index + 1)))
         .accessibilityHint("ホーム画面の見本に表示します")
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("initial-widget-sample-photo")

@@ -223,6 +223,25 @@ final class AppStoreScreenshotUITests: XCTestCase {
     }
 
     @MainActor
+    func testReviewInvitationOnboardingEnglish() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "--app-store-screenshot-fixture"]
+        app.launchEnvironment["NEKO_MAINLINE_ACCEPTANCE_CASE"] = "invite-entry"
+        app.launch()
+        let start = app.buttons["onboarding-purpose-start"]
+        XCTAssertTrue(start.waitForExistence(timeout: 15))
+        XCTAssertEqual(start.label, "Find cat photos")
+        XCTAssertTrue(app.staticTexts["Find your cat photos."].exists)
+        captureScreenshot(named: "onboarding-english")
+        start.tap()
+        let next = app.buttons["initial-scan-continue"]
+        XCTAssertTrue(next.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["No cat photos found"].waitForExistence(timeout: 10))
+        XCTAssertEqual(next.label, "Get started")
+        app.terminate()
+    }
+
+    @MainActor
     func testReviewInvitationOnboarding() {
         let app = XCUIApplication()
         app.launchArguments = japaneseLaunchArguments + ["--app-store-screenshot-fixture"]

@@ -184,8 +184,8 @@ final class AppLimitsTests: XCTestCase {
         XCTAssertEqual(VeterinaryVisitError.visitLimit.errorDescription, "診察メモは1,000件までです。")
         XCTAssertEqual(VeterinaryVisitStore.maximumFinishedPerCat, 1_000)
         XCTAssertEqual(GroupWindowPresentation.message(for: GroupClientError.dailyLimit),
-                       "きょうはここまでです。あした、また届けられます。")
-        XCTAssertEqual(GroupWindowPresentation.dailyHeartLimitMessage, "きょうのハートはここまでです。")
+                       "写真の送信上限に達しました。")
+        XCTAssertEqual(GroupWindowPresentation.dailyHeartLimitMessage, "ハートの送信上限に達しました。")
     }
 
     /// 11/20: deleted records stay (sharing needs them) but never count, and

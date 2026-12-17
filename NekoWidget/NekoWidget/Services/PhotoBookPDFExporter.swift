@@ -20,13 +20,13 @@ enum MemoryPhotoJPEGExportError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .photoNotInMemories:
-            "この写真はお気に入りから外れています。"
+            NSLocalizedString("この写真はお気に入りから外れています。", comment: "")
         case .photoUnavailable:
-            "この写真が写真アプリに見つかりませんでした。"
+            NSLocalizedString("この写真が写真アプリに見つかりませんでした。", comment: "")
         case .imageUnavailable:
-            "写真を読み込めませんでした。"
+            NSLocalizedString("写真を読み込めませんでした。", comment: "")
         case .couldNotCreateJPEG:
-            "写真を書き出せませんでした。"
+            NSLocalizedString("写真を書き出せませんでした。", comment: "")
         }
     }
 }
@@ -171,17 +171,17 @@ enum PhotoBookPDFExportError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case let .invalidSelection(minimum, maximum, actual):
-            "PDFには\(minimum)〜\(maximum)枚を選んでください（今は\(actual)枚です）。"
+            String(format: NSLocalizedString("PDFには%@〜%@枚を選んでください（今は%@枚です）。", comment: ""), "\(minimum)", "\(maximum)", "\(actual)")
         case let .selectedPhotosUnavailable(expected, actual):
-            "選んだ\(expected)枚のうち、\(actual)枚しか見つかりませんでした。選び直してください。"
+            String(format: NSLocalizedString("選んだ%@枚のうち、%@枚しか見つかりませんでした。選び直してください。", comment: ""), "\(expected)", "\(actual)")
         case .photosNotReadable:
-            "写真を読み込めませんでした。iCloudとの接続を確かめて、もう一度お試しください。"
+            NSLocalizedString("写真を読み込めませんでした。iCloudとの接続を確かめて、もう一度お試しください。", comment: "")
         case let .photoUnavailable(page):
-            "\(page)ページ目の写真が見つかりませんでした。"
+            String(format: NSLocalizedString("%@ページ目の写真が見つかりませんでした。", comment: ""), "\(page)")
         case let .imageUnavailable(page):
-            "\(page)ページ目の画像を読み込めませんでした。"
+            String(format: NSLocalizedString("%@ページ目の画像を読み込めませんでした。", comment: ""), "\(page)")
         case .couldNotCreatePDF:
-            "PDFを作れませんでした。"
+            NSLocalizedString("PDFを作れませんでした。", comment: "")
         }
     }
 }
@@ -315,14 +315,14 @@ struct PhotoBookPDFExporter {
             throw PhotoBookPDFExportError.couldNotCreatePDF
         }
         let outputURL = exportDirectory.appendingPathComponent(
-            "ねこのまど-写真まとめ.pdf",
+            NSLocalizedString("ねこのまど-写真まとめ.pdf", comment: ""),
             isDirectory: false
         )
 
         let pageBounds = CGRect(origin: .zero, size: Self.pageSize)
         let documentInfo: [AnyHashable: Any] = [
-            kCGPDFContextTitle as String: "ねこのまど 写真まとめ",
-            kCGPDFContextCreator as String: "ねこのまど"
+            kCGPDFContextTitle as String: NSLocalizedString("ねこのまど 写真まとめ", comment: ""),
+            kCGPDFContextCreator as String: NSLocalizedString("ねこのまど", comment: "")
         ]
         guard let consumer = CGDataConsumer(url: outputURL as CFURL) else {
             try? fileManager.removeItem(at: exportDirectory)

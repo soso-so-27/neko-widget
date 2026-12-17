@@ -65,8 +65,8 @@ class Books(unittest.TestCase):
         self.assertIn(".accessibilityAction(named: Text(BookPageAccess.next))", number)
         self.assertIn(".accessibilityAction(named: Text(BookPageAccess.previous))", number)
         access = block(ALBUM, "enum BookPageAccess {")
-        self.assertIn('static let label = "ページをめくる"', access)
-        self.assertIn('"\\(count)ページ中\\(index + 1)ページ目"', access)
+        self.assertIn('static let label = NSLocalizedString("ページをめくる", comment: "")', access)
+        self.assertIn('"\\(count)", "\\(index + 1)")', access)
         # VoiceOver turns and native curls must use the same live bookmark.
         self.assertEqual(ALBUM.count("BookPageNumber(index: pageSelection, count: leaves.count)"), 2)
         self.assertEqual(ALBUM.count("BookPages(leaves: edition, index: pageSelection"), 2)
@@ -75,15 +75,15 @@ class Books(unittest.TestCase):
     def test_plus_on_the_shelf_reads_as_its_button(self):
         self.assertNotIn("Plusで見られます", ALBUM)
         slot = block(ALBUM, "private func shelfSlot(")
-        self.assertIn('book.accessibilityTitle + (workNeedsPlus ? "、表紙と最初の1ページを見る" : "")', slot)
-        self.assertIn('(workNeedsPlus ? "、Plusでひらく" : "")', ALBUM)  # Movies still open with Plus.
+        self.assertIn('book.accessibilityTitle + (workNeedsPlus ? NSLocalizedString("、表紙と最初の1ページを見る", comment: "") : "")', slot)
+        self.assertIn('(workNeedsPlus ? NSLocalizedString("、Plusでひらく", comment: "") : "")', ALBUM)  # Movies still open with Plus.
 
 
 class CatPages(unittest.TestCase):
     def test_the_photo_says_which_cat_and_moves_between_them(self):
-        self.assertIn('"\\(catCount)匹中\\(index + 1)匹目"', CORE)
-        for word in ('static let previous = "前の子"', 'static let next = "次の子"',
-                     'static let toAdd = "猫を追加するページへ"'):
+        self.assertIn('"\\(catCount)", "\\(index + 1)")', CORE)
+        for word in ('static let previous = NSLocalizedString("前の子", comment: "")', 'static let next = NSLocalizedString("次の子", comment: "")',
+                     'static let toAdd = NSLocalizedString("猫を追加するページへ", comment: "")'):
             self.assertIn(word, CORE)
         hero = block(HOME, "private struct CatHomeHero: View {")
         self.assertIn("CatHomePageAccess.spoken(facts.spoken, index: pageIndex, catCount: pageCount - 1)", hero)
@@ -135,7 +135,7 @@ class WindowTiles(unittest.TestCase):
 
 class PassingLines(unittest.TestCase):
     def test_they_are_read_when_shown(self):
-        self.assertIn('AccessibilityNotification.Announcement("見せる写真に追加しました").post()', LIKED)
+        self.assertIn('AccessibilityNotification.Announcement(NSLocalizedString("見せる写真に追加しました", comment: "")).post()', LIKED)
         self.assertIn("if let message { AccessibilityNotification.Announcement(message).post() }", OFFICIAL)
         self.assertIn(".announcesWhenShown(model.actionMessage)", WINDOW)
 
@@ -164,7 +164,7 @@ class Words(unittest.TestCase):
     def test_photos_read_as_cat_photos_without_how_to_tap(self):
         self.assertNotIn('))の猫写真"', HOME_PHOTOS)
         self.assertNotIn('"撮影日不明の猫写真"', HOME_PHOTOS)
-        self.assertIn('"\\(creationDate.formatted(.dateTime.year().month().day()))の猫の写真"', HOME_PHOTOS)
+        self.assertIn('"\\(creationDate.formatted(.dateTime.year().month().day()))")', HOME_PHOTOS)
         self.assertNotIn("2回タップ", DETAIL)
         self.assertGreaterEqual(FAMILY.count(".accessibilityHidden(true)"), 2)
 
@@ -187,8 +187,8 @@ class WidgetPhoto(unittest.TestCase):
     def test_cloudy_says_its_state_and_the_capsule_what_clearing_shows(self):
         label = self.label()
         self.assertLess(label.index("selection.revealedAt == nil"), label.index("entry.officialPhoto"))
-        self.assertIn('"くもりのまど" : "くもりのまど。作品がとどきました"', label)
-        self.assertIn('? "くもりを晴らして、きょうの1枚を見る" : "くもりを晴らして、作品を見る")', WIDGET)
+        self.assertIn('"くもりのまど", comment: "") : NSLocalizedString("くもりのまど。作品がとどきました", comment: "")', label)
+        self.assertIn('? NSLocalizedString("くもりを晴らして、きょうの1枚を見る", comment: "") : NSLocalizedString("くもりを晴らして、作品を見る", comment: "")', WIDGET)
         self.assertNotIn("きょうのまどのくもりを晴らす", WIDGET)
         # The visible words stay (11/15: with a shorter form, in CloudyWindowDayText).
         self.assertIn('["タップで、きょうの1枚", "きょうの1枚"] : ["作品がとどきました", "作品がとどいた"]',
@@ -198,7 +198,7 @@ class WidgetPhoto(unittest.TestCase):
     def test_photos_read_as_cat_photos_without_how_to_tap(self):
         label = self.label()
         self.assertIn('"このiPhoneで見つけた猫の写真"', label)
-        self.assertIn('"\\(entry.windowDisplayName)に届いた猫の写真"', label)
+        self.assertIn('"\\(entry.windowDisplayName)")', label)
         for word in ("タップ", "2回", "開く"):
             self.assertNotIn(word, label)
 

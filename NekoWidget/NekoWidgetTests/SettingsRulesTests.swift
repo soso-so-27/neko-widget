@@ -1,6 +1,118 @@
 import XCTest
 @testable import NekoWidget
 
+final class LocalizationFoundationTests: XCTestCase {
+    func testJapaneseTrialAndStorefrontPriceRetainTheirOriginalText() {
+        XCTAssertEqual(Bundle.main.preferredLocalizations.first, "ja")
+        let day = Calendar.nekoGregorian.date(from: DateComponents(year: 2026, month: 12, day: 15))!
+        let offer = MembershipOfferPresentation.monthly(displayPrice: "¥980", trialPeriod: "14日間",
+                                                        isPreview: true, trialEnd: day)
+        XCTAssertEqual(offer.priceText, "月額¥980")
+        XCTAssertEqual(offer.billingLine, "その後 月額¥980（自動更新）")
+        XCTAssertEqual(offer.purchaseTitle, "14日間無料で試す")
+        XCTAssertEqual(offer.renewalText, "12月15日まで無料。以降は1か月ごとに自動更新されます。無料期間が終わる24時間前までに解約すれば、料金はかかりません。")
+        XCTAssertEqual(day.nekoExportText(), "2026年12月15日")
+    }
+
+    func testWeightEntryAndRoundTrip() {
+        XCTAssertEqual(ReportUnits.inputGrams("10", unit: "lb"), 4536)
+        XCTAssertEqual(ReportUnits.inputGrams("４,２", unit: "kg"), 4200)
+        XCTAssertNil(ReportUnits.inputGrams("-4", unit: "kg"))
+        XCTAssertNil(ReportUnits.inputGrams("2kg", unit: "lb"))
+        for grams in [1, 20, 4200, 4235, 4536, 30000, 100000] {
+            for unit in ["kg", "lb"] {
+                XCTAssertEqual(ReportUnits.inputGrams(ReportUnits.inputText(grams, unit: unit), unit: unit), grams)
+            }
+        }
+    }
+
+    func testWrittenNotesAreNotDroppedByPrefix() {
+        for key in ["未確認", "未記入"] {
+            let field = NSLocalizedString(key, comment: "")
+            XCTAssertEqual(CatCareSummary.shown([("test", field)]).first?.1, field)
+            XCTAssertEqual(CatCareSummary.shown([("test", field + " trigger")]).first?.1, field + " trigger")
+        }
+    }
+
+    func testReportMeasurementsPreserveMetricValuesWhenSwitchingUnits() {
+        XCTAssertEqual(ReportUnits.weightValue(grams: 4536, unit: "lb"), 10, accuracy: 0.001)
+        XCTAssertEqual(ReportUnits.weightValue(grams: 4536, unit: "kg"), 4.536)
+        XCTAssertEqual(ReportUnits.displayTemperature(38.5, unit: "°F"), 101.3, accuracy: 0.0001)
+        XCTAssertEqual(ReportUnits.celsius(101.3, unit: "°F"), 38.5, accuracy: 0.0001)
+        XCTAssertEqual(ReportUnits.displayTemperature(38.5, unit: "°C"), 38.5)
+    }
+
+    func testCatDaysFollowRegionOnly() {
+        let regions: [Locale.Region?] = [Locale.Region("JP"), Locale.Region("US"), Locale.Region("GB"), nil]
+        for region in regions {
+            XCTAssertEqual(NekoDisplayLocale.includesJapaneseCatDay(region: region), region?.identifier == "JP")
+            XCTAssertEqual(NekoDisplayLocale.includesUSCatDay(region: region), region?.identifier == "US")
+        }
+    }
+
+    func testUSExportUsesTheDeviceDayAndNamesTheMonth() throws {
+        let instant = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-03-09T06:30:00Z"))
+        let california = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        let japan = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
+        XCTAssertEqual(instant.nekoExportText(english: true, timeZone: california, usFormat: true), "Mar 8, 2026")
+        XCTAssertEqual(instant.nekoExportText(english: true, timeZone: japan, usFormat: true), "Mar 9, 2026")
+    }
+
+    func testOutputScopeRestoresUnitsAndPreservesFreeText() {
+        let original = ReportUnits.weight
+        NekoOutput.$language.withValue("en") {
+            NekoOutput.$weight.withValue("lb") {
+                XCTAssertEqual(ReportUnits.weight, "lb")
+                XCTAssertEqual(NekoOutput.label("体重", comment: ""), "Weight")
+                XCTAssertEqual(CatCareSummary.shown([("Note", "未記入")]).first?.1, "未記入")
+                XCTAssertEqual(ReportUnits.inputGrams(ReportUnits.inputText(4200, unit: "lb"), unit: "lb"), 4200)
+            }
+        }
+        XCTAssertEqual(ReportUnits.weight, original)
+    }
+
+    func testKnownCaptureZoneWinsOverTravel() throws {
+        let instant = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-02-21T16:00:00Z"))
+        let tokyo = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
+        let photo = PhotoPresentation(localIdentifier: "known-zone", creationDate: instant, captureTimeZone: tokyo)
+        let builder = CuratedAlbumBuilder(timeZone: try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles")),
+                                          includesJapaneseCatDay: true, includesUSCatDays: false)
+        XCTAssertTrue(builder.sections(from: [photo], lifeReference: nil).flatMap(\.albums).contains { $0.id == .catDay })
+    }
+
+    func testRegionalCatDayAlbumsUseThePhotoDayInTheDeviceZone() throws {
+        let zone = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        let days = ["2026-02-22T18:00:00Z", "2026-08-09T06:30:00Z", "2026-10-30T06:30:00Z"]
+        let photos = try days.map { stamp in
+            PhotoPresentation(localIdentifier: stamp, creationDate: try XCTUnwrap(ISO8601DateFormatter().date(from: stamp)))
+        }
+        func albums(japanese: Bool) -> [CuratedAlbumPresentation] {
+            let builder = CuratedAlbumBuilder(timeZone: zone, includesJapaneseCatDay: japanese, includesUSCatDays: !japanese)
+            return AlbumShelfLayoutPolicy.dateAlbums(in: builder.sections(from: photos, lifeReference: nil))
+        }
+        XCTAssertEqual(albums(japanese: true).map(\.id), [.catDay, .internationalCatDay])
+        XCTAssertEqual(albums(japanese: true).first?.photos.map(\.id), [days[0]])
+        let us = albums(japanese: false)
+        XCTAssertEqual(us.count, 2)
+        XCTAssertEqual(us.first { $0.id == .internationalCatDay }?.photos.map(\.id), [days[1]])
+        XCTAssertEqual(us.first { $0.id == .nationalCatDay }?.photos.map(\.id), [days[2]])
+    }
+
+    func testBothLocalizationsShipInAppAndExtensions() throws {
+        let plugIns = try XCTUnwrap(Bundle.main.builtInPlugInsURL)
+        let extensions = try FileManager.default.contentsOfDirectory(at: plugIns, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "appex" }
+        XCTAssertGreaterThanOrEqual(extensions.count, 2)
+        for bundle in [Bundle.main] + (try extensions.map { try XCTUnwrap(Bundle(url: $0)) }) {
+            for (lang, expected) in [("ja", "猫を探す"), ("en", "Find cat photos")] {
+                let url = try XCTUnwrap(bundle.url(forResource: lang, withExtension: "lproj"))
+                let table = try XCTUnwrap(Bundle(url: url))
+                XCTAssertEqual(table.localizedString(forKey: "猫を探す", value: "missing", table: nil), expected)
+            }
+        }
+    }
+}
+
 /// 11/24: when 設定 and 自動保存 show a row, apart from the views.
 /// Synthetic values only: no network, no purchase, no photos.
 @MainActor
@@ -125,8 +237,8 @@ final class SettingsRulesTests: XCTestCase {
         }
         let now = date(2026, 11, 24, 12, 0)
         XCTAssertEqual(AutoSaveRowWords.on(lastSaved: nil, now: now, calendar: calendar), "オン")
-        XCTAssertEqual(AutoSaveRowWords.on(lastSaved: date(2026, 11, 24, 8, 2), now: now, calendar: calendar), "オン・今日 8:02")
-        XCTAssertEqual(AutoSaveRowWords.on(lastSaved: date(2026, 11, 23, 21, 10), now: now, calendar: calendar), "オン・昨日 21:10")
+        XCTAssertEqual(AutoSaveRowWords.on(lastSaved: date(2026, 11, 24, 8, 2), now: now, calendar: calendar), "オン・今日 " + date(2026, 11, 24, 8, 2).formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: .autoupdatingCurrent, calendar: calendar, timeZone: calendar.timeZone)))
+        XCTAssertEqual(AutoSaveRowWords.on(lastSaved: date(2026, 11, 23, 21, 10), now: now, calendar: calendar), "オン・昨日 " + date(2026, 11, 23, 21, 10).formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: .autoupdatingCurrent, calendar: calendar, timeZone: calendar.timeZone)))
         XCTAssertEqual(AutoSaveRowWords.on(lastSaved: date(2026, 11, 20, 9, 0), now: now, calendar: calendar), "オン・11月20日")
         XCTAssertEqual(AutoSaveRowWords.on(lastSaved: date(2025, 12, 31, 9, 0), now: now, calendar: calendar), "オン・2025年12月31日")
         // A clock set back never shows a time in the future.

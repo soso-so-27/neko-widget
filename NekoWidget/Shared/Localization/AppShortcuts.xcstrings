@@ -1,0 +1,26 @@
+{
+  "sourceLanguage": "ja",
+  "strings": {
+    "${applicationName}で写真を見せて": {
+      "localizations": {
+        "ja": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "${applicationName}で写真を見せて"
+            ]
+          }
+        },
+        "en": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Show photos with ${applicationName}"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "version": "1.1"
+}

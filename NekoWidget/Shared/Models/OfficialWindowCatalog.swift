@@ -39,8 +39,8 @@ struct PublicWindowDefinition: Identifiable, Hashable, Sendable {
 
     init(id: String, displayName: String, subtitle: String, endpoint: URL?, catID: String? = nil) {
         self.id = id
-        self.displayName = displayName
-        self.subtitle = subtitle
+        self.displayName = NSLocalizedString(displayName, comment: "Official window name")
+        self.subtitle = NSLocalizedString(subtitle, comment: "Official window description")
         self.endpoint = endpoint
         self.catID = catID
     }
@@ -76,6 +76,10 @@ struct OfficialCatPhoto: Codable, Equatable, Identifiable, Sendable {
     let width: Int
     let height: Int
 
+    var displayCatName: String {
+        catID == "generated-black-cat" && catName == "のわ" ? NSLocalizedString("のわ", comment: "") : catName
+    }
+
     func isAvailable(at date: Date) -> Bool {
         publishedAt <= date && date < expiresAt
     }
@@ -86,7 +90,7 @@ struct OfficialWindowCatalog: Codable, Equatable, Sendable {
     static let displayName = "どこかの猫"
     static let maximumLifetime: TimeInterval = 48 * 60 * 60
     /// The feed lists the next day's photo up to 24 hours ahead so the device
-    /// can hold it before 00:00 JST. It is still shown only from publishedAt.
+    /// can hold it before local midnight. It is still shown only from publishedAt.
     static let prefetchWindow: TimeInterval = 24 * 60 * 60
     let schemaVersion: Int
     let channelID: String
@@ -117,25 +121,50 @@ struct OfficialWindowCatalog: Codable, Equatable, Sendable {
             .min { ($0.publishedAt, $0.id) < ($1.publishedAt, $1.id) }
     }
 
-    /// The photo the black-cat Widget switches to at the next 00:00 JST, when
+    // 452's feed ignores the zone header. Its publication window
+    // is a JST day. Use that schedule only for the exact dated Nowa format.
+    // Never relabel a photo, extend its expiry, or show a future edition.
+    private var editionCalendar: Calendar {
+        guard channelID == "black-cats", !photos.isEmpty, photos.count <= 2 else {
+            return Self.blackCatCalendar
+        }
+        var tokyo = Calendar(identifier: .gregorian)
+        tokyo.timeZone = TimeZone(secondsFromGMT: 9 * 3600)!
+        for photo in photos {
+            let date = tokyo.dateComponents([.year, .month, .day], from: photo.publishedAt)
+            guard photo.catID == "generated-black-cat",
+                  tokyo.startOfDay(for: photo.publishedAt) == photo.publishedAt,
+                  photo.expiresAt.timeIntervalSince(photo.publishedAt) == 86400,
+                  let year = date.year, let month = date.month, let day = date.day,
+                  photo.id == String(format: "black-%04d%02d%02d", year, month, day)
+            else { return Self.blackCatCalendar }
+        }
+        return tokyo
+    }
+
+    func nextEdition(after date: Date) -> Date {
+        editionCalendar.dateInterval(of: .day, for: date)!.end
+    }
+
+    /// The photo the black-cat Widget switches to at the next edition, when
     /// this catalog already lists it. Nil for every other window.
     func upcomingWidgetPhoto(after date: Date,
                              blackCatDailyEnabled: Bool = Version1.isOn) -> (at: Date, photo: OfficialCatPhoto)? {
         guard channelID == "black-cats", blackCatDailyEnabled else { return nil }
-        let cutover = Self.nextBlackCatCutover(after: date)
+        let cutover = nextEdition(after: date)
         guard cutover < validUntil,
               let photo = widgetPhotos(at: cutover, blackCatDailyEnabled: true).first,
               photo.publishedAt > date else { return nil }
         return (cutover, photo)
     }
 
-    /// The internal black-cat window changes at 00:00 JST.
+    /// The black-cat window changes at the publication day boundary.
     /// Never fall back to yesterday when today's image has not arrived yet.
     func widgetPhotos(at date: Date,
                       blackCatDailyEnabled: Bool = Version1.isOn) -> [OfficialCatPhoto] {
         let available = availablePhotos(at: date)
         if channelID == "black-cats", blackCatDailyEnabled {
-            let start = Self.nextBlackCatCutover(after: date).addingTimeInterval(-86_400)
+            let start = editionCalendar.startOfDay(for: date)
             guard let latest = available.first, latest.publishedAt >= start else { return [] }
             return [latest]
         }
@@ -146,14 +175,23 @@ struct OfficialWindowCatalog: Codable, Equatable, Sendable {
                         blackCatDailyEnabled: Bool = Version1.isOn) -> Date {
         let expiry = min(photo.expiresAt, validUntil)
         if channelID == "black-cats", blackCatDailyEnabled {
-            return min(expiry, Self.nextBlackCatCutover(after: photo.publishedAt))
+            return min(expiry, nextEdition(after: photo.publishedAt))
         }
         return expiry
     }
 
+    static var usesDeviceDay: Bool {
+        true
+    }
+
+    static var blackCatCalendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .autoupdatingCurrent
+        return calendar
+    }
+
     static func nextBlackCatCutover(after date: Date) -> Date {
-        let day: TimeInterval = 86_400
-        return Date(timeIntervalSince1970: (floor((date.timeIntervalSince1970 + 9 * 3_600) / day) + 1) * day - 9 * 3_600)
+        blackCatCalendar.dateInterval(of: .day, for: date)!.end
     }
 
     func validate(at now: Date, expectedChannelID: String = Self.sourceID, expectedCatID: String? = nil) throws {

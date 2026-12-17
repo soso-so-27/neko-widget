@@ -73,7 +73,7 @@ class ToolTop(unittest.TestCase):
         self.assertNotIn("書き始めた日", VET)
         self.assertNotIn('"vet-started-day"', VET)
         header = section(VET, "@ViewBuilder private func headerSections(", "// MARK: Rows (11/12)")
-        self.assertIn('detail: visit.completedAt != nil ? "診察済み" : nil)', header)
+        self.assertIn('detail: visit.completedAt != nil ? NSLocalizedString("診察済み", comment: "") : nil)', header)
 
 
 class EmptyRows(unittest.TestCase):
@@ -83,16 +83,16 @@ class EmptyRows(unittest.TestCase):
         self.assertIn("if let side {", row)
         self.assertIn(".modifier(ToolEmptyValueSpoken(word: side == nil ? value : nil))", row)
         words = section(PARTS, "enum ToolEmptyValue {", "\n}\n")
-        self.assertIn("!filled && !problem && (value == unwritten || value == none)", words)
+        self.assertIn('!filled && !problem && (value == unwritten || value == none || value == "未記入" || value == "なし")', words)
         spoken = section(PARTS, "struct ToolEmptyValueSpoken: ViewModifier {", "\n}\n")
-        self.assertIn("content.accessibilityValue(word)", spoken)
+        self.assertIn('content.accessibilityValue(NSLocalizedString(word, comment: ""))', spoken)
 
     def test_counts_and_answers_stay(self):
         # A count and a chosen answer are filled, so they are shown.
         self.assertIn('return ("\\(ready) / \\(needed.count)", true, false)', EVAC)
-        self.assertIn('value: "\\(pastVisits.count + detachedPhotos.count)件", filled: true)', VET)
+        self.assertIn('value: String(format: NSLocalizedString("%@件", comment: ""), "\\(pastVisits.count + detachedPhotos.count)"), filled: true)', VET)
         self.assertIn('filled: choice != .unknown, problem: issues["collar"] != nil)', LOST)
-        self.assertIn('Text(verbatim: over ? "長すぎます', PARTS)
+        self.assertIn('Text(verbatim: over ? String(format: NSLocalizedString("長すぎます', PARTS)
 
     def test_choices_show_only_the_chevrons_until_chosen(self):
         choice = section(PARTS, "struct ToolChoiceRow<Value: Hashable>: View {", "/// The words a row shows")
@@ -121,35 +121,35 @@ class CatCareTop(unittest.TestCase):
         self.assertNotIn("CatCareRing(", detail)
         # The tools' row keeps saying what each tool still needs.
         folded = section(CARE_VIEW, "private func foldedLabel(", "@ViewBuilder")
-        self.assertIn('"あと\\(missing.count)つ"', folded)
+        self.assertIn('"あと%@つ", comment: ""), "\\(missing.count)")', folded)
 
 
 class VetNotes(unittest.TestCase):
     def test_footer_gone_and_notes_kept(self):
         self.assertNotIn("始めると、いまのメモは「これまでの診察メモ」に入ります。", VET)
         self.assertIn("飼い主の記録をまとめたもので、医療の判断ではありません。", VET)
-        self.assertIn('ToolImportantInformation(text: "災害のときは、まず自分と家族の安全を守ってください。")', EVAC)
+        self.assertIn('ToolImportantInformation(text: NSLocalizedString("災害のときは、まず自分と家族の安全を守ってください。", comment: ""))', EVAC)
         # VoiceOver still hears where the memo went.
-        self.assertIn('AccessibilityNotification.Announcement("いまのメモは、これまでの診察メモに入りました").post()', VET)
+        self.assertIn('AccessibilityNotification.Announcement(NSLocalizedString("いまのメモは、これまでの診察メモに入りました", comment: "")).post()', VET)
 
 
 class SameNames(unittest.TestCase):
     def test_this_cat_is_named_once(self):
         self.assertNotIn('Text("この子について")', HANDOFF)
-        self.assertIn('ToolCatCareSection(title: "この子のこと"', HANDOFF)
+        self.assertIn('ToolCatCareSection(title: NSLocalizedString("この子のこと"', HANDOFF)
         hub = section(EVAC, "struct EvacuationPreparationView: View {", "private func makeBook() async {")
-        self.assertIn('ToolValueRow(title: "この子のこと", systemImage: "cat", value: catsState,', hub)
+        self.assertIn('ToolValueRow(title: NSLocalizedString("この子のこと", comment: ""), systemImage: "cat", value: catsState,', hub)
         self.assertNotIn('"猫の情報"', EVAC)
         self.assertEqual(EVAC.count('.navigationTitle("この子のこと")'), 3)
 
     def test_pdf_buttons(self):
         book = section(EVAC, "private var bookButton: some View {", "private struct EvacuationSaveNotice")
         self.assertIn('Label("避難メモを作る", systemImage: "doc.text")', book)
-        self.assertIn('WorkingLabel(title: "避難メモを作る"', book)
+        self.assertIn('WorkingLabel(title: NSLocalizedString("避難メモを作る", comment: "")', book)
         display = section(EVAC, "private struct EvacuationDisplayView: View {", "private struct EvacuationActivitySheet")
         self.assertIn('Label("PDFで渡す", systemImage: "doc.richtext")', display)
         self.assertIn('Label("画像で渡す", systemImage: "photo")', display)
-        self.assertIn('"PDFを作って渡す" : "画像を作って渡す"', display)
+        self.assertIn('"PDFを作って渡す", comment: "") : NSLocalizedString("画像を作って渡す", comment: "")', display)
         self.assertNotIn('Label("印刷用のPDF', EVAC)
 
 
@@ -174,8 +174,8 @@ class OneChecklist(unittest.TestCase):
         for needle in ("store.update { $0.toggleCarried(item.id) }",
                        "store.plan.carriedIDs.contains(item.id)",
                        "EvacuationExpiryLine(item: item)",
-                       'Text("最後に見直した日：',
-                       'NavigationLink("リストと置き場所を編集") { EvacuationSuppliesEditor(store: store) }',
+                       'Text(String(format: NSLocalizedString("最後に見直した日：%@", comment: ""), "',
+                       'NavigationLink(NSLocalizedString("リストと置き場所を編集", comment: "")) { EvacuationSuppliesEditor(store: store) }',
                        'Button("チェックをやり直す") { resetRequested = true }',
                        "store.update { $0.clearChecks() }",
                        '.task { store.followCatsAndMedicines() }',
@@ -205,7 +205,7 @@ class PhotoScreens(unittest.TestCase):
         self.assertIn('LabeledContent("使う写真", value: sourceSummary)', SETTINGS)
         self.assertIn('"出さない写真",', SETTINGS)
         self.assertIn('.navigationTitle("使う写真")', CURATION)
-        self.assertIn('.navigationTitle(showsSourceSettings ? "写真の整理" : "出さない写真")', CURATION)
+        self.assertIn('.navigationTitle(showsSourceSettings ? NSLocalizedString("写真の整理", comment: "") : NSLocalizedString("出さない写真", comment: ""))', CURATION)
         for text in (SETTINGS, CURATION, BROWSER):
             self.assertNotIn("写真の対象", text)
             self.assertNotIn("「外した写真」", text)

@@ -29,7 +29,10 @@ enum FamilyNotebookWriteContract {
 /// `{operationId}` to `.../push-subscription/remove`. IDs are lowercase.
 /// A まど subscription never stands for it.
 enum FamilyNotebookPushSubscription {
-    struct Registration: Encodable { let operationID: String; let token: Data; let environment: String }
+    static var language: String? {
+        Bundle.main.localizations.contains("en") && Bundle.main.preferredLocalizations.first == "en" ? "en" : nil
+    }
+    struct Registration: Encodable { let operationID: String; let token: Data; let environment: String; let language: String? }
     struct Removal: Encodable { let operationID: String }
     static func path(family: UUID, remove: Bool) -> String {
         "/v3/family-notebooks/" + family.uuidString.lowercased() + "/push-subscription" + (remove ? "/remove" : "")
@@ -37,7 +40,7 @@ enum FamilyNotebookPushSubscription {
     static func body(token: Data?, environment: String, operationID: UUID) throws -> Data {
         let id = operationID.uuidString.lowercased()
         guard let token else { return try GroupWire.encode(Removal(operationID: id)) }
-        return try GroupWire.encode(Registration(operationID: id, token: token, environment: environment))
+        return try GroupWire.encode(Registration(operationID: id, token: token, environment: environment, language: nil))
     }
 }
 
@@ -159,6 +162,7 @@ actor FamilyNotebookTransport {
         do { reply = try await transport.send(request, maximumBytes: 262_144) }
         catch { throw FamilyNotebookTransportError.unknownOutcome }
         try noteRevocation(reply, request: request)
+        noteQuota(reply, request: request)
         let response: Data
         do { response = try Self.check(reply) }
         catch FamilyNotebookTransportError.upgradeRequired {
@@ -181,6 +185,7 @@ actor FamilyNotebookTransport {
             do { upgradedReply = try await transport.send(upgraded, maximumBytes: 262_144) }
             catch { throw FamilyNotebookTransportError.unknownOutcome }
             try noteRevocation(upgradedReply, request: upgraded)
+            noteQuota(upgradedReply, request: upgraded)
             response = try Self.check(upgradedReply)
         }
         catch FamilyNotebookTransportError.stale {
@@ -230,6 +235,29 @@ actor FamilyNotebookTransport {
             throw FamilyNotebookTransportError.invalidResponse
         }
     }
+    private func noteQuota(_ reply: GroupHTTPReply, request: URLRequest) {
+        guard let path = request.url?.path, path.hasPrefix("/v3/family-notebooks/") else { return }
+        let defaults = UserDefaults.standard
+        let key = "notebook.nextZone." + identity.personID
+        if (200...201).contains(reply.status),
+           let zone = request.value(forHTTPHeaderField: "X-Window-Next-Zone"),
+           defaults.string(forKey: key) == zone {
+            defaults.removeObject(forKey: key)
+        }
+        guard reply.status == 409,
+              let body = try? JSONSerialization.jsonObject(with: reply.data) as? [String: Any],
+              let error = body["error"] as? [String: Any], let code = error["code"] as? String,
+              let end = error["resetsAt"] as? Int, end > 0,
+              (0.0...172800.0).contains(Double(end) - Date().timeIntervalSince1970) else { return }
+        if code == "family_notebook_limit_exceeded", let reason = error["reason"] as? String,
+           ["daily_operations", "daily_bytes"].contains(reason) {
+            defaults.set(end, forKey: "notebook.entryReset." + identity.personID)
+        } else if code == "photo_daily_limit", let family = path.split(separator: "/").dropFirst(2).first,
+                  let id = UUID(uuidString: String(family)) {
+            defaults.set(end, forKey: "notebook.photoReset." + id.uuidString.lowercased())
+        }
+    }
+
     private static func check(_ reply: GroupHTTPReply) throws -> Data {
         guard reply.status == 200 || reply.status == 201 else {
             struct ErrorBody: Decodable { struct Detail: Decodable { let code: String }; let error: Detail }

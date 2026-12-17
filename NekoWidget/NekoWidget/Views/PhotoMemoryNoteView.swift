@@ -52,7 +52,7 @@ final class RecordExportController: ObservableObject {
                 if generation == token {
                     self.failureKind = PreservationExportFailure.classify(error)
                     self.error = (error as? LocalizedError)?.errorDescription
-                        ?? "ファイルを準備できませんでした。もう一度お試しください。"
+                        ?? NSLocalizedString("ファイルを準備できませんでした。もう一度お試しください。", comment: "")
                 }
             }
         }
@@ -79,7 +79,7 @@ final class RecordExportController: ObservableObject {
         // An old share-sheet callback must not dismiss or clean a later export.
         if payload?.id == completed.id { payload = nil }
         remove(completed)
-        if failed { error = "ファイルの保存・共有を完了できませんでした。もう一度お試しください。" }
+        if failed { error = NSLocalizedString("ファイルの保存・共有を完了できませんでした。もう一度お試しください。", comment: "") }
     }
 
     @discardableResult
@@ -191,7 +191,7 @@ struct PhotoMemoDetailContent<Photo: View, Status: View>: View {
                         .accessibilityIdentifier("memory-note-body")
                 }
                 if let weight { PhotoMemoWeightLabel(weight: weight) }
-                Text("\(capturedAt == nil ? "メモ" : "撮影") \((capturedAt ?? writtenAt ?? fallbackDate).formatted(.dateTime.year().month().day()))")
+                Text("\(capturedAt == nil ? NSLocalizedString("メモ", comment: "") : NSLocalizedString("撮影", comment: "")) \((capturedAt ?? writtenAt ?? fallbackDate).formatted(.dateTime.year().month().day()))")
                     .font(.caption).foregroundStyle(.secondary)
                 status
             }.padding(16)
@@ -203,9 +203,9 @@ struct PhotoMemoWeightLabel: View {
     let weight: PhotoMemoWeightValue
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Label("体重 \(weight.kilogramsText) kg", systemImage: "scalemass")
+            Label(String(format: NSLocalizedString("体重 %@", comment: ""), ReportUnits.displayWeight(weight.grams)), systemImage: "scalemass")
                 .font(.headline).accessibilityIdentifier("memory-note-weight")
-            Text("\(weight.catName ?? "猫を選んでいません") · 測定日 \(weight.measuredOn.map(DayText.japanese) ?? "不明")")
+            Text(String(format: NSLocalizedString("%@ · 測定日 %@", comment: ""), "\(weight.catName ?? NSLocalizedString("猫を選んでいません", comment: ""))", "\(weight.measuredOn.map(DayText.japanese) ?? NSLocalizedString("不明", comment: ""))"))
                 .font(.caption).foregroundStyle(.secondary)
         }
     }
@@ -239,6 +239,20 @@ struct PhotoMemoryNoteEditor: View {
     @State private var confirmsDelete = false
     @State private var weightEnabled = false
     @State private var weightKg = ""
+    @State private var inputUnit = ReportUnits.weight
+    private var unitPicker: some View {
+        Picker("体重の単位", selection: Binding(get: { inputUnit }, set: { unit in
+            if !weightKg.isEmpty {
+                guard let grams = ReportUnits.inputGrams(weightKg, unit: inputUnit) else { return }
+                weightKg = ReportUnits.inputText(grams, unit: unit)
+            }
+            inputUnit = unit
+            UserDefaults.standard.set(unit, forKey: ReportUnits.weightKey)
+        })) {
+            Text("kg").tag("kg")
+            Text("lb").tag("lb")
+        }.pickerStyle(.segmented).frame(maxWidth: 140)
+    }
     @State private var weightDateKnown = false
     @State private var weightDate = Date()
     @State private var weightCatID: UUID?
@@ -252,7 +266,7 @@ struct PhotoMemoryNoteEditor: View {
     private var weightCats: [PhotoMemoryNoteCat] {
         var existing = photoCats
         if let weight = originalWeight, let id = weight.catID {
-            existing.append(.init(id: id, name: weight.value.catName ?? "記録した猫"))
+            existing.append(.init(id: id, name: weight.value.catName ?? NSLocalizedString("記録した猫", comment: "")))
         }
         var seen = Set<UUID>()
         return (existing + toolCats.map(\.cat)).filter { seen.insert($0.id).inserted }
@@ -267,14 +281,14 @@ struct PhotoMemoryNoteEditor: View {
         return formatter
     }
     private var draftWeight: PhotoMemoWeight? {
-        guard weightEnabled, let grams = PhotoMemoWeightValue.grams(from: weightKg) else { return nil }
+        guard weightEnabled, let grams = ReportUnits.inputGrams(weightKg, unit: inputUnit) else { return nil }
         return PhotoMemoWeight(value: PhotoMemoWeightValue(grams: grams,
             measuredOn: weightDateKnown ? Self.dayFormatter().string(from: weightDate) : nil,
             catName: weightCatName), catID: weightCatID)
     }
     private var validWeight: Bool { !weightEnabled || draftWeight != nil }
     private func loadWeight(_ weight: PhotoMemoWeight?) {
-        weightEnabled = weight != nil; weightKg = weight?.value.kilogramsText ?? ""
+        weightEnabled = weight != nil; weightKg = weight.map { ReportUnits.inputText($0.value.grams, unit: inputUnit) } ?? ""
         weightDateKnown = weight?.value.measuredOn != nil
         weightDate = weight?.value.measuredOn.flatMap { Self.dayFormatter().date(from: $0) } ?? Date()
         weightCatID = weight?.catID; weightCatName = weight?.value.catName
@@ -370,7 +384,7 @@ struct PhotoMemoryNoteEditor: View {
             Section {
                 PhotoNoteInput(text: $text, focus: $isWriting,
                     maximumCharacters: PhotoMemoryNoteStore.maximumCharacters,
-                    audience: "自分だけ", identifier: "photo-memory-note-text", minimumHeight: 160)
+                    audience: NSLocalizedString("自分だけ", comment: ""), identifier: "photo-memory-note-text", minimumHeight: 160)
                     .disabled(isSaving)
             }
             Section {
@@ -380,18 +394,18 @@ struct PhotoMemoryNoteEditor: View {
                         TextField("体重", text: $weightKg).keyboardType(.decimalPad)
                             .focused($isMeasuring)
                             .accessibilityIdentifier("memo-weight-input")
-                        Text("kg").foregroundStyle(.secondary)
+                        unitPicker
                     }
-                    if !weightKg.isEmpty && !validWeight { Text("kgで、小数点以下3けたまで入力できます。").font(.caption).foregroundStyle(.secondary) }
+                    if !weightKg.isEmpty && !validWeight { Text("選んだ単位で小数点以下3けたまで入力してください。").font(.caption).foregroundStyle(.secondary) }
                     if !weightCats.isEmpty {
                         Picker("測定した猫", selection: $weightCatID) {
-                            Text(weightCatID == nil && weightCatName != nil ? "\(weightCatName!)（どの子か選んでください）" : "選ばない").tag(Optional<UUID>.none)
+                            Text(weightCatID == nil && weightCatName != nil ? String(format: NSLocalizedString("%@（どの子か選んでください）", comment: ""), "\(weightCatName!)") : NSLocalizedString("選ばない", comment: "")).tag(Optional<UUID>.none)
                             ForEach(weightCats, id: \.id) { cat in Text(weightCatLabel(cat)).tag(Optional(cat.id)) }
                         }.onChange(of: weightCatID) { _, id in weightCatName = weightCats.first { $0.id == id }?.name }
                             .accessibilityIdentifier("memo-weight-cat-picker")
                     }
                     Toggle("測定日を指定", isOn: $weightDateKnown).accessibilityIdentifier("memo-weight-date-toggle")
-                    if weightDateKnown { DatePicker("測定日", selection: $weightDate, in: ...Date(), displayedComponents: .date) }
+                    if weightDateKnown { DatePicker(NSLocalizedString("測定日", comment: ""), selection: $weightDate, in: ...Date(), displayedComponents: .date) }
                 }
             }
                 .disabled(isSaving)
@@ -459,7 +473,7 @@ struct PhotoMemoryNoteEditor: View {
             )) {
                 Button("閉じる", role: .cancel) {}
             } message: {
-                Text(saveError ?? "少し待ってから、もう一度お試しください。")
+                Text(saveError ?? NSLocalizedString("少し待ってから、もう一度お試しください。", comment: ""))
             }
             .interactiveDismissDisabled(hasChanges || isSaving)
             .task {
@@ -528,10 +542,10 @@ struct PhotoMemoryNoteEditor: View {
             onSaved()
             dismiss()
         } catch PhotoMemoryNoteStoreError.conflict {
-            saveError = "ほかの画面でメモが変更されました。書いた文をコピーしてから、開き直してください。"
+            saveError = NSLocalizedString("ほかの画面でメモが変更されました。書いた文をコピーしてから、開き直してください。", comment: "")
         } catch {
             saveError = (error as? LocalizedError)?.errorDescription
-                ?? "少し待ってから、もう一度お試しください。"
+                ?? NSLocalizedString("少し待ってから、もう一度お試しください。", comment: "")
         }
     }
 }

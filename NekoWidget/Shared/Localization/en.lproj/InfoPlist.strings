@@ -1,0 +1,5 @@
+"CFBundleDisplayName" = "Whisker Window";
+"NSCameraUsageDescription" = "Take photos of documents or record your cat for a vet visit. Vet photos and videos are saved to Photos. Documents stay out of Photos.";
+"NSMicrophoneUsageDescription" = "Include sounds such as coughing or meowing in videos you record for a vet visit.";
+"NSPhotoLibraryAddUsageDescription" = "Save photos you choose from a window and photos or videos you take for a vet visit to Photos.";
+"NSPhotoLibraryUsageDescription" = "Find cat photos on this iPhone for albums and widgets. Sharing sends the photo you choose. If you enable Auto Backup, copies of photos attached to records are backed up.";

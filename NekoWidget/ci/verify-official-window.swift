@@ -567,12 +567,34 @@ struct OfficialWindowChecks {
     }
 
     static func verifyProgramme(root: URL, endpoint: URL, photo: OfficialCatPhoto) async throws {
-        let iso = ISO8601DateFormatter(), cutover = iso.date(from: "2026-10-22T09:00:00Z")!
+        let iso = ISO8601DateFormatter()
+        let cutover = Calendar.current.startOfDay(for: iso.date(from: "2026-10-22T09:00:00Z")!).addingTimeInterval(9 * 3600)
         func posted(_ at: Date, _ id: String) -> OfficialCatPhoto {
             OfficialCatPhoto(id: id, catID: photo.catID, catName: photo.catName, credit: photo.credit,
                 caption: nil, photographedOn: nil, publishedAt: at, expiresAt: at.addingTimeInterval(7 * 86400),
                 imageFilename: photo.imageFilename, sha256: photo.sha256, width: photo.width, height: photo.height)
         }
+        // Dec 15 00:00 Pacific is 17:00 JST. A legacy relay is still
+        // publishing the JST edition, including on a non-Japanese device.
+        let pacificMidnight = iso.date(from: "2026-12-15T08:00:00Z")!
+        let jst = iso.date(from: "2026-12-14T15:00:00Z")!
+        func nowa(_ start: Date, _ id: String) -> OfficialCatPhoto {
+            OfficialCatPhoto(id: id, catID: "generated-black-cat", catName: "のわ", credit: photo.credit,
+                             caption: nil, photographedOn: nil, publishedAt: start, expiresAt: start.addingTimeInterval(86400),
+                             imageFilename: photo.imageFilename, sha256: photo.sha256, width: photo.width, height: photo.height)
+        }
+        let first = nowa(jst, "black-20261215")
+        let second = nowa(first.expiresAt, "black-20261216")
+        let japanFeed = OfficialWindowCatalog(schemaVersion: 1, channelID: "black-cats", enabled: true,
+            generatedAt: jst, validUntil: second.expiresAt, photos: [first, second])
+        for hour in 0..<24 {
+            let instant = pacificMidnight.addingTimeInterval(Double(hour) * 3600)
+            let expected = instant < first.expiresAt ? first : second
+            check(japanFeed.widgetPhotos(at: instant, blackCatDailyEnabled: true) == [expected], "452 feed left a gap or showed an unpublished edition")
+        }
+        check(japanFeed.widgetDeadline(for: first, blackCatDailyEnabled: true) == first.expiresAt, "452 deadline")
+        check(japanFeed.upcomingWidgetPhoto(after: pacificMidnight, blackCatDailyEnabled: true)?.photo == second, "452 prefetch")
+        check(japanFeed.widgetPhotos(at: second.expiresAt, blackCatDailyEnabled: true).isEmpty, "452 expiry")
         let yesterday = posted(cutover.addingTimeInterval(-86400), "yesterday"), today = posted(cutover, "today")
         let daily = OfficialWindowCatalog(schemaVersion: 1, channelID: "official-cats", enabled: true,
             generatedAt: cutover, validUntil: cutover.addingTimeInterval(2 * 86400), photos: [yesterday, today])
@@ -590,8 +612,8 @@ struct OfficialWindowChecks {
               "Black-cat daily deadline escaped the internal gate")
         check(black.widgetPhotos(at: cutover, blackCatDailyEnabled: true).map(\.id) == ["today"], "Black-cat Widget rotated through history")
         check(black.widgetPhotos(at: cutover.addingTimeInterval(86400), blackCatDailyEnabled: true).isEmpty, "Black-cat Widget retained yesterday")
-        check(black.widgetDeadline(for: today, blackCatDailyEnabled: true) == iso.date(from: "2026-10-22T15:00:00Z")!, "Black-cat Widget missed JST midnight")
-        let midnight = iso.date(from: "2026-10-22T15:00:00Z")!
+        check(black.widgetDeadline(for: today, blackCatDailyEnabled: true) == Calendar.current.dateInterval(of: .day, for: cutover)!.end, "Black-cat Widget missed local midnight")
+        let midnight = Calendar.current.dateInterval(of: .day, for: cutover)!.end
         let midnightPhoto = posted(midnight, "midnight")
         let midnightCatalog = OfficialWindowCatalog(schemaVersion: 1, channelID: "black-cats", enabled: true,
             generatedAt: midnight, validUntil: midnight.addingTimeInterval(86400), photos: [today, midnightPhoto])
@@ -599,10 +621,10 @@ struct OfficialWindowChecks {
         check(midnightCatalog.widgetPhotos(at: midnight.addingTimeInterval(86400), blackCatDailyEnabled: true).isEmpty, "Black-cat midnight edition outlived its day")
         check(midnightCatalog.widgetDeadline(for: midnightPhoto, blackCatDailyEnabled: true) == midnight.addingTimeInterval(86400), "Black-cat deadline assumes 18:00")
         check(OfficialWindowCatalog.nextBlackCatCutover(after: midnight.addingTimeInterval(-1)) == midnight,
-              "Black-cat refresh missed JST midnight")
-        check(black.widgetPhotos(at: iso.date(from: "2026-10-22T15:00:00Z")!, blackCatDailyEnabled: true).isEmpty,
-              "Black-cat Widget kept a previous-day image across JST midnight")
-        var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(secondsFromGMT: 9 * 3600)!
+              "Black-cat refresh missed local midnight")
+        check(black.widgetPhotos(at: Calendar.current.dateInterval(of: .day, for: cutover)!.end, blackCatDailyEnabled: true).isEmpty,
+              "Black-cat Widget kept a previous-day image across local midnight")
+        let calendar = OfficialWindowCatalog.blackCatCalendar
         let now = Date(), day = calendar.startOfDay(for: now)
         // Repeating JPEG bytes must arrive as a NEW daily publication. A cached
         // catalog from the previous cycle remains expired and cannot roll back
@@ -649,7 +671,7 @@ struct OfficialWindowChecks {
         CGImageDestinationAddImage(destination, context.makeImage()!, nil)
         check(CGImageDestinationFinalize(destination), "Could not encode the next-day JPEG")
         let nextImage = bytes as Data
-        var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(secondsFromGMT: 9 * 3600)!
+        let calendar = OfficialWindowCatalog.blackCatCalendar
         let now = Date(), day = calendar.startOfDay(for: now), tomorrow = day.addingTimeInterval(86400)
         func daily(_ id: String, _ start: Date, _ data: Data) -> OfficialCatPhoto {
             let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
