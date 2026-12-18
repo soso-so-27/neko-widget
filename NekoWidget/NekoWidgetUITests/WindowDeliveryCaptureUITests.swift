@@ -266,8 +266,12 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
                 checkButtons(camera: app.buttons["card-camera-fixture-window"], photo: app.buttons["card-photo-fixture-window"], cover: first.frame)
                 let name = "list_\(count)" + suffix
                 let span = last.frame.maxY - first.frame.minY
-                let old: [Int: CGFloat] = first.frame.width < 360 ? [1: 214.5, 3: 663, 6: 1336.5] : [1: 255, 3: 785, 6: 1580]
-                XCTAssertEqual(span, old[count]!, accuracy: 0.6)
+                // Every cover keeps a 16:10 box at the actual device width,
+                // with ten points between cards, even at the largest text size.
+                let cardHeight = first.frame.width * 10 / 16
+                XCTAssertEqual(first.frame.height, cardHeight, accuracy: 0.6)
+                XCTAssertEqual(last.frame.height, cardHeight, accuracy: 0.6)
+                XCTAssertEqual(span, cardHeight * CGFloat(count) + 10 * CGFloat(count - 1), accuracy: 0.6)
                 shot(name, app)
                 if count == 6 {
                     let bottom = app.buttons["card-photo-study-room-6"]
@@ -569,7 +573,8 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
         let notice = app.descendants(matching: .any).matching(identifier: "group-window-screen-message")
         XCTAssertTrue(notice.firstMatch.waitForExistence(timeout: 15))
         XCTAssertEqual(notice.count, 1)
-        XCTAssertEqual(notice.firstMatch.label, "きょうはここまでです。あした、また届けられます。")
+        // No server reset timestamp is provided by this offline scenario.
+        XCTAssertEqual(notice.firstMatch.label, "写真の送信上限に達しました。")
         XCTAssertFalse(progress.exists)
         XCTAssertFalse(app.images["group-share-preview-photo"].exists)
         XCTAssertFalse(app.buttons["group-window-send-retry"].exists)
