@@ -375,7 +375,11 @@ final class ReviewScreenshotUITests: XCTestCase {
                     XCTAssertTrue(close.waitForExistence(timeout: 10))
                     close.tap()
                     XCTAssertTrue(sheet.waitForNonExistence(timeout: 10))
-                    XCTAssertTrue(later.exists && invite.isHittable)
+                    let ready = XCTNSPredicateExpectation(
+                        predicate: NSPredicate(format: "exists == true AND enabled == true AND hittable == true"),
+                        object: invite)
+                    XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 5), .completed)
+                    XCTAssertTrue(later.exists)
                     XCTAssertFalse(permission.exists)
                     XCTAssertFalse(app.buttons["group-window-open-members"].exists)
                     invite.tap()

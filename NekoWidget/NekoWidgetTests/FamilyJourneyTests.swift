@@ -29,11 +29,18 @@ final class FamilyJourneyTests: XCTestCase {
         XCTAssertTrue(WindowEntryCard.photos(cover: nil, recent: []).isEmpty)
     }
 
-    func testFirstInviteWaitsForBothCallbacksInEitherOrderAndAdvancesOnce() {
+    private var invitation: GroupInvitation {
+        GroupInvitation(id: "invite", windowID: "window", expiresAt: .distantFuture,
+                        revoked: false, shareText: "fixture")
+    }
+
+    func testFirstInviteWaitsForBothCallbacksInEitherOrderAndAdvancesOnce() throws {
         for dismissFirst in [true, false] {
             var share = FirstInviteShare()
-            let attempt = share.id
+            share.present(invitation)
+            let attempt = try XCTUnwrap(share.presentation).id
             if dismissFirst {
+                share.presentation = nil
                 XCTAssertFalse(share.didDismiss())
                 share.finish(attempt)
                 XCTAssertTrue(share.didComplete(attempt))
@@ -42,24 +49,25 @@ final class FamilyJourneyTests: XCTestCase {
                 XCTAssertFalse(share.didComplete(attempt))
                 XCTAssertTrue(share.didDismiss())
             }
+            XCTAssertNil(share.presentation)
             XCTAssertFalse(share.didDismiss())
             XCTAssertFalse(share.didComplete(attempt))
         }
     }
 
-    func testCancelledFirstInviteCannotCompleteOrCloseTheNextAttempt() {
-        let invite = GroupInvitation(id: "invite", windowID: "window", expiresAt: .distantFuture,
-                                     revoked: false, shareText: "fixture")
-        var share = FirstInviteShare(invite)
-        let cancelled = share.id
+    func testCancelledFirstInviteCannotCompleteOrCloseTheNextAttempt() throws {
+        var share = FirstInviteShare()
+        share.present(invitation)
+        let cancelled = try XCTUnwrap(share.presentation).id
         share.finish(cancelled)
-        XCTAssertNil(share.invitation)
+        XCTAssertNil(share.presentation)
         XCTAssertFalse(share.didDismiss())
 
-        share = FirstInviteShare(invite)
-        let retry = share.id
+        share.present(invitation)
+        let retry = try XCTUnwrap(share.presentation).id
+        XCTAssertNotEqual(cancelled, retry)
         share.finish(cancelled)
-        XCTAssertEqual(share.invitation, invite)
+        XCTAssertEqual(share.presentation?.invitation, invitation)
         XCTAssertFalse(share.didComplete(cancelled))
         XCTAssertFalse(share.didDismiss())
         share.finish(retry)
