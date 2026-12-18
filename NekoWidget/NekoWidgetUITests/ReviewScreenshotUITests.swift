@@ -315,19 +315,20 @@ final class ReviewScreenshotUITests: XCTestCase {
     @MainActor
     func test37WindowCreation() {
         continueAfterFailure = false
-        enum Path { case later, copy, backButton, backGesture }
-        for path in [Path.later, .copy, .backButton, .backGesture] {
+        enum Path { case later, copy, cancelThenCopyUS, backButton, backGesture }
+        for path in [Path.later, .copy, .cancelThenCopyUS, .backButton, .backGesture] {
             let member = path != .later
-            let app = launch(windowEntryArguments + (member ? ["--window-entry-member"] : []))
-            XCTAssertTrue(tapTab(app, "main-tab-windows", "まど"))
+            let english = path == .cancelThenCopyUS
+            let app = launch(windowEntryArguments + (member ? ["--window-entry-member"] : []), english: english)
+            XCTAssertTrue(tapTab(app, "main-tab-windows", english ? "Window" : "まど"))
             let entry = app.buttons["group-window-empty-create"].firstMatch
             XCTAssertTrue(entry.waitForExistence(timeout: 20), app.debugDescription)
-            XCTAssertEqual(entry.label, member ? "まどを作る" : "まどを作る、Plus")
+            XCTAssertEqual(entry.label, english ? "Create a window" : (member ? "まどを作る" : "まどを作る、Plus"))
             XCTAssertTrue(reveal(entry, app))
             entry.tap()
             let submit = app.buttons["group-window-create-confirm"]
             XCTAssertTrue(submit.waitForExistence(timeout: 10), app.debugDescription)
-            XCTAssertEqual(submit.label, "作る")
+            XCTAssertEqual(submit.label, english ? "Create" : "作る")
             XCTAssertFalse(submit.isEnabled)
             if path == .copy || path == .later {
                 shot(member ? "entry_create_member" : "entry_create_free", app) { nil }
@@ -363,10 +364,22 @@ final class ReviewScreenshotUITests: XCTestCase {
             let permission = app.staticTexts["fixture-window-permission-request"]
             XCTAssertFalse(permission.exists)
             switch path {
-            case .copy:
+            case .copy, .cancelThenCopyUS:
                 let invite = app.buttons["group-window-first-invite-send"]
                 XCTAssertTrue(reveal(invite, app))
+                XCTAssertEqual(invite.label, english ? "Invite" : "招待する")
                 invite.tap()
+                if path == .cancelThenCopyUS {
+                    let sheet = app.otherElements["ShareSheet.RemoteContainerView"].firstMatch
+                    let close = sheet.buttons["header.closeButton"].firstMatch
+                    XCTAssertTrue(close.waitForExistence(timeout: 10))
+                    close.tap()
+                    XCTAssertTrue(sheet.waitForNonExistence(timeout: 10))
+                    XCTAssertTrue(later.exists && invite.isHittable)
+                    XCTAssertFalse(permission.exists)
+                    XCTAssertFalse(app.buttons["group-window-open-members"].exists)
+                    invite.tap()
+                }
                 let copyAction = NSPredicate(format: "identifier == %@ OR label == %@ OR label == %@",
                     "com.apple.UIKit.activity.CopyToPasteboard", "コピー", "Copy")
                 let inApp = app.descendants(matching: .any).matching(copyAction).firstMatch
@@ -379,6 +392,8 @@ final class ReviewScreenshotUITests: XCTestCase {
                 }
                 XCTAssertFalse(permission.exists)
                 copy.tap()
+                XCTAssertTrue(copy.waitForNonExistence(timeout: 10))
+                XCTAssertTrue(later.waitForNonExistence(timeout: 10), "Still inviting after Copy: \(path)")
             case .later:
                 XCTAssertTrue(tapTab(app, "main-tab-photos", "写真"))
                 XCTAssertFalse(permission.exists)
@@ -396,7 +411,7 @@ final class ReviewScreenshotUITests: XCTestCase {
             XCTAssertTrue(permission.waitForExistence(timeout: 10), "\(path)\n\(app.debugDescription)")
             XCTAssertEqual(permission.label, "1", "\(path)")
             XCTAssertFalse(later.exists, "\(path)")
-            if path == .copy || path == .later {
+            if path == .copy || path == .cancelThenCopyUS || path == .later {
                 XCTAssertTrue(app.buttons["group-window-open-members"].waitForExistence(timeout: 10), app.debugDescription)
                 back(app)
             }

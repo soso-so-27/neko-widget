@@ -4108,12 +4108,7 @@ struct GroupInvitationShareSheet: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> UIActivityViewController {
         let controller = UIActivityViewController(activityItems: [message, item], applicationActivities: nil)
-        controller.completionWithItemsHandler = { activity, completed, _, error in
-#if DEBUG && targetEnvironment(simulator)
-            if CommandLine.arguments.contains("--empty-window-fixture") {
-                NSLog("NEKO_INVITE_PROBE activity copy=%d completed=%d error=%d", activity == .copyToPasteboard ? 1 : 0, completed ? 1 : 0, error == nil ? 0 : 1)
-            }
-#endif
+        controller.completionWithItemsHandler = { _, completed, _, _ in
             if completed { UsageCounter.shared.count(completedUsage) }  // Usage (11/7)
             onFinish()
             if completed { onCompleted?() }
@@ -5648,6 +5643,41 @@ private struct FirstInviteNavigationExit: UIViewControllerRepresentable {
     }
 }
 
+/// UIKit can report success after SwiftUI has already dismissed the sheet.
+/// Keep the two signals for one presentation, even when the same link is reopened.
+struct FirstInviteShare {
+    let id = UUID()
+    var invitation: GroupInvitation?
+    private var dismissed = false
+    private var completed = false
+    private var advanced = false
+
+    init(_ invitation: GroupInvitation? = nil) {
+        self.invitation = invitation
+    }
+
+    mutating func finish(_ attempt: UUID) {
+        if id == attempt { invitation = nil }
+    }
+
+    mutating func didComplete(_ attempt: UUID) -> Bool {
+        guard id == attempt else { return false }
+        completed = true
+        return advanceIfReady()
+    }
+
+    mutating func didDismiss() -> Bool {
+        dismissed = true
+        return advanceIfReady()
+    }
+
+    private mutating func advanceIfReady() -> Bool {
+        guard completed, dismissed, !advanced else { return false }
+        advanced = true
+        return true
+    }
+}
+
 /// 11/23 (猫友のまど): right after 「作る」, the seats of the new まど: who
 /// is in it, the open seats, and one 「招待する」. The link made with the
 /// まど is sent from here (or made first, when that failed), with the
@@ -5658,8 +5688,7 @@ struct GroupWindowFirstInviteScreen: View {
     @StateObject private var model: GroupWindowMembersModel
     private let onLeave: () -> Void
     private let onDone: () -> Void
-    @State private var sharing: GroupInvitation?
-    @State private var sent = false
+    @State private var share = FirstInviteShare()
     @State private var preparing = false
 
     init(client: any GroupWindowClient, windowID: String, onLeave: @escaping () -> Void,
@@ -5749,26 +5778,15 @@ struct GroupWindowFirstInviteScreen: View {
         .announcesWhenShown(problem)
         .task { await model.load() }
         .background(FirstInviteNavigationExit(onPop: onLeave))
-        .sheet(item: $sharing, onDismiss: {
-#if DEBUG && targetEnvironment(simulator)
-            if CommandLine.arguments.contains("--empty-window-fixture") {
-                NSLog("NEKO_INVITE_PROBE dismissed sent=%d", sent ? 1 : 0)
-            }
-#endif
-            if sent { onDone() }
+        .sheet(item: $share.invitation, onDismiss: {
+            if share.didDismiss() { onDone() }
         }) { invitation in
+            let attempt = share.id
             GroupInvitationShareSheet(
                 item: invitation.shareText,
                 message: GroupWindowPresentation.inviteMessage(windowName: name),
-                onFinish: { sharing = nil },
-                onCompleted: {
-                    sent = true
-#if DEBUG && targetEnvironment(simulator)
-                    if CommandLine.arguments.contains("--empty-window-fixture") {
-                        NSLog("NEKO_INVITE_PROBE marked sent=%d", sent ? 1 : 0)
-                    }
-#endif
-                }
+                onFinish: { share.finish(attempt) },
+                onCompleted: { if share.didComplete(attempt) { onDone() } }
             )
             .presentationDetents([.medium, .large])
             .ignoresSafeArea()
@@ -5815,12 +5833,12 @@ struct GroupWindowFirstInviteScreen: View {
     /// an older link is remembered, the members screen's own steps run first
     /// (revoke the old one, make a new one), then the sheet opens (11/7, W3).
     private func sendInvitation() {
-        if let invitation = model.activeInvitation { sharing = invitation; return }
+        if let invitation = model.activeInvitation { share = FirstInviteShare(invitation); return }
         preparing = true
         Task {
             defer { preparing = false }
             guard let made = await model.invitationToShare() else { return }
-            sharing = made
+            share = FirstInviteShare(made)
         }
     }
 }
