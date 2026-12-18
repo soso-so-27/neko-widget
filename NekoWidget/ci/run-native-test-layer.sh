@@ -126,6 +126,9 @@ xcodebuild -project NekoWidget.xcodeproj -scheme "$scheme" \
   test 2>&1 | tee "$out/xcodebuild.log" || status=$?
 fi
 if [[ "$layer" == ui ]]; then
+  if [[ "${NEKO_NATIVE_FILTER:-}" == test37WindowCreation ]]; then
+    xcrun simctl spawn "$device" log show --style compact --last 12m --predicate 'eventMessage BEGINSWITH "NEKO_INVITE_PROBE"' || true
+  fi
   python3 ci/native-ui-inventory.py report "$out/selected.txt" "$out/xcodebuild.log" "$out/results.md" || status=1
   cat "$out/results.md" >> "$GITHUB_STEP_SUMMARY"
 fi

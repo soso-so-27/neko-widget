@@ -3905,6 +3905,9 @@ struct GroupWindowCreateScreen: View {
                 // 11/22 (A5): just made, the one thing to do is inviting.
                 GroupWindowFirstInviteScreen(client: model.client, windowID: createdWindowID,
                                              onLeave: requestNotificationsOnce) {
+#if DEBUG && targetEnvironment(simulator)
+                    if CommandLine.arguments.contains("--empty-window-fixture") { NSLog("NEKO_INVITE_PROBE onDone") }
+#endif
                     invitedOrLater = true
                 }
             }
@@ -5657,10 +5660,20 @@ struct FirstInviteShare {
     }
 
     mutating func finish(_ attempt: UUID) {
+#if DEBUG && targetEnvironment(simulator)
+        if CommandLine.arguments.contains("--empty-window-fixture") {
+            NSLog("NEKO_INVITE_PROBE finish matches=%d dismissed=%d", id == attempt ? 1 : 0, dismissed ? 1 : 0)
+        }
+#endif
         if id == attempt { invitation = nil }
     }
 
     mutating func didComplete(_ attempt: UUID) -> Bool {
+#if DEBUG && targetEnvironment(simulator)
+        if CommandLine.arguments.contains("--empty-window-fixture") {
+            NSLog("NEKO_INVITE_PROBE completed matches=%d dismissed=%d", id == attempt ? 1 : 0, dismissed ? 1 : 0)
+        }
+#endif
         guard id == attempt else { return false }
         completed = true
         return advanceIfReady()
@@ -5672,6 +5685,11 @@ struct FirstInviteShare {
     }
 
     private mutating func advanceIfReady() -> Bool {
+#if DEBUG && targetEnvironment(simulator)
+        if CommandLine.arguments.contains("--empty-window-fixture") {
+            NSLog("NEKO_INVITE_PROBE check completed=%d dismissed=%d advanced=%d", completed ? 1 : 0, dismissed ? 1 : 0, advanced ? 1 : 0)
+        }
+#endif
         guard completed, dismissed, !advanced else { return false }
         advanced = true
         return true
