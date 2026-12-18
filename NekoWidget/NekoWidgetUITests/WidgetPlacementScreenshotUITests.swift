@@ -76,6 +76,7 @@ final class WidgetPlacementScreenshotUITests: XCTestCase {
         }
         captureScreenshot(named: "onboarding-widget-step-2-ios18")
 
+        let galleryName = widgetGalleryName(for: addWidgetMenuItem)
         addWidgetMenuItem.tap()
         guard let searchField = waitForFirstElement(
             springboard.searchFields,
@@ -89,14 +90,14 @@ final class WidgetPlacementScreenshotUITests: XCTestCase {
         }
 
         focusForTyping(searchField, in: springboard)
-        searchField.typeText("ねこのまど")
+        searchField.typeText(galleryName)
 
         guard let widgetSearchResult = waitForWidgetGalleryResult(
-            in: springboard,
+            in: springboard, name: galleryName,
             timeout: 20
         ) else {
             fail(
-                "The Widget gallery did not return ねこのまど.",
+                "The Widget gallery did not return \(galleryName).",
                 application: springboard
             )
             return
@@ -159,11 +160,12 @@ final class WidgetPlacementScreenshotUITests: XCTestCase {
             let addMenu = try XCTUnwrap(waitForElement(in: springboard,
                 labels: ["ウィジェットを追加", "Add Widget"],
                 elementTypes: [.button, .staticText, .menuItem], timeout: 10))
+            let galleryName = widgetGalleryName(for: addMenu)
             addMenu.tap()
             let search = try XCTUnwrap(waitForFirstElement(springboard.searchFields, timeout: 15))
             focusForTyping(search, in: springboard)
-            if search.value as? String != "ねこのまど" { search.typeText("ねこのまど") }
-            let result = try XCTUnwrap(findFixtureGalleryResult(in: springboard)); result.tap()
+            if search.value as? String != galleryName { search.typeText(galleryName) }
+            let result = try XCTUnwrap(findFixtureGalleryResult(in: springboard, name: galleryName)); result.tap()
             // The modal's innermost scroll view follows the Home Screen's
             // scroll view in AX. The latter also contains a page indicator.
             let gallery = try XCTUnwrap(springboard.scrollViews.allElementsBoundByIndex.last(where: {
@@ -310,11 +312,12 @@ final class WidgetPlacementScreenshotUITests: XCTestCase {
         let addMenu = try XCTUnwrap(waitForElement(in: springboard,
             labels: ["ウィジェットを追加", "Add Widget"],
             elementTypes: [.button, .staticText, .menuItem], timeout: 10))
+        let galleryName = widgetGalleryName(for: addMenu)
         addMenu.tap()
         let search = try XCTUnwrap(waitForFirstElement(springboard.searchFields, timeout: 15))
         focusForTyping(search, in: springboard)
-        if search.value as? String != "ねこのまど" { search.typeText("ねこのまど") }
-        let result = try XCTUnwrap(findFixtureGalleryResult(in: springboard)); result.tap()
+        if search.value as? String != galleryName { search.typeText(galleryName) }
+        let result = try XCTUnwrap(findFixtureGalleryResult(in: springboard, name: galleryName)); result.tap()
         let gallery = try XCTUnwrap(springboard.scrollViews.allElementsBoundByIndex.last(where: {
             $0.pageIndicators.count > 0
         }))
@@ -438,6 +441,7 @@ final class WidgetPlacementScreenshotUITests: XCTestCase {
             )
             return
         }
+        let galleryName = widgetGalleryName(for: addWidgetMenuItem)
         addWidgetMenuItem.tap()
 
         guard let searchField = waitForFirstElement(
@@ -451,11 +455,11 @@ final class WidgetPlacementScreenshotUITests: XCTestCase {
             return
         }
         focusForTyping(searchField, in: springboard)
-        searchField.typeText("ねこのまど")
+        searchField.typeText(galleryName)
 
-        guard let widgetSearchResult = findFixtureGalleryResult(in: springboard) else {
+        guard let widgetSearchResult = findFixtureGalleryResult(in: springboard, name: galleryName) else {
             fail(
-                "The Widget gallery did not return ねこのまど.",
+                "The Widget gallery did not return \(galleryName).",
                 application: springboard
             )
             return
@@ -666,8 +670,15 @@ final class WidgetPlacementScreenshotUITests: XCTestCase {
     }
 
     @MainActor
-    private func findFixtureGalleryResult(in springboard: XCUIApplication) -> XCUIElement? {
-        if let result = waitForWidgetGalleryResult(in: springboard, timeout: 20) {
+    private func widgetGalleryName(for addMenu: XCUIElement) -> String {
+        // SpringBoard uses the device language, independently of the app's
+        // -AppleLanguages override. Read the menu before the tap dismisses it.
+        addMenu.label.contains("Add Widget") ? "Whisker Window" : "ねこのまど"
+    }
+
+    @MainActor
+    private func findFixtureGalleryResult(in springboard: XCUIApplication, name galleryName: String) -> XCUIElement? {
+        if let result = waitForWidgetGalleryResult(in: springboard, name: galleryName, timeout: 20) {
             return result
         }
 
@@ -726,22 +737,21 @@ final class WidgetPlacementScreenshotUITests: XCTestCase {
             guard let cleared = search.value as? String,
                   cleared.isEmpty || cleared == search.placeholderValue else { return nil }
         }
-        search.typeText("ねこのまど")
-        guard search.value as? String == "ねこのまど" else { return nil }
-        return waitForWidgetGalleryResult(in: springboard, timeout: 20)
+        search.typeText(galleryName)
+        guard search.value as? String == galleryName else { return nil }
+        return waitForWidgetGalleryResult(in: springboard, name: galleryName, timeout: 20)
     }
 
     @MainActor
     private func waitForWidgetGalleryResult(
-        in springboard: XCUIApplication,
+        in springboard: XCUIApplication, name: String,
         timeout: TimeInterval
     ) -> XCUIElement? {
         // Gallery results are cells. A substring search also matches SpringBoard's
         // "No Results for this app" message before an app result appears.
         // Exact, hittable cells exclude that message and obscured Home icons.
-        let names = ["ねこのまど", "NekoWidget"]
         let candidates = springboard.cells.matching(NSPredicate(
-            format: "label IN %@ OR identifier IN %@", names, names
+            format: "label == %@ OR identifier == %@", name, name
         ))
         let deadline = Date().addingTimeInterval(timeout)
         repeat {

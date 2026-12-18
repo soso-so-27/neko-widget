@@ -266,8 +266,12 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
                 checkButtons(camera: app.buttons["card-camera-fixture-window"], photo: app.buttons["card-photo-fixture-window"], cover: first.frame)
                 let name = "list_\(count)" + suffix
                 let span = last.frame.maxY - first.frame.minY
-                let old: [Int: CGFloat] = first.frame.width < 360 ? [1: 214.5, 3: 663, 6: 1336.5] : [1: 255, 3: 785, 6: 1580]
-                XCTAssertEqual(span, old[count]!, accuracy: 0.6)
+                // Every cover keeps a 16:10 box at the actual device width,
+                // with ten points between cards, even at the largest text size.
+                let cardHeight = first.frame.width * 10 / 16
+                XCTAssertEqual(first.frame.height, cardHeight, accuracy: 0.6)
+                XCTAssertEqual(last.frame.height, cardHeight, accuracy: 0.6)
+                XCTAssertEqual(span, cardHeight * CGFloat(count) + 10 * CGFloat(count - 1), accuracy: 0.6)
                 shot(name, app)
                 if count == 6 {
                     let bottom = app.buttons["card-photo-study-room-6"]
@@ -569,7 +573,8 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
         let notice = app.descendants(matching: .any).matching(identifier: "group-window-screen-message")
         XCTAssertTrue(notice.firstMatch.waitForExistence(timeout: 15))
         XCTAssertEqual(notice.count, 1)
-        XCTAssertEqual(notice.firstMatch.label, "きょうはここまでです。あした、また届けられます。")
+        // No server reset timestamp is provided by this offline scenario.
+        XCTAssertEqual(notice.firstMatch.label, "写真の送信上限に達しました。")
         XCTAssertFalse(progress.exists)
         XCTAssertFalse(app.images["group-share-preview-photo"].exists)
         XCTAssertFalse(app.buttons["group-window-send-retry"].exists)
@@ -825,14 +830,23 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
             guard images.firstMatch.waitForExistence(timeout: 12), let latest = images.allElementsBoundByIndex.last else {
                 XCTFail("No Photos grid images: " + photos.debugDescription); return
             }
-            latest.tap()
+            // iOS 26 exposes an informational image inside the tappable grid,
+            // just as in test44WindowCardSystemPhoto. Use this tile's center.
+            let frame = latest.frame
+            let center = CGPoint(x: frame.midX, y: frame.midY)
+            guard !frame.isEmpty, photos.frame.contains(center) else {
+                XCTFail("Photos tile outside the visible grid: \(frame)")
+                return
+            }
+            photos.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: center.x - photos.frame.minX, dy: center.y - photos.frame.minY)).tap()
         }
         guard share.waitForExistence(timeout: 10) else { XCTFail("No Photos Share action: " + photos.debugDescription); return }
         share.tap()
         let activities = photos.descendants(matching: .any)
         let roomName = count == 1 ? "実家のまど" : "猫友のまど"
         let suggestion = photos.buttons.matching(NSPredicate(format: "label CONTAINS %@", roomName)).firstMatch
-        let appName = NSPredicate(format: "label == %@ OR label == %@ OR label == %@", "ねこのまど", "NekoWidget", "Neko Mado")
+        let appName = NSPredicate(format: "label IN %@", ["ねこのまど", "Whisker Window"])
         let direct = activities.matching(appName).firstMatch
         _ = photos.buttons.matching(NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", "コピー", "Copy")).firstMatch.waitForExistence(timeout: 4)
         if count == 1 { shot("delivery_system", photos) }
@@ -950,16 +964,21 @@ final class GroupPhotoEntryUITests: XCTestCase {
         let tab = app.tabBars.buttons["まど"]
         (tab.exists ? tab : app.buttons["main-tab-windows"]).tap()
         let card = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "実家のまど")).firstMatch
-        XCTAssertTrue(card.waitForExistence(timeout: 15))
-        card.tap()
+        let members = app.buttons["group-window-open-members"]
+        if !members.waitForExistence(timeout: 3) {
+            XCTAssertTrue(card.waitForExistence(timeout: 15), app.debugDescription)
+            card.tap()
+        }
+        XCTAssertTrue(members.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["実家のまど"].exists)
         let plus = app.buttons["group-window-send-photo"]
         XCTAssertTrue(plus.waitForExistence(timeout: 4))
         plus.tap()
         let photo = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "group-window-cat-photo-")).firstMatch
         XCTAssertTrue(photo.waitForExistence(timeout: 4))
         photo.tap()
-        let checking = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "写真を確かめています…")).firstMatch
-        XCTAssertTrue(checking.waitForExistence(timeout: 5))
+        let checking = app.descendants(matching: .any)["group-window-checking-photo"].firstMatch
+        XCTAssertTrue(checking.waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertFalse(app.buttons["group-library-delivery-send"].exists)
         // A send call would fail the fixture immediately. The paused reply must
         // dismiss the selection and hide both versions of the circle's +.

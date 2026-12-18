@@ -95,7 +95,22 @@ actor GroupWindowLocalPhotoStore {
         var windows: [KnownWindow] = []
     }
 
-    static let shared = GroupWindowLocalPhotoStore()
+    static let shared: GroupWindowLocalPhotoStore = {
+#if DEBUG && targetEnvironment(simulator)
+        // Each capture launches a separate household. A previous scene's
+        // receipts must not fill today's seats or count toward the daily limit.
+        var isolated = CommandLine.arguments.contains("--empty-window-fixture")
+#if MADO_SHARE_CAPTURE
+        isolated = isolated || CommandLine.arguments.contains("--mado-delivery-capture")
+#endif
+        if isolated, CommandLine.arguments.contains("--app-store-screenshot-fixture") {
+            let directory = FileManager.default.temporaryDirectory
+                .appendingPathComponent("fixture-window-" + UUID().uuidString, isDirectory: true)
+            return GroupWindowLocalPhotoStore(root: directory, keychain: { nil })
+        }
+#endif
+        return GroupWindowLocalPhotoStore()
+    }()
     private static let maximumEntriesPerWindow = 500
 
     private let root: URL?

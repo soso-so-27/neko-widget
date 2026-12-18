@@ -587,6 +587,11 @@ private struct VeterinaryConsultationView: View {
             if visit.completedAt == nil { weightRow(visit) }
             NavigationLink { recordsPage } label: { recordsLabel(visit) }
                 .accessibilityIdentifier("vet-step-records")
+            // The navigation link can replace the child row’s accessibility value
+            // when switching cats without leaving this page.
+            .accessibilityValue(Text(visit.entries.isEmpty
+                ? NSLocalizedString(ToolEmptyValue.none, comment: "")
+                : String(format: NSLocalizedString("%@件", comment: ""), "\(visit.entries.count)")))
             NavigationLink { questionsPage } label: {
                 textRow(NSLocalizedString("先生に聞きたいこと", comment: ""), "questionmark.circle", [questions])
             }

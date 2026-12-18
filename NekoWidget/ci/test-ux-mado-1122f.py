@@ -91,10 +91,12 @@ class FirstInviteTests(unittest.TestCase):
 
     def test_completed_invitation_leaves_only_after_sheet_dismissal(self):
         first = section(WINDOW, "struct GroupWindowFirstInviteScreen: View {", "// MARK: - People blocked")
-        self.assertIn("@State private var sent = false", first)
-        sheet = section(first, ".sheet(item: $sharing, onDismiss: { if sent { onDone() } })", ".presentationDetents")
-        self.assertIn("onFinish: { sharing = nil }", sheet)
-        self.assertIn("onCompleted: { sent = true }", sheet)
+        # FamilyJourneyTests exercises both callback orders and late results.
+        sheet = section(first, ".sheet(item: $share.presentation, onDismiss:", ".presentationDetents")
+        self.assertIn("if share.didDismiss() { onDone() }", sheet)
+        self.assertIn("let attempt = presentation.id", sheet)
+        self.assertIn("onFinish: { share.finish(attempt) }", sheet)
+        self.assertIn("onCompleted: { if share.didComplete(attempt) { onDone() } }", sheet)
         self.assertNotIn("onCompleted: onDone", sheet)
 
     def test_share_sheet_reports_a_completed_share(self):

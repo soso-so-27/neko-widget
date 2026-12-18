@@ -70,7 +70,7 @@ def validate(home=HOME, notes=NOTES):
         raise AssertionError("The tracker runs while scrolling and must not write UserDefaults")
 
     row = code(block(home, "private struct PhotoLibraryReadingRow:"))
-    if "$0.frame(in: .scrollView).midY <= top" not in row or "tracker.move(id, isPast: isPast)" not in row:
+    if "isGrid ? frame.minY < top - 1 : frame.midY <= top" not in row or "tracker.move(id, isPast: isPast)" not in row:
         raise AssertionError("Rows report only their flip past the visible top")
     if "onGeometryChange(for: Bool.self)" not in row:
         raise AssertionError("Report a Bool so scrolling does not redraw rows")
@@ -107,7 +107,7 @@ class ReturnPositionContracts(unittest.TestCase):
                          "restore(PhotoLibraryReadingPosition.identifier(for: section), with: proxy)\n                            PhotoLibraryReadingPosition.diagnose(\"reappear", 1),
             HOME.replace("!passed.contains(id) && ", "", 1),
             HOME.replace("rendered[id] = nil\n", "rendered[id] = nil\n        report()\n", 1),
-            HOME.replace("$0.frame(in: .scrollView).midY <= top", "true", 1),
+            HOME.replace("isGrid ? frame.minY < top - 1 : frame.midY <= top", "true", 1),
             HOME.replace("tracker.move(id, isPast: isPast)", "_ = isPast", 1),
             HOME.replace("unsaved[section] = identifier", "defaults.set(identifier, forKey: section)", 1),
         ):
@@ -115,6 +115,16 @@ class ReturnPositionContracts(unittest.TestCase):
                 validate(source, NOTES)
         with self.assertRaises(AssertionError):
             validate(HOME, NOTES.replace("section: library.isLoaded ? positionSection : nil,", "section: positionSection,", 1))
+
+    def test_clipped_grid_row_does_not_push_the_bottom_photo_below_the_tab_bar(self):
+        # A photo grid with ~130pt tiles in a 640pt reading area. Row 13
+        # is clipped by 49pt. Only five row centers fit when restoring.
+        rows = ["p13", "p16", "p19", "p22", "p25", "p28"]
+        positions = {key: index * 132 - 49 for index, key in enumerate(rows)}
+        anchor = top_row(rows, set(rows), {key for key,y in positions.items() if y < -1})
+        self.assertEqual(anchor, "p16")
+        self.assertLess(positions["p28"] - positions[anchor] + 65, 640)
+        self.assertIn(".photoLibraryReadingRow(row.id, index: index, isGrid: true)", HOME)
 
     def test_made_rows_above_the_screen_are_not_the_top(self):
         rows = [f"note-{label}" for label in range(24, 0, -1)]

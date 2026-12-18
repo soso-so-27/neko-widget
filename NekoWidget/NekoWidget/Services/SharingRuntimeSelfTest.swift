@@ -6831,6 +6831,13 @@ actor SharingRuntimeSelfTestRunner {
         return recovered
     }
 
+    // An isolated simulator can run this before its UI locale is set.
+    // Keep the expected archive entry independent of the writer and catalog.
+    private static var expectedExportReadme: Data {
+        let english = Bundle.main.preferredLocalizations.first?.split(separator: "-").first == "en"
+        return Data((english ? "Read me first.txt" : "はじめにお読みください.txt").utf8)
+    }
+
     @MainActor
     private static func testManagedPreservationExportBoundary() async throws {
         guard !ManagedPreservationConfiguration.current.isEnabled else {
@@ -6901,7 +6908,7 @@ actor SharingRuntimeSelfTestRunner {
         // Bulk verification checks identity once before export, then on both
         // sides of the final inventory-generation request.
         guard checks == 3, let bulk = exporter.payload,
-              try Data(contentsOf: bulk.fileURL).range(of: Data("はじめにお読みください.txt".utf8)) != nil else {
+              try Data(contentsOf: bulk.fileURL).range(of: expectedExportReadme) != nil else {
             throw ManagedPreservationError.invalidRecord
         }
         exporter.finishSharing(bulk)
@@ -6966,7 +6973,7 @@ actor SharingRuntimeSelfTestRunner {
         let bytes = try Data(contentsOf: archive.fileURL)
         guard bytes.range(of: Data("00000000-0000-4000-8000-000000000001".utf8)) != nil,
               bytes.range(of: Data("00000000-0000-4000-8000-0000000003e9".utf8)) != nil,
-              bytes.range(of: Data("はじめにお読みください.txt".utf8)) != nil else { throw ManagedPreservationError.invalidResponse }
+              bytes.range(of: expectedExportReadme) != nil else { throw ManagedPreservationError.invalidResponse }
         exporter.finishSharing(archive)
         guard try files() == before else { throw ManagedPreservationError.secureStorage }
 

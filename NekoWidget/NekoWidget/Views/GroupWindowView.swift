@@ -1060,8 +1060,15 @@ final class GroupWindowScreenModel: ObservableObject {
         let jpeg: Data
         do {
             let source: Data
-#if DEBUG && MADO_SHARE_CAPTURE && targetEnvironment(simulator)
-            if client is GroupWindowScreenFixture, CommandLine.arguments.contains("--mado-delivery-capture"),
+#if DEBUG && targetEnvironment(simulator)
+            // Generated gallery entries have no PHAsset. Keep the real JPEG
+            // preparation and moderation path for the delayed-room scenario.
+            var fixturePhoto = CommandLine.arguments.contains("--delay-paused-window-reply")
+#if MADO_SHARE_CAPTURE
+            fixturePhoto = fixturePhoto || CommandLine.arguments.contains("--mado-delivery-capture")
+#endif
+            if fixturePhoto, client is GroupWindowScreenFixture,
+               CommandLine.arguments.contains("--app-store-screenshot-fixture"),
                let image = AppStoreScreenshotFixture.image(for: localIdentifier) {
                 guard let data = image.jpegData(compressionQuality: 0.9) else { throw GroupClientError.invalidResponse }
                 source = data
@@ -4519,6 +4526,9 @@ private struct WindowCardComposer: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @State private var ready = false
+    // A cached room may open the picker immediately. Do not expose a send
+    // action for that selection until the first detail response confirms it.
+    @State private var verifiedInitialTarget = false
     @State private var detailRooms: [GroupWindow]?
     @State private var reloadID = 0
     @State private var blocked: String?
@@ -4562,7 +4572,10 @@ private struct WindowCardComposer: View {
 
     var body: some View {
         ZStack {
-            if let prepared {
+            if !verifiedInitialTarget && (working || prepared != nil) {
+                ProgressView("写真を確かめています…")
+                    .accessibilityIdentifier("group-window-checking-photo")
+            } else if let prepared {
                 confirmation(prepared)
             } else if working || !ready || blocked != nil || problem != nil {
                 ProgressView()
@@ -4599,11 +4612,26 @@ private struct WindowCardComposer: View {
             }
             let loaded = await model.loadWindow()
             guard !Task.isCancelled else { return }
+            if !verifiedInitialTarget {
+                guard loaded else {
+                    problem = model.message ?? unavailableMessage
+                    return
+                }
+                guard targetAvailable else {
+                    if model.shownWindow.map(GroupWindowPresentation.isPaused) == true {
+                        dismiss()
+                    } else {
+                        problem = unavailableMessage
+                    }
+                    return
+                }
+                verifiedInitialTarget = true
+            }
             if ready {
                 reconcileRecipients()
                 return
             }
-            guard loaded || rooms == nil, targetAvailable else { problem = model.message ?? unavailableMessage; return }
+            guard targetAvailable else { problem = unavailableMessage; return }
             if action.camera {
 #if DEBUG && targetEnvironment(simulator)
                 if model.client is GroupWindowScreenFixture, CommandLine.arguments.contains("--window-camera-fixture") {
@@ -4636,7 +4664,7 @@ private struct WindowCardComposer: View {
             Button("キャンセル", role: .cancel) { dismiss() }
         }
         .alert(problem ?? "", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
-            Button("閉じる") { if prepared == nil { dismiss() } }
+            Button("閉じる") { if !verifiedInitialTarget || prepared == nil { dismiss() } }
         }
     }
 
@@ -4792,7 +4820,7 @@ private struct WindowCardComposer: View {
     }
 
     @MainActor private func send(_ photo: GroupWindowScreenModel.PreparedPhoto) async {
-        guard !working else { return }
+        guard !working, verifiedInitialTarget else { return }
         working = true
         defer { working = false }
         let targets = partial?.failures.map(\.window) ?? eligibleRooms.filter { recipients.selected.contains($0.id) }
@@ -5615,6 +5643,50 @@ private struct FirstInviteNavigationExit: UIViewControllerRepresentable {
     }
 }
 
+/// UIKit can report success after SwiftUI has already dismissed the sheet.
+/// Keep the two signals for one presentation, even when the same link is reopened.
+struct FirstInviteShare {
+    struct Presentation: Identifiable {
+        let id = UUID()
+        let invitation: GroupInvitation
+    }
+
+    var presentation: Presentation?
+    // SwiftUI clears the sheet item on dismissal. Retain only the attempt ID.
+    private var pendingID: UUID?
+    private var dismissed = false
+    private var completed = false
+
+    mutating func present(_ invitation: GroupInvitation) {
+        let item = Presentation(invitation: invitation)
+        presentation = item
+        pendingID = item.id
+        dismissed = false
+        completed = false
+    }
+
+    mutating func finish(_ attempt: UUID) {
+        if pendingID == attempt { presentation = nil }
+    }
+
+    mutating func didComplete(_ attempt: UUID) -> Bool {
+        guard pendingID == attempt else { return false }
+        completed = true
+        return advanceIfReady()
+    }
+
+    mutating func didDismiss() -> Bool {
+        dismissed = true
+        return advanceIfReady()
+    }
+
+    private mutating func advanceIfReady() -> Bool {
+        guard completed, dismissed, pendingID != nil else { return false }
+        pendingID = nil
+        return true
+    }
+}
+
 /// 11/23 (猫友のまど): right after 「作る」, the seats of the new まど: who
 /// is in it, the open seats, and one 「招待する」. The link made with the
 /// まど is sent from here (or made first, when that failed), with the
@@ -5625,8 +5697,7 @@ struct GroupWindowFirstInviteScreen: View {
     @StateObject private var model: GroupWindowMembersModel
     private let onLeave: () -> Void
     private let onDone: () -> Void
-    @State private var sharing: GroupInvitation?
-    @State private var sent = false
+    @State private var share = FirstInviteShare()
     @State private var preparing = false
 
     init(client: any GroupWindowClient, windowID: String, onLeave: @escaping () -> Void,
@@ -5716,12 +5787,17 @@ struct GroupWindowFirstInviteScreen: View {
         .announcesWhenShown(problem)
         .task { await model.load() }
         .background(FirstInviteNavigationExit(onPop: onLeave))
-        .sheet(item: $sharing, onDismiss: { if sent { onDone() } }) { invitation in
+        .sheet(item: $share.presentation, onDismiss: {
+            if share.didDismiss() { onDone() }
+        }) { presentation in
+            // The sheet builder can capture the previous view state. The item
+            // passed by SwiftUI identifies the sheet that actually opened.
+            let attempt = presentation.id
             GroupInvitationShareSheet(
-                item: invitation.shareText,
+                item: presentation.invitation.shareText,
                 message: GroupWindowPresentation.inviteMessage(windowName: name),
-                onFinish: { sharing = nil },
-                onCompleted: { sent = true }
+                onFinish: { share.finish(attempt) },
+                onCompleted: { if share.didComplete(attempt) { onDone() } }
             )
             .presentationDetents([.medium, .large])
             .ignoresSafeArea()
@@ -5768,12 +5844,12 @@ struct GroupWindowFirstInviteScreen: View {
     /// an older link is remembered, the members screen's own steps run first
     /// (revoke the old one, make a new one), then the sheet opens (11/7, W3).
     private func sendInvitation() {
-        if let invitation = model.activeInvitation { sharing = invitation; return }
+        if let invitation = model.activeInvitation { share.present(invitation); return }
         preparing = true
         Task {
             defer { preparing = false }
             guard let made = await model.invitationToShare() else { return }
-            sharing = made
+            share.present(made)
         }
     }
 }

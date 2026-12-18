@@ -1809,7 +1809,9 @@ final class SoloMemoriesUITests: XCTestCase {
             "care-cat-[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}"))
         openCareCatMenu(app)
         XCTAssertTrue(cats.firstMatch.waitForExistence(timeout: 5)); XCTAssertEqual(cats.count, 2)
-        cats.firstMatch.tap()
+        let restoredID = cats.firstMatch.identifier
+        XCTAssertFalse(restoredID.isEmpty)
+        app.buttons[restoredID].tap()
         // The name of a cat without a profile is its own row's page.
         openToolRow("care-row-name", title: "名前", bottom: "care-preview-open", app: app)
         let name = app.textFields["care-cat-name"]
@@ -1823,7 +1825,10 @@ final class SoloMemoriesUITests: XCTestCase {
         XCTAssertTrue(app.buttons["預けるとき"].waitForExistence(timeout: 5)); app.buttons["預けるとき"].tap()
         openCareCatMenu(app)
         XCTAssertTrue(cats.firstMatch.waitForExistence(timeout: 5)); XCTAssertEqual(cats.count, 2)
-        cats.firstMatch.tap()
+        let other = cats.allElementsBoundByIndex.first { $0.identifier != restoredID }
+        XCTAssertEqual(other?.label, "同じ名前", "Editing a restored cat must not rename the other cat")
+        XCTAssertTrue(app.buttons[restoredID].exists)
+        app.buttons[restoredID].tap()
         openToolRow("care-row-name", title: "名前", bottom: "care-preview-open", app: app)
         XCTAssertTrue(name.waitForExistence(timeout: 5)); XCTAssertEqual(name.value as? String, edited)
         capture("restored-care-edit-keeps-same-name-cats-separate")
@@ -2192,8 +2197,14 @@ final class SoloMemoriesUITests: XCTestCase {
     /// the row's chips were (tool-profile-…, care-cat-…, care-saved-…).
     @MainActor
     private func openCareCatMenu(_ app: XCUIApplication) {
-        let menu = app.buttons["care-cat-menu"]
-        XCTAssertTrue(menu.waitForExistence(timeout: 5), app.debugDescription)
+        let menu = app.buttons["care-cat-menu"].firstMatch
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            menu.exists && menu.isHittable
+        }, object: nil)
+        guard XCTWaiter.wait(for: [ready], timeout: 12) == .completed else {
+            XCTFail("Care menu did not become tappable: " + app.debugDescription)
+            return
+        }
         menu.tap()
     }
 
@@ -2522,10 +2533,9 @@ final class SoloMemoriesUITests: XCTestCase {
         // The page is redrawn for the other むぎ in place; read the row once
         // it has settled (run 45146319025 read it mid-redraw, with no value).
         let otherCatRecords = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            recordsValue().contains("なし") || recordsValue().contains("件")
+            recordsValue().contains("なし")
         }, object: nil)
-        _ = XCTWaiter.wait(for: [otherCatRecords], timeout: 5)
-        XCTAssertTrue(recordsValue().contains("なし"), "Same name must not carry the other cat's records: " + recordsValue())
+        XCTAssertEqual(XCTWaiter.wait(for: [otherCatRecords], timeout: 8), .completed, "Same name must not carry the other cat's records: " + recordsValue())
         openVetRow("vet-step-records", title: "見せる写真・記録", app: app)
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "vet-remove-")).firstMatch.exists)
         revealVetElement(app.buttons["vet-pick-records"], app: app); app.buttons["vet-pick-records"].tap()
@@ -2903,6 +2913,15 @@ final class SoloMemoriesUITests: XCTestCase {
     }
 
     @MainActor
+    // The last used format survives reopening the page and app.
+    private func selectLostCatFormat(_ action: String, app: XCUIApplication) {
+        let format = app.segmentedControls.buttons[action == "lost-cat-share-pdf" ? "チラシ" : "SNS・LINE"].firstMatch
+        XCTAssertTrue(format.waitForExistence(timeout: 5), app.debugDescription)
+        if !format.isSelected { format.tap() }
+        XCTAssertTrue(app.buttons[action].waitForExistence(timeout: 5), app.debugDescription)
+    }
+
+    @MainActor
     func testUnpreparedLostCatDraftPreviewsAndCreatesImageAndPDF() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -2996,10 +3015,13 @@ final class SoloMemoriesUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["できあがり"].exists)
         capture("lost-cat-social-one-photo")
         for action in ["lost-cat-share-image", "lost-cat-share-pdf"] {
-            if action == "lost-cat-share-pdf" { app.segmentedControls.buttons["チラシ"].firstMatch.tap() }
+            selectLostCatFormat(action, app: app)
             capture("lost-cat-layout-\(action)")
             let button = app.buttons[action]
-            XCTAssertTrue(button.isHittable, action)
+            let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                button.exists && button.isEnabled && button.isHittable
+            }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed, action + " " + app.debugDescription)
             button.tap()
             let sheet = app.otherElements["ShareSheet.RemoteContainerView"].firstMatch
             XCTAssertTrue(sheet.waitForExistence(timeout: 10), action)
@@ -3031,6 +3053,9 @@ final class SoloMemoriesUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["直すところがあります。赤い文字の欄を見てください。"].exists, app.debugDescription)
         makeFlyer()
         XCTAssertTrue(app.buttons["lost-cat-edit-text"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["lost-cat-share-pdf"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["lost-cat-share-pdf"].isEnabled)
+        selectLostCatFormat("lost-cat-share-image", app: app)
         XCTAssertFalse(app.buttons["lost-cat-share-image"].isEnabled)
         XCTAssertTrue(app.staticTexts["見分ける特徴は200文字までです。あと1文字減らしてください。"].exists)
         capture("lost-cat-over-limit-keeps-original")
@@ -3052,8 +3077,9 @@ final class SoloMemoriesUITests: XCTestCase {
         XCTAssertEqual((restoredFeatures.value as? String)?.count, 200)
         makeFlyer()
         XCTAssertTrue(app.buttons["共有する迷子の猫の画像"].waitForExistence(timeout: 5))
+        selectLostCatFormat("lost-cat-share-image", app: app)
         XCTAssertTrue(app.buttons["lost-cat-share-image"].isEnabled)
-        app.segmentedControls.buttons["チラシ"].firstMatch.tap()
+        selectLostCatFormat("lost-cat-share-pdf", app: app)
         XCTAssertTrue(app.buttons["lost-cat-share-pdf"].isEnabled)
         app.terminate()
         // Exercise the production saved-cat entry and real editable candidates,
@@ -3174,9 +3200,10 @@ final class SoloMemoriesUITests: XCTestCase {
         leaveVetPage("見分ける特徴", app: app)
         app.buttons["チラシを作る"].tap()
         XCTAssertTrue(app.buttons["共有する迷子の猫の画像"].waitForExistence(timeout: 5))
+        selectLostCatFormat("lost-cat-share-image", app: app)
         XCTAssertTrue(app.buttons["lost-cat-share-image"].isEnabled)
         capture("lost-cat-two-aspect-social")
-        app.segmentedControls.buttons["チラシ"].firstMatch.tap()
+        selectLostCatFormat("lost-cat-share-pdf", app: app)
         XCTAssertTrue(app.buttons["lost-cat-share-pdf"].isEnabled)
         capture("lost-cat-two-aspect-paper")
         app.navigationBars.buttons.element(boundBy: 0).tap()
@@ -3467,9 +3494,9 @@ final class SoloMemoriesUITests: XCTestCase {
         // 11/14: by swiping (the round menu shows only from five cats), until
         // the cat's 「この子のこと」 row is on the page on screen.
         func choosePage(_ identifier: String) {
-            let row = app.descendants(matching: .any).matching(NSPredicate(
-                format: "identifier IN %@", ["tools-cat-" + identifier, "tools-family-cat-" + identifier])).firstMatch
-            _ = app.descendants(matching: .any)["cat-home-hero"].firstMatch.waitForExistence(timeout: 10)
+            let row = app.buttons.matching(NSPredicate(
+                format: "identifier == %@ OR identifier == %@", "tools-cat-" + identifier, "tools-family-cat-" + identifier)).firstMatch
+            XCTAssertTrue(app.descendants(matching: .any)["cat-home-hero"].firstMatch.waitForExistence(timeout: 10))
             var found = row.waitForExistence(timeout: 2)
             let add = app.buttons["cat-home-add"]
             for _ in 0..<13 where !found && !add.exists {

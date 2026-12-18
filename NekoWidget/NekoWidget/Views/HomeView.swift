@@ -322,14 +322,15 @@ extension EnvironmentValues {
 
 extension View {
     /// A row of a photo list that remembers where the person was reading.
-    func photoLibraryReadingRow(_ id: String, index: Int) -> some View {
-        modifier(PhotoLibraryReadingRow(id: id, index: index))
+    func photoLibraryReadingRow(_ id: String, index: Int, isGrid: Bool = false) -> some View {
+        modifier(PhotoLibraryReadingRow(id: id, index: index, isGrid: isGrid))
     }
 }
 
 private struct PhotoLibraryReadingRow: ViewModifier {
     let id: String
     let index: Int
+    let isGrid: Bool
     @Environment(\.photoLibraryRowTracker) private var tracker
     @Environment(\.photoLibraryReadingTop) private var readingTop
 
@@ -342,7 +343,13 @@ private struct PhotoLibraryReadingRow: ViewModifier {
                 .onChange(of: index) { _, index in tracker.appear(id, index: index) }
                 // Only the flip past the visible top is reported: nothing is
                 // redrawn and nothing is written while the list scrolls.
-                .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).midY <= top } action: { isPast in
+                .onGeometryChange(for: Bool.self) { geometry in
+                    // A grid restores a whole row at the top. Anchoring a clipped
+                    // first row pushes the last visible photo under the tab bar.
+                    // Keep a one-point tolerance for fractional layout offsets.
+                    let frame = geometry.frame(in: .scrollView)
+                    return isGrid ? frame.minY < top - 1 : frame.midY <= top
+                } action: { isPast in
                     tracker.move(id, isPast: isPast)
                 }
         } else {
@@ -896,7 +903,7 @@ struct HomeView: View {
                     .accessibilityHint("写真を大きく表示します")
                 }
                 .id(row.id)
-                .photoLibraryReadingRow(row.id, index: index)
+                .photoLibraryReadingRow(row.id, index: index, isGrid: true)
                 .onAppear {
                     if let last = row.photos.last { revealNextDetectedPhotos(after: last.localIdentifier) }
                 }

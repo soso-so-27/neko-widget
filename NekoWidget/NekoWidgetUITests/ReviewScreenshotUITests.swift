@@ -268,7 +268,14 @@ final class ReviewScreenshotUITests: XCTestCase {
                 }
             }
         }
-        XCTAssertEqual(starts.count, 4, "Feature text starts in points: \(starts)")
+        // One featured card uses album artwork, the other three rows use
+        // tinted symbols. Check all four benefits, then align the symbol rows.
+        let copy = rows.label + " " + (rows.value as? String ?? "")
+        for benefit in ["月の作品、1年の作品", "まどを作って、家族と写真を届け合う",
+                        "家族の手帳を作って、家族と一緒に書く", "新しいiPhoneに戻せる"] {
+            XCTAssertTrue(copy.contains(benefit), "Missing benefit: " + benefit + " in " + copy)
+        }
+        XCTAssertEqual(starts.count, 3, "Feature text starts in points: \(starts)")
         if let left = starts.min(), let right = starts.max() {
             XCTAssertLessThanOrEqual(right - left, 3, "Feature text starts in points: \(starts)")
         }
@@ -308,19 +315,20 @@ final class ReviewScreenshotUITests: XCTestCase {
     @MainActor
     func test37WindowCreation() {
         continueAfterFailure = false
-        enum Path { case later, copy, backButton, backGesture }
-        for path in [Path.later, .copy, .backButton, .backGesture] {
+        enum Path { case later, copy, cancelThenCopyUS, backButton, backGesture }
+        for path in [Path.later, .copy, .cancelThenCopyUS, .backButton, .backGesture] {
             let member = path != .later
-            let app = launch(windowEntryArguments + (member ? ["--window-entry-member"] : []))
-            XCTAssertTrue(tapTab(app, "main-tab-windows", "まど"))
+            let english = path == .cancelThenCopyUS
+            let app = launch(windowEntryArguments + (member ? ["--window-entry-member"] : []), english: english)
+            XCTAssertTrue(tapTab(app, "main-tab-windows", english ? "Window" : "まど"))
             let entry = app.buttons["group-window-empty-create"].firstMatch
             XCTAssertTrue(entry.waitForExistence(timeout: 20), app.debugDescription)
-            XCTAssertEqual(entry.label, member ? "まどを作る" : "まどを作る、Plus")
+            XCTAssertEqual(entry.label, english ? "Create a window" : (member ? "まどを作る" : "まどを作る、Plus"))
             XCTAssertTrue(reveal(entry, app))
             entry.tap()
             let submit = app.buttons["group-window-create-confirm"]
             XCTAssertTrue(submit.waitForExistence(timeout: 10), app.debugDescription)
-            XCTAssertEqual(submit.label, "作る")
+            XCTAssertEqual(submit.label, english ? "Create" : "作る")
             XCTAssertFalse(submit.isEnabled)
             if path == .copy || path == .later {
                 shot(member ? "entry_create_member" : "entry_create_free", app) { nil }
@@ -356,10 +364,26 @@ final class ReviewScreenshotUITests: XCTestCase {
             let permission = app.staticTexts["fixture-window-permission-request"]
             XCTAssertFalse(permission.exists)
             switch path {
-            case .copy:
+            case .copy, .cancelThenCopyUS:
                 let invite = app.buttons["group-window-first-invite-send"]
                 XCTAssertTrue(reveal(invite, app))
+                XCTAssertEqual(invite.label, english ? "Invite" : "招待する")
                 invite.tap()
+                if path == .cancelThenCopyUS {
+                    let sheet = app.otherElements["ShareSheet.RemoteContainerView"].firstMatch
+                    let close = sheet.buttons["header.closeButton"].firstMatch
+                    XCTAssertTrue(close.waitForExistence(timeout: 10))
+                    close.tap()
+                    XCTAssertTrue(sheet.waitForNonExistence(timeout: 10))
+                    let ready = XCTNSPredicateExpectation(
+                        predicate: NSPredicate(format: "exists == true AND enabled == true AND hittable == true"),
+                        object: invite)
+                    XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 5), .completed)
+                    XCTAssertTrue(later.exists)
+                    XCTAssertFalse(permission.exists)
+                    XCTAssertFalse(app.buttons["group-window-open-members"].exists)
+                    invite.tap()
+                }
                 let copyAction = NSPredicate(format: "identifier == %@ OR label == %@ OR label == %@",
                     "com.apple.UIKit.activity.CopyToPasteboard", "コピー", "Copy")
                 let inApp = app.descendants(matching: .any).matching(copyAction).firstMatch
@@ -372,6 +396,8 @@ final class ReviewScreenshotUITests: XCTestCase {
                 }
                 XCTAssertFalse(permission.exists)
                 copy.tap()
+                XCTAssertTrue(copy.waitForNonExistence(timeout: 10))
+                XCTAssertTrue(later.waitForNonExistence(timeout: 10), "Still inviting after Copy: \(path)")
             case .later:
                 XCTAssertTrue(tapTab(app, "main-tab-photos", "写真"))
                 XCTAssertFalse(permission.exists)
@@ -389,7 +415,7 @@ final class ReviewScreenshotUITests: XCTestCase {
             XCTAssertTrue(permission.waitForExistence(timeout: 10), "\(path)\n\(app.debugDescription)")
             XCTAssertEqual(permission.label, "1", "\(path)")
             XCTAssertFalse(later.exists, "\(path)")
-            if path == .copy || path == .later {
+            if path == .copy || path == .cancelThenCopyUS || path == .later {
                 XCTAssertTrue(app.buttons["group-window-open-members"].waitForExistence(timeout: 10), app.debugDescription)
                 back(app)
             }
@@ -653,7 +679,7 @@ final class ReviewScreenshotUITests: XCTestCase {
 
     @MainActor
     func testUSFirstRun() {
-        let app = launch(["--us-first-run-preview"], environment: ["NEKO_RESET_ONBOARDING_FOR_UI_TESTS": "1"], english: true)
+        let app = launch(["--us-first-run-preview", "--isolated-app-records"], environment: ["NEKO_RESET_ONBOARDING_FOR_UI_TESTS": "1"], english: true)
         func tap(_ id: String) -> Bool {
             let button = app.buttons[id].firstMatch
             // A row below the SE viewport can be absent from a lazy Settings list until it scrolls.
@@ -674,18 +700,31 @@ final class ReviewScreenshotUITests: XCTestCase {
         back(app); back(app); back(app)
         XCTAssertTrue(tapTab(app, "main-tab-windows", "Window"))
         XCTAssertTrue(tapTab(app, "main-tab-tools", "Your cat"))
-        guard tap("tools-settings-button"), tap("settings-family-notebook") else { return }
-        XCTAssertTrue(app.navigationBars["Family Notebook"].waitForExistence(timeout: 10))
-        let closeNotebook = app.navigationBars["Family Notebook"].buttons["Close"].firstMatch
-        guard closeNotebook.waitForExistence(timeout: 8) else { XCTFail("Family Notebook close button missing"); return }
-        closeNotebook.tap()
-        guard app.navigationBars["Settings"].waitForExistence(timeout: 10) else { XCTFail("Settings did not return after Family Notebook"); return }
+        guard tap("tools-settings-button") else { return }
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
+        // No family, pending invitation or recovery on this fresh account.
+        XCTAssertFalse(app.buttons["settings-family-notebook"].exists)
         guard tap("settings-membership-offer") else { return }
         XCTAssertTrue(app.staticTexts["membership-offer-heading"].waitForExistence(timeout: 12))
         let close = app.buttons["membership-offer-close"].firstMatch
         if close.exists { close.tap() } else { app.swipeDown() }
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
         app.terminate()
+
+        // Separately verify entry, dismissal and return for an existing family.
+        let joined = launch(fixture + ["--family-report-replies-fixture"], tools: true, english: true)
+        defer { joined.terminate() }
+        XCTAssertTrue(tapTab(joined, "main-tab-tools", "Your cat"))
+        let gear = joined.buttons["tools-settings-button"]
+        guard reveal(gear, joined) else { return XCTFail("Missing settings after joining") }
+        gear.tap()
+        let notebook = joined.buttons["settings-family-notebook"]
+        guard reveal(notebook, joined, maximumSwipes: 14) else { return XCTFail("Missing joined Family Notebook") }
+        notebook.tap()
+        let closeNotebook = joined.navigationBars["Family Notebook"].buttons["Close"].firstMatch
+        guard closeNotebook.waitForExistence(timeout: 10) else { return XCTFail("Missing Family Notebook close button") }
+        closeNotebook.tap()
+        XCTAssertTrue(joined.navigationBars["Settings"].waitForExistence(timeout: 10))
     }
 
     // MARK: - 写真
@@ -3222,10 +3261,10 @@ final class ReviewScreenshotUITests: XCTestCase {
 
     @MainActor
     private func tapTab(_ app: XCUIApplication, _ identifier: String, _ label: String) -> Bool {
-        let identified = app.buttons[identifier]
+        let labelled = app.tabBars.buttons[label].firstMatch
+        if labelled.waitForExistence(timeout: 3) { labelled.tap(); return true }
+        let identified = app.buttons[identifier].firstMatch
         if identified.waitForExistence(timeout: 15) { identified.tap(); return true }
-        let labelled = app.tabBars.buttons[label]
-        if labelled.waitForExistence(timeout: 5) { labelled.tap(); return true }
         return false
     }
 

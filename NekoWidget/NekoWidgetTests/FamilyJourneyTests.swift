@@ -29,6 +29,51 @@ final class FamilyJourneyTests: XCTestCase {
         XCTAssertTrue(WindowEntryCard.photos(cover: nil, recent: []).isEmpty)
     }
 
+    private var invitation: GroupInvitation {
+        GroupInvitation(id: "invite", windowID: "window", expiresAt: .distantFuture,
+                        revoked: false, shareText: "fixture")
+    }
+
+    func testFirstInviteWaitsForBothCallbacksInEitherOrderAndAdvancesOnce() throws {
+        for dismissFirst in [true, false] {
+            var share = FirstInviteShare()
+            share.present(invitation)
+            let attempt = try XCTUnwrap(share.presentation).id
+            if dismissFirst {
+                share.presentation = nil
+                XCTAssertFalse(share.didDismiss())
+                share.finish(attempt)
+                XCTAssertTrue(share.didComplete(attempt))
+            } else {
+                share.finish(attempt)
+                XCTAssertFalse(share.didComplete(attempt))
+                XCTAssertTrue(share.didDismiss())
+            }
+            XCTAssertNil(share.presentation)
+            XCTAssertFalse(share.didDismiss())
+            XCTAssertFalse(share.didComplete(attempt))
+        }
+    }
+
+    func testCancelledFirstInviteCannotCompleteOrCloseTheNextAttempt() throws {
+        var share = FirstInviteShare()
+        share.present(invitation)
+        let cancelled = try XCTUnwrap(share.presentation).id
+        share.finish(cancelled)
+        XCTAssertNil(share.presentation)
+        XCTAssertFalse(share.didDismiss())
+
+        share.present(invitation)
+        let retry = try XCTUnwrap(share.presentation).id
+        XCTAssertNotEqual(cancelled, retry)
+        share.finish(cancelled)
+        XCTAssertEqual(share.presentation?.invitation, invitation)
+        XCTAssertFalse(share.didComplete(cancelled))
+        XCTAssertFalse(share.didDismiss())
+        share.finish(retry)
+        XCTAssertTrue(share.didComplete(retry))
+    }
+
     func testNewWindowInvitationRemainsShareableAfterReload() async throws {
         let client = GroupWindowFixture(scenario: .empty, now: .now)
         let room = try await client.createWindow(name: "Mado", ownerDisplayName: "Sora", operationID: UUID())

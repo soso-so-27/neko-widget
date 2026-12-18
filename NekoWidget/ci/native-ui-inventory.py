@@ -48,7 +48,17 @@ if sys.argv[1] == 'select':
     assert 0 <= shard < 4
     lane = sys.argv[4] if len(sys.argv) > 4 else 'standard'
     needle = sys.argv[5] if len(sys.argv) > 5 else ''
-    candidates = [t for t in inventory() if route(t) == lane and needle in t]
+    available = [t for t in inventory() if route(t) == lane]
+    if "," in needle:
+        # One build for an explicit group of regressions. Reject misspellings
+        # instead of silently running only part of the requested set.
+        requested = {part.strip() for part in needle.split(",")}
+        missing = requested - {t.rsplit("/", 1)[-1] for t in available}
+        if missing:
+            raise SystemExit("Unknown UI methods: " + ", ".join(sorted(missing)))
+        candidates = [t for t in available if t.rsplit("/", 1)[-1] in requested]
+    else:
+        candidates = [t for t in available if needle in t]
     # widget: 8 captures take about 14 minutes each, so one job of all 8 passes
     # the 90-minute limit and cancels the whole run. Split it like standard.
     selected = candidates[shard::4] if lane in ('standard', 'widget') and not needle else candidates
