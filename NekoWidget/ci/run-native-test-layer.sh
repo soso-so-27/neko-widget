@@ -97,6 +97,13 @@ elif [[ "$route" == ipad ]]; then
     "${selection[@]}" -parallel-testing-enabled NO -testLanguage ja -testRegion JP \
     2>&1 | tee "$out/xcodebuild.log" || status=$?
 else
+# WindowDeliveryCaptureUITests and the simulated Photos extension are
+# compiled together only in batches that request delivery captures.
+extension_settings=(SHARE_EXTENSION_INFOPLIST_FILE=NekoWidgetShareExtension/Info.Disabled.plist)
+if grep -q '^NekoWidgetUITests/WindowDeliveryCaptureUITests/' "$out/selected.txt"; then
+  extension_settings=('OTHER_SWIFT_FLAGS=$(inherited) -DMADO_SHARE_CAPTURE'
+                      SHARE_EXTENSION_INFOPLIST_FILE=NekoWidgetShareExtension/Info.plist)
+fi
 # The public-presentation fixtures hide internal tools. Use the shipping
 # layout for this isolated Debug simulator, with every remote client off.
 xcodebuild -project NekoWidget.xcodeproj -scheme "$scheme" \
@@ -115,7 +122,7 @@ xcodebuild -project NekoWidget.xcodeproj -scheme "$scheme" \
   SHARING_SHARE_EXTENSION_HANDOFF_ENABLED=NO SHARING_SHARE_EXTENSION_SEND_ENABLED=NO \
   SHARING_REVIEW_PREVIEW_ENABLED=NO SHARING_API_BASE_URL= \
   SHARING_MODERATION_KEY_ID= SHARING_MODERATION_PUBLIC_KEY= \
-  SHARE_EXTENSION_INFOPLIST_FILE=NekoWidgetShareExtension/Info.Disabled.plist \
+  "${extension_settings[@]}" \
   test 2>&1 | tee "$out/xcodebuild.log" || status=$?
 fi
 if [[ "$layer" == ui ]]; then

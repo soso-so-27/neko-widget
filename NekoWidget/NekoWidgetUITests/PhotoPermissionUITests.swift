@@ -2913,6 +2913,15 @@ final class SoloMemoriesUITests: XCTestCase {
     }
 
     @MainActor
+    // The last used format survives reopening the page and app.
+    private func selectLostCatFormat(_ action: String, app: XCUIApplication) {
+        let format = app.segmentedControls.buttons[action == "lost-cat-share-pdf" ? "チラシ" : "SNS・LINE"].firstMatch
+        XCTAssertTrue(format.waitForExistence(timeout: 5), app.debugDescription)
+        if !format.isSelected { format.tap() }
+        XCTAssertTrue(app.buttons[action].waitForExistence(timeout: 5), app.debugDescription)
+    }
+
+    @MainActor
     func testUnpreparedLostCatDraftPreviewsAndCreatesImageAndPDF() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -3006,9 +3015,7 @@ final class SoloMemoriesUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["できあがり"].exists)
         capture("lost-cat-social-one-photo")
         for action in ["lost-cat-share-image", "lost-cat-share-pdf"] {
-            let format = app.segmentedControls.buttons[action == "lost-cat-share-pdf" ? "チラシ" : "SNS・LINE"].firstMatch
-            XCTAssertTrue(format.waitForExistence(timeout: 5), app.debugDescription)
-            if !format.isSelected { format.tap() }
+            selectLostCatFormat(action, app: app)
             capture("lost-cat-layout-\(action)")
             let button = app.buttons[action]
             let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
@@ -3046,6 +3053,9 @@ final class SoloMemoriesUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["直すところがあります。赤い文字の欄を見てください。"].exists, app.debugDescription)
         makeFlyer()
         XCTAssertTrue(app.buttons["lost-cat-edit-text"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["lost-cat-share-pdf"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["lost-cat-share-pdf"].isEnabled)
+        selectLostCatFormat("lost-cat-share-image", app: app)
         XCTAssertFalse(app.buttons["lost-cat-share-image"].isEnabled)
         XCTAssertTrue(app.staticTexts["見分ける特徴は200文字までです。あと1文字減らしてください。"].exists)
         capture("lost-cat-over-limit-keeps-original")
@@ -3067,8 +3077,9 @@ final class SoloMemoriesUITests: XCTestCase {
         XCTAssertEqual((restoredFeatures.value as? String)?.count, 200)
         makeFlyer()
         XCTAssertTrue(app.buttons["共有する迷子の猫の画像"].waitForExistence(timeout: 5))
+        selectLostCatFormat("lost-cat-share-image", app: app)
         XCTAssertTrue(app.buttons["lost-cat-share-image"].isEnabled)
-        app.segmentedControls.buttons["チラシ"].firstMatch.tap()
+        selectLostCatFormat("lost-cat-share-pdf", app: app)
         XCTAssertTrue(app.buttons["lost-cat-share-pdf"].isEnabled)
         app.terminate()
         // Exercise the production saved-cat entry and real editable candidates,
@@ -3189,9 +3200,10 @@ final class SoloMemoriesUITests: XCTestCase {
         leaveVetPage("見分ける特徴", app: app)
         app.buttons["チラシを作る"].tap()
         XCTAssertTrue(app.buttons["共有する迷子の猫の画像"].waitForExistence(timeout: 5))
+        selectLostCatFormat("lost-cat-share-image", app: app)
         XCTAssertTrue(app.buttons["lost-cat-share-image"].isEnabled)
         capture("lost-cat-two-aspect-social")
-        app.segmentedControls.buttons["チラシ"].firstMatch.tap()
+        selectLostCatFormat("lost-cat-share-pdf", app: app)
         XCTAssertTrue(app.buttons["lost-cat-share-pdf"].isEnabled)
         capture("lost-cat-two-aspect-paper")
         app.navigationBars.buttons.element(boundBy: 0).tap()

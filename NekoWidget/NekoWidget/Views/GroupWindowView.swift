@@ -1060,8 +1060,15 @@ final class GroupWindowScreenModel: ObservableObject {
         let jpeg: Data
         do {
             let source: Data
-#if DEBUG && MADO_SHARE_CAPTURE && targetEnvironment(simulator)
-            if client is GroupWindowScreenFixture, CommandLine.arguments.contains("--mado-delivery-capture"),
+#if DEBUG && targetEnvironment(simulator)
+            // Generated gallery entries have no PHAsset. Keep the real JPEG
+            // preparation and moderation path for the delayed-room scenario.
+            var fixturePhoto = CommandLine.arguments.contains("--delay-paused-window-reply")
+#if MADO_SHARE_CAPTURE
+            fixturePhoto = fixturePhoto || CommandLine.arguments.contains("--mado-delivery-capture")
+#endif
+            if fixturePhoto, client is GroupWindowScreenFixture,
+               CommandLine.arguments.contains("--app-store-screenshot-fixture"),
                let image = AppStoreScreenshotFixture.image(for: localIdentifier) {
                 guard let data = image.jpegData(compressionQuality: 0.9) else { throw GroupClientError.invalidResponse }
                 source = data

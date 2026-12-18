@@ -660,7 +660,7 @@ final class ReviewScreenshotUITests: XCTestCase {
 
     @MainActor
     func testUSFirstRun() {
-        let app = launch(["--us-first-run-preview"], environment: ["NEKO_RESET_ONBOARDING_FOR_UI_TESTS": "1"], english: true)
+        let app = launch(["--us-first-run-preview", "--isolated-app-records"], environment: ["NEKO_RESET_ONBOARDING_FOR_UI_TESTS": "1"], english: true)
         func tap(_ id: String) -> Bool {
             let button = app.buttons[id].firstMatch
             // A row below the SE viewport can be absent from a lazy Settings list until it scrolls.
