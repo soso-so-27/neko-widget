@@ -92,9 +92,10 @@ class FirstInviteTests(unittest.TestCase):
     def test_completed_invitation_leaves_only_after_sheet_dismissal(self):
         first = section(WINDOW, "struct GroupWindowFirstInviteScreen: View {", "// MARK: - People blocked")
         self.assertIn("@State private var sent = false", first)
-        sheet = section(first, ".sheet(item: $sharing, onDismiss: { if sent { onDone() } })", ".presentationDetents")
+        sheet = section(first, ".sheet(item: $sharing, onDismiss:", ".presentationDetents")
+        self.assertIn("if sent { onDone() }", sheet)
         self.assertIn("onFinish: { sharing = nil }", sheet)
-        self.assertIn("onCompleted: { sent = true }", sheet)
+        self.assertIn("sent = true", section(sheet, "onCompleted: {", "}"))
         self.assertNotIn("onCompleted: onDone", sheet)
 
     def test_share_sheet_reports_a_completed_share(self):

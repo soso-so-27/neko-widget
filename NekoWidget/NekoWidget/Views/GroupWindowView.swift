@@ -4108,7 +4108,12 @@ struct GroupInvitationShareSheet: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> UIActivityViewController {
         let controller = UIActivityViewController(activityItems: [message, item], applicationActivities: nil)
-        controller.completionWithItemsHandler = { _, completed, _, _ in
+        controller.completionWithItemsHandler = { activity, completed, _, error in
+#if DEBUG && targetEnvironment(simulator)
+            if CommandLine.arguments.contains("--empty-window-fixture") {
+                NSLog("NEKO_INVITE_PROBE activity copy=%d completed=%d error=%d", activity == .copyToPasteboard ? 1 : 0, completed ? 1 : 0, error == nil ? 0 : 1)
+            }
+#endif
             if completed { UsageCounter.shared.count(completedUsage) }  // Usage (11/7)
             onFinish()
             if completed { onCompleted?() }
@@ -5744,12 +5749,26 @@ struct GroupWindowFirstInviteScreen: View {
         .announcesWhenShown(problem)
         .task { await model.load() }
         .background(FirstInviteNavigationExit(onPop: onLeave))
-        .sheet(item: $sharing, onDismiss: { if sent { onDone() } }) { invitation in
+        .sheet(item: $sharing, onDismiss: {
+#if DEBUG && targetEnvironment(simulator)
+            if CommandLine.arguments.contains("--empty-window-fixture") {
+                NSLog("NEKO_INVITE_PROBE dismissed sent=%d", sent ? 1 : 0)
+            }
+#endif
+            if sent { onDone() }
+        }) { invitation in
             GroupInvitationShareSheet(
                 item: invitation.shareText,
                 message: GroupWindowPresentation.inviteMessage(windowName: name),
                 onFinish: { sharing = nil },
-                onCompleted: { sent = true }
+                onCompleted: {
+                    sent = true
+#if DEBUG && targetEnvironment(simulator)
+                    if CommandLine.arguments.contains("--empty-window-fixture") {
+                        NSLog("NEKO_INVITE_PROBE marked sent=%d", sent ? 1 : 0)
+                    }
+#endif
+                }
             )
             .presentationDetents([.medium, .large])
             .ignoresSafeArea()
