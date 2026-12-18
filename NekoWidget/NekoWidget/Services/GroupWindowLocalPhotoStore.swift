@@ -97,12 +97,15 @@ actor GroupWindowLocalPhotoStore {
 
     static let shared: GroupWindowLocalPhotoStore = {
 #if DEBUG && targetEnvironment(simulator)
-        // The empty-window scenario starts with no earlier rooms. Never clear
-        // an existing cache or consult another scenario’s retained choices.
-        if CommandLine.arguments.contains("--app-store-screenshot-fixture"),
-           CommandLine.arguments.contains("--empty-window-fixture") {
+        // Each capture launches a separate household. A previous scene's
+        // receipts must not fill today's seats or count toward the daily limit.
+        var isolated = CommandLine.arguments.contains("--empty-window-fixture")
+#if MADO_SHARE_CAPTURE
+        isolated = isolated || CommandLine.arguments.contains("--mado-delivery-capture")
+#endif
+        if isolated, CommandLine.arguments.contains("--app-store-screenshot-fixture") {
             let directory = FileManager.default.temporaryDirectory
-                .appendingPathComponent("empty-window-" + UUID().uuidString, isDirectory: true)
+                .appendingPathComponent("fixture-window-" + UUID().uuidString, isDirectory: true)
             return GroupWindowLocalPhotoStore(root: directory, keychain: { nil })
         }
 #endif

@@ -825,14 +825,23 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
             guard images.firstMatch.waitForExistence(timeout: 12), let latest = images.allElementsBoundByIndex.last else {
                 XCTFail("No Photos grid images: " + photos.debugDescription); return
             }
-            latest.tap()
+            // iOS 26 exposes an informational image inside the tappable grid,
+            // just as in test44WindowCardSystemPhoto. Use this tile's center.
+            let frame = latest.frame
+            let center = CGPoint(x: frame.midX, y: frame.midY)
+            guard !frame.isEmpty, photos.frame.contains(center) else {
+                XCTFail("Photos tile outside the visible grid: \(frame)")
+                return
+            }
+            photos.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: center.x - photos.frame.minX, dy: center.y - photos.frame.minY)).tap()
         }
         guard share.waitForExistence(timeout: 10) else { XCTFail("No Photos Share action: " + photos.debugDescription); return }
         share.tap()
         let activities = photos.descendants(matching: .any)
         let roomName = count == 1 ? "実家のまど" : "猫友のまど"
         let suggestion = photos.buttons.matching(NSPredicate(format: "label CONTAINS %@", roomName)).firstMatch
-        let appName = NSPredicate(format: "label == %@ OR label == %@ OR label == %@", "ねこのまど", "NekoWidget", "Neko Mado")
+        let appName = NSPredicate(format: "label IN %@", ["ねこのまど", "Whisker Window"])
         let direct = activities.matching(appName).firstMatch
         _ = photos.buttons.matching(NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", "コピー", "Copy")).firstMatch.waitForExistence(timeout: 4)
         if count == 1 { shot("delivery_system", photos) }
