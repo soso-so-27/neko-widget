@@ -5,65 +5,296 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="referrer" content="no-referrer">
-<title>むぎとあめの遊び場｜ねこのまど</title>
-<meta name="description" content="うちの猫２匹の写真で、遊べるものを作ってみました。最初の遊びは、白い毛だけでむぎとあめを見分けるクイズ。">
+<title>むぎとあめ｜うちの猫のポートフォリオ</title>
+<meta name="description" content="茶白のむぎと、グレーと白のあめ。うちの猫の写真で、白い毛だけを見分けるクイズと、ふたりの距離を変えられる写真帳を作りました。">
 <link rel="canonical" href="https://nekonomado.com/play/">
 <meta property="og:url" content="https://nekonomado.com/play/">
-<meta property="og:title" content="むぎとあめの遊び場">
+<meta property="og:title" content="むぎとあめ｜うちの猫のポートフォリオ">
+<meta property="og:description" content="白いところだけ見て、うちの猫２匹を見分けられますか？">
 <meta property="og:image" content="https://nekonomado.com/app/images/store/IMG_9423.webp">
 <link rel="icon" href="/app/images/app-icon-180.png">
 <style>
 *{box-sizing:border-box}
-:root{--bg:#faf7ee;--ink:#203c38;--sub:#536660;--btn:#195348;--fg:#fffff9;--line:#c38443;--serif:"Yu Mincho","Hiragino Mincho ProN","Noto Serif JP",serif}
-@media(prefers-color-scheme:dark){:root{--bg:#232d2a;--ink:#f4ecdc;--sub:#ced5c9;--btn:#b9dcc4;--fg:#172824;--line:#f6bd83}}
-body{background:var(--bg);color:var(--ink);font:500 16px/1.6 system-ui,-apple-system,sans-serif;margin:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-main{width:min(90%,470px);margin:0 auto;padding:18px 0 35px;text-align:center}
-a{color:inherit;text-decoration:none}
-header,header a{display:flex;align-items:center}
-header{justify-content:space-between;margin-bottom:clamp(16px,3svh,30px)}
-header a{font:600 16px var(--serif);letter-spacing:.06em;min-height:44px;gap:8px}
-header img{border-radius:8px}
-h1,h2,p{margin:0}
-h1{font:600 clamp(23px,6.6vw,33px)/1.5 var(--serif);letter-spacing:.04em}
-p{margin:4px 0 24px;font-size:14px;color:var(--sub);text-wrap:balance}
-.game{display:block}
-figure{margin:0 auto;width:min(96%,400px);position:relative}
-figure img{display:block;width:100%;height:auto;aspect-ratio:1.38;object-fit:cover;object-position:50% 31%;border-radius:48% 48% 4px 4px / 58% 58% 4px 4px;outline:1.5px solid var(--line);outline-offset:5px}
-figcaption{display:flex;justify-content:space-around;color:var(--sub);font:600 15px var(--serif);letter-spacing:.1em;margin:16px 0 24px}
-h2{font:600 clamp(22px,6vw,30px)/1.4 var(--serif);letter-spacing:.02em}
-.cta{display:flex;align-items:center;justify-content:center;gap:.9em;margin:18px auto 0;width:min(100%,315px);padding:14px 10px;background:var(--btn);color:var(--fg);border-radius:17px;font-size:17px;font-weight:600}
-.game:active .cta{transform:scale(.98)}
-small{font-size:13px;color:var(--sub)}
-:lang(en) h1{font-size:clamp(24px,6.7vw,33px);letter-spacing:0}
-@media(max-height:650px){main{padding-top:8px}header{margin-bottom:10px}figure{width:min(78%,315px)}p{margin-bottom:18px}figcaption{margin-bottom:15px}}
+:root{
+  --paper:#faf6eb;--ink:#243732;--muted:#62675e;--rule:#c4bda9;--rust:#a04725;
+  --mint:#276759;--ticket:#174e45;--cream:#fff7e0;--gold:#ffd781;
+  --serif:"Hiragino Mincho ProN","Yu Mincho","YuMincho","Noto Serif JP",serif;
+}
+@media(prefers-color-scheme:dark){
+  :root{--paper:#1e2725;--ink:#fff9ec;--muted:#c6cbc2;--rule:#67726a;--rust:#ffb68c;--mint:#9cd8c6;--ticket:#235b51}
+}
+body{
+  background:var(--paper);color:var(--ink);margin:0;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  font:500 16px/1.55 "Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic",Meiryo,system-ui,sans-serif;
+  -webkit-text-size-adjust:100%;
+}
+a,button{color:inherit;text-decoration:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button{font:inherit;background:none;border:0;padding:0;cursor:pointer}
+button[aria-disabled=true]{cursor:default;opacity:.44}
+:focus-visible{outline:3px solid var(--rust);outline-offset:4px}
+h1,h2,p,figure{margin:0}
+svg,img{display:block}
+svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+main,footer{width:min(89%,960px);margin:auto}
+header{text-align:center;padding-top:clamp(30px,5svh,60px)}
+header p{font-size:clamp(12px,3.3vw,15px);letter-spacing:.16em;font-weight:700;color:var(--muted)}
+h1{display:flex;justify-content:center;align-items:center;gap:.31em;font-weight:900;font-size:clamp(36px,11vw,60px);letter-spacing:.05em;line-height:1.38;margin-top:5px}
+h1 svg{width:.79em;color:var(--rust);stroke-width:3.7}
+h1 svg:last-child{transform:scaleX(-1) rotate(-4deg);color:var(--mint)}
+h1 span{white-space:nowrap}
+.spread{margin:0 auto;max-width:490px}
+.casting{width:95%;max-width:460px;margin:clamp(28px,8.7vw,48px) auto 0;display:flex;justify-content:center;isolation:isolate}
+.print{
+  flex:none;width:51%;padding:2.4% 2.4% 0;background:#fffefa;color:#27332e;
+  transform:rotate(-6deg);position:relative;box-shadow:0 1px 3px #3624152b,0 7px 14px #3d29151a;
+}
+.print+.print{transform:rotate(5deg) translateY(4%);z-index:1}
+.print::before{
+  content:"";position:absolute;top:-4%;left:30%;width:43%;height:11%;z-index:1;transform:rotate(-6deg);
+  background:repeating-linear-gradient(90deg,#fff7cf57 0 6px,transparent 6px 12px),repeating-linear-gradient(#fff7cf57 0 6px,transparent 6px 12px),#db814bd6;
+  clip-path:polygon(0 0,99% 0,98% 20%,100% 39%,98% 62%,100% 85%,99% 100%,0 100%,2% 75%,0 55%,2% 30%);
+}
+.print+.print::before{transform:rotate(5deg);left:28%;background:repeating-linear-gradient(115deg,#fff9df66 0 3px,transparent 3px 7px),#76a89eee}
+.portrait{display:block;aspect-ratio:1;overflow:hidden;background:#e4dfd5}
+.portrait img{width:100%;height:100%;object-fit:cover}
+.portrait img[src$="w14.webp"]{transform:scale(1.27);transform-origin:50% 42%}
+.print figcaption{text-align:center;font:700 clamp(17px,4.6vw,22px)/2.35 var(--serif);letter-spacing:.14em}
+.retake{margin:clamp(21px,6vw,32px) auto 0;display:flex;align-items:center;justify-content:center;gap:9px;min-height:44px;padding:0 13px;color:var(--muted);font-size:14px;font-weight:700;letter-spacing:.05em}
+.retake svg{width:24px;height:24px;transform:rotate(-7deg)}
+.retake span{border-bottom:1px dotted var(--muted)}
+.game{
+  display:flex;align-items:center;justify-content:space-between;position:relative;
+  isolation:isolate;overflow:hidden;margin:clamp(19px,5.5vw,32px) auto 0;border-radius:16px;
+  padding:24px 5.6% 29px 6.5%;background:var(--ticket);color:var(--cream);gap:8px;
+}
+.game::before,.game::after{content:"";position:absolute;width:15px;height:15px;background:var(--paper);border-radius:50%;top:calc(50% - 7.5px);left:-8px}
+.game::after{left:auto;right:-8px}
+.game h2{font-size:clamp(17px,5.05vw,26px);line-height:1.55;letter-spacing:.015em;margin:5px 0 12px}
+.game .tag{color:var(--gold);font-size:12px;letter-spacing:.1em;font-weight:700}
+.play{font-size:14px;font-weight:750;display:flex;align-items:center;gap:.65em}
+.play svg{width:24px}
+.legs{color:#28342c;position:absolute;bottom:-6px;right:3.8%;width:32%;z-index:-1;stroke-width:1.8}
+.album{margin:clamp(43px,11vw,70px) auto 0;max-width:490px;border-top:1px dashed var(--rule);padding-top:clamp(30px,8vw,46px);text-align:center}
+.album h2{font:700 clamp(25px,6.6vw,32px)/1.4 var(--serif);letter-spacing:.1em}
+.album h2::after{display:block;background:var(--rust);content:"";height:3px;border-radius:100%;width:48px;transform:rotate(-4deg);margin:7px auto 25px}
+.snapshot{background:#fffefa;color:#2a3934;padding:3.1% 3.1% 0;box-shadow:0 1px 3px #3624152b,0 7px 15px #3d29151a;position:relative;touch-action:pan-y pinch-zoom}
+.snapshot img{width:100%;height:auto;aspect-ratio:1.15;object-fit:cover;object-position:center 52%}
+.snapshot img[src$="w01.webp"]{object-position:center 70%}
+.snapshot img[src$="9423.webp"]{object-position:center 34%}
+.snapshot figcaption{padding:14px 0 16px;display:flex;align-items:center;justify-content:space-between;gap:6px;text-align:left;font:600 16px/1.4 var(--serif);letter-spacing:.04em}
+.counter{font:italic 15px Georgia,serif;color:#70695e;letter-spacing:.09em}
+.controls{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:19px auto 0}
+.controls button{display:flex;gap:6px;align-items:center;font-weight:700;min-height:46px;color:var(--mint);font-size:15px}
+.controls svg{width:20px}
+.steps{flex:1;max-width:144px;display:flex;justify-content:center;align-items:center;gap:7px}
+.steps i{background:var(--rule);width:7px;height:7px;border-radius:100%}
+.steps .on{background:var(--rust);width:11px;height:11px}
+footer{margin:clamp(38px,9vw,70px) auto 0;padding:25px 0 32px;border-top:1px solid var(--rule);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:9px;font-size:13px;color:var(--muted)}
+footer a{display:inline-flex;align-items:center;min-height:44px;gap:7px;color:var(--ink);font:700 16px var(--serif)}
+footer img{border-radius:8px}
+[hidden]{display:none!important}
+:lang(en){letter-spacing:normal}
+:lang(en) h1{font-family:Georgia,serif;font-size:clamp(33px,9.5vw,58px)}
+:lang(en) h1 svg{width:.55em}
+:lang(en) .game h2{font-family:Georgia,serif;font-size:clamp(18px,5.1vw,26px);text-wrap:balance;line-height:1.25}
+:lang(en) .album h2{letter-spacing:0}
+:lang(en) .controls button{font-size:14px}
+@media(max-width:365px){
+  header{padding-top:23px}.game{padding-top:18px;padding-bottom:22px}.casting{margin-top:24px}
+  .retake{margin-top:16px}.game{margin-top:12px}.controls button{font-size:14px;gap:3px}
+  .steps{gap:5px}.steps i{width:5px;height:5px}.steps .on{width:8px;height:8px}
+}
+@media(min-width:880px){
+  main{display:grid;grid-template-columns:1fr 1fr;column-gap:8%;align-items:center;padding-top:clamp(42px,7vh,90px)}
+  .spread,.album{width:100%;margin:0}
+  .album{border:0;padding:0;position:relative}
+  .album::before{content:"";position:absolute;top:2%;bottom:2%;left:-8.7%;border-left:1px dashed var(--rule)}
+  header{padding:0}
+  h1{font-size:clamp(42px,5vw,56px)}
+  :lang(en) h1{font-size:clamp(36px,4.3vw,48px)}
+  .casting{margin-top:37px}
+  .game{margin-top:21px}
+  .game h2{font-size:clamp(20px,2.24vw,25px)}
+  .album h2{font-size:29px}
+}
+@media(hover:hover){.game:hover .play svg{transform:translateX(5px)}button:not([aria-disabled=true]):hover{color:var(--rust)}footer a:hover{text-decoration:underline}}
+@media(prefers-reduced-motion:no-preference){
+  .play svg{transition:transform .18s}
+  .retake:active,.controls button:active{transform:scale(.96)}
+  @keyframes develop{from{opacity:.58;translate:0 3px}to{opacity:1;translate:0 0}}
+  .fresh{animation:develop .27s ease-out}
+}
 </style>
 </head>
 <body>
 <main>
-  <header><a href="/"><img src="/app/images/app-icon-180.png" alt="" width="30" height="30"><span>ねこのまど</span></a><small>遊び場</small></header>
-  <h1>むぎとあめの遊び場</h1>
-  <p>うちの猫２匹の写真で、遊んでみました。</p>
-  <a class="game" href="/play/white/">
-    <figure><img src="/app/images/store/IMG_9423.webp" alt="階段に並ぶグレーと白のあめと茶白のむぎ" width="825" height="1100"><figcaption><span>あめ</span><span>むぎ</span></figcaption></figure>
-    <h2>この白い毛、どっちの？</h2>
-    <span class="cta"><span>６問やってみる</span><span aria-hidden="true">→</span></span>
-  </a>
+  <div class="spread">
+    <header>
+      <p data-en="A portfolio of my two cats">うちの猫のポートフォリオ</p>
+      <h1>
+        <svg aria-hidden="true" viewBox="0 0 46 44"><path d="M39 17Q29 9 23 3M32 26Q19 23 6 21M31 35Q23 36 16 40"/></svg>
+        <span data-en="Mugi &amp; Ame">むぎとあめ</span>
+        <svg aria-hidden="true" viewBox="0 0 46 44"><path d="M39 17Q29 9 23 3M32 26Q19 23 6 21M31 35Q23 36 16 40"/></svg>
+      </h1>
+    </header>
+    <div class="casting" aria-live="polite" aria-atomic="true">
+      <figure class="print">
+        <div class="portrait"><img id="mugi" src="/app/images/store/wall/w14.webp" width="400" height="400" alt="茶白のむぎが少し上を向いている" data-alt="Mugi, orange and white, looking up"></div>
+        <figcaption data-en="Mugi">むぎ</figcaption>
+      </figure>
+      <figure class="print">
+        <div class="portrait"><img id="ame" src="/app/images/store/wall/w06.webp" width="720" height="720" alt="グレーと白のあめが正面を見ている" data-alt="Ame, gray and white, looking straight ahead"></div>
+        <figcaption data-en="Ame">あめ</figcaption>
+      </figure>
+    </div>
+    <button class="retake" type="button" hidden>
+      <svg viewBox="0 0 30 28" aria-hidden="true">
+        <path d="M3 8l6-.3 2-3.9 7.8-.2 1.8 4 5.4.1q2 0 2 2l-.3 12q0 2-2 2L4 24q-2 0-2-2l-.3-12Q2 8 3 8Z"/>
+        <path d="M15 10.5c7 0 7.5 10.1.4 10.3-6.7.2-7.6-10-.4-10.3ZM23 11h1"/>
+      </svg>
+      <span data-en="Another shot">もう一枚</span>
+    </button>
+    <a class="game" href="/play/white/">
+      <div>
+        <span class="tag" data-en="WHITE FUR QUIZ · 6 ROUNDS">白い毛クイズ　全６問</span>
+        <h2 data-en="Whose white fur?">この白い毛、どっちの？</h2>
+        <span class="play"><span data-en="Play">やってみる</span><svg aria-hidden="true" viewBox="0 0 26 16"><path d="M2 8h21m-7-6 7 6-7 6"/></svg></span>
+      </div>
+      <svg class="legs" viewBox="0 0 148 108" aria-hidden="true">
+        <g transform="rotate(-22 60 108)">
+          <path fill="#e69a58" d="M30 119V49c0-28 40-27 41 0l-1 70"/>
+          <path fill="#b86237" stroke="none" d="M31 76q24 4 0 9m39 2q-26 4 0 9M31 98q27 3 0 9"/>
+          <path fill="#fff6dc" d="M30 72c0-14-4-22 1-30 0-5 4-9 9-9 3-8 14-8 18-2 10-2 15 9 14 19l-1 19q-11-5-21 0-12 6-20 3Z"/>
+          <path d="M40 33q-2 4-1 8m19-10q4 3 3 9"/>
+        </g>
+        <g transform="rotate(17 97 110)">
+          <path fill="#9daba7" d="M79 114l-1-76c0-25 39-24 40 1l3 75"/>
+          <path fill="#687570" stroke="none" d="M79 69q24 4 0 9m40 1q-24 4 0 8M80 92q22 4 0 8"/>
+          <path fill="#fff6dc" d="M78 61c-1-13-6-26 1-33 0-5 4-9 9-9 2-7 14-8 18-2 9-2 16 8 13 22l-1 21q-9-5-17-1-16 7-23 2Z"/>
+          <path d="M88 19q-2 4-1 8m19-10q3 4 2 9"/>
+        </g>
+        <path stroke="#ffda90" stroke-width="3" d="M58 23 52 11m19 7 1-11m10 14 7-9"/>
+      </svg>
+    </a>
+  </div>
+  <section class="album" aria-labelledby="distance">
+    <h2 id="distance" data-en="A little closer">ふたりの距離</h2>
+    <figure class="snapshot" aria-live="polite" aria-atomic="true">
+      <img id="pair" src="/app/images/store/IMG_9423.webp" width="825" height="1100" alt="あめとむぎが階段に並んで座っている" data-alt="Ame and Mugi sitting side by side on the stairs">
+      <figcaption>
+        <span id="caption" data-en="Same step.">同じ段。</span>
+        <span class="counter" hidden>02 / 05</span>
+      </figcaption>
+    </figure>
+    <div class="controls" hidden>
+      <button type="button" id="apart">
+        <svg aria-hidden="true" viewBox="0 0 22 20"><path d="M20 10H2m7 7-7-7 7-7"/></svg><span data-en="Farther">はなす</span>
+      </button>
+      <div class="steps" aria-hidden="true"><i></i><i class="on"></i><i></i><i></i><i></i></div>
+      <button type="button" id="closer">
+        <span data-en="Closer">くっつける</span><svg aria-hidden="true" viewBox="0 0 22 20"><path d="M2 10h18m-7-7 7 7-7 7"/></svg>
+      </button>
+    </div>
+  </section>
 </main>
+<footer>
+  <span data-en="Photos &amp; code by their human">撮影・開発　飼い主</span>
+  <a href="/"><img src="/app/images/app-icon-180.png" width="27" height="27" alt=""><span data-en="Whisker Window">ねこのまど</span><svg aria-hidden="true" width="16" viewBox="0 0 20 20"><path d="m4 16 12-12M5 4h11v11"/></svg></a>
+</footer>
 <script>
-if (/^en(?:-|$)/i.test(navigator.language)) {
+const en = /^en(?:-|$)/i.test(navigator.language);
+const $ = selector => document.querySelector(selector);
+if (en) {
   document.documentElement.lang = "en";
-  document.title = "Mugi & Ame’s playground | Whisker Window";
-  const text = (selector, value) => {document.querySelector(selector).textContent = value};
-  text("header span", "Whisker Window");
-  text("small", "Play");
-  text("h1", "Mugi & Ame’s playground");
-  text("p", "I made a game out of photos of my two cats.");
-  text("figcaption span", "Ame");
-  text("figcaption span:last-child", "Mugi");
-  text("h2", "Whose white fur is this?");
-  text(".cta span", "Play all 6 rounds");
-  document.querySelector("figure img").alt = "Ame, gray and white, and Mugi, orange and white, on the stairs.";
+  document.title = "Mugi & Ame | My cats’ portfolio";
+  document.querySelectorAll("[data-en]").forEach(el => {el.textContent = el.dataset.en});
+  document.querySelectorAll("[data-alt]").forEach(el => {el.alt = el.dataset.alt});
 }
+
+const photo = (id, ja, english) => ({
+  src: "/app/images/store/wall/w" + String(id).padStart(2, "0") + ".webp",
+  alt: en ? english : ja
+});
+const original = img => ({src:img.getAttribute("src"), alt:img.alt});
+const mugi = $("#mugi"), ame = $("#ame"), pair = $("#pair");
+const portraits = [
+  [original(mugi), original(ame)],
+  [photo(5, "むぎが高いところから見下ろしている", "Mugi looking down from a perch"),
+   photo(18, "ふとんからのぞくあめ", "Ame peeking out from the covers")],
+  [photo(8, "箱のふちで寝るむぎ", "Mugi asleep on the edge of a box"),
+   photo(2, "目を閉じて口を開いたあめ", "Ame with eyes closed and mouth open")],
+  [photo(21, "ソファで手足を投げ出すむぎ", "Mugi sprawled on the sofa"),
+   photo(15, "おなかを上にして寝転ぶあめ", "Ame lying belly up")],
+  [photo(3, "赤いバンダナを巻いたむぎ", "Mugi wearing a red bandana"),
+   photo(10, "鼻をなめるあめ", "Ame with tongue curled up to the nose")]
+];
+const pages = [
+  [photo(1, "手前にむぎの顔、奥にあめの足", "Mugi up close, Ame’s paws in the distance"), "同じ部屋。", "Same room."],
+  [original(pair), "同じ段。", "Same step."],
+  [photo(9, "一枚の丸い敷物に並ぶむぎとあめ", "Both cats on one little round mat"), "同じ座布団。", "Same cushion."],
+  [photo(16, "あめに頭をのせて横になるむぎ", "Mugi resting on Ame"), "あめが枕。", "Ame is the pillow."],
+  [photo(20, "むぎの顔にあごをのせて眠るあめ", "Ame resting on Mugi’s face"), "枕、交代。", "They switched."]
+];
+// Warm just the next choices, after the cover photos have loaded.
+const warmed = new Set();
+function warm(picture) {
+  if (!picture || warmed.has(picture.src) || navigator.connection?.saveData) return;
+  warmed.add(picture.src);
+  const img = new Image();
+  img.fetchPriority = "low";
+  img.src = picture.src;
+}
+function show(img, item) {
+  img.alt = item.alt;
+  img.src = item.src;
+  img.classList.remove("fresh");
+  requestAnimationFrame(() => img.classList.add("fresh"));
+}
+
+let take = 0;
+$(".retake").addEventListener("click", () => {
+  take = (take + 1) % portraits.length;
+  show(mugi, portraits[take][0]);
+  show(ame, portraits[take][1]);
+  portraits[(take + 1) % portraits.length].forEach(warm);
+});
+
+let page = 1;
+function turn(delta) {
+  const next = page + delta;
+  if (!pages[next]) return;
+  page = next;
+  const [picture, ja, english] = pages[page];
+  show(pair, picture);
+  $("#caption").textContent = en ? english : ja;
+  $(".counter").textContent = String(page + 1).padStart(2, "0") + " / 05";
+  document.querySelectorAll(".steps i").forEach((el, i) => el.classList.toggle("on", page === i));
+  $("#apart").setAttribute("aria-disabled", String(page === 0));
+  $("#closer").setAttribute("aria-disabled", String(page === pages.length - 1));
+  warm(pages[page + delta]?.[0]);
+}
+$("#apart").addEventListener("click", () => turn(-1));
+$("#closer").addEventListener("click", () => turn(1));
+const album = $(".snapshot");
+let start;
+album.addEventListener("touchstart", e => {
+  start = e.touches.length === 1 ? e.touches[0] : null;
+}, {passive:true});
+album.addEventListener("touchend", e => {
+  if (!start) return;
+  const dx = e.changedTouches[0].clientX - start.clientX;
+  const dy = e.changedTouches[0].clientY - start.clientY;
+  if (Math.abs(dx) > Math.max(40, Math.abs(dy) * 1.6)) turn(dx < 0 ? 1 : -1);
+  start = null;
+}, {passive:true});
+
+window.addEventListener("load", () => {
+  portraits[(take + 1) % portraits.length].forEach(warm);
+  warm(pages[page - 1]?.[0]);
+  warm(pages[page + 1]?.[0]);
+});
+document.querySelectorAll(".retake,.counter,.controls").forEach(el => {el.hidden = false});
 </script>
 </body>
 </html>
