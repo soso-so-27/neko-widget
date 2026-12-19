@@ -375,6 +375,98 @@ final class ReviewScreenshotUITests: XCTestCase {
     }
 
     @MainActor
+    func testUSCompactDarkEntry() {
+        continueAfterFailure = false
+        let base = windowEntryArguments
+        let photoID = "window-entry-photo"
+        let entryID = "group-window-empty-create"
+        for smallDark in [true] {
+            for large in [false, true] {
+                for hasPhoto in [true, false] {
+                    var args = base + (large ? ["--ux-large-text"] : [])
+                    if smallDark { args.append("--tools-hub-dark") }
+                    if !hasPhoto { args.append("--window-entry-no-photos") }
+                    let app = launch(args, environment: ["NEKO_UX_RECOVERY_CASE": "cats"])
+                    XCTAssertTrue(tapTab(app, "main-tab-windows", "Window"))
+                    let photo = app.descendants(matching: .any)[photoID].firstMatch
+                    let entry = app.buttons[entryID].firstMatch
+                    XCTAssertTrue(entry.waitForExistence(timeout: 20), app.debugDescription)
+                    XCTAssertEqual(photo.exists, hasPhoto)
+                    let name = (hasPhoto ? "entry_photo" : "entry_plain") + (large ? "_ax5" : "") + (smallDark ? "_dark" : "")
+                    shot(name, app) { nil }
+                    XCTAssertTrue(reveal(entry, app))
+                    app.terminate()
+                }
+            }
+        }
+    }
+
+    @MainActor
+    func testUSCompactFamilyEditing() {
+        let app = launch(fixture + ["--app-store-screenshot-cat-care", "--family-report-replies-fixture", "--localized-family-entry"], tools: true)
+        let field = app.descendants(matching: .any)["cat-care-temperament"].firstMatch
+        let page = app.navigationBars["What helps and what to avoid"]
+        shot("97a_notebook_item_keyboard_up", app, after: 0.3) {
+            guard tapTab(app, "main-tab-tools", "Your cat") else { return "この子 tab not found" }
+            guard chooseHomeCat(app, Self.mike) else { return "cat page on この子 not found" }
+            let card = app.descendants(matching: .any)["tools-cat-" + Self.mike].firstMatch
+            guard card.waitForExistence(timeout: 10), reveal(card, app) else { return "「この子のこと」 card not found" }
+            card.tap()
+            let row = app.descendants(matching: .any)["cat-care-temperament-row"].firstMatch
+            guard row.waitForExistence(timeout: 15), reveal(row, app, maximumSwipes: 14) else { return "「接し方」 row not found" }
+            row.tap()
+            guard page.waitForExistence(timeout: 10), field.waitForExistence(timeout: 5) else { return "text page did not open" }
+            settle(0.8)
+            field.tap()
+            guard app.keyboards.firstMatch.waitForExistence(timeout: 6) else { return "keyboard did not come up" }
+            return nil
+        }
+        shot("97b_notebook_item_typed", app, after: 0) {
+            guard field.exists else { return "text page not shown" }
+            field.typeText(" She likes her blue blanket.")
+            return nil
+        }
+        shot("97c_notebook_item_just_back", app, after: 0) {
+            guard page.exists else { return "text page not shown" }
+            page.buttons.element(boundBy: 0).tap()
+            return nil
+        }
+        shot("97d_notebook_item_back_1s", app, after: 0) { settle(1); return nil }
+        app.terminate()
+    }
+
+    @MainActor
+    func testUSCompactShortName() {
+        let app = launchStress(80, names: ["むぎ", "ソラ"])
+        let nameField = app.alerts.textFields.firstMatch
+        shot("short_name_before", app, after: 0.3) {
+            if let reason = reachStressHome(app) { return reason }
+            let about = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "tools-cat-")).firstMatch
+            guard about.waitForExistence(timeout: 10), reveal(about, app) else { return "この子のこと not found" }
+            about.tap()
+            let rename = app.buttons["cat-profile-rename"].firstMatch
+            guard rename.waitForExistence(timeout: 15) else { return "name button not found" }
+            rename.tap()
+            guard nameField.waitForExistence(timeout: 8) else { return "name dialog did not open" }
+            guard app.keyboards.firstMatch.waitForExistence(timeout: 6) else { return "keyboard did not come up" }
+            return nil
+        }
+
+        shot("short_name_entered", app) {
+            guard nameField.exists else { return "missing field" }
+            nameField.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5) + "Sam")
+            return nil
+        }
+        shot("short_name_after", app, after: 2.0) {
+            let save = app.alerts.buttons["Save"].firstMatch
+            guard save.exists else { return "missing save button" }
+            save.tap()
+            return nil
+        }
+        app.terminate()
+    }
+
+    @MainActor
     func test36WindowEntry() {
         continueAfterFailure = false
         let base = windowEntryArguments
