@@ -315,7 +315,7 @@ private struct OnboardingScanErrorPage: View {
     }
 }
 
-/// Preview the outcome using the app's own illustration, before any Photos request.
+/// The first run and the optional Widget walkthrough share the same actions.
 private struct OnboardingPurposePage: View {
     let continueAction: () -> Void
     let skip: () -> Void
@@ -323,7 +323,7 @@ private struct OnboardingPurposePage: View {
     var isReplay = false
 
     var body: some View {
-        OnboardingIntroduction()
+        OnboardingIntroduction(isReplay: isReplay)
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 8) {
                     Button(action: continueAction) {
@@ -374,9 +374,11 @@ private struct OnboardingPurposePage: View {
     }
 }
 
-/// Keep the same artwork and privacy text behind the system sheet. Shrink
-/// the phone before scrolling on compact devices or with larger text.
+/// The permission sheet retains the first-run preview. Only the walkthrough
+/// opened from Settings starts with the Widget illustration.
 private struct OnboardingIntroduction: View {
+    var isReplay = false
+
     var body: some View {
         ViewThatFits(in: .vertical) {
             fittedPage
@@ -398,8 +400,11 @@ private struct OnboardingIntroduction: View {
     private var fittedPage: some View {
         VStack(spacing: 22) {
             GeometryReader { proxy in
+                let width = isReplay
+                    ? min(proxy.size.width, proxy.size.height * HomeWidgetSample.largeAspectRatio)
+                    : proxy.size.width
                 example
-                    .frame(width: min(proxy.size.width, proxy.size.height * HomeWidgetSample.largeAspectRatio))
+                    .frame(width: width, height: proxy.size.height)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .frame(minHeight: 160)
@@ -407,17 +412,46 @@ private struct OnboardingIntroduction: View {
         }
     }
 
+    @ViewBuilder
     private var example: some View {
-        HomeWidgetSample(localIdentifier: nil, showsLargeWidget: true, showsMascot: true)
-            .accessibilityHidden(true)
+        if isReplay {
+            HomeWidgetSample(localIdentifier: nil, showsLargeWidget: true, showsMascot: true)
+                .accessibilityHidden(true)
+        } else {
+            // Bundled examples only. Never request, display, or count a Photos asset here.
+            VStack(spacing: 8) {
+                Color.clear
+                    .aspectRatio(1, contentMode: .fit)
+                    .overlay {
+                        VStack(spacing: 4) {
+                            ForEach(0..<3, id: \.self) { row in
+                                HStack(spacing: 4) {
+                                    ForEach(0..<3, id: \.self) { column in
+                                        Image(decorative: "onboarding-cat-\(row * 3 + column + 1)")
+                                            .resizable()
+                                    }
+                                }
+                            }
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    }
+                    .accessibilityHidden(true)
+                Text("写真一覧の見本")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("onboarding-example-caption")
+            }
+            .frame(maxWidth: 320)
+        }
     }
 
     private var purposeText: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(OnboardingPresentationCopy.purposeTitle)
+            Text(isReplay ? OnboardingPresentationCopy.replayTitle : OnboardingPresentationCopy.purposeTitle)
                 .font(.title.bold())
                 .accessibilityAddTraits(.isHeader)
-            Text(OnboardingPresentationCopy.purposeBody)
+            Text(isReplay ? OnboardingPresentationCopy.purposeBody : OnboardingPresentationCopy.firstRunPrivacy)
                 .font(.body)
                 .foregroundStyle(.secondary)
         }

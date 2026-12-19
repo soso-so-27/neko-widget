@@ -233,8 +233,9 @@ final class AppStoreScreenshotUITests: XCTestCase {
         XCTAssertEqual(start.label, "Find cat photos")
         let title = app.staticTexts.matching(NSPredicate(
             format: "label BEGINSWITH %@ AND label ENDSWITH %@",
-            "A photo of your cat", "on your Home Screen every day.")).firstMatch
+            "Your cat photos,", "gathered automatically.")).firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertEqual(app.staticTexts["onboarding-example-caption"].label, "Sample photos")
         captureScreenshot(named: "onboarding-english")
         start.tap()
         let next = app.buttons["initial-scan-continue"]
@@ -254,6 +255,11 @@ final class AppStoreScreenshotUITests: XCTestCase {
         // invited people; the line is not a button, their link opens the join
         // screen by itself.
         XCTAssertTrue(app.buttons["onboarding-purpose-start"].waitForExistence(timeout: 15))
+        let title = app.staticTexts.matching(NSPredicate(
+            format: "label BEGINSWITH %@ AND label ENDSWITH %@",
+            "撮りためた猫の写真を、", "自動でひとまとめに。")).firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertEqual(app.staticTexts["onboarding-example-caption"].label, "写真一覧の見本")
         let invitationLine = app.staticTexts["onboarding-purpose-invitation-line"]
         if invitationLine.exists {
             XCTAssertEqual(invitationLine.label, "招待を受けた方は、届いたリンクをもう一度開いてください。")
