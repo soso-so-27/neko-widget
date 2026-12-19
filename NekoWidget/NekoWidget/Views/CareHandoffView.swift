@@ -357,13 +357,14 @@ private struct CareCatEditor: View {
     private var page: some View {
         Form { formContent }
             .toolPageSpacing()
-            .navigationTitle("預けるとき").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(NekoDisplayLocale.usesEnglish ? Text("お世話メモ") : Text("預けるとき"))
+            .navigationBarTitleDisplayMode(.inline)
             .announcesWhenShown(error)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    OutputPreferencesLink().labelStyle(.iconOnly).accessibilityLabel("資料の設定")
+                    OutputPreferencesLink(iconOnly: true)
                 }
-            ToolbarItem(placement: .topBarTrailing) { moreMenu }
+                ToolbarItem(placement: .topBarTrailing) { moreMenu }
             }
             .toolBottomBar { bottomBar }
     }

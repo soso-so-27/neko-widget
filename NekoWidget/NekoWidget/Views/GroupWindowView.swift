@@ -4765,13 +4765,10 @@ private struct WindowCardComposer: View {
                     }
                 } else if let room = eligibleRooms.first, recipients.selected == [room.id] {
                     // One destination needs no picker, but it must still be visible before sending.
-                    Label {
-                        Text(String(format: NSLocalizedString("「%@」に届ける", comment: ""), room.name))
-                            .fixedSize(horizontal: false, vertical: true)
-                    } icon: {
-                        Image(systemName: "paperplane")
-                    }
-                    .accessibilityIdentifier("window-confirmed-recipient")
+                    let destination = String(format: NSLocalizedString("「%@」に届ける", comment: ""), room.name)
+                    Text(verbatim: destination)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("window-confirmed-recipient")
                 }
                 if selectedAtLimit {
                     Text(GroupWindowPresentation.dailyPhotoLimitMessage)
