@@ -9,7 +9,7 @@ test('packs both exact invitation paths from docs with hash-scoped active conten
   const parent = await mkdtemp(join(tmpdir(), 'neko-invitation-'));
   const out=join(parent,'assets');
   await preparePublicDocuments(out);
-  assert.deepEqual((await readdir(out)).sort(), ['.well-known','_headers','_redirects','assets','community','family-join','guide','index.html','join','press','privacy','sitemap.xml','support','tokushoho']);
+  assert.deepEqual((await readdir(out)).sort(), ['.well-known','_headers','_redirects','assets','community','family-join','guide','index.html','join','press','privacy','robots.txt','sitemap.xml','support','tokushoho']);
   for (const path of policyPaths) {
     const file = policyFile(path);
     assert.equal(await readFile(join(out,file),'utf8'), (await readFile(new URL('../../../docs/'+file,import.meta.url),'utf8')).replace(/\r\n/g,'\n'));
@@ -40,6 +40,11 @@ test('packs both exact invitation paths from docs with hash-scoped active conten
   assert.doesNotMatch(h, /\n\/\n/u);
   const articles = ['/guide/first-week/', '/guide/vet-visit/', '/guide/first-apps/', '/guide/choosing-photos/', '/guide/cat-care-note/', '/guide/adoption-update/', '/guide/cat-id-photos/', '/guide/two-cats/', '/guide/family-meals/', '/guide/cat-documents/'];
   const sitemap = await readFile(join(out, 'sitemap.xml'), 'utf8');
+  const robots = await readFile(join(out, 'robots.txt'), 'utf8');
+  assert.equal(robots.trim(), 'Sitemap: https://nekonomado.com/sitemap.xml');
+  assert.ok(h.includes('/robots.txt\n  Content-Type: text/plain; charset=utf-8\n'));
+  const photoStory = await readFile(join(out, 'guide/choosing-photos/index.html'), 'utf8');
+  assert.ok(photoStory.includes('href="https://play.nekonomado.com/#shoot"'));
   const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/gu)].map(m => m[1]);
   assert.deepEqual(urls.sort(), [...policyPaths, ...articles, '/press/'].map(p => 'https://nekonomado.com' + p).sort());
   const press = await readFile(join(out, 'press/index.html'), 'utf8');
