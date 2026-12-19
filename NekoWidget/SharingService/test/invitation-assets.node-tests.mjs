@@ -114,7 +114,40 @@ test('packages exactly the landing page resources, and requires its private expo
   await assert.rejects(prepareInvitationAssets(out, store), {code: 'ENOENT'});
   await assert.rejects(access(out), {code: 'ENOENT'});
   for (const name of pressNames) await writeFile(join(store, 'press', name), name);
+  const play = join(store, 'play-white');
+  await mkdir(play);
+  const fixture = Buffer.from('RIFF....WEBPtest');
+  for (let i = 1; i <= 10; ++i) {
+    for (const kind of ['cat','fur']) await writeFile(join(play, kind + i + '.webp'), fixture);
+  }
+  await writeFile(join(play, 'unused.webp'), 'private');
+  await writeFile(join(play, 'fur1.webp'), Buffer.from('RIFF....WEBPEXIF'));
+  await assert.rejects(prepareInvitationAssets(out,store), /Invalid quiz export/);
+  await assert.rejects(access(out), {code: 'ENOENT'});
+  await writeFile(join(play, 'fur1.webp'), fixture);
   await prepareInvitationAssets(out, store);
+  const routes = await readFile(join(out, '_redirects'), 'utf8');
+  const rules = await readFile(join(out, '_headers'), 'utf8');
+  const {createHash} = await import('node:crypto');
+  for (const route of ['/play/','/play/white/']) {
+    const file = policyFile(route);
+    const page = await readFile(join(out, file), 'utf8');
+    assert.ok(page.includes('href="https://nekonomado.com' + route + '"'));
+    assert.ok(routes.includes(route+' /'+file+' 200\n'+route.slice(0,-1)+' '+route+' 301\n'));
+    assert.doesNotMatch(page, /<form\b|<iframe\b|fetch\(|sendBeacon|localStorage|下書き|openai|private|photos\/(?:cat|fur)\d|<script\s/i);
+    for (const url of [route, '/'+file]) {
+      const headers = rules.split('\n'+url+'\n')[1].split(/\n(?=\S)/)[0];
+      assert.match(headers, /default-src 'none'.*frame-ancestors 'none'/);
+      assert.doesNotMatch(headers, /unsafe-inline|unsafe-eval/);
+      for (const [, ,body] of page.matchAll(/<(script|style)>([\s\S]*?)<\/\1>/g)) {
+        assert.ok(headers.includes('sha256-'+createHash('sha256').update(body).digest('base64')));
+      }
+    }
+    if (route === '/play/white/') assert.equal(page.split(fixture.toString('base64')).length-1, 20);
+    else assert.ok(page.includes('href="/play/white/"'));
+  }
+  assert.deepEqual((await readdir(join(out, 'play/white'))), ['index.html']);
+
   assert.deepEqual((await readdir(join(out, 'press/images'))).sort(), pressNames);
   const press = await readFile(join(out, 'press/index.html'), 'utf8');
   const downloads = [...press.matchAll(/<a download href="images\/([^"]+)"/g)].map(match => match[1]);

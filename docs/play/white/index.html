@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" media="(prefers-color-scheme:light)" content="#faf7ee">
+<meta name="theme-color" media="(prefers-color-scheme:dark)" content="#232d2a">
+<meta name="description" content="むぎとあめ。白い毛だけで、どっちの猫か当てられる？ 写真で遊ぶ全６問。">
+<meta name="referrer" content="no-referrer">
+<title>この白い毛、どっちの？｜ねこのまど</title>
+<link rel="icon" href="/app/images/app-icon-180.png">
+<link rel="canonical" href="https://nekonomado.com/play/white/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://nekonomado.com/play/white/">
+<meta property="og:title" content="この白い毛、どっちの？">
+<meta property="og:description" content="むぎとあめ、白いところだけでも見分けられる？ 写真で遊ぶ全６問。">
+<meta property="og:image" content="https://nekonomado.com/app/images/store/IMG_9423.webp">
+<meta property="og:image:alt" content="階段で並ぶあめとむぎ">
+
+<style>
+:root{color-scheme:light dark;background:#faf7ee}
+@media(prefers-color-scheme:dark){:root{background:#232d2a}}
+body{margin:0;box-sizing:border-box;min-height:100vh;min-height:100svh;display:grid;align-items:center;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+main{width:min(100%,520px);min-width:0;margin:auto}
+@media (max-height:655px) and (orientation:portrait){main #shiro-q .sq-stage{width:min(60cqw,38svh)}main #shiro-q .sq-track{margin:9px 0 10px}main #shiro-q .sq-page{padding:10px 0 12px}}
+
+#shiro-q{color-scheme:light dark;--ink:light-dark(#203c38,#f4ecdc);--dim:light-dark(#536660,#ced5c9);--paper:light-dark(#faf7ee,#232d2a);--ivory:light-dark(#fffff9,#243732);--accent:light-dark(#195348,#b9dcc4);--rust:light-dark(#a94d2b,#f0b797);--bar:light-dark(#dfe2d6,#475852);--shadow:light-dark(#61391315,#0003);--tan:light-dark(#f9e4cc,#57402b);--blue:light-dark(#dfe8e9,#34484d);--ochre:light-dark(#c38443,#f6bd83);--white:light-dark(#fffef7,#172824);--serif:'Yu Mincho','Hiragino Mincho ProN','Noto Serif JP',serif;container-type:inline-size;font:500 15px/1.55 system-ui,-apple-system,'Yu Gothic',sans-serif;letter-spacing:.02em;background:var(--paper);color:var(--ink);border-radius:20px;isolation:isolate;-webkit-tap-highlight-color:transparent}
+#shiro-q *{box-sizing:border-box}
+#shiro-q [hidden]{display:none!important}
+#shiro-q .sq-page{width:min(92%,480px);margin:auto;padding:18px 0 20px}
+#shiro-q header,#shiro-q .sq-brand,#shiro-q .sq-cats button,#shiro-q .sq-label,#shiro-q .sq-line{display:flex;align-items:center;justify-content:center}
+#shiro-q header{justify-content:space-between;font-size:13px;line-height:1.15;gap:5px}
+#shiro-q .sq-brand{font:600 16px/1.3 var(--serif);letter-spacing:.085em;gap:8px}
+#shiro-q .sq-no{font:400 16px/1.2 Georgia,serif;letter-spacing:.07em;white-space:nowrap;font-variant-numeric:tabular-nums}
+#shiro-q .sq-no b{font-weight:600}
+#shiro-q .sq-track{display:flex;gap:5px;justify-content:space-between;margin:14px 0 20px}
+#shiro-q .sq-track i{background:var(--bar);height:4px;flex:1;border-radius:3px}
+#shiro-q .sq-track .now{background:var(--ochre)}
+#shiro-q .sq-track .done{background:var(--accent)}
+#shiro-q button{font:inherit;letter-spacing:inherit;touch-action:manipulation;min-height:44px;cursor:pointer;background:none;appearance:none;border:0;border-radius:15px;color:inherit;transition:transform .12s ease,box-shadow .12s ease;padding:0}
+#shiro-q button:active{transform:scale(.977)}
+#shiro-q button:disabled{cursor:default}
+#shiro-q h2,#shiro-q h3,#shiro-q p,#shiro-q figure{margin:0;text-align:center;line-break:strict}
+#shiro-q .sq-title{font:600 clamp(21px,6.9cqw,32px)/1.4 var(--serif);letter-spacing:.035em}
+#shiro-q .sq-label{font-size:13px;line-height:1.45;color:var(--dim);margin-top:5px;min-height:20px;gap:6px}
+#shiro-q .sq-label[data-ok=yes]{color:var(--accent);font-weight:650}
+#shiro-q .sq-label[data-ok=no]{color:var(--rust);font-weight:650}
+#shiro-q .sq-stage{position:relative;isolation:isolate;width:min(68cqw,287px);aspect-ratio:1;margin:clamp(24px,7.2cqw,34px) auto 8px}
+#shiro-q .sq-back{position:absolute;inset:-10%;width:120%;height:120%;max-width:none;max-height:none;overflow:visible;z-index:-1;color:var(--ochre)}
+#shiro-q .sq-lens{position:absolute;inset:0;border-radius:50%;overflow:hidden;background:var(--ivory);box-shadow:0 6px 22px var(--shadow);transition:border-radius .32s ease}
+#shiro-q .sq-lens img{position:absolute;display:block;max-width:none;max-height:none;margin:0;object-fit:fill}
+#shiro-q #sq-detail{inset:0;width:100%;height:100%;transition:opacity .16s linear}
+#shiro-q #sq-whole{transition:width .46s cubic-bezier(.2,.68,.23,1),height .46s cubic-bezier(.2,.68,.23,1),left .46s cubic-bezier(.2,.68,.23,1),top .46s cubic-bezier(.2,.68,.23,1)}
+#shiro-q #sq-whole.sq-first{transition:none}
+#shiro-q .sq-stage.shown .sq-back{visibility:hidden}
+#shiro-q .sq-stage.shown .sq-lens{border-radius:12px;box-shadow:0 4px 14px var(--shadow);background:var(--bar)}
+#shiro-q #sq-spot{position:absolute;transform:translate(-50%,-50%);box-shadow:0 0 0 2px white,0 0 0 3px #24302e90,inset 0 0 0 1px #24302e90;border-radius:50%;animation:sqPop .23s .4s ease both}
+@keyframes sqPop{from{opacity:0;transform:translate(-50%,-50%) scale(1.6)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+#shiro-q .sq-center{display:flex;justify-content:center;align-items:center}
+#shiro-q .sq-gap{margin:9px auto 10px;min-height:44px;font-size:13px;color:var(--dim);text-align:center}
+#shiro-q #sq-hint{padding:0 12px;display:inline-flex;gap:6px;align-items:center}
+#shiro-q .sq-cats{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#shiro-q .sq-cats button{border-radius:18px;gap:clamp(7px,3cqw,16px);min-height:clamp(70px,19.5cqw,88px);font:600 clamp(18px,5cqw,23px)/1.45 var(--serif);letter-spacing:.055em;box-shadow:0 2px 0 var(--shadow)}
+#shiro-q .sq-cats button:first-child{background:var(--tan)}
+#shiro-q .sq-cats button:last-child{background:var(--blue)}
+#shiro-q .sq-face{display:block;width:clamp(48px,14.5cqw,66px);aspect-ratio:1;border-radius:50%;overflow:hidden;position:relative;box-shadow:0 0 0 2px #fff9}
+#shiro-q .sq-face img{position:absolute;width:226%;height:auto;max-width:none;left:-108%;top:-50%}
+#shiro-q .sq-cats button:last-child img{left:-2%;top:-69%}
+#shiro-q .sq-primary{background:var(--accent);color:var(--white);font-size:16px;min-height:52px;padding:10px 20px;display:flex;justify-content:center;align-items:center;gap:12px;width:100%;font-weight:600}
+#shiro-q #sq-next{min-height:clamp(70px,19.5cqw,88px);border-radius:18px}
+#shiro-q .sq-inner{margin:18px auto 0;display:grid;gap:12px}
+#shiro-q .sq-result{text-align:center;font:600 18px var(--serif);margin:4px auto 12px}
+#shiro-q .sq-result strong{font:400 54px/1 Georgia,serif;color:var(--accent);margin:0 5px}
+#shiro-q #sq-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px;margin:17px 0}
+#shiro-q #sq-cards img{width:100%;aspect-ratio:1;display:block;object-fit:cover;border-radius:11px}
+#shiro-q #sq-cards figcaption{font-size:13px;margin-top:4px}
+#shiro-q .sq-good{color:var(--accent);font-weight:650}
+#shiro-q .sq-miss{color:var(--rust);font-weight:650}
+#shiro-q .sq-actions{display:flex;flex-wrap:wrap;gap:6px;justify-content:space-evenly;align-items:center}
+#shiro-q .sq-actions button{text-decoration:underline;text-decoration-color:var(--dim);text-underline-offset:4px;font-size:14px;padding:0 6px}
+#shiro-q #sq-share{white-space:pre-line;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;text-align:left;font-size:15px;line-height:1.7;border:1px solid var(--bar);border-radius:14px;padding:13px 16px;background:var(--ivory)}
+#shiro-q .sq-owner-label{text-align:left;font-size:13px;color:var(--dim);margin:12px 0 6px}
+#shiro-q .sq-note{font-size:12px;color:var(--dim);margin-top:9px}
+@media(hover:hover){#shiro-q .sq-cats button:hover,#shiro-q .sq-primary:hover{transform:translateY(-2px);box-shadow:0 4px 0 var(--shadow)}}
+@media(prefers-reduced-motion:reduce){#shiro-q *,#shiro-q #sq-whole,#shiro-q #sq-detail,#shiro-q #sq-spot{animation:none;transition:none}}
+@container(max-width:340px){#shiro-q .sq-cats{gap:8px}#shiro-q .sq-track{margin:12px 0 14px}#shiro-q .sq-title{font-size:20px}#shiro-q .sq-brand{font-size:15px}#shiro-q #sq-cards figcaption{font-size:12px}#shiro-q .sq-page{padding:14px 0}}
+#shiro-q h1{margin:0;text-align:center}
+#shiro-q .sq-brand{min-height:44px;color:inherit;text-decoration:none}
+#shiro-q:lang(en) .sq-title{letter-spacing:0;font-size:clamp(20px,6.7cqw,32px)}
+#shiro-q:lang(en) .sq-label{font-size:clamp(12px,3.6cqw,15px);letter-spacing:0}
+#shiro-q:lang(en) .sq-cats button{letter-spacing:0;gap:8px}
+#shiro-q:lang(en) .sq-brand{font-size:15px;letter-spacing:0}
+#shiro-q:lang(en) .sq-actions button{font-size:13px}
+#shiro-q:lang(en) .sq-result{font-family:system-ui,sans-serif}
+@supports not (color:light-dark(white, black)){
+  #shiro-q{--ink:#203c38;--dim:#536660;--paper:#faf7ee;--ivory:#fffff9;--accent:#195348;--rust:#a94d2b;--bar:#dfe2d6;--shadow:#61391315;--tan:#f9e4cc;--blue:#dfe8e9;--ochre:#c38443;--white:#fffef7}
+  :root{background:#faf7ee}
+}
+@media(max-height:690px) and (orientation:portrait){main #shiro-q .sq-stage{width:min(62cqw,36svh)}}
+
+</style>
+</head>
+<body><main>
+<div id="shiro-q">
+<div class="sq-page">
+<header>
+<a class="sq-brand" href="/play/" aria-label="むぎとあめの遊び場">
+<svg aria-hidden="true" width="27" height="29" viewBox="0 0 32 35"><path d="M2 32V16a14 14 0 0 1 28 0v16M0 32h32" stroke="currentColor" stroke-width="2.2" fill="none"/><path d="M6 32Q4 28 6.5 22L7 14L13 19Q16 18 19 19L25 14L26 23Q28 27 26 32Z" fill="currentColor"/><g fill="var(--paper)"><circle cx="12" cy="25.5" r="2.3"/><circle cx="20.5" cy="25.5" r="2.3"/></g><g fill="currentColor"><circle cx="13" cy="24.5" r="1.3"/><circle cx="21.5" cy="24.5" r="1.3"/></g></svg>
+<span>ねこのまど</span>
+</a>
+<div id="sq-number" class="sq-no" aria-live="polite"></div>
+</header>
+<div id="sq-track" class="sq-track" aria-hidden="true"></div>
+<div id="sq-main">
+<div aria-live="polite" aria-atomic="true">
+<h1 class="sq-title" id="sq-title">この白い毛、どっちの？</h1>
+<div class="sq-label" id="sq-label">むぎとあめの白いとこだけ集めました。</div>
+</div>
+<div class="sq-stage" id="sq-stage">
+<svg class="sq-back" viewBox="0 0 300 300" fill="none" aria-hidden="true">
+<g stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">
+<path d="M44 72Q37 36 45 15Q59 13 97 36 M203 36Q241 13 255 15Q263 36 256 72" fill="var(--paper)"/>
+<path d="M54 60Q50 39 52 25Q67 27 85 41 M215 41Q233 27 248 25Q250 39 246 60" fill="var(--tan)" stroke="none"/>
+<circle cx="150" cy="150" r="130" fill="var(--ivory)"/>
+<path d="M10 138l20 5M8 157l21-2M270 143l20-5M271 155l21 2" stroke-width="2.5" stroke-linecap="round"/>
+</g></svg>
+<div class="sq-lens">
+<img id="sq-whole" alt="" draggable="false">
+<img id="sq-detail" alt="白い毛を拡大した写真" draggable="false">
+<span id="sq-spot" hidden></span>
+</div>
+</div>
+<div class="sq-center sq-gap">
+<button type="button" id="sq-hint" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 22 22" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="9" r="6.5"/><path d="M14 14l6 6M6.5 9h5M9 6.5v5" /></svg><span id="sq-hint-text">少し引いて見る</span></button>
+<span id="sq-response" hidden></span>
+</div>
+<div id="sq-choices" class="sq-cats">
+<button type="button" value="0" aria-label="むぎ、茶白の猫"><span class="sq-face"><img alt="" draggable="false"></span><span>むぎ</span></button>
+<button type="button" value="1" aria-label="あめ、グレーと白の猫"><span class="sq-face"><img alt="" draggable="false"></span><span>あめ</span></button>
+</div>
+<button id="sq-next" type="button" class="sq-primary" hidden><span>次の問題</span><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 12h17M14 6l6 6-6 6"/></svg></button>
+</div>
+<div id="sq-final" hidden>
+<h2 class="sq-title">白い毛クイズ</h2>
+<div class="sq-result" aria-live="polite"><span>６問中</span><strong id="sq-score"></strong><span>問正解</span></div>
+<p id="sq-sub" class="sq-label"></p>
+<div id="sq-cards"></div>
+<div id="sq-output">
+<h3 class="sq-owner-label" id="sq-draftlabel">今回の結果</h3>
+<p id="sq-share"></p>
+<p id="sq-info" class="sq-note" role="status"></p>
+</div>
+<div class="sq-inner">
+<button type="button" id="sq-copy" class="sq-primary">結果をコピー</button>
+<div class="sq-actions"><button type="button" id="sq-again">別の６問で遊ぶ</button><button type="button" id="sq-initial">最初の６問に戻る</button></div>
+</div>
+</div>
+</div>
+<script>
+(()=>{
+ const host=document.getElementById('shiro-q');
+ const el=k=>host.querySelector('#sq-'+k);
+ const pack={
+  "faces": "/app/images/store/IMG_9423.webp",
+  "photos": [
+    {
+      "cat": 1,
+      "x": 0.534,
+      "y": 0.455,
+      "span": 0.132,
+      "part": "胸",
+      "pic": "photos/cat1.webp",
+      "patch": "photos/fur1.webp",
+      "ratio": 0.75
+    },
+    {
+      "cat": 0,
+      "x": 0.516,
+      "y": 0.498,
+      "span": 0.187,
+      "part": "胸",
+      "pic": "photos/cat2.webp",
+      "patch": "photos/fur2.webp",
+      "ratio": 0.75
+    },
+    {
+      "cat": 0,
+      "x": 0.372,
+      "y": 0.449,
+      "span": 0.108,
+      "part": "おなか",
+      "pic": "photos/cat3.webp",
+      "patch": "photos/fur3.webp",
+      "ratio": 0.75
+    },
+    {
+      "cat": 1,
+      "x": 0.547,
+      "y": 0.565,
+      "span": 0.117,
+      "part": "おなか",
+      "pic": "photos/cat4.webp",
+      "patch": "photos/fur4.webp",
+      "ratio": 0.75
+    },
+    {
+      "cat": 1,
+      "x": 0.211,
+      "y": 0.822,
+      "span": 0.126,
+      "part": "前足",
+      "pic": "photos/cat5.webp",
+      "patch": "photos/fur5.webp",
+      "ratio": 0.75
+    },
+    {
+      "cat": 0,
+      "x": 0.445,
+      "y": 0.536,
+      "span": 0.111,
+      "part": "胸",
+      "pic": "photos/cat6.webp",
+      "patch": "photos/fur6.webp",
+      "ratio": 0.75
+    },
+    {
+      "cat": 1,
+      "x": 0.55,
+      "y": 0.576,
+      "span": 0.11,
+      "part": "おなか",
+      "pic": "photos/cat7.webp",
+      "patch": "photos/fur7.webp",
+      "ratio": 0.75
+    },
+    {
+      "cat": 0,
+      "x": 0.299,
+      "y": 0.38,
+      "span": 0.11,
+      "part": "前足",
+      "pic": "photos/cat8.webp",
+      "patch": "photos/fur8.webp",
+      "ratio": 1.3333333333333333
+    },
+    {
+      "cat": 0,
+      "x": 0.766,
+      "y": 0.67,
+      "span": 0.138,
+      "part": "胸",
+      "pic": "photos/cat9.webp",
+      "patch": "photos/fur9.webp",
+      "ratio": 1.3333333333333333
+    },
+    {
+      "cat": 1,
+      "x": 0.337,
+      "y": 0.778,
+      "span": 0.105,
+      "part": "前足",
+      "pic": "photos/cat10.webp",
+      "patch": "photos/fur10.webp",
+      "ratio": 0.8
+    }
+  ]
+};
+ const en = /^en(?:-|$)/i.test(navigator.language);
+ const txt = (ja, english) => en ? english : ja;
+ const names = txt(['むぎ','あめ'], ['Mugi','Ame']);
+ const photos = pack.photos;
+ const parts = {'胸':'chest', 'おなか':'belly', '前足':'front paw'};
+ const bodyPart = x => names[x.cat]+txt('の'+x.part,'’s '+parts[x.part]);
+
+
+ const startOrder=[1,4,0,5,3,7];
+ const blank=order=>({order,answers:[],hints:[],at:0,pull:false});
+ let state=blank(startOrder);
+ function shuffle(ids){
+  const arr=ids.slice();
+  for(let i=arr.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]]}
+  return arr;
+ }
+ function more(){
+  const ids=photos.map((_,i)=>i);
+  let chosen=[];
+  for(let k=0;k<2;k++){
+   const list=ids.filter(i=>photos[i].cat===k);
+   chosen.push(...shuffle(list.filter(i=>!state.order.includes(i))).concat(shuffle(list.filter(i=>state.order.includes(i)))).slice(0,3))
+  }
+  return shuffle(chosen)
+ }
+ const choices=[...el('choices').querySelectorAll('button')];
+ for(const b of choices)b.querySelector('img').src=pack.faces;
+ if (en) {
+  document.documentElement.lang = 'en';
+  document.title = 'Whose white fur is this? | Whisker Window';
+  const brand = host.querySelector('.sq-brand');
+  brand.querySelector('span').textContent = 'Whisker Window';
+  brand.setAttribute('aria-label','Mugi & Ame’s playground');
+  choices.forEach((b,i) => {
+   b.lastElementChild.textContent = names[i];
+   b.setAttribute('aria-label', i ? 'Ame, gray and white' : 'Mugi, orange and white');
+  });
+  el('final').querySelector('h2').textContent = 'White fur quiz';
+  const result = el('final').querySelector('.sq-result');
+  result.firstElementChild.textContent = '';
+  result.lastElementChild.textContent = 'out of 6 correct';
+  el('draftlabel').textContent = 'Your result';
+  el('copy').textContent = 'Copy result';
+  el('again').textContent = 'New round';
+  el('initial').textContent = 'Original round';
+ }
+
+ const q=i=>photos[state.order[i]];
+ const ok=i=>q(i).cat===state.answers[i];
+ const useFocus=e=>{try{e.focus({preventScroll:true})}catch{e.focus()}};
+ function finish(){
+  const score=state.order.filter((_,i)=>ok(i)).length;
+  const hints=state.hints.length;
+  const same=state.order.every((x,i)=>startOrder[i]===x);
+  el('score').textContent=String(score);
+  el('sub').textContent=names.map((n,c)=>n+' '+state.order.filter((k,i)=>photos[k].cat===c&&ok(i)).length+'/3').join('　')+(en?'　Hints '+hints:'　ヒント '+hints+'問');
+  const gallery=el('cards');gallery.replaceChildren();
+  state.order.forEach((_,i)=>{
+   const f=document.createElement('figure'),image=document.createElement('img'),label=document.createElement('figcaption');
+   image.src=q(i).pic;image.alt=bodyPart(q(i));
+   label.className=ok(i)?'sq-good':'sq-miss';
+   label.textContent=(ok(i)?'○ ':'× ')+names[q(i).cat];
+   f.append(image,label);gallery.append(f)
+  });
+  const nl=String.fromCharCode(10);
+  const summary=state.order.map((_,i)=>ok(i)?'○':'×').join('');
+  const hintText = hints ? txt('ヒント '+hints+'問',hints+(hints===1?' hint':' hints')) : txt('ヒントなし','no hints');
+  el('share').textContent=txt('白い毛クイズ　','White fur quiz ')+score+'/6'+nl+summary+' ('+hintText+')';
+
+
+  el('info').textContent=same?txt('最初の６問','Original round'):txt('シャッフルした６問','Shuffled round');
+ }
+ function draw(){
+  const i=state.at,end=i===6,answered=state.answers.length>i;
+  el('number').textContent=end?txt('結果','Score'):'0'+(i+1)+'  /  06';
+  el('track').replaceChildren();
+  for(let j=0;j<6;j++){const d=document.createElement('i');d.className=j<state.answers.length?'done':j===i?'now':'';el('track').append(d)}
+  el('main').hidden=end;el('final').hidden=!end;
+  if(end){finish();return}
+  const x=q(i),img=el('whole'),tile=el('detail'),dot=el('spot');
+  const gapOpen=answered||state.pull;
+  el('title').textContent=answered?bodyPart(x)+txt('でした。','!'):txt('この白い毛、どっちの？','Whose white fur is this?');
+  el('label').dataset.ok=answered?(ok(i)?'yes':'no'):'';
+  el('label').textContent=answered?(ok(i)?txt('○　正解','✓ Correct'):txt('×　選んだのは','× You chose ')+names[state.answers[i]]):txt('むぎとあめの白いとこだけ集めました。','Just the white patches on Mugi and Ame.');
+  el('stage').classList.toggle('shown',answered);
+  if(img.dataset.idx!==String(i)||img.dataset.pick!==String(state.order[i])){
+   img.classList.add('sq-first');img.src=x.pic;tile.src=x.patch;img.dataset.idx=String(i);img.dataset.pick=String(state.order[i]);
+  }
+  img.alt=answered?names[x.cat]+txt('の写真。白い丸が出題した部分です。','. The white circle marks the patch you saw.'):'';
+  const w=answered?Math.min(1,x.ratio):1/(x.span*(state.pull?2.35:1));
+  const h=w/x.ratio,l=answered?(1-w)/2:.5-w*x.x,t=answered?(1-h)/2:.5-h*x.y;
+  const pct=v=>(v*100)+'%';
+  Object.assign(img.style,{width:pct(w),height:pct(h),left:pct(l),top:pct(t)});
+  if(img.classList.contains('sq-first')){void img.offsetWidth;img.classList.remove('sq-first')}
+  tile.style.opacity=gapOpen?'0':'1';
+  tile.alt=answered?'':state.pull?txt('少し広い範囲を見た写真','A wider view'):txt('白い毛を拡大した写真','Close-up of white fur');
+  dot.hidden=!answered;
+  if(answered)Object.assign(dot.style,{width:pct(w*x.span),height:pct(w*x.span),left:pct(l+w*x.x),top:pct(t+h*x.y)});
+  el('response').hidden=!answered;el('hint').hidden=answered;
+  el('response').textContent=answered?txt('ここまで ','')+state.answers.filter((_,i)=>ok(i)).length+txt(' 問正解',' correct so far'):'';
+  el('hint').setAttribute('aria-pressed',String(state.pull));
+  el('hint-text').textContent=state.pull?txt('白い毛だけに戻す','Zoom back in'):txt('少し引いて見る','Zoom out a little');
+  el('choices').hidden=answered;el('next').hidden=!answered;
+  el('next').querySelector('span').textContent=i===5?txt('結果を見る','See results'):txt('次の問題','Next photo');
+ }
+ let unlock=0;
+ function answer(k){
+  if(state.at>=6||state.answers.length!==state.at||performance.now()<unlock)return;
+  state.answers.push(k);unlock=performance.now()+430;
+  draw();useFocus(el('next'))
+ }
+ choices.forEach((b,i)=>b.onclick=()=>answer(i));
+ el('next').onclick=()=>{
+  if(state.at>=6||state.answers.length!==state.at+1||performance.now()<unlock)return;
+  state.at++;state.pull=false;unlock=performance.now()+185;draw();
+  if(state.at===6)window.scrollTo(0,0);
+  useFocus(state.at<6?choices[0]:el('copy'))
+ };
+ el('hint').onclick=()=>{
+  if(state.at>=6||state.answers.length!==state.at)return;
+  if(!state.hints.includes(state.at))state.hints.push(state.at);
+  state.pull=!state.pull;draw();
+ };
+ const restart=ids=>{state=blank(ids);unlock=performance.now()+230;draw();window.scrollTo(0,0);useFocus(choices[0])};
+ el('again').onclick=()=>restart(more());el('initial').onclick=()=>restart(startOrder);
+ host.addEventListener('keydown',e=>{if(e.repeat&&(e.key==='Enter'||e.key===' '))e.preventDefault()});
+ el('copy').onclick=async()=>{
+  const field=el('share'),info=el('info');
+  try{await navigator.clipboard.writeText(field.textContent);info.textContent=txt('コピーしました。','Copied.')}
+  catch{
+   const range=document.createRange(),sel=window.getSelection();
+   range.selectNodeContents(field);sel.removeAllRanges();sel.addRange(range);
+   let done=false;try{done=document.execCommand('copy')}catch{}
+   if(done)sel.removeAllRanges();
+   info.textContent=done?txt('コピーしました。','Copied.'):txt('上の文章を長押ししてコピーできます。','Select the text above to copy it.')
+  }
+ };
+ draw();
+
+})();
+</script>
+</div>
+
+<noscript>JavaScriptを有効にしてください。 Please enable JavaScript to play.</noscript>
+</main></body>
+</html>
