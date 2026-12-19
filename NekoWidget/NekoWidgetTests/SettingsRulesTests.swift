@@ -56,6 +56,23 @@ final class LocalizationFoundationTests: XCTestCase {
         let japan = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
         XCTAssertEqual(instant.nekoExportText(english: true, timeZone: california, usFormat: true), "Mar 8, 2026")
         XCTAssertEqual(instant.nekoExportText(english: true, timeZone: japan, usFormat: true), "Mar 9, 2026")
+        XCTAssertEqual(instant.nekoExportText(english: true, timeZone: california, usFormat: false), "08 Mar 2026")
+        XCTAssertEqual(instant.nekoExportText(english: true, timeZone: japan, usFormat: false), "09 Mar 2026")
+        XCTAssertEqual(instant.nekoExportText(english: false, timeZone: california, usFormat: false), "2026年3月8日")
+    }
+
+    func testMemoCreationDateAndRecordedDaysUseTheSameOrder() throws {
+        let day = try XCTUnwrap(CatCareDay(year: 2026, month: 3, day: 8))
+        let created = try XCTUnwrap(day.date())
+        for language in ["en", "ja"] {
+            NekoOutput.$language.withValue(language) {
+                let english = NekoDisplayLocale.inUS ? "Mar 8, 2026" : "08 Mar 2026"
+                let expected = language == "en" ? english : "2026年3月8日"
+                XCTAssertEqual(ToolMemoDate.text(created), expected)
+                XCTAssertEqual(DayText.japanese("2026-03-08"), expected)
+                XCTAssertEqual(CatCareFormat.day(day), expected)
+            }
+        }
     }
 
     func testOutputScopeRestoresUnitsAndPreservesFreeText() {

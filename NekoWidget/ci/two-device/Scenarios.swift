@@ -55,7 +55,75 @@ struct Family {
         ("S27", "the family can read while a new member's key is pending", s27),
         ("S28", "a newer offline edit is reasserted once after an older edit arrives", s28),
         ("S29", "the share destination returns after unlock and goes away after clearing data", s29),
+        ("S30", "a Tokyo weight survives travel and a family correction from California", s30),
     ]
+
+    static func s30(_ relay: Relay) async throws -> String? {
+        let f = try await makeFamily(relay)
+        let a = try required(f.a.service.notebook, "A has a notebook")
+        let b = try required(f.b.service.notebook, "B has a notebook")
+        let authorA = try required(f.a.service.author, "A has an author")
+        let authorB = try required(f.b.service.author, "B has an author")
+        var tokyo = Calendar(identifier: .gregorian)
+        tokyo.timeZone = try required(TimeZone(identifier: "Asia/Tokyo"), "Tokyo zone")
+        var west = Calendar(identifier: .gregorian)
+        west.timeZone = try required(TimeZone(identifier: "America/Los_Angeles"), "Pacific zone")
+        let measured = try required(ISO8601DateFormatter().date(from: "2026-03-08T15:30:00Z"), "measurement instant")
+        let arrival = measured.addingTimeInterval(10 * 3600)
+        let day = try required(CatCareDay(date: measured, calendar: tokyo), "Tokyo measurement day")
+        try expect(day == CatCareDay(year: 2026, month: 3, day: 9)
+                   && CatCareDay(date: arrival, calendar: west) == CatCareDay(year: 2026, month: 3, day: 8),
+                   "the measurement is one day ahead of the arrival calendar")
+
+        Log.step("A records a photo memo in Tokyo, B receives the same calendar day")
+        var before = CatCareState(deviceID: "A", now: measured)
+        before.cats = [CatCareRecord(catID: f.tool, profileID: f.profile)]
+        var local = before
+        let note = CatCareImportSource(tool: "PhotoMemo", catID: f.tool, profileID: f.profile,
+                                       weights: [("travel", day, 4200)])
+        CatCareImport.apply(note, to: &local, now: measured, calendar: tokyo)
+        let original = try required(local.cats.first?.activeWeights.first, "A recorded the weight")
+        let sent = try FamilyNotebookCatCareBridge.localChanges(before, local, snapshot: a.snapshot()).changes
+        let grams = try required(sent.entries.first { $0.target.collection == .weight && $0.target.field == .grams }?.target,
+                                 "weight target")
+        let date = FamilyNotebookTarget(familyCatID: f.cat, collection: .weight, recordID: grams.recordID, field: .measuredOn)
+        try a.applyLocalChanges(sent, author: authorA)
+        try await settle("B reads both fields", [f.a, f.b]) {
+            let snapshot = try b.snapshot()
+            return snapshot.fieldState(for: grams)?.operation.value == .integer(4200)
+                && snapshot.fieldState(for: date)?.operation.value == .day("2026-03-09")
+        }
+        _ = try f.b.notebookScreenRows()
+        let received = try FamilyNotebookCatCareBridge.apply(b.snapshot(), to: CatCareState(deviceID: "B", now: arrival))
+        let remote = try required(received.cats.first?.activeWeights.first, "B projects the measurement")
+        try expect(received.cats.count == 1 && received.cats[0].weights.count == 1
+                   && remote.measuredOn == day && remote.grams == 4200, "B has one unshifted weight")
+
+        Log.step("A reopens the same memo after travelling west")
+        var travelled = try CatCareDecoding.decode(CatCareDecoding.encode(local)).state
+        CatCareImport.apply(note, to: &travelled, now: arrival, calendar: west)
+        let changes = try FamilyNotebookCatCareBridge.localChanges(local, travelled, snapshot: a.snapshot()).changes
+        try expect(travelled.cats.first?.weights == [original] && changes.entries.isEmpty,
+                   "the zone change produces no deletion, duplicate or outgoing edit")
+
+        Log.step("B corrects the weight and A reopens the memo after local midnight")
+        var corrected = received
+        corrected.cats[0].weights[0].grams = 4201
+        corrected.cats[0].weights[0].editedBy = "B"
+        corrected.cats[0].weights[0].editedAt = arrival.addingTimeInterval(60)
+        let correction = try FamilyNotebookCatCareBridge.localChanges(received, corrected, snapshot: b.snapshot()).changes
+        try expect(correction.entries.count == 1 && correction.entries.first?.target == grams, "B changes only grams")
+        try b.applyLocalChanges(correction, author: authorB)
+        try await settle("A receives the correction", [f.b, f.a]) {
+            try a.snapshot().fieldState(for: grams)?.operation.value == .integer(4201)
+        }
+        var result = try FamilyNotebookCatCareBridge.apply(a.snapshot(), to: travelled)
+        CatCareImport.apply(note, to: &result, now: arrival.addingTimeInterval(12 * 3600), calendar: west)
+        let final = try required(result.cats.first?.activeWeights.first, "A still has the measurement")
+        try expect(result.cats[0].weights.count == 1 && final.id == original.id
+                   && final.measuredOn == day && final.grams == 4201, "same ID and day, with B's correction")
+        return nil
+    }
 
     static func s29(_ relay: Relay) async throws -> String? {
         let billing = try await relay.bootstrapBilling()

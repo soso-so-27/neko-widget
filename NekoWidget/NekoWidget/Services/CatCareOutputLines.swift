@@ -28,7 +28,7 @@ enum CatCareFormat {
         }
     }
     static func day(_ day: CatCareDay) -> String {
-        if ReportUnits.english { return NekoDisplayLocale.englishDay(month: day.month, day: day.day, year: day.year) }
+        if ReportUnits.english { return NekoDisplayLocale.englishRecordDay(year: day.year, month: day.month, day: day.day) }
         return "\(day.year)年\(day.month)月\(day.day)日"
     }
 
