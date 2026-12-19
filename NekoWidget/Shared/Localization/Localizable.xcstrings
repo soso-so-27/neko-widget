@@ -30924,6 +30924,23 @@
         }
       }
     },
+    "写真はiPhoneの中だけで探します。\n外には送りません。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your iPhone finds cat photos\nwithout uploading them."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真はiPhoneの中だけで探します。\n外には送りません。"
+          }
+        }
+      }
+    },
     "写真はiPhoneの中だけで探します。外には送りません。": {
       "extractionState": "manual",
       "localizations": {
@@ -57593,6 +57610,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "書き出し"
+          }
+        }
+      }
+    },
+    "撮りためた猫の写真を、\n自動でひとまとめに。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your cat photos,\ngathered automatically."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撮りためた猫の写真を、\n自動でひとまとめに。"
+          }
+        }
+      }
+    },
+    "写真一覧の見本": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sample photos"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真一覧の見本"
           }
         }
       }

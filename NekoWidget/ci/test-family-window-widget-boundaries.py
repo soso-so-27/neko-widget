@@ -72,17 +72,38 @@ class FirstLaunchAndPlusLook1112Tests(unittest.TestCase):
     def test_first_page_fits_and_bars_match_the_page(self) -> None:
         onboarding = source("NekoWidget/Views/OnboardingView.swift")
         intro = section(onboarding, "private struct OnboardingIntroduction: View", "private struct OnboardingPhotoPermissionPage: View")
-        # Let the phone shrink before scrolling the privacy text. The example
-        # before Photos permission uses only the bundled illustration.
+        # Keep the phone illustration for Settings replay. First launch
+        # displays only bundled examples, including under the system prompt.
         self.assertIn("ViewThatFits(in: .vertical) {\n            fittedPage", intro)
         self.assertIn("min(proxy.size.width, proxy.size.height * HomeWidgetSample.largeAspectRatio)", intro)
         self.assertIn("HomeWidgetSample(localIdentifier: nil, showsLargeWidget: true, showsMascot: true)", intro)
+        self.assertIn("OnboardingIntroduction(isReplay: isReplay)", onboarding)
+        self.assertIn("if isReplay {", intro)
+        self.assertIn('Text("写真一覧の見本")', intro)
+        self.assertIn('.aspectRatio(1, contentMode: .fit)', intro)
+        self.assertIn('Image(decorative: "onboarding-cat-', intro)
         self.assertNotIn("PhotoAssetImageView", intro)
+        self.assertNotIn("PHPhotoLibrary", intro)
         guide = source("NekoWidget/Views/WidgetPlacementGuideView.swift")
         for text in (onboarding, guide):
             self.assertNotIn(".background(.bar)", text)
         self.assertIn(".buttonStyle(GuideSecondaryButtonStyle())", guide)
         self.assertIn("Color(uiColor: .secondarySystemFill)", guide)
+
+    def test_first_run_examples_are_nine_distinct_bundled_images(self) -> None:
+        import json
+        assets = ROOT / "NekoWidget/Assets.xcassets"
+        examples = set()
+        for index in range(1, 10):
+            name = f"onboarding-cat-{index}"
+            folder = assets / f"{name}.imageset"
+            catalog = json.loads((folder / "Contents.json").read_text(encoding="utf-8"))
+            files = [image["filename"] for image in catalog["images"] if "filename" in image]
+            self.assertEqual(files, [f"{name}.jpg"])
+            photo = (folder / files[0]).read_bytes()
+            self.assertTrue(photo.startswith(b"\xff\xd8") and photo.endswith(b"\xff\xd9"), name)
+            examples.add(photo)
+        self.assertEqual(len(examples), 9)
 
     def test_found_cats_fill_the_page(self) -> None:
         onboarding = source("NekoWidget/Views/OnboardingView.swift")
@@ -1216,7 +1237,8 @@ try MomentSharingStateStore.verifyPrivateAlias()
 
         self.assertIn('Text("ホーム画面にウィジェットを置く").font(.headline)', home)
         self.assertIn("showWidgetPlacementGuide", home)
-        self.assertIn("毎日1枚、ホーム画面に。", onboarding)
+        self.assertIn("自動でひとまとめに。", onboarding)
+        self.assertIn("毎日1枚、ホーム画面に。", onboarding)  # Settings replay
         self.assertIn("外には送りません。", onboarding)
         self.assertIn("TodayPhotoSelectionPolicy.resolve(", model)
         self.assertIn("UIApplication.significantTimeChangeNotification", model)
