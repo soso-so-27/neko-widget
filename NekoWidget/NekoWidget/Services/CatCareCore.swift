@@ -710,7 +710,8 @@ struct CatCareHouseholdImportSource: Equatable, Sendable {
 
 enum CatCareImport {
     /// Fills only empty fields; running it again changes nothing.
-    static func apply(_ source: CatCareImportSource, to state: inout CatCareState, now: Date) {
+    static func apply(_ source: CatCareImportSource, to state: inout CatCareState, now: Date,
+                      calendar: Calendar = .nekoGregorian) {
         let by = "import:" + source.tool
         let index: Int
         // 11/21: the live record first. A deleted one is never filled, and a
@@ -764,7 +765,7 @@ enum CatCareImport {
         })
         // 11/21: never a day after today; a memo corrected later corrects the
         // weight it brought, unless the weight was changed here.
-        let today = CatCareDay(date: now)
+        let today = CatCareDay(date: now, calendar: calendar)
         for weight in source.weights {
             let valid = CatCareLimits.gramsRange.contains(weight.grams) && today.map { weight.day <= $0 } ?? true
             if let i = r.weights.firstIndex(where: { entry in

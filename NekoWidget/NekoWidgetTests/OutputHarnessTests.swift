@@ -1,6 +1,7 @@
 import XCTest
 import SwiftUI
 import UIKit
+import PDFKit
 @testable import NekoWidget
 
 final class OutputHarnessTests: XCTestCase {
@@ -768,5 +769,158 @@ final class OutputHarnessTests: XCTestCase {
         let decoded = try XCTUnwrap(UIImage(data: XCTUnwrap(image.pngData())))
         XCTAssertEqual(decoded.cgImage?.width, 32)
         XCTAssertEqual(decoded.cgImage?.height, 32)
+    }
+}
+
+
+// Exercise the actual export paths with disposable records, no account or Photos library.
+extension OutputHarnessTests {
+    @MainActor
+    private func scratchDirectory() throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    @MainActor
+    private func sampleJPEG() throws -> Data {
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 64, height: 64)).image { context in
+            UIColor.orange.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
+        }
+        return try XCTUnwrap(image.jpegData(compressionQuality: 0.9))
+    }
+
+    @MainActor
+    func testFamilyHandoffDifferentDatesSurviveSaveAndReachTheRightPDFTable() throws {
+        let directory = try scratchDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = CareHandoffStore(directory: directory, allowsCandidateRefresh: false)
+        var a = CareCat()
+        a.name = "Milo"
+        a.familyContext = CareHandoffContext(recipient: "Sitter A", period: "Jan 15–17, 2027")
+        var b = CareCat()
+        b.name = "Luna"
+        b.familyContext = CareHandoffContext(recipient: "Sitter B", period: "Jan 21–22, 2027")
+        XCTAssertTrue(store.update {
+            $0.schemaVersion = 2
+            $0.cats = [a, b]
+            $0.request = "PRIVATE-HOUSEHOLD"
+            $0.period = "1/3-5"
+        })
+        XCTAssertTrue(store.update {
+            $0.setRequestText("Jan 24–25, 2027", \.period, \.period, chosen: [b.id])
+        })
+        let reopened = CareHandoffStore(directory: directory, allowsCandidateRefresh: false)
+        let single = try reopened.shareRecord(CareHandoffDisclosure(catIDs: [b.id]))
+        XCTAssertFalse(single.plainText.contains("Sitter A"))
+        XCTAssertFalse(single.plainText.contains("PRIVATE-HOUSEHOLD"))
+        XCTAssertTrue(single.plainText.contains("Jan 24–25, 2027"))
+        let both = try NekoOutput.$language.withValue("ja") {
+            try reopened.shareRecord(CareHandoffDisclosure(catIDs: [a.id, b.id]))
+        }
+        XCTAssertNil(both.householdRequest)
+        reopened.recordMade(health: false, contacts: false, household: both.householdRequest)
+        XCTAssertNil(reopened.plan.lastMadeAt)
+        XCTAssertEqual(reopened.plan.request, "PRIVATE-HOUSEHOLD")
+        let table = try XCTUnwrap(both.checkTable)
+        XCTAssertEqual(table.rowsByCat.map { $0.count }, [3, 2])
+        let pdf = try CareHandoffExporter.create(both, pdf: true)
+        defer { CareHandoffExporter.remove(pdf.directory) }
+        let document = try XCTUnwrap(PDFDocument(url: try XCTUnwrap(pdf.files.first)))
+        let last = try XCTUnwrap(document.page(at: document.pageCount - 1)?.string)
+        let compact = last.filter { !$0.isWhitespace }
+        let parts = compact.components(separatedBy: "Luna")
+        XCTAssertEqual(parts.count, 2)
+        XCTAssertTrue(parts[0].contains("Milo") && parts[0].contains("1/15") && parts[0].contains("1/17"))
+        XCTAssertFalse(parts[0].contains("1/24"))
+        let second = try XCTUnwrap(parts.last)
+        XCTAssertTrue(second.contains("1/24") && second.contains("1/25"))
+        XCTAssertFalse(second.contains("1/15"))
+        XCTAssertFalse(document.string?.contains("PRIVATE-HOUSEHOLD") ?? true)
+    }
+
+    @MainActor
+    func testEvacuationLabelsAndUnreadableProofs() throws {
+        let directory = try scratchDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = EvacuationStore(directory: directory, allowsCandidateRefresh: false)
+        var place = EvacuationDestination()
+        place.name = "病院"
+        place.address = "Test Street"
+        XCTAssertTrue(store.update { $0.destinations = [place] })
+        let pdf = try NekoOutput.$language.withValue("en") {
+            try EvacuationExporter.createBook(store.bookRecords())
+        }
+        defer { EvacuationExporter.remove(pdf.directory) }
+        let doc = try XCTUnwrap(PDFDocument(url: try XCTUnwrap(pdf.files.first)))
+        let content = try XCTUnwrap(doc.string).filter { !$0.isWhitespace }
+        XCTAssertTrue(content.contains("病院"))
+        XCTAssertTrue(content.contains("TestStreet"))
+
+        let day = try XCTUnwrap(CatCareDay(year: 2026, month: 12, day: 1))
+        var cat = CatCareRecord(catID: UUID())
+        cat.vaccinations = [.init(kind: "A", givenOn: day, editedAt: Date(), editedBy: "fixture")]
+        XCTAssertTrue(try EvacuationStore.proofImages(for: cat, includeProofs: true) { _ in
+            XCTFail("No certificate was selected")
+            return nil
+        }.isEmpty)
+        let url = directory.appendingPathComponent(UUID().uuidString + ".jpg")
+        cat.vaccinations[0].proof = .init(fileName: url.lastPathComponent, sourceAssetID: nil)
+        XCTAssertTrue(try EvacuationStore.proofImages(for: cat, includeProofs: false) { _ in
+            XCTFail("A private proof must never be opened")
+            return nil
+        }.isEmpty)
+        XCTAssertThrowsError(try EvacuationStore.proofImages(for: cat, includeProofs: true) { _ in nil })
+        try Data([0, 1, 2]).write(to: url)
+        XCTAssertThrowsError(try EvacuationStore.proofImages(for: cat, includeProofs: true) { _ in url }) { error in
+            guard case EvacuationStorageError.proofUnavailable = error else { return XCTFail("Unexpected error: \(error)") }
+        }
+        try sampleJPEG().write(to: url)
+        let proofs = try EvacuationStore.proofImages(for: cat, includeProofs: true) { _ in url }
+        XCTAssertEqual(proofs.count, 1)
+    }
+
+    @MainActor
+    func testVeterinaryDocumentsKeepBothRoundedWeightsAndRejectCorruptPhoto() async throws {
+        let directory = try scratchDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = VeterinaryVisitStore(directory: directory)
+        let id = UUID()
+        var visit = try await store.current(catID: id, catName: "Milo") { commit in try commit() }
+        for (iso, grams) in [("2026-12-01", 4200), ("2026-12-10", 4201)] {
+            let weight = PhotoMemoWeight(value: .init(grams: grams, measuredOn: iso, catName: "Milo"), catID: id)
+            let note = PhotoMemoryNote(text: "", updatedAt: Date(), revision: UUID().uuidString, weight: weight)
+            let source = PhotoMemoryNoteRecord(photoIdentifier: UUID().uuidString, note: note)
+            visit = try await store.add(source: source, jpeg: nil, to: visit.id,
+                                        expectedRevision: visit.revision, confirmedTarget: true)
+        }
+        let blocks = try await VeterinaryMemoExporter.records(for: visit, store: store, videos: [:])
+        let pdf = try VeterinaryMemoExporter.create(name: visit.catName, blocks: blocks, pdf: true)
+        defer { CareHandoffExporter.remove(pdf.directory) }
+        let doc = try XCTUnwrap(PDFDocument(url: try XCTUnwrap(pdf.files.first)))
+        let content = try XCTUnwrap(doc.string).filter { !$0.isWhitespace }
+        for iso in ["2026-12-01", "2026-12-10"] {
+            XCTAssertTrue(content.contains(DayText.japanese(iso).filter { !$0.isWhitespace }))
+        }
+        let png = try VeterinaryMemoExporter.create(name: visit.catName, blocks: blocks, pdf: false)
+        defer { CareHandoffExporter.remove(png.directory) }
+        XCTAssertFalse(png.files.isEmpty)
+        XCTAssertTrue(png.files.allSatisfy { UIImage(contentsOfFile: $0.path) != nil })
+
+        let note = PhotoMemoryNote(text: "Selected photo", updatedAt: Date(), revision: UUID().uuidString)
+        let source = PhotoMemoryNoteRecord(photoIdentifier: UUID().uuidString, note: note)
+        visit = try await store.add(source: source, jpeg: try sampleJPEG(), to: visit.id,
+                                    expectedRevision: visit.revision, confirmedTarget: true)
+        let file = try XCTUnwrap(visit.entries.compactMap(\.photoFile).first)
+        let photo = directory.appendingPathComponent(file)
+        _ = try await VeterinaryMemoExporter.records(for: visit, store: store, videos: [:])
+        try Data([0, 1, 2]).write(to: photo)
+        do {
+            _ = try await VeterinaryMemoExporter.records(for: visit, store: store, videos: [:])
+            XCTFail("Unreadable photos must stop the export")
+        } catch VeterinaryVisitError.storage { }
+        try sampleJPEG().write(to: photo)
+        _ = try await VeterinaryMemoExporter.records(for: visit, store: store, videos: [:])
     }
 }

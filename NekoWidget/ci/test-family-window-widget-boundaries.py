@@ -3711,7 +3711,7 @@ class VeterinaryCatCareTests(unittest.TestCase):
                       "                                                         face: face)", export)
         self.assertIn("医療の判断ではありません", export)
         self.assertIn("CareHandoffExporter.remove(retainedDirectory)", view)
-        exporter = section(view, "private enum VeterinaryMemoExporter {", "\n}\n")
+        exporter = section(view, "enum VeterinaryMemoExporter {", "\n}\n")
         self.assertIn('private static let prefix = "neko-care-handoff-"', exporter)
         self.assertIn("[.atomic, .completeFileProtection]", exporter)
         self.assertIn("catch { CareHandoffExporter.remove(directory); throw error }", exporter)
@@ -3985,9 +3985,11 @@ class EvacuationCatCareTests(unittest.TestCase):
         self.assertIn('String(format: NekoOutput.label("%@個（1匹に1つ）", comment: ""), "\\(cats)")', plan)
         # Vaccinations, proofs and the chip come from 「この子のこと」; the tool ID is matched first.
         share = section(store, "func shareRecord(", "func bookRecords()")
-        self.assertIn("if disclosure.catCare {", share)
+        self.assertIn("Self.proofImages(for: care, includeProofs: disclosure.catCare)", share)
+        proofs = section(store, "static func proofImages(", "func shareRecord(")
+        self.assertIn("if includeProofs {", proofs)
         self.assertIn("CatCareSummary.evacuationShareFields(care, legacy: cat,", share)
-        self.assertIn("attachments.append", share)
+        self.assertIn("attachments.append", proofs)
         matching = section(source("NekoWidget/Views/CatCareView.swift"), "static func record(toolCatID:", "\n}\n")
         self.assertLess(matching.index("$0.catID == toolCatID"), matching.index("record(profileIdentifier:"))
         self.assertIn('(NekoOutput.label("マイクロチップ番号", comment: ""), chip.isEmpty', summary)
@@ -6473,7 +6475,7 @@ class CatCareOnePlaceTests(unittest.TestCase):
     def test_vet_sheet_has_its_own_heading_and_asks_first(self) -> None:
         vet = source("NekoWidget/Views/VeterinaryVisitView.swift")
         # 11/8: one name, 「診察メモ」, on the screen, the question and every page.
-        exporter = section(vet, "private enum VeterinaryMemoExporter {", "\n}\n")
+        exporter = section(vet, "enum VeterinaryMemoExporter {", "\n}\n")
         self.assertIn('ToolMemoPage.drawHeader(kind: "診察メモ", name: name, date: made, face: face,', exporter)
         self.assertIn('confirmationDialog("診察メモを渡しますか？"', vet)
         # 11/12: the three memos share one sheet; the screen is 「できあがり」.
@@ -6548,7 +6550,7 @@ class VeterinaryRoundOneTests(unittest.TestCase):
         self.assertEqual(order, sorted(order))
         export = section(self.view, "private func makeExport(pdf: Bool) async {", "private enum VeterinaryCareOrder")
         order = [export.index('("家で気付いたこと"'), export.index("blocks.append(.fields(noticed + results))"),
-                 export.index("blocks.append(.photos(images))"), export.index('("先生に聞きたいこと"'),
+                 export.index("blocks += try await VeterinaryMemoExporter.records("), export.index('("先生に聞きたいこと"'),
                  export.index("blocks.append(.fields(care.medical))"), export.index('blocks.append(.heading(NekoOutput.label("そのほか", comment: "")))')]
         self.assertEqual(order, sorted(order))
         # Unwritten rows are left out on both, as on the edit side.
@@ -6558,8 +6560,12 @@ class VeterinaryRoundOneTests(unittest.TestCase):
         self.assertIn('[NekoOutput.label("飲んでいる薬", comment: ""), NekoOutput.label("アレルギー", comment: ""), NekoOutput.label("持病", comment: ""), NekoOutput.label("体重の推移", comment: "")]', care)
         self.assertNotIn("VeterinaryCatCareFields(fields: catCareFields)", read)
         # Every chosen photo, not the first one.
-        self.assertIn("for (offset, entry) in visit.orderedEntries.enumerated()", export)
-        self.assertNotIn(".first(where: { $0.photoFile != nil })", export)
+        records = section(self.view, "static func records(for visit:", "private enum Item {")
+        self.assertIn("for (offset, entry) in visit.orderedEntries.enumerated()", records)
+        self.assertIn("blocks.append(.photos(images))", records)
+        self.assertNotIn(".first(where: { $0.photoFile != nil })", records)
+        self.assertIn(".toolChrome()", read)
+        self.assertIn('.accessibilityLabel("資料の設定")', read)
         self.assertIn("visit.entries.count <= Self.maximumEntries", self.store)
         self.assertIn("nonisolated static let maximumEntries = 20", self.store)
 
@@ -6926,6 +6932,8 @@ class VeterinaryRoundOneTests(unittest.TestCase):
         self.assertIn("cache.setObject(image", made)
         # The PDF and images still read each photo from the store themselves.
         export = section(self.view, "private func makeExport(pdf: Bool) async {", "private enum VeterinaryCareOrder")
+        self.assertIn("VeterinaryMemoExporter.records(for: visit, store: store, videos: videos)", export)
+        export = section(self.view, "static func records(for visit:", "private enum Item {")
         self.assertIn("let data = try? await store.image(for: entry, visitID: visit.id)", export)
         self.assertIn("VeterinaryMemoExporter.image(data)", export)
         self.assertNotIn("ToolPhotoThumbnail", export)
@@ -7026,6 +7034,8 @@ class VeterinaryRoundTwoTests(unittest.TestCase):
         self.assertEqual(self.view.count("videoSeconds: videos[entry.id]"), 2)
         self.assertIn("videos: videos).environment(", self.view)
         export = section(self.view, "private func makeExport(pdf: Bool) async {", "private enum VeterinaryCareOrder")
+        self.assertIn("VeterinaryMemoExporter.records(for: visit, store: store, videos: videos)", export)
+        export = section(self.view, "static func records(for visit:", "private enum Item {")
         self.assertIn('lines.append(NekoOutput.label("動画 ", comment: "") + VeterinaryVisitEntry.durationText(seconds))', export)
 
     def test_video_lengths_stay_beside_the_memos_for_older_versions_and_the_family(self) -> None:
@@ -8790,7 +8800,7 @@ class HandoverOutputsLook1112Tests(unittest.TestCase):
         self.assertIn("ToolMemoDate.text(date)", page)
         care = source("NekoWidget/Services/CareHandoffExporter.swift")
         evacuation = source("NekoWidget/Services/EvacuationExporter.swift")
-        vet = section(self.vet, "private enum VeterinaryMemoExporter {", "\n}\n")
+        vet = section(self.vet, "enum VeterinaryMemoExporter {", "\n}\n")
         for exporter in (care, evacuation, vet):
             self.assertIn("ToolMemoPage.drawHeader(", exporter)
             self.assertIn("ToolMemoPage.headerHeight(pdf:", exporter)

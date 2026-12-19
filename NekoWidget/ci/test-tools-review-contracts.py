@@ -14,8 +14,10 @@ class ToolsReviewContracts(unittest.TestCase):
         self.assertIn("let day = VeterinaryEntryDates.day(entry)", vet)
         photo = vet.split("if entry.photoFile != nil {", 1)[1].split("images.append", 1)[0]
         self.assertIn("guard let data", photo)
-        self.assertIn("exportError =", photo)
-        self.assertIn("return", photo)
+        self.assertIn("throw VeterinaryVisitError.storage", photo)
+        action = vet.split("blocks += try await VeterinaryMemoExporter.records", 1)[1].split("if !visit.questions", 1)[0]
+        self.assertIn("exportError =", action)
+        self.assertIn("return", action)
         store = source("EvacuationStore.swift")
         proof = store.split("guard let proof = care?.vaccinationProof", 1)[1].split("attachments.append", 1)[0]
         self.assertIn("else { continue }", proof)

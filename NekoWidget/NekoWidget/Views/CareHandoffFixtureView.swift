@@ -53,7 +53,13 @@ struct CareHandoffFixtureView: View {
             mugi.healthStatus = .recorded; mugi.healthDetails = "private-health-sentinel"
             var sora = CareCat(); sora.id = Self.sora; sora.name = "そら"
             sora.meals[0].food = "そら専用フード"; sora.meals[0].time = "夜7時"; sora.meals[0].amount = "25g"
+            let separate = ProcessInfo.processInfo.environment["NEKO_CARE_SEPARATE_STAYS"] == "1"
+            if separate {
+                mugi.familyContext = CareHandoffContext(period: "Jan 15–17")
+                sora.familyContext = CareHandoffContext(period: "Jan 21–22")
+            }
             store.update {
+                if separate { $0.schemaVersion = 2 }
                 $0.cats = [mugi, sora]; $0.recipient = "お母さん"; $0.period = "10月5日 夜〜10月7日 朝"
                 $0.contact = "private-contact-sentinel"; $0.backupContact = "private-backup-sentinel"
                 $0.veterinarian = "private-vet-sentinel"

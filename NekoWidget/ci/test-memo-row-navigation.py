@@ -31,8 +31,8 @@ class MemoRowNavigationTests(unittest.TestCase):
         row = VIEW.split("private func row(", 1)[1].split("private struct MemoryNotesSearchBar", 1)[0]
         # 11/10: no cat assigned shows nothing; current names, else 「メモを書いたとき」.
         self.assertNotIn("写っている猫を選んでいません", VIEW)
-        self.assertIn('Text(currentNames.joined(separator: "・"))', row)
-        self.assertIn('Text("メモを書いたとき：" + item.cats.joined(separator: "・"))', row)
+        self.assertIn('Text(currentNames.joined(separator: NSLocalizedString("・", comment: "")))', row)
+        self.assertIn('Text(NSLocalizedString("メモを書いたとき：", comment: "") + item.cats.joined(separator: NSLocalizedString("・", comment: "")))', row)
         main = (ROOT / "NekoWidget/Views/MainTabView.swift").read_text(encoding="utf-8")
         route = main.split("case .memoryNotes:", 1)[1].split("case let .memoryNote(", 1)[0]
         self.assertIn("currentPhotoAssignments: currentPhotoLibraryAssignments", route)

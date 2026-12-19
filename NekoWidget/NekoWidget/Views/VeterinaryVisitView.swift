@@ -1667,6 +1667,7 @@ private struct VeterinaryReadView: View {
     @AppStorage(ReportUnits.temperatureKey) private var temperatureUnit = ReportUnits.temperature
     @State private var temperatureCelsius: Double?
     @State private var showsUnits = false
+    @Environment(\.colorScheme) private var readingScheme
 
     private var temperatureReading: Binding<Double?> {
         Binding(get: { temperatureCelsius.map { ReportUnits.displayTemperature($0, unit: temperatureUnit) } },
@@ -1716,10 +1717,18 @@ private struct VeterinaryReadView: View {
             }
             .background(NekoPalette.groupedGround)
             .accessibilityIdentifier("vet-reading")
+            // Keep the bar independent of the white document as it scrolls
+            // underneath, especially in dark mode at accessibility sizes.
+            .toolChrome()
+            .toolbarColorScheme(readingScheme, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    Button { showsUnits = true } label: { Label("資料の設定", systemImage: "doc.text.gearshape") }
-                        .accessibilityIdentifier("vet-document-settings")
+                    Button { showsUnits = true } label: {
+                        Label("資料の設定", systemImage: "gearshape")
+                            .labelStyle(.iconOnly)
+                    }
+                    .accessibilityLabel("資料の設定")
+                    .accessibilityIdentifier("vet-document-settings")
                 }
             }
             .sheet(isPresented: $showsUnits) {
@@ -1905,35 +1914,11 @@ private struct VeterinaryReadView: View {
         if !visit.observations.isEmpty { noticed.append(("家で気付いたこと", visit.observations)) }
         if let day = visit.startedOn { noticed.append((NekoOutput.label("気付いた日", comment: ""), DayText.japanese(day))) }
         blocks.append(.fields(noticed + results))
-        var images: [(Int, UIImage)] = []
-        var notes: [(String, String)] = []
-        for (offset, entry) in visit.orderedEntries.enumerated() {
-            let number = offset + 1
-            // Every chosen photo (at most 20 per memo), made small enough to
-            // keep the whole set in memory while the pages are drawn.
-            if entry.photoFile != nil {
-                guard let data = try? await store.image(for: entry, visitID: visit.id),
-                      let image = VeterinaryMemoExporter.image(data) else {
-                    exportError = NSLocalizedString("選んだ写真を読み込めなかったため、資料を作成できませんでした。写真を確認してからもう一度お試しください。", comment: "")
-                    return
-                }
-                images.append((number, image))
-            }
-            var lines: [String] = []
-            if let seconds = videos[entry.id] { lines.append(NekoOutput.label("動画 ", comment: "") + VeterinaryVisitEntry.durationText(seconds)) }
-            if !entry.text.isEmpty { lines.append(entry.text) }
-            // A selected observation is part of the visit, even if a separate
-            // summary happens to contain the same rounded weight.
-            if let weight = entry.weight {
-                lines.append(String(format: NekoOutput.label("体重 %@", comment: ""), "\(CatCareFormat.weight(weight.grams))"))
-            }
-            if !lines.isEmpty, let day = VeterinaryEntryDates.day(entry) { lines.append(DayText.japanese(day)) }
-            if !lines.isEmpty { notes.append((String(format: NekoOutput.label("記録 %@", comment: ""), "\(number)"), lines.joined(separator: "\n"))) }
-        }
-        if !images.isEmpty || !notes.isEmpty {
-            blocks.append(.heading(images.isEmpty ? "記録" : "写真"))
-            blocks.append(.photos(images))
-            blocks.append(.fields(notes))
+        do {
+            blocks += try await VeterinaryMemoExporter.records(for: visit, store: store, videos: videos)
+        } catch {
+            exportError = NSLocalizedString("選んだ写真を読み込めなかったため、資料を作成できませんでした。写真を確認してからもう一度お試しください。", comment: "")
+            return
         }
         if !visit.questions.isEmpty { blocks.append(.fields([("先生に聞きたいこと", visit.questions)])) }
         let care = careFields
@@ -2005,7 +1990,7 @@ private struct VeterinaryActivitySheet: UIViewControllerRepresentable {
 /// as 「預けるとき」, but in the order of the screen, with every chosen photo
 /// in a two-column grid, numbered like its note.
 @MainActor
-private enum VeterinaryMemoExporter {
+enum VeterinaryMemoExporter {
     enum Block {
         case fields([(String, String)])
         case heading(String)
@@ -2023,6 +2008,43 @@ private enum VeterinaryMemoExporter {
                 kCGImageSourceCreateThumbnailWithTransform: true,
                 kCGImageSourceThumbnailMaxPixelSize: 1200] as CFDictionary) else { return nil }
         return UIImage(cgImage: image)
+    }
+
+    /// Build the selected observations before creating any output files.
+    /// An unreadable attachment must not turn into a successful partial export.
+    static func records(for visit: VeterinaryVisit, store: VeterinaryVisitStore,
+                        videos: [UUID: Double]) async throws -> [Block] {
+        var blocks: [Block] = []
+        var images: [(Int, UIImage)] = []
+        var notes: [(String, String)] = []
+        for (offset, entry) in visit.orderedEntries.enumerated() {
+            let number = offset + 1
+            // Every chosen photo (at most 20 per memo), made small enough to
+            // keep the whole set in memory while the pages are drawn.
+            if entry.photoFile != nil {
+                guard let data = try? await store.image(for: entry, visitID: visit.id),
+                      let image = VeterinaryMemoExporter.image(data) else {
+                    throw VeterinaryVisitError.storage
+                }
+                images.append((number, image))
+            }
+            var lines: [String] = []
+            if let seconds = videos[entry.id] { lines.append(NekoOutput.label("動画 ", comment: "") + VeterinaryVisitEntry.durationText(seconds)) }
+            if !entry.text.isEmpty { lines.append(entry.text) }
+            // A selected observation is part of the visit, even if a separate
+            // summary happens to contain the same rounded weight.
+            if let weight = entry.weight {
+                lines.append(String(format: NekoOutput.label("体重 %@", comment: ""), "\(CatCareFormat.weight(weight.grams))"))
+            }
+            if !lines.isEmpty, let day = VeterinaryEntryDates.day(entry) { lines.append(DayText.japanese(day)) }
+            if !lines.isEmpty { notes.append((String(format: NekoOutput.label("記録 %@", comment: ""), "\(number)"), lines.joined(separator: "\n"))) }
+        }
+        if !images.isEmpty || !notes.isEmpty {
+            blocks.append(.heading(images.isEmpty ? "記録" : "写真"))
+            blocks.append(.photos(images))
+            blocks.append(.fields(notes))
+        }
+        return blocks
     }
 
     private enum Item {
