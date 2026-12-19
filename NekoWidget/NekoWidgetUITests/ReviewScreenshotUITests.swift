@@ -531,8 +531,9 @@ final class ReviewScreenshotUITests: XCTestCase {
                 XCTAssertTrue(renewal.isHittable)
                 XCTAssertTrue(price.label.contains("$4.99"))
                 XCTAssertNotNil(renewal.label.range(of: #"Trial ends [A-Z][a-z]{2} [0-9]{1,2}"#, options: .regularExpression))
-                XCTAssertTrue(renewal.label.contains("Renews automatically"))
-                XCTAssertTrue(renewal.label.contains("Subscriptions"))
+                XCTAssertTrue(renewal.label.contains("Auto-renews at $4.99/month."))
+                XCTAssertTrue(renewal.label.contains("Cancel at least 24 hours before the trial ends"))
+                XCTAssertTrue(renewal.label.contains("Settings › your name › Subscriptions"))
             }
             plus.terminate()
         }
