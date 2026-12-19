@@ -52,7 +52,7 @@ fi
 xcodebuild test-without-building -xctestrun "$plan" -destination "platform=iOS Simulator,id=$REVIEW_DEVICE" \
   "${selection[@]}" \
   -parallel-testing-enabled NO \
-  -resultBundlePath "$bundle" -testLanguage ja -testRegion JP >"$work/test.log" 2>&1 || status=$?
+  -resultBundlePath "$bundle" -testLanguage en -testRegion US >"$work/test.log" 2>&1 || status=$?
 grep -E 'TAPS |SUGGESTION |SIRIKIT |error:|Test Case' "$work/test.log" | cut -c1-1500 || true
 grep -E 'TAPS |SUGGESTION |SIRIKIT |rejected SiriKit donation' "$work/test.log" >"$work/shots/taps-$REVIEW_SET.txt" || true
 python3 ci/collect-review-screenshots.py collect --set "$REVIEW_SET" --only "$REVIEW_ONLY" \
