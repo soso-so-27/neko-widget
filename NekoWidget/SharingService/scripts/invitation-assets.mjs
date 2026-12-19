@@ -88,11 +88,12 @@ export async function preparePublicDocuments(output) {
   }
   await mkdir(join(output, 'assets'));
   await writeFile(join(output, 'assets/site.css'), css);
-  for (const file of ['assets/home.css', 'assets/reading.css', 'press/press.css', 'sitemap.xml']) {
+  for (const file of ['assets/home.css', 'assets/reading.css', 'press/press.css', 'sitemap.xml', 'robots.txt']) {
     const text = await readFile(join(repository, 'docs', file), 'utf8');
     await writeFile(join(output, file), text.replace(/\r\n/g, '\n'));
   }
   headers += "/sitemap.xml\n  Content-Type: application/xml; charset=utf-8\n";
+  headers += "/robots.txt\n  Content-Type: text/plain; charset=utf-8\n";
   await writeFile(join(output, '_redirects'), redirects);
   await writeFile(join(output, '_headers'), headers);
 }
