@@ -1217,8 +1217,8 @@ final class PhotoPermissionUITests: XCTestCase {
             XCTFail("The onboarding permission action did not become ready.")
             return
         }
-        requestButton.tap()
-
+        // The first tap queues the Photos request until startup is ready.
+        // Wait for iOS directly. Tapping the app again can interrupt the prompt.
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let permissionAlert = springboard.alerts.firstMatch
         // Hosted Simulators can display the Photos prompt well after PhotoKit
@@ -1229,6 +1229,7 @@ final class PhotoPermissionUITests: XCTestCase {
                 name: "Missing Photos permission alert",
                 contents: springboard.debugDescription
             )
+            addDiagnosticAttachment(name: "App while waiting for Photos permission", contents: app.debugDescription)
             XCTFail("The system Photos permission alert did not appear.")
             return
         }
