@@ -51,3 +51,15 @@ The full package requires `nekonomado-icon.png` (1024 × 1024) and
 (600 × 1304, Japanese App Store images 1–3 in order). Missing exports stop
 packaging before any output is written. Use only approved public artwork.
 The HTML-only check uses no photos. The GitHub Pages redirect list is unchanged.
+
+## Photo games on the official host
+
+Only the full static package serves `/play/` and `/play/white/`. The original
+invitation and policy package and legacy redirects are unchanged. Use the
+approved LP image directory with its `press/` subfolder and a `play-white/`
+subfolder containing exactly the reviewed pairs `cat1.webp` and `fur1.webp`
+through `cat10.webp` and `fur10.webp` (full views and matching detail crops).
+Keep these exports outside Git. The publisher embeds only those files and
+pins the final page scripts and styles in the response headers. Verify both
+pages on the generated package, including the first six photos and the
+English and Japanese results. Only the player's local browser scores the game.

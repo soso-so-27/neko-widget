@@ -107,6 +107,49 @@ const storeImages = [
   ...Array.from({length: 28}, (_, i) => 'wall/w' + String(i + 1).padStart(2, '0') + '.webp'),
 ];
 
+// The quiz uses only the twenty reviewed, metadata-free WebP exports.
+// Keep original filenames, the owner's draft, and private photos out of Git.
+const playImages = Array.from({length: 10}, (_, i) => ['cat', 'fur'].map(kind => kind + (i + 1) + '.webp')).flat();
+
+async function readPlayPages(storeDirectory) {
+  const pages = [];
+  for (const route of ['/play/', '/play/white/']) {
+    const file = policyFile(route);
+    let html = (await readFile(join(repository, 'docs', file), 'utf8')).replace(/\r\n/g, '\n');
+    if (route === '/play/white/') {
+      // One request keeps the reveal instant in the in-app browser.
+      for (const name of playImages) {
+        const mark = '"photos/' + name + '"';
+        if (html.split(mark).length !== 2) throw Error('Unexpected quiz reference ' + name);
+        const img = await readFile(join(storeDirectory, 'play-white', name));
+        if (img.length > 120000 || img.toString('ascii', 0, 4) !== 'RIFF' || img.toString('ascii', 8, 12) !== 'WEBP'
+            || img.includes('EXIF') || img.includes('XMP ')) throw Error('Invalid quiz export ' + name);
+        html = html.replace(mark, '"data:image/webp;base64,' + img.toString('base64') + '"');
+      }
+    }
+    if (/<(?:form|iframe|input)\b|<script\s|<[^>]*\son\w+\s*=|https?:\/\/(?!nekonomado\.com\/)/i.test(html)) throw Error('Unexpected play content');
+    const hashes = tag => [...html.matchAll(new RegExp('<' + tag + '>([\\s\\S]*?)</' + tag + '>', 'g'))]
+      .map(m => "'sha256-" + createHash('sha256').update(m[1]).digest('base64') + "'").join(' ');
+    const policy = "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; img-src 'self'"
+      + (route === '/play/white/' ? " data:" : "") + "; style-src " + hashes('style') + "; script-src " + hashes('script');
+    pages.push({route, file, html, policy});
+  }
+  return pages;
+}
+
+async function writePlayPages(output, pages) {
+  for (const {route, file, html, policy} of pages) {
+    await mkdir(dirname(join(output, file)), {recursive:true});
+    await writeFile(join(output, file), html);
+    await appendFile(join(output, '_redirects'), route + ' /' + file + ' 200\n' + route.slice(0, -1) + ' ' + route + ' 301\n');
+    for (const target of [route, '/' + file]) {
+      await appendFile(join(output, '_headers'), target + "\n  Content-Type: text/html; charset=utf-8\n"
+        + "  Cache-Control: public, max-age=0, must-revalidate, no-transform\n"
+        + "  ! Content-Security-Policy\n  Content-Security-Policy: " + policy + "\n");
+    }
+  }
+}
+
 export async function prepareInvitationAssets(output, storeDirectory = join(repository, 'lp/images/store')) {
   const source = join(repository, 'docs/app');
   const html = (await readFile(join(source, 'index.html'), 'utf8')).replace(/\r\n/g, '\n');
@@ -126,7 +169,9 @@ export async function prepareInvitationAssets(output, storeDirectory = join(repo
   ]);
   const press = await Promise.all(pressImages.map(async name =>
     [name, await readFile(join(storeDirectory, 'press', name))]));
+  const play = await readPlayPages(storeDirectory);
   await preparePublicDocuments(output);
+  await writePlayPages(output, play);
   const pressDir = join(output, 'press/images');
   await mkdir(pressDir);
   for (const [name, content] of press) await writeFile(join(pressDir, name), content);
