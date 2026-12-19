@@ -232,6 +232,59 @@ final class ReviewScreenshotUITests: XCTestCase {
     }
 
     @MainActor
+    func testUSExcluded() {
+        let large = false
+        let app = launch(fixture + ["--group-window-screens-fixture"] + textSize(large), tools: true)
+        variantShot("60_settings_top", large, app) { openSettings(app) }
+        let photos = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Photo settings")).firstMatch
+        let photosTitle = app.navigationBars["Photo settings"]
+        variantShot("62_settings_photos", large, app) {
+            guard reveal(photos, app, maximumSwipes: 16) else { return "「写真の表示と整理」 row not found" }
+            photos.tap()
+            guard photosTitle.waitForExistence(timeout: 10) else { return "photo settings did not open" }
+            settle(1)
+            return nil
+        }
+        func photoSubpage(_ identifier: String) -> String? {
+            guard photosTitle.exists else { return "photo settings not shown" }
+            let row = app.buttons[identifier].firstMatch
+            guard reveal(row, app, maximumSwipes: 10) else { return identifier + " row not found" }
+            row.tap()
+            guard photosTitle.waitForNonExistence(timeout: 10) else { return identifier + " page did not open" }
+            settle(1.5)
+            return nil
+        }
+        variantShot("62d_settings_excluded_photos", large, app) { photoSubpage("settings-excluded-photos") }
+        app.terminate()
+    }
+
+    @MainActor
+    func testUSCaption() {
+        let app = launch(fixture + ["--group-window-screens-fixture", "--app-store-screenshot-nowa",
+                                "--group-window-screens-send-sheet"])
+        let caption = app.descendants(matching: .any)["group-window-send-caption"].firstMatch
+        let send = app.buttons["group-library-delivery-send"]
+        shot("96d_send_caption_keyboard_up", app, after: 0.3) {
+            guard tapTab(app, "main-tab-windows", "Window") else { return "windows tab not found" }
+            let room = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Family window")).firstMatch
+            if app.buttons["group-window-open-members"].waitForExistence(timeout: 12) { back(app) }
+            guard room.waitForExistence(timeout: 20) else { return "「実家のまど」 card not found" }
+            room.tap()
+            guard send.waitForExistence(timeout: 20), caption.waitForExistence(timeout: 5) else { return "send sheet did not open" }
+            settle(1.5)
+            caption.tap()
+            guard app.keyboards.firstMatch.waitForExistence(timeout: 6) else { return "keyboard did not come up" }
+            return nil
+        }
+        shot("96e_send_caption_typed", app, after: 0) {
+            guard caption.exists else { return "send sheet not shown" }
+            caption.typeText("Sleeping belly up")
+            return nil
+        }
+        app.terminate()
+    }
+
+    @MainActor
     func testUSBlockedPeople() {
         // In the disposable local fixture, the Settings row only appears after a mock block.
         for large in [false, true] {
@@ -251,6 +304,10 @@ final class ReviewScreenshotUITests: XCTestCase {
                 let confirm = app.buttons["Block"].firstMatch
                 guard confirm.waitForExistence(timeout: 8) else { return "no confirmation" }
                 self.variantShot("65a_block_dialog", large, app) { nil }
+                if large && !confirm.isHittable {
+                    guard reveal(confirm, app) else { return "cannot reach Block" }
+                    self.variantShot("65b_block_dialog_end", large, app) { nil }
+                }
                 confirm.tap()
                 settle(2)
                 for _ in 0..<3 {
