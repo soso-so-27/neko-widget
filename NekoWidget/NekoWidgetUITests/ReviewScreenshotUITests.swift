@@ -58,9 +58,9 @@ final class ReviewScreenshotUITests: XCTestCase {
         openToolPhotoMenu(app)
         shot("detached_vaccine_menu", app) { nil }
         chooseRemovalFromMenu(app)
-        let warning = app.staticTexts["元に戻せません。"]
+        let warning = app.staticTexts["This can’t be undone."]
         XCTAssertTrue(warning.waitForExistence(timeout: 5))
-        let cancel = app.buttons["キャンセル"].firstMatch
+        let cancel = app.buttons["Cancel"].firstMatch
         if cancel.exists && cancel.isHittable {
             cancel.tap()
         } else {
@@ -73,10 +73,10 @@ final class ReviewScreenshotUITests: XCTestCase {
 
         // Reconnect the same proof and open it in the actual vaccination editor.
         app.buttons["fixture-reinvite-proof"].tap()
-        let record = app.staticTexts["証明の写真あり"].firstMatch
+        let record = app.staticTexts["Document photo attached"].firstMatch
         XCTAssertTrue(record.waitForExistence(timeout: 10))
         record.tap()
-        let proof = app.buttons["証明の写真を付けました"]
+        let proof = app.buttons["Document photo added"]
         XCTAssertTrue(proof.waitForExistence(timeout: 10))
         openToolPhoto(proof, app)
         shot("vaccine_proof_full", app) { nil }
@@ -85,8 +85,8 @@ final class ReviewScreenshotUITests: XCTestCase {
         chooseRemovalFromMenu(app)
         confirmPhotoRemoval(app)
         XCTAssertTrue(proof.waitForNonExistence(timeout: 5))
-        app.navigationBars.buttons["保存"].tap()
-        XCTAssertTrue(app.navigationBars["ワクチン"].waitForExistence(timeout: 10))
+        app.navigationBars.buttons["Save"].tap()
+        XCTAssertTrue(app.navigationBars["Vaccines"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["試験のワクチン"].exists)
         XCTAssertFalse(record.exists)
 
@@ -95,8 +95,8 @@ final class ReviewScreenshotUITests: XCTestCase {
         let restored = fresh.buttons["cat-care-restored-vaccine-proof"]
         XCTAssertTrue(restored.waitForExistence(timeout: 15))
         restored.press(forDuration: 1)
-        fresh.buttons["写真を外す"].tap()
-        XCTAssertTrue(fresh.staticTexts["元に戻せません。"].waitForExistence(timeout: 5))
+        fresh.buttons["Remove photo"].tap()
+        XCTAssertTrue(fresh.staticTexts["This can’t be undone."].waitForExistence(timeout: 5))
         confirmPhotoRemoval(fresh)
         XCTAssertTrue(restored.waitForNonExistence(timeout: 10))
     }
@@ -112,7 +112,7 @@ final class ReviewScreenshotUITests: XCTestCase {
         let past = app.buttons["vet-row-past"]
         XCTAssertTrue(reveal(past, app))
         past.tap()
-        let history = app.navigationBars["これまでの診察メモ"]
+        let history = app.navigationBars["Past vet notes"]
         XCTAssertTrue(history.waitForExistence(timeout: 5))
         // The fixture has one detached attachment and no past visits.
         let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "vet-detached-photo-")).element
@@ -121,13 +121,13 @@ final class ReviewScreenshotUITests: XCTestCase {
         openToolPhotoMenu(app)
         shot("detached_vet_menu", app) { nil }
         chooseRemovalFromMenu(app)
-        XCTAssertTrue(app.staticTexts["元に戻せません。"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["This can’t be undone."].waitForExistence(timeout: 5))
         confirmPhotoRemoval(app)
         XCTAssertTrue(row.waitForNonExistence(timeout: 10), "取り外した写真が診察履歴に残っています")
 
         // Reopening the tool reads the same store into a new view.
         if history.exists { history.buttons.element(boundBy: 0).tap() }
-        let close = app.navigationBars["病院で見せる"].buttons["閉じる"]
+        let close = app.navigationBars["Vet visit"].buttons["Close"]
         XCTAssertTrue(close.waitForExistence(timeout: 5))
         close.tap()
         XCTAssertTrue(vet.waitForExistence(timeout: 5))
@@ -153,12 +153,12 @@ final class ReviewScreenshotUITests: XCTestCase {
     @MainActor
     private func openToolPhotoMenu(_ app: XCUIApplication) {
         app.buttons["tool-record-photo-menu"].tap()
-        XCTAssertTrue(app.buttons["写真を外す"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Remove photo"].waitForExistence(timeout: 5))
     }
 
     @MainActor
     private func chooseRemovalFromMenu(_ app: XCUIApplication) {
-        app.buttons["写真を外す"].tap()
+        app.buttons["Remove photo"].tap()
         XCTAssertTrue(app.buttons["tool-record-photo-menu"].waitForNonExistence(timeout: 5))
     }
 
@@ -180,9 +180,9 @@ final class ReviewScreenshotUITests: XCTestCase {
         open.tap()
         let action = app.buttons["membership-offer-purchase"]
         XCTAssertTrue(action.waitForExistence(timeout: 15))
-        XCTAssertEqual(action.label, "購入を復元")
+        XCTAssertEqual(action.label, "Restore purchases")
         XCTAssertTrue(action.isEnabled)
-        XCTAssertEqual(app.staticTexts["membership-offer-message"].label, "有効な購入が見つかりません。")
+        XCTAssertEqual(app.staticTexts["membership-offer-message"].label, "No active purchase found.")
         shot("purchase_expired", app) { nil }
     }
 
@@ -195,20 +195,20 @@ final class ReviewScreenshotUITests: XCTestCase {
         let office = app.buttons["lost-cat-office-police"]
         XCTAssertTrue(reveal(office, app))
         office.tap()
-        app.buttons["閉じる"].tap()
-        let retry = app.buttons["もう一度保存する"]
+        app.buttons["Close"].tap()
+        let retry = app.buttons["Try saving again"]
         XCTAssertTrue(retry.waitForExistence(timeout: 5))
         XCTAssertTrue(retry.isHittable)
-        XCTAssertTrue(app.staticTexts["保存できませんでした"].isHittable)
-        XCTAssertFalse(app.buttons["チラシを作る"].exists)
-        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == %@", "もう一度保存する")).count, 1)
+        XCTAssertTrue(app.staticTexts["Couldn’t save"].isHittable)
+        XCTAssertFalse(app.buttons["Create flyer"].exists)
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == %@", "Try saving again")).count, 1)
         shot("lost_save_error", app) { nil }
         retry.tap()
         XCTAssertTrue(retry.waitForNonExistence(timeout: 5))
         for _ in 0..<3 { app.swipeDown() }
         guide.tap()
         XCTAssertTrue(reveal(office, app))
-        XCTAssertTrue((office.value as? String)?.contains("連絡済み") == true)
+        XCTAssertTrue((office.value as? String)?.contains("Contacted") == true)
     }
 
     @MainActor
@@ -271,8 +271,8 @@ final class ReviewScreenshotUITests: XCTestCase {
         // One featured card uses album artwork, the other three rows use
         // tinted symbols. Check all four benefits, then align the symbol rows.
         let copy = rows.label + " " + (rows.value as? String ?? "")
-        for benefit in ["月の作品、1年の作品", "まどを作って、家族と写真を届け合う",
-                        "家族の手帳を作って、家族と一緒に書く", "新しいiPhoneに戻せる"] {
+        for benefit in ["Monthly and yearly collections", "Share photos in a family window",
+                        "Keep a Family Notebook together", "for your next iPhone"] {
             XCTAssertTrue(copy.contains(benefit), "Missing benefit: " + benefit + " in " + copy)
         }
         XCTAssertEqual(starts.count, 3, "Feature text starts in points: \(starts)")
@@ -294,7 +294,7 @@ final class ReviewScreenshotUITests: XCTestCase {
                     if smallDark { args.append("--tools-hub-dark") }
                     if !hasPhoto { args.append("--window-entry-no-photos") }
                     let app = launch(args, environment: ["NEKO_UX_RECOVERY_CASE": "cats"])
-                    XCTAssertTrue(tapTab(app, "main-tab-windows", "まど"))
+                    XCTAssertTrue(tapTab(app, "main-tab-windows", "Window"))
                     let photo = app.descendants(matching: .any)[photoID].firstMatch
                     let entry = app.buttons[entryID].firstMatch
                     XCTAssertTrue(entry.waitForExistence(timeout: 20), app.debugDescription)
@@ -318,17 +318,17 @@ final class ReviewScreenshotUITests: XCTestCase {
         enum Path { case later, copy, cancelThenCopyUS, backButton, backGesture }
         for path in [Path.later, .copy, .cancelThenCopyUS, .backButton, .backGesture] {
             let member = path != .later
-            let english = path == .cancelThenCopyUS
+            let english = true
             let app = launch(windowEntryArguments + (member ? ["--window-entry-member"] : []), english: english)
-            XCTAssertTrue(tapTab(app, "main-tab-windows", english ? "Window" : "まど"))
+            XCTAssertTrue(tapTab(app, "main-tab-windows", "Window"))
             let entry = app.buttons["group-window-empty-create"].firstMatch
             XCTAssertTrue(entry.waitForExistence(timeout: 20), app.debugDescription)
-            XCTAssertEqual(entry.label, english ? "Create a window" : (member ? "まどを作る" : "まどを作る、Plus"))
+            XCTAssertEqual(entry.label, member ? "Create a window" : "Create a window with Plus")
             XCTAssertTrue(reveal(entry, app))
             entry.tap()
             let submit = app.buttons["group-window-create-confirm"]
             XCTAssertTrue(submit.waitForExistence(timeout: 10), app.debugDescription)
-            XCTAssertEqual(submit.label, english ? "Create" : "作る")
+            XCTAssertEqual(submit.label, "Create")
             XCTAssertFalse(submit.isEnabled)
             if path == .copy || path == .later {
                 shot(member ? "entry_create_member" : "entry_create_free", app) { nil }
@@ -350,9 +350,9 @@ final class ReviewScreenshotUITests: XCTestCase {
             if !member {
                 let heading = app.staticTexts["membership-offer-heading"]
                 XCTAssertTrue(heading.waitForExistence(timeout: 10))
-                XCTAssertEqual(heading.label, "まどを作ると、家族のホーム画面に写真を届けられます。")
+                XCTAssertEqual(heading.label, "Send photos to your family’s Home Screen")
                 let subtitle = app.staticTexts["membership-offer-reason"]
-                XCTAssertEqual(subtitle.label, "Plusがいるのは作る人だけです。")
+                XCTAssertEqual(subtitle.label, "Only the creator needs Plus.")
                 shot("entry_plus", app) { nil }
                 let purchase = app.buttons["membership-offer-purchase"]
                 let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND enabled == true"), object: purchase)
@@ -365,11 +365,13 @@ final class ReviewScreenshotUITests: XCTestCase {
             XCTAssertFalse(permission.exists)
             switch path {
             case .copy, .cancelThenCopyUS:
+                if path == .copy { shot("locale_en_invite", app) { nil } }
                 let invite = app.buttons["group-window-first-invite-send"]
                 XCTAssertTrue(reveal(invite, app))
-                XCTAssertEqual(invite.label, english ? "Invite" : "招待する")
+                XCTAssertEqual(invite.label, "Invite")
                 invite.tap()
                 if path == .cancelThenCopyUS {
+                    shot("locale_en_invite_actions", app) { nil }
                     let sheet = app.otherElements["ShareSheet.RemoteContainerView"].firstMatch
                     let close = sheet.buttons["header.closeButton"].firstMatch
                     XCTAssertTrue(close.waitForExistence(timeout: 10))
@@ -399,9 +401,9 @@ final class ReviewScreenshotUITests: XCTestCase {
                 XCTAssertTrue(copy.waitForNonExistence(timeout: 10))
                 XCTAssertTrue(later.waitForNonExistence(timeout: 10), "Still inviting after Copy: \(path)")
             case .later:
-                XCTAssertTrue(tapTab(app, "main-tab-photos", "写真"))
+                XCTAssertTrue(tapTab(app, "main-tab-photos", "Photos"))
                 XCTAssertFalse(permission.exists)
-                XCTAssertTrue(tapTab(app, "main-tab-windows", "まど"))
+                XCTAssertTrue(tapTab(app, "main-tab-windows", "Window"))
                 XCTAssertTrue(later.waitForExistence(timeout: 10))
                 XCTAssertFalse(permission.exists)
                 XCTAssertTrue(reveal(later, app))
@@ -434,9 +436,9 @@ final class ReviewScreenshotUITests: XCTestCase {
         open.tap()
         let heading = app.staticTexts["membership-offer-heading"]
         XCTAssertTrue(heading.waitForExistence(timeout: 10))
-        XCTAssertEqual(heading.label, "まどを作ると、家族のホーム画面に写真を届けられます。")
+        XCTAssertEqual(heading.label, "Send photos to your family’s Home Screen")
         let subtitle = app.staticTexts["membership-offer-reason"]
-        XCTAssertEqual(subtitle.label, "Plusがいるのは作る人だけです。")
+        XCTAssertEqual(subtitle.label, "Only the creator needs Plus.")
         // At accessibility sizes the purchase bar scrolls with the content.
         XCTAssertFalse(app.descendants(matching: .any)["membership-offer-purchase-bar"].firstMatch.exists)
         XCTAssertGreaterThan(heading.frame.height, 120)
@@ -505,7 +507,7 @@ final class ReviewScreenshotUITests: XCTestCase {
             XCTAssertTrue(current.waitForExistence(timeout: 15))
             books.terminate()
 
-            let settings = launch(fixture + ["--family-report-replies-fixture"], tools: true, english: english)
+            let settings = launch(fixture + ["--family-report-replies-fixture", "--localized-family-entry"], tools: true, english: english)
             _ = tapTab(settings, "main-tab-tools", english ? "Your cat" : "この子")
             let gear = settings.buttons["tools-settings-button"]
             capture("cat", settings, gear)
@@ -543,7 +545,7 @@ final class ReviewScreenshotUITests: XCTestCase {
         for (english, region) in [(true, "US"), (true, "JP"), (false, "US"), (false, "JP")] {
             let suffix = (english ? "en_" : "ja_") + region.lowercased()
             if english == (region == "US") {
-                let app = launch(fixture + ["--family-report-replies-fixture"], tools: true, english: english, region: region)
+                let app = launch(fixture + ["--family-report-replies-fixture", "--localized-family-entry"], tools: true, english: english, region: region)
                 shot("locale_settings_\(suffix)", app) {
                     guard tapTab(app, "main-tab-tools", english ? "Your cat" : "この子") else { return "Cat tab missing" }
                     let gear = app.buttons["tools-settings-button"]
@@ -712,7 +714,7 @@ final class ReviewScreenshotUITests: XCTestCase {
         app.terminate()
 
         // Separately verify entry, dismissal and return for an existing family.
-        let joined = launch(fixture + ["--family-report-replies-fixture"], tools: true, english: true)
+        let joined = launch(fixture + ["--family-report-replies-fixture", "--localized-family-entry"], tools: true, english: true)
         defer { joined.terminate() }
         XCTAssertTrue(tapTab(joined, "main-tab-tools", "Your cat"))
         let gear = joined.buttons["tools-settings-button"]
@@ -734,7 +736,7 @@ final class ReviewScreenshotUITests: XCTestCase {
         let app = launch(fixture + ["--group-window-screens-fixture"])
         let grid = app.descendants(matching: .any)["photo-hub-detected-grid"]
         shot("01_photos_top", app) {
-            guard tapTab(app, "main-tab-photos", "写真") else { return "photos tab not found" }
+            guard tapTab(app, "main-tab-photos", "Photos") else { return "photos tab not found" }
             tapIfPresent(app.buttons["photos-section-all"])
             guard grid.waitForExistence(timeout: 20) else { return "photo grid did not appear" }
             guard waitForFixturePhotos(app, [1, 2, 3]) else { return "fixture photos did not appear" }
@@ -760,7 +762,7 @@ final class ReviewScreenshotUITests: XCTestCase {
             guard memo.exists, memo.isHittable else { return "memo button not on the photo screen" }
             memo.tap()
             guard app.textViews["photo-memory-note-text"].waitForExistence(timeout: 10)
-                    || app.navigationBars["メモ"].waitForExistence(timeout: 5) else { return "memo editor did not open" }
+                    || app.navigationBars["Memo"].waitForExistence(timeout: 5) else { return "memo editor did not open" }
             return nil
         }
         app.terminate()
@@ -771,9 +773,9 @@ final class ReviewScreenshotUITests: XCTestCase {
     @MainActor
     func test02Windows() {
         let app = launch(fixture + ["--group-window-screens-fixture", "--app-store-screenshot-nowa"])
-        let room = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "実家のまど")).firstMatch
+        let room = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Family window")).firstMatch
         shot("04_windows_list", app) {
-            guard tapTab(app, "main-tab-windows", "まど") else { return "windows tab not found" }
+            guard tapTab(app, "main-tab-windows", "Window") else { return "windows tab not found" }
             if app.buttons["group-window-open-members"].waitForExistence(timeout: 12) { back(app) }
             guard room.waitForExistence(timeout: 20) else { return "「実家のまど」 card not found" }
             settle(2)
@@ -877,22 +879,22 @@ final class ReviewScreenshotUITests: XCTestCase {
     func test03Albums() {
         let year = Calendar(identifier: .gregorian).component(.year, from: Date())
         let app = launch(fixture + ["--app-store-screenshot-album", "-debug.albumPrototype.opened.v1", "Y\(year)"],
-                         environment: ["NEKO_UX_RECOVERY_CASE": "album-shelf"])
+                         environment: ["NEKO_UX_RECOVERY_CASE": "album-shelf"], region: "JP")
         let latest = anyIdentifier(app, ["album-prototype-latest", "album-prototype-year"])
         shot("07_album_shelf_plus", app) {
-            guard tapTab(app, "main-tab-memories", "アルバム") else { return "Albums tab not found" }
-            guard app.navigationBars["アルバム"].waitForExistence(timeout: 20) else { return "Albums did not appear" }
+            guard tapTab(app, "main-tab-memories", "Albums") else { return "Albums tab not found" }
+            guard app.navigationBars["Albums"].waitForExistence(timeout: 20) else { return "Albums did not appear" }
             guard latest.waitForExistence(timeout: 15) else { return "newest work not on the shelf" }
             _ = waitForAnyFixturePhoto(app, Array(19...24))
             return nil
         }
         // A shelf screenshot can succeed even when the user has no way out.
         let tabs = app.tabBars.buttons
-        let photos = tabs["写真"]
+        let photos = tabs["Photos"]
         XCTAssertTrue(photos.waitForExistence(timeout: 5) && photos.isHittable)
         photos.tap()
         XCTAssertTrue(app.descendants(matching: .any)["photo-hub-detected-grid"].firstMatch.waitForExistence(timeout: 15))
-        tabs["アルバム"].tap()
+        tabs["Albums"].tap()
         XCTAssertTrue(latest.waitForExistence(timeout: 15))
         let progress = anyIdentifier(app, ["album-month-progress"])
         shot("07b_album_closed_month", app) {
@@ -901,7 +903,7 @@ final class ReviewScreenshotUITests: XCTestCase {
             if !next.isHittable { app.swipeUp() }
             next.tap()
             guard progress.waitForExistence(timeout: 8) else { return "closed book did not open" }
-            guard !app.buttons["album-another-photo-idea"].exists, !progress.label.contains("あと") else {
+            guard !app.buttons["album-another-photo-idea"].exists, !progress.label.contains("more photos to go") else {
                 return "closed book asked for more photos"
             }
             return nil
@@ -924,9 +926,9 @@ final class ReviewScreenshotUITests: XCTestCase {
         }
         // The full-screen container can supply its own identifier to the
         // children. Use their spoken names, just as closeTop does.
-        let edit = app.buttons["このページの写真を編集"].firstMatch
+        let edit = app.buttons["Edit photos on this page"].firstMatch
         func checkPaperIdea(annual: Bool) {
-            let export = app.buttons["この本を書き出す"].firstMatch
+            let export = app.buttons["Export this book"].firstMatch
             guard export.waitForExistence(timeout: 6), export.isHittable else {
                 return XCTFail("Missing export button")
             }
@@ -979,12 +981,12 @@ final class ReviewScreenshotUITests: XCTestCase {
             } else {
                 XCTAssertFalse(paper.exists)
             }
-            let close = app.navigationBars.buttons["閉じる"].firstMatch
+            let close = app.navigationBars.buttons["Close"].firstMatch
             guard close.waitForExistence(timeout: 5) else { return XCTFail("No close button") }
             close.tap()
             XCTAssertTrue(pdf.waitForNonExistence(timeout: 5))
         }
-        let save = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", "book-save-prints", "完了")).firstMatch
+        let save = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", "book-save-prints", "Done")).firstMatch
         let other = app.buttons.matching(identifier: "book-other-print").firstMatch
         if anyIdentifier(app, ["year-book"]).exists {
             checkPaperIdea(annual: true)
@@ -1000,7 +1002,7 @@ final class ReviewScreenshotUITests: XCTestCase {
                 let canMove = position.exists && position.isHittable
                 if canMove {
                     position.tap()
-                    let second = app.buttons["2番目"].firstMatch
+                    let second = app.buttons["Position 2"].firstMatch
                     guard second.waitForExistence(timeout: 6) else { return XCTFail("No month destinations") }
                     second.tap()
                     settle(0.6)
@@ -1012,12 +1014,12 @@ final class ReviewScreenshotUITests: XCTestCase {
                 if canMove {
                     edit.tap()
                     XCTAssertTrue(position.waitForExistence(timeout: 8))
-                    XCTAssertEqual(position.value as? String, "2番目")
-                    app.navigationBars.buttons["キャンセル"].firstMatch.tap()
+                    XCTAssertEqual(position.value as? String, "Position 2")
+                    app.navigationBars.buttons["Cancel"].firstMatch.tap()
                     XCTAssertTrue(save.waitForNonExistence(timeout: 6))
                 }
             } else {
-                app.navigationBars.buttons["キャンセル"].firstMatch.tap()
+                app.navigationBars.buttons["Cancel"].firstMatch.tap()
                 XCTAssertTrue(save.waitForNonExistence(timeout: 6))
             }
         }
@@ -1084,7 +1086,7 @@ final class ReviewScreenshotUITests: XCTestCase {
         for _ in 0..<3 { app.swipeLeft(); settle(1.2) }
         shot("09g_album_reopened", app) { nil }
         edit.tap()
-        let reset = app.buttons["この月の写真をおまかせに戻す"].firstMatch
+        let reset = app.buttons["Restore automatic picks for this month"].firstMatch
         guard reset.waitForExistence(timeout: 5), reveal(reset, app) else { return XCTFail("The saved edit was lost") }
         reset.tap()
         XCTAssertTrue(save.isEnabled)
@@ -1097,13 +1099,13 @@ final class ReviewScreenshotUITests: XCTestCase {
         // with an inactive membership.
         let member = launch(["--membership-access-ui-fixture", "--photo-window-ui-fixture",
                              "--app-store-screenshot-album", "-debug.albumPrototype.opened.v1", "Y\(year)"],
-                            environment: ["NEKO_UX_RECOVERY_CASE": "album-shelf"])
+                            environment: ["NEKO_UX_RECOVERY_CASE": "album-shelf"], region: "JP")
         let memberLatest = anyIdentifier(member, ["album-prototype-latest", "album-prototype-year"])
         shot("08_album_nonmember", member) {
             let tools = member.buttons["membership-tools"]
             guard tools.waitForExistence(timeout: 15) else { return "membership fixture did not start" }
             tools.tap()
-            guard tapTab(member, "main-tab-memories", "アルバム") else { return "Albums tab not found" }
+            guard tapTab(member, "main-tab-memories", "Albums") else { return "Albums tab not found" }
             guard memberLatest.waitForExistence(timeout: 15) else { return "newest work not on the shelf" }
             _ = waitForAnyFixturePhoto(member, Array(19...24))
             return nil
@@ -1115,7 +1117,7 @@ final class ReviewScreenshotUITests: XCTestCase {
             // A parent SwiftUI accessibility identifier can replace the button's
             // identifier. Both labels below only occur with the inside page up.
             let firstPage = member.descendants(matching: .any).matching(
-                NSPredicate(format: "label CONTAINS %@ OR label BEGINSWITH %@", "表紙に戻る", "1ページ目、")
+                NSPredicate(format: "label CONTAINS %@ OR label BEGINSWITH %@", "Back to the cover", "First page,")
             ).firstMatch
             guard firstPage.waitForExistence(timeout: 20) else {
                 return "did not reach the first sample page"
@@ -1136,7 +1138,7 @@ final class ReviewScreenshotUITests: XCTestCase {
         // 「この子のこと」 alone (11/14: no 未設定・未記入・なし on the page).
         let app = launch(fixture + ["--app-store-screenshot-cat-care", "--cat-home-care-fixture"], tools: true)
         shot("10_cat_home", app) {
-            guard tapTab(app, "main-tab-tools", "この子") else { return "この子 tab not found" }
+            guard tapTab(app, "main-tab-tools", "Your cat") else { return "この子 tab not found" }
             guard chooseHomeCat(app, Self.mike) else { return "cat page on この子 not found" }
             guard app.buttons["tools-care-open"].waitForExistence(timeout: 15) else { return "tool buttons did not appear" }
             guard app.descendants(matching: .any)["cat-home-care-vet"].firstMatch.waitForExistence(timeout: 10) else {
@@ -1162,11 +1164,11 @@ final class ReviewScreenshotUITests: XCTestCase {
             let family = app.descendants(matching: .any)["cat-home-care-family-notebook"].firstMatch
             guard family.waitForExistence(timeout: 10), reveal(family, app) else { return "family notebook entry not shown" }
             family.tap()
-            guard app.navigationBars["家族の手帳"].waitForExistence(timeout: 10) else { return "family notebook did not open" }
+            guard app.navigationBars["Family Notebook"].waitForExistence(timeout: 10) else { return "family notebook did not open" }
             settle(1)
             return nil
         }
-        if app.navigationBars["家族の手帳"].exists { closeTop(app) }
+        if app.navigationBars["Family Notebook"].exists { closeTop(app) }
         shot("11_cat_care_top", app) {
             _ = chooseHomeCat(app, Self.mike)
             guard catCard.waitForExistence(timeout: 10), reveal(catCard, app) else { return "「この子のこと」 card not found" }
@@ -1185,7 +1187,7 @@ final class ReviewScreenshotUITests: XCTestCase {
             let row = app.descendants(matching: .any)["cat-care-temperament-row"].firstMatch
             guard reveal(row, app, maximumSwipes: 14) else { return "「接し方」 row not found" }
             row.tap()
-            guard app.navigationBars["接し方・苦手なこと"].waitForExistence(timeout: 10) else { return "text page did not open" }
+            guard app.navigationBars["What helps and what to avoid"].waitForExistence(timeout: 10) else { return "text page did not open" }
             settle(1.5)
             return nil
         }
@@ -1205,7 +1207,7 @@ final class ReviewScreenshotUITests: XCTestCase {
             return nil
         }
         for _ in 0..<8 where !noticed.isHittable { vet.swipeDown() }
-        let page = vet.navigationBars["家で気付いたこと"]
+        let page = vet.navigationBars["What you noticed at home"]
         shot("12b_vet_row_page", vet) {
             guard reveal(noticed, vet) else { return "「家で気付いたこと」 row not hittable" }
             noticed.tap()
@@ -1213,7 +1215,7 @@ final class ReviewScreenshotUITests: XCTestCase {
             let field = vet.descendants(matching: .any)["vet-observations"].firstMatch
             if field.waitForExistence(timeout: 5) {
                 field.tap()
-                field.typeText("ごはんを少し残すことがあります。")
+                field.typeText("Sometimes she leaves a little food.")
                 closeKeyboard(vet)
             }
             settle(1)
@@ -1227,7 +1229,7 @@ final class ReviewScreenshotUITests: XCTestCase {
             guard XCTWaiter.wait(for: [enabled], timeout: 15) == .completed else { return "「先生に見せる」 stayed disabled" }
             show.tap()
             guard vet.descendants(matching: .any)["vet-reading"].firstMatch.waitForExistence(timeout: 15)
-                    || vet.navigationBars["診察メモ"].waitForExistence(timeout: 5) else { return "reading view did not open" }
+                    || vet.navigationBars["Vet notes"].waitForExistence(timeout: 5) else { return "reading view did not open" }
             settle(1.5)
             return nil
         }
@@ -1236,7 +1238,7 @@ final class ReviewScreenshotUITests: XCTestCase {
         // No cat yet: のわ, the sentence, 「この子を追加」 and the two household tools.
         let empty = launch(fixture)
         shot("10c_cat_home_no_cat", empty) {
-            guard tapTab(empty, "main-tab-tools", "この子") else { return "この子 tab not found" }
+            guard tapTab(empty, "main-tab-tools", "Your cat") else { return "この子 tab not found" }
             guard empty.buttons["cat-home-add"].waitForExistence(timeout: 15) else { return "no-cat page did not appear" }
             settle(1)
             return nil
@@ -1247,7 +1249,7 @@ final class ReviewScreenshotUITests: XCTestCase {
         let plain = launch(fixture + ["--app-store-screenshot-cat-care"],
                            environment: ["NEKO_CAT_HOME_NO_PHOTO": "1"], tools: true)
         shot("10d_cat_home_no_photo", plain) {
-            guard tapTab(plain, "main-tab-tools", "この子") else { return "この子 tab not found" }
+            guard tapTab(plain, "main-tab-tools", "Your cat") else { return "この子 tab not found" }
             guard chooseHomeCat(plain, Self.mike) else { return "cat page on この子 not found" }
             guard plain.buttons["tools-care-open"].waitForExistence(timeout: 15) else { return "tool buttons did not appear" }
             settle(1)
@@ -1293,7 +1295,7 @@ final class ReviewScreenshotUITests: XCTestCase {
             let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: preview)
             guard XCTWaiter.wait(for: [enabled], timeout: 10) == .completed else { return "「できあがり」 button disabled" }
             preview.tap()
-            guard care.navigationBars["できあがり"].waitForExistence(timeout: 15) else { return "できあがり did not open" }
+            guard care.navigationBars["Preview"].waitForExistence(timeout: 15) else { return "できあがり did not open" }
             settle(2)
             return nil
         }
@@ -1321,14 +1323,14 @@ final class ReviewScreenshotUITests: XCTestCase {
         shot("19_evac_now", app) {
             guard reveal(now, app) else { return "「いま避難する」 not hittable" }
             now.tap()
-            guard app.navigationBars["いま避難する"].waitForExistence(timeout: 10) else { return "いま避難する did not open" }
+            guard app.navigationBars["Evacuate now"].waitForExistence(timeout: 10) else { return "いま避難する did not open" }
             settle(1)
             return nil
         }
         // 11/22: the one checklist is on 「いま避難する」 (the 「持ち出すもの」
         // page is gone); its lower part, with editing the list, is shot here.
         shot("20_evac_packing", app) {
-            guard app.navigationBars["いま避難する"].exists else { return "いま避難する not shown" }
+            guard app.navigationBars["Evacuate now"].exists else { return "いま避難する not shown" }
             let edit = app.buttons["evacuation-supplies-edit"]
             guard reveal(edit, app) else { return "「リストと置き場所を編集」 not hittable" }
             settle(1)
@@ -1344,7 +1346,7 @@ final class ReviewScreenshotUITests: XCTestCase {
             guard reveal(open, app), open.isEnabled else { return "「避難メモ」 button not usable" }
             open.tap()
             let memo = app.navigationBars.matching(NSPredicate(format: "identifier CONTAINS %@ OR label CONTAINS %@",
-                                                               "避難メモ", "避難メモ")).firstMatch
+                                                               "Evacuation notes", "Evacuation notes")).firstMatch
             guard memo.waitForExistence(timeout: 15)
                     || app.descendants(matching: .any)["evacuation-share-preview"].firstMatch.waitForExistence(timeout: 5) else {
                 return "避難メモ did not open"
@@ -1379,18 +1381,18 @@ final class ReviewScreenshotUITests: XCTestCase {
         shot("14b_lost_photo_page", app) {
             guard photoRow.waitForExistence(timeout: 20) else { return "lost-cat draft did not open" }
             photoRow.tap()
-            guard app.navigationBars["写真"].waitForExistence(timeout: 10) else { return "photo page did not open" }
+            guard app.navigationBars["Photos"].waitForExistence(timeout: 10) else { return "photo page did not open" }
             settle(1.5)
             return nil
         }
-        if app.navigationBars["写真"].exists { back(app) }
+        if app.navigationBars["Photos"].exists { back(app) }
         shot("15_lost_preview", app) {
-            let make = app.buttons["チラシを作る"]
+            let make = app.buttons["Create flyer"]
             guard make.waitForExistence(timeout: 10) else { return "「チラシを作る」 not found" }
             _ = reveal(make, app)
             guard make.isEnabled else { return "「チラシを作る」 disabled (draft incomplete)" }
             make.tap()
-            guard app.navigationBars["できあがり"].waitForExistence(timeout: 20) else { return "できあがり did not open" }
+            guard app.navigationBars["Preview"].waitForExistence(timeout: 20) else { return "できあがり did not open" }
             settle(2.5)
             return nil
         }
@@ -1441,7 +1443,7 @@ final class ReviewScreenshotUITests: XCTestCase {
             }
             settle(1.5)
             guard app.buttons["membership-offer-stays-free"].isHittable,
-                  app.buttons["membership-offer-stays-free"].label == "今は見送る",
+                  app.buttons["membership-offer-stays-free"].label == "Not now",
                   app.staticTexts["membership-offer-price"].isHittable,
                   app.staticTexts["membership-offer-renewal"].isHittable else { return "free exit or billing not in view" }
             return nil
@@ -1450,7 +1452,7 @@ final class ReviewScreenshotUITests: XCTestCase {
         if free.isHittable {
             free.tap()
             let result = app.staticTexts["membership-preview-result"]
-            XCTAssertTrue(result.waitForExistence(timeout: 5) && result.label.contains("取り消して"))
+            XCTAssertTrue(result.waitForExistence(timeout: 5) && result.label.contains("Canceled."))
         }
         app.terminate()
 
@@ -1459,9 +1461,9 @@ final class ReviewScreenshotUITests: XCTestCase {
             let button = app.buttons["membership-offer-purchase"]
             guard button.waitForExistence(timeout: 15) else { return "book offer did not open" }
             settle(1)
-            guard button.label == "Plusを始める",
-                  app.staticTexts["membership-offer-heading"].label == "この一冊を、最後まで読む",
-                  app.staticTexts["membership-offer-price"].label == "月額¥980（自動更新）" else {
+            guard button.label == "Start Plus",
+                  app.staticTexts["membership-offer-heading"].label == "Read the whole book",
+                  app.staticTexts["membership-offer-price"].label == "$4.99 per month until you cancel" else {
                 return "ineligible offer must not promise a trial"
             }
             return nil
@@ -1484,9 +1486,9 @@ final class ReviewScreenshotUITests: XCTestCase {
     @MainActor
     func test09Settings() {
         let app = launch(fixture, tools: true)
-        let title = app.navigationBars["設定"]
+        let title = app.navigationBars["Settings"]
         shot("24_settings_top", app) {
-            guard tapTab(app, "main-tab-tools", "この子") else { return "この子 tab not found" }
+            guard tapTab(app, "main-tab-tools", "Your cat") else { return "この子 tab not found" }
             let button = app.buttons["tools-settings-button"]
             guard button.waitForExistence(timeout: 15) else { return "settings button not found" }
             button.tap()
@@ -1500,14 +1502,14 @@ final class ReviewScreenshotUITests: XCTestCase {
             return nil
         }
         shot("25_settings_photos", app) {
-            let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "写真の表示と整理")).firstMatch
+            let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Photo settings")).firstMatch
             guard reveal(row, app, maximumSwipes: 14) else { return "「写真の表示と整理」 row not found" }
             row.tap()
-            guard app.navigationBars["写真の表示と整理"].waitForExistence(timeout: 10) else { return "photo settings did not open" }
+            guard app.navigationBars["Photo settings"].waitForExistence(timeout: 10) else { return "photo settings did not open" }
             settle(1)
             return nil
         }
-        if app.navigationBars["写真の表示と整理"].exists { back(app) }
+        if app.navigationBars["Photo settings"].exists { back(app) }
         let guide = app.buttons["settings-widget-placement-guide"]
         let guidePage = app.buttons["settings-guide"]
         let steps = app.descendants(matching: .any)["widget-placement-steps"].firstMatch
@@ -1533,7 +1535,7 @@ final class ReviewScreenshotUITests: XCTestCase {
 
         let records = launch(["--app-records-ui-fixture"])
         shot("26_autosave", records) {
-            let open = records.buttons["保存・復元"]
+            let open = records.buttons["review-backup-entry"]
             guard open.waitForExistence(timeout: 15) else { return "app-records fixture did not start" }
             open.tap()
             guard anyIdentifier(records, ["app-record-enable", "app-record-save-status"]).waitForExistence(timeout: 15) else {
@@ -1651,16 +1653,16 @@ final class ReviewScreenshotUITests: XCTestCase {
             }
             let page = app.descendants(matching: .any)["initial-book-sample"].firstMatch
             settle(1)
-            XCTAssertEqual(exit.label, "今は見送る")
+            XCTAssertEqual(exit.label, "Not now")
             let rows = app.descendants(matching: .any)["membership-offer-values"].firstMatch
-            XCTAssertTrue(rows.label.contains("1年の作品"))
-            XCTAssertFalse(rows.label.contains("季節のムービー"))
-            guard page.exists, page.label.contains(trial ? "8月4日" : "12月18日"), price.label.contains("980"),
-                  price.label.contains("自動更新") else { return "missing personal sample or renewal terms" }
+            XCTAssertTrue(rows.label.contains("yearly collections"))
+            XCTAssertFalse(rows.label.contains("Seasonal movie"))
+            guard page.exists, page.label.contains(trial ? "Aug 4" : "Dec 18"), price.label.contains("$4.99"),
+                  price.label.contains("until you cancel") else { return "missing personal sample or renewal terms" }
             if trial {
-                guard purchase.label.contains("14日間無料") else { return "eligible trial missing" }
+                guard purchase.label.contains("free for 14 days") else { return "eligible trial missing" }
             } else {
-                guard !purchase.label.contains("無料"), !price.label.contains("その後") else {
+                guard !purchase.label.contains("free"), !price.label.contains("Then") else {
                     return "ineligible offer advertised a free trial"
                 }
             }
@@ -1762,7 +1764,7 @@ final class ReviewScreenshotUITests: XCTestCase {
     func test13ValidationError() {
         let app = launch(fixture + ["--app-store-screenshot-cat-care"], tools: true)
         let noticed = app.buttons["vet-step-noticed"]
-        let page = app.navigationBars["家で気付いたこと"]
+        let page = app.navigationBars["What you noticed at home"]
         shot("90_error_vet_field_page", app) {
             guard openTool(app, "tools-vet-open") else { return "病院 button not found" }
             guard noticed.waitForExistence(timeout: 15), reveal(noticed, app) else { return "病院 did not open" }
@@ -1919,7 +1921,7 @@ final class ReviewScreenshotUITests: XCTestCase {
         app = stateScreenshot("92i_recovery_device_limit", "deviceLimit", "group-recovery-device-sample-device-1", keepsOpen: true)
         shot("92j_recovery_device_remove", app) {
             app.buttons["group-recovery-device-sample-device-1"].tap()
-            return waitFor(app.buttons["外す"], "remove confirmation")
+            return waitFor(app.buttons["Remove"], "remove confirmation")
         }
         app.terminate()
 
@@ -1928,7 +1930,7 @@ final class ReviewScreenshotUITests: XCTestCase {
         app = stateScreenshot("92l_recovery_choose", "chooseRoot", "group-recovery-root-sample-root-a", keepsOpen: true)
         shot("92m_recovery_choose_confirm", app) {
             app.buttons["group-recovery-root-sample-root-a"].tap()
-            return waitFor(app.buttons["こちらを使う"], "choose confirmation")
+            return waitFor(app.buttons["Use this one"], "choose confirmation")
         }
         app.terminate()
 
@@ -1994,7 +1996,7 @@ final class ReviewScreenshotUITests: XCTestCase {
         shot("47c_home_add_from_family", app) {
             if let reason = showStressAddPage(app) { return reason }
             app.buttons["cat-home-add"].tap()
-            guard app.buttons["新しい子を追加"].waitForExistence(timeout: 8) else { return "family choice did not open" }
+            guard app.buttons["Add another cat"].waitForExistence(timeout: 8) else { return "family choice did not open" }
             settle(1)
             return nil
         }
@@ -2012,7 +2014,7 @@ final class ReviewScreenshotUITests: XCTestCase {
             let same = app.buttons["family-link-same"].firstMatch
             guard same.waitForExistence(timeout: 10) else { return "link question did not appear" }
             same.tap()
-            guard app.buttons["つなぐ"].waitForExistence(timeout: 8) else { return "confirmation did not appear" }
+            guard app.buttons["Link"].waitForExistence(timeout: 8) else { return "confirmation did not appear" }
             settle(1)
             return nil
         }
@@ -2094,7 +2096,7 @@ final class ReviewScreenshotUITests: XCTestCase {
             // Received (a number), or, in a build without the pinned team
             // key, 「いまは通報を受け付けられません。」: never a send to another key.
             let number = app.descendants(matching: .any)["family-photo-report-number"].firstMatch
-            let unavailable = app.staticTexts["いまは通報を受け付けられません。"].firstMatch
+            let unavailable = app.staticTexts["Reports are temporarily unavailable."].firstMatch
             guard number.waitForExistence(timeout: 15) || unavailable.exists else {
                 return "report was not received"
             }
@@ -2134,21 +2136,21 @@ final class ReviewScreenshotUITests: XCTestCase {
     /// (`--family-report-replies-fixture`; synthetic receipt numbers only).
     @MainActor
     func test20FamilyReportReplies() {
-        let app = launch(fixture + ["--family-report-replies-fixture"], tools: true)
+        let app = launch(fixture + ["--family-report-replies-fixture", "--localized-family-entry"], tools: true)
         shot("92p_family_report_replies", app) {
-            guard tapTab(app, "main-tab-tools", "この子") else { return "この子 tab not found" }
+            guard tapTab(app, "main-tab-tools", "Your cat") else { return "この子 tab not found" }
             let settings = app.buttons["tools-settings-button"]
             guard settings.waitForExistence(timeout: 15) else { return "settings button not found" }
             settings.tap()
-            guard app.navigationBars["設定"].waitForExistence(timeout: 10) else { return "settings did not open" }
+            guard app.navigationBars["Settings"].waitForExistence(timeout: 10) else { return "settings did not open" }
             let family = app.buttons["settings-family-notebook"]
             guard reveal(family, app, maximumSwipes: 14) else { return "家族の手帳 row not found" }
             family.tap()
-            guard app.navigationBars["家族の手帳"].waitForExistence(timeout: 10) else { return "family notebook did not open" }
+            guard app.navigationBars["Family Notebook"].waitForExistence(timeout: 10) else { return "family notebook did not open" }
             let row = app.buttons["family-notebook-report-replies"].firstMatch
             guard reveal(row, app, maximumSwipes: 14) else { return "通報への返答 row not found" }
             row.tap()
-            guard app.navigationBars["通報への返答"].waitForExistence(timeout: 10) else { return "通報への返答 did not open" }
+            guard app.navigationBars["Report updates"].waitForExistence(timeout: 10) else { return "通報への返答 did not open" }
             let sample = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "FP-0000-0003")).firstMatch
             guard sample.waitForExistence(timeout: 10) else {
                 return "sample answers did not appear"
@@ -2195,7 +2197,7 @@ final class ReviewScreenshotUITests: XCTestCase {
         settle(0.8)
         // The opened photo, swiped through: 1 (one other), 2 (this person's),
         // 3 (own, two people), then 6 (own, one person).
-        let close = app.buttons["閉じる"].firstMatch
+        let close = app.buttons["Close"].firstMatch
         shot("51_mado_photo_hearts_one", app) {
             let first = tiles.firstMatch
             guard first.waitForExistence(timeout: 10), first.isHittable else { return "first tile not hittable" }
@@ -2213,7 +2215,7 @@ final class ReviewScreenshotUITests: XCTestCase {
         // 11/26 (App Review 1.2): another's photo offers 通報 and ブロック in 「…」,
         // and 通報 opens its sheet. Nothing is sent.
         shot("51e_mado_photo_menu_other", app) {
-            let menu = app.buttons["この写真の操作"].firstMatch
+            let menu = app.buttons["Photo actions"].firstMatch
             guard menu.waitForExistence(timeout: 8) else { return "「…」 not found" }
             menu.tap()
             guard app.buttons["group-photo-report"].waitForExistence(timeout: 5) else { return "この写真を通報 not in 「…」" }
@@ -2225,13 +2227,13 @@ final class ReviewScreenshotUITests: XCTestCase {
             let report = app.buttons["group-photo-report"].firstMatch
             guard report.exists else { return "この写真を通報 not in 「…」" }
             report.tap()
-            guard app.navigationBars["この写真を通報"].waitForExistence(timeout: 10)
+            guard app.navigationBars["Report this photo"].waitForExistence(timeout: 10)
                     || app.alerts.firstMatch.waitForExistence(timeout: 3) else { return "report sheet did not open" }
             settle(1.5)
             return nil
         }
-        for label in ["キャンセル", "閉じる"] where app.navigationBars["この写真を通報"].exists {
-            let button = app.navigationBars["この写真を通報"].buttons[label].firstMatch
+        for label in ["Cancel", "Close"] where app.navigationBars["Report this photo"].exists {
+            let button = app.navigationBars["Report this photo"].buttons[label].firstMatch
             if button.exists { button.tap(); settle(1) }
         }
         if app.alerts.firstMatch.exists { app.alerts.firstMatch.buttons.firstMatch.tap(); settle(1) }
@@ -2250,21 +2252,21 @@ final class ReviewScreenshotUITests: XCTestCase {
         }
         shot("52b_mado_member_menu", app) {
             let face = app.descendants(matching: .any).matching(NSPredicate(
-                format: "identifier == %@ AND label BEGINSWITH %@", "group-window-member", "お母さん")).firstMatch
+                format: "identifier == %@ AND label BEGINSWITH %@", "group-window-member", "Mom")).firstMatch
             guard face.waitForExistence(timeout: 10) else { return "お母さん's face not found" }
             face.tap()
             guard app.buttons["group-window-remove-member"].waitForExistence(timeout: 5)
-                    || app.buttons["外す"].waitForExistence(timeout: 3) else { return "face menu did not open" }
+                    || app.buttons["Remove"].waitForExistence(timeout: 3) else { return "face menu did not open" }
             settle(0.8)
             return nil
         }
         shot("52c_mado_members_bottom", app) {
             // Closes the face's menu with a tap on the title, away from any row.
             if app.buttons["group-window-remove-member"].exists {
-                app.navigationBars["メンバー"].staticTexts["メンバー"].firstMatch.tap()
+                app.navigationBars["Members"].staticTexts["Members"].firstMatch.tap()
             }
             settle(0.8)
-            guard app.navigationBars["メンバー"].exists else { return "members screen not shown" }
+            guard app.navigationBars["Members"].exists else { return "members screen not shown" }
             scrollToEnd(app)
             return nil
         }
@@ -2285,7 +2287,7 @@ final class ReviewScreenshotUITests: XCTestCase {
     }
 
     @MainActor
-    private func openFixtureWindow(_ app: XCUIApplication, name: String = "実家のまど", tabLabel: String = "まど") -> Bool {
+    private func openFixtureWindow(_ app: XCUIApplication, name: String = "Family window", tabLabel: String = "Window") -> Bool {
         let tab = app.tabBars.buttons[tabLabel].firstMatch
         if tab.waitForExistence(timeout: 2), tab.isHittable {
             tab.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
@@ -2322,7 +2324,7 @@ final class ReviewScreenshotUITests: XCTestCase {
     @MainActor
     private func settingsMainWalk(_ large: Bool) {
         let app = launch(fixture + ["--group-window-screens-fixture"] + textSize(large), tools: true)
-        let title = app.navigationBars["設定"]
+        let title = app.navigationBars["Settings"]
         variantShot("60_settings_top", large, app) { openSettings(app) }
         func nextPage() -> String? {
             guard title.exists else { return "settings not shown" }
@@ -2345,8 +2347,8 @@ final class ReviewScreenshotUITests: XCTestCase {
         }
         if !title.exists { back(app) }
 
-        let photos = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "写真の表示と整理")).firstMatch
-        let photosTitle = app.navigationBars["写真の表示と整理"]
+        let photos = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Photo settings")).firstMatch
+        let photosTitle = app.navigationBars["Photo settings"]
         variantShot("62_settings_photos", large, app) {
             guard reveal(photos, app, maximumSwipes: 16) else { return "「写真の表示と整理」 row not found" }
             photos.tap()
@@ -2413,8 +2415,8 @@ final class ReviewScreenshotUITests: XCTestCase {
 
     @MainActor
     private func settingsFamilyNotebookWalk(_ large: Bool) {
-        let app = launch(fixture + ["--family-report-replies-fixture"] + textSize(large), tools: true)
-        let notebook = app.navigationBars["家族の手帳"]
+        let app = launch(fixture + ["--family-report-replies-fixture", "--localized-family-entry"] + textSize(large), tools: true)
+        let notebook = app.navigationBars["Family Notebook"]
         variantShot("66_family_notebook_top", large, app) {
             if let reason = openSettings(app) { return reason }
             let family = app.buttons["settings-family-notebook"]
@@ -2434,7 +2436,7 @@ final class ReviewScreenshotUITests: XCTestCase {
             let row = app.buttons["family-notebook-report-replies"].firstMatch
             guard reveal(row, app, maximumSwipes: 14) else { return "通報への返答 row not found" }
             row.tap()
-            guard app.navigationBars["通報への返答"].waitForExistence(timeout: 10) else { return "通報への返答 did not open" }
+            guard app.navigationBars["Report updates"].waitForExistence(timeout: 10) else { return "通報への返答 did not open" }
             settle(1)
             return nil
         }
@@ -2487,7 +2489,7 @@ final class ReviewScreenshotUITests: XCTestCase {
         let records = launch(["--app-records-ui-fixture"] + textSize(large))
         let status = records.staticTexts["app-record-save-status"]
         variantShot("70_autosave_off", large, records) {
-            let open = records.buttons["保存・復元"]
+            let open = records.buttons["review-backup-entry"]
             guard open.waitForExistence(timeout: 20) else { return "app-records fixture did not start" }
             open.tap()
             guard anyIdentifier(records, ["app-record-enable", "app-record-save-status"]).waitForExistence(timeout: 15) else {
@@ -2505,7 +2507,7 @@ final class ReviewScreenshotUITests: XCTestCase {
             let start = records.buttons["app-record-enable"]
             guard reveal(start, records, maximumSwipes: 8) else { return "「保存を始める」 not found" }
             start.tap()
-            let saved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "保存済み"), object: status)
+            let saved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "Backed up"), object: status)
             guard XCTWaiter.wait(for: [saved], timeout: 45) == .completed else { return "did not reach 保存済み" }
             for _ in 0..<6 { records.swipeDown() }
             settle(1.5)
@@ -2530,7 +2532,7 @@ final class ReviewScreenshotUITests: XCTestCase {
             let pause = records.buttons["app-record-pause"]
             guard reveal(pause, records, maximumSwipes: 8) else { return "「このiPhoneで自動保存をやめる」 not found" }
             pause.tap()
-            guard records.buttons["自動保存をやめる"].waitForExistence(timeout: 8) else { return "pause question did not appear" }
+            guard records.buttons["Stop Auto Backup"].waitForExistence(timeout: 8) else { return "pause question did not appear" }
             settle(1)
             return nil
         }
@@ -2540,7 +2542,7 @@ final class ReviewScreenshotUITests: XCTestCase {
         let expired = launch(["--app-records-ui-fixture", "--app-records-observation-ui", "--app-records-expired-session"]
                              + textSize(large))
         variantShot("72_autosave_session_expired", large, expired) {
-            let open = expired.buttons["保存・復元"]
+            let open = expired.buttons["review-backup-entry"]
             guard open.waitForExistence(timeout: 30) else { return "app-records fixture did not start" }
             open.tap()
             guard expired.staticTexts["app-record-save-status"].waitForExistence(timeout: 15) else {
@@ -2582,7 +2584,7 @@ final class ReviewScreenshotUITests: XCTestCase {
     func test23AutoSaveFlow() {
         func openAutoSave(_ state: String) -> (XCUIApplication, String?) {
             let app = launch(["--app-records-ui-fixture", "--autosave-state-" + state])
-            let open = app.buttons["保存・復元"]
+            let open = app.buttons["review-backup-entry"]
             guard open.waitForExistence(timeout: 30) else { return (app, "app-records fixture did not start") }
             open.tap()
             guard app.staticTexts["app-record-save-status"].waitForExistence(timeout: 15) else {
@@ -2626,7 +2628,7 @@ final class ReviewScreenshotUITests: XCTestCase {
             purchase.tap()
             guard purchase.waitForNonExistence(timeout: 15) else { return "Plus sheet did not close" }
             let status = bought.staticTexts["app-record-save-status"]
-            let saved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "保存済み"), object: status)
+            let saved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "Backed up"), object: status)
             if XCTWaiter.wait(for: [saved], timeout: 30) != .completed { note("after purchase: did not reach 保存済み by itself") }
             settle(1.5)
             return nil
@@ -2700,9 +2702,9 @@ final class ReviewScreenshotUITests: XCTestCase {
     func test26WindowSendWhileSending() {
         let app = launch(fixture + ["--group-window-screens-fixture", "--app-store-screenshot-nowa",
                                     "--group-window-screens-sending-sheet"])
-        let room = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "実家のまど")).firstMatch
+        let room = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Family window")).firstMatch
         shot("90_window_send_sending", app) {
-            guard tapTab(app, "main-tab-windows", "まど") else { return "windows tab not found" }
+            guard tapTab(app, "main-tab-windows", "Window") else { return "windows tab not found" }
             if app.buttons["group-window-open-members"].waitForExistence(timeout: 12) { back(app) }
             guard room.waitForExistence(timeout: 20) else { return "「実家のまど」 card not found" }
             room.tap()
@@ -2711,7 +2713,7 @@ final class ReviewScreenshotUITests: XCTestCase {
             settle(1.5)
             let caption = app.descendants(matching: .any)["group-window-send-caption"].firstMatch
             guard caption.exists, !caption.isEnabled else { return "ひとこと still editable while sending" }
-            let cancel = app.navigationBars.buttons["キャンセル"].firstMatch
+            let cancel = app.navigationBars.buttons["Cancel"].firstMatch
             guard cancel.exists, !cancel.isEnabled else { return "キャンセル still enabled while sending" }
             return nil
         }
@@ -2730,7 +2732,7 @@ final class ReviewScreenshotUITests: XCTestCase {
         var app = launch(fixture + ["--group-window-screens-fixture"])
         let memo = app.textViews["photo-memory-note-text"]
         shot("95a_memo_keyboard_up", app, after: 0.3) {
-            guard tapTab(app, "main-tab-photos", "写真") else { return "photos tab not found" }
+            guard tapTab(app, "main-tab-photos", "Photos") else { return "photos tab not found" }
             tapIfPresent(app.buttons["photos-section-all"])
             guard app.descendants(matching: .any)["photo-hub-detected-grid"].waitForExistence(timeout: 20) else {
                 return "photo grid did not appear"
@@ -2750,14 +2752,14 @@ final class ReviewScreenshotUITests: XCTestCase {
         }
         shot("95b_memo_typing", app, after: 0) {
             guard memo.exists else { return "memo editor not shown" }
-            memo.typeText("きょうは窓辺で")
+            memo.typeText("By the window today")
             return nil
         }
         shot("95c_memo_long_text", app, after: 0.3) {
             guard memo.exists else { return "memo editor not shown" }
-            memo.typeText("ひなたぼっこ。しっぽをゆっくり振りながら、外のすずめをずっと目で追っていた。"
-                          + "夕方になると台所の前に座って、ごはんの音がするたびに耳だけこちらに向ける。"
-                          + "夜は毛布の上でまるくなって、朝までぐっすり眠っていた。")
+            memo.typeText("She followed a sparrow with her eyes while warming up in the sun. Her tail moved gently. "
+                          + "At dusk she settled near the kitchen, turning her ears toward me whenever she heard a bowl. "
+                          + "At night she curled up on a blanket and slept until morning.")
             return nil
         }
         shot("95d_memo_just_saved", app, after: 0) {
@@ -2791,11 +2793,11 @@ final class ReviewScreenshotUITests: XCTestCase {
         }
         shot("95h_name_long", app, after: 0) {
             guard nameField.exists else { return "name dialog not shown" }
-            nameField.typeText("ちゃんはおうちでいちばんのあまえんぼう")
+            nameField.typeText(" loves a quiet room at bedtime")
             return nil
         }
         shot("95i_name_just_saved", app, after: 0) {
-            let save = app.alerts.buttons["保存"].firstMatch
+            let save = app.alerts.buttons["Save"].firstMatch
             guard save.exists else { return "保存 not in the dialog" }
             save.tap()
             return nil
@@ -2810,7 +2812,7 @@ final class ReviewScreenshotUITests: XCTestCase {
             if let reason = reachStressHome(app) { return reason }
             if let reason = showStressAddPage(app) { return reason }
             app.buttons["cat-home-add"].tap()
-            let later = app.buttons["写真はあとで"].firstMatch
+            let later = app.buttons["Add photos later"].firstMatch
             if !newName.waitForExistence(timeout: 4), later.waitForExistence(timeout: 6) { later.tap() }
             guard newName.waitForExistence(timeout: 10) else { return "この子を追加 did not open" }
             settle(0.8)
@@ -2835,7 +2837,7 @@ final class ReviewScreenshotUITests: XCTestCase {
         // ツール: 病院の「家で気付いたこと」
         app = launch(fixture + ["--app-store-screenshot-cat-care"], tools: true)
         let field = app.descendants(matching: .any)["vet-observations"].firstMatch
-        let page = app.navigationBars["家で気付いたこと"]
+        let page = app.navigationBars["What you noticed at home"]
         shot("95o_vet_keyboard_up", app, after: 0.3) {
             guard openTool(app, "tools-vet-open") else { return "病院 button not found" }
             let noticed = app.buttons["vet-step-noticed"]
@@ -2849,7 +2851,7 @@ final class ReviewScreenshotUITests: XCTestCase {
         }
         shot("95p_vet_typed", app, after: 0) {
             guard field.exists else { return "row page not shown" }
-            field.typeText("ごはんを少し残すことがあります。水はよく飲みます。")
+            field.typeText("Sometimes she leaves food in the bowl. She drinks plenty of water.")
             return nil
         }
         shot("95q_vet_just_back", app, after: 0) {
@@ -2865,9 +2867,9 @@ final class ReviewScreenshotUITests: XCTestCase {
     func test28InBetweenMado() {
         // Opening: the list and the feed before photos arrive.
         var app = launch(fixture + ["--group-window-screens-fixture", "--app-store-screenshot-nowa"])
-        let room = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "実家のまど")).firstMatch
+        let room = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Family window")).firstMatch
         shot("96a_mado_list_just_opened", app, after: 0) {
-            guard tapTab(app, "main-tab-windows", "まど") else { return "windows tab not found" }
+            guard tapTab(app, "main-tab-windows", "Window") else { return "windows tab not found" }
             return nil
         }
         shot("96b_mado_feed_just_opened", app, after: 0) {
@@ -2885,8 +2887,8 @@ final class ReviewScreenshotUITests: XCTestCase {
         let caption = app.descendants(matching: .any)["group-window-send-caption"].firstMatch
         let send = app.buttons["group-library-delivery-send"]
         shot("96d_send_caption_keyboard_up", app, after: 0.3) {
-            guard tapTab(app, "main-tab-windows", "まど") else { return "windows tab not found" }
-            let room = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "実家のまど")).firstMatch
+            guard tapTab(app, "main-tab-windows", "Window") else { return "windows tab not found" }
+            let room = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Family window")).firstMatch
             if app.buttons["group-window-open-members"].waitForExistence(timeout: 12) { back(app) }
             guard room.waitForExistence(timeout: 20) else { return "「実家のまど」 card not found" }
             room.tap()
@@ -2898,7 +2900,7 @@ final class ReviewScreenshotUITests: XCTestCase {
         }
         shot("96e_send_caption_typed", app, after: 0) {
             guard caption.exists else { return "send sheet not shown" }
-            caption.typeText("おなかを見せて寝ていた")
+            caption.typeText("Sleeping belly up")
             return nil
         }
         shot("96f_send_just_tapped", app, after: 0) {
@@ -2918,14 +2920,14 @@ final class ReviewScreenshotUITests: XCTestCase {
             let tile = app.descendants(matching: .any).matching(identifier: "group-photo-tile-photo").firstMatch
             guard tile.waitForExistence(timeout: 15), tile.isHittable else { return "first tile not hittable" }
             tile.tap()
-            let menu = app.buttons["この写真の操作"].firstMatch
+            let menu = app.buttons["Photo actions"].firstMatch
             guard menu.waitForExistence(timeout: 10) else { return "「…」 not found" }
             menu.tap()
             let report = app.buttons["group-photo-report"].firstMatch
             guard report.waitForExistence(timeout: 5) else { return "この写真を通報 not in 「…」" }
             report.tap()
-            guard app.navigationBars["この写真を通報"].waitForExistence(timeout: 10) else { return "report sheet did not open" }
-            let reason = app.buttons["不適切な内容"].firstMatch
+            guard app.navigationBars["Report this photo"].waitForExistence(timeout: 10) else { return "report sheet did not open" }
+            let reason = app.buttons["Inappropriate content"].firstMatch
             guard reason.waitForExistence(timeout: 5) else { return "reason row not found" }
             reason.tap()
             return nil
@@ -2945,9 +2947,9 @@ final class ReviewScreenshotUITests: XCTestCase {
         // 家族の手帳: writing one item of 「この子のこと」 in a family.
         var app = launch(fixture + ["--app-store-screenshot-cat-care", "--family-report-replies-fixture"], tools: true)
         let field = app.descendants(matching: .any)["cat-care-temperament"].firstMatch
-        let page = app.navigationBars["接し方・苦手なこと"]
+        let page = app.navigationBars["What helps and what to avoid"]
         shot("97a_notebook_item_keyboard_up", app, after: 0.3) {
-            guard tapTab(app, "main-tab-tools", "この子") else { return "この子 tab not found" }
+            guard tapTab(app, "main-tab-tools", "Your cat") else { return "この子 tab not found" }
             guard chooseHomeCat(app, Self.mike) else { return "cat page on この子 not found" }
             let card = app.descendants(matching: .any)["tools-cat-" + Self.mike].firstMatch
             guard card.waitForExistence(timeout: 10), reveal(card, app) else { return "「この子のこと」 card not found" }
@@ -2963,7 +2965,7 @@ final class ReviewScreenshotUITests: XCTestCase {
         }
         shot("97b_notebook_item_typed", app, after: 0) {
             guard field.exists else { return "text page not shown" }
-            field.typeText("、知らない人が来ると押し入れに隠れます")
+            field.typeText(" hides in the closet when visitors arrive")
             return nil
         }
         shot("97c_notebook_item_just_back", app, after: 0) {
@@ -3027,7 +3029,7 @@ final class ReviewScreenshotUITests: XCTestCase {
         // 自動保存: right after 「保存を始める」 until 保存済み.
         app = launch(["--app-records-ui-fixture"])
         shot("98d_autosave_just_started", app, after: 0) {
-            let open = app.buttons["保存・復元"]
+            let open = app.buttons["review-backup-entry"]
             guard open.waitForExistence(timeout: 20) else { return "app-records fixture did not start" }
             open.tap()
             let start = app.buttons["app-record-enable"]
@@ -3047,7 +3049,7 @@ final class ReviewScreenshotUITests: XCTestCase {
             let appearance = app.buttons["settings-appearance"].firstMatch
             guard reveal(appearance, app, maximumSwipes: 16) else { return "外観 row not found" }
             appearance.tap()
-            let other = app.buttons[reviewSet == "dark" ? "ライト" : "ダーク"].firstMatch
+            let other = app.buttons[reviewSet == "dark" ? "Light" : "Dark"].firstMatch
             guard other.waitForExistence(timeout: 6) else { return "appearance choices did not open" }
             other.tap()
             return nil
@@ -3081,12 +3083,12 @@ final class ReviewScreenshotUITests: XCTestCase {
     /// From a fresh launch: the この子 tab, then its gear.
     @MainActor
     private func openSettings(_ app: XCUIApplication) -> String? {
-        guard tapTab(app, "main-tab-tools", "この子") else { return "この子 tab not found" }
+        guard tapTab(app, "main-tab-tools", "Your cat") else { return "この子 tab not found" }
         let gear = app.buttons["tools-settings-button"]
         guard gear.waitForExistence(timeout: 15) else { return "settings button not found" }
         for _ in 0..<8 where !gear.isHittable { app.swipeDown() }
         gear.tap()
-        guard app.navigationBars["設定"].waitForExistence(timeout: 10) else { return "settings did not open" }
+        guard app.navigationBars["Settings"].waitForExistence(timeout: 10) else { return "settings did not open" }
         settle(1)
         return nil
     }
@@ -3094,7 +3096,7 @@ final class ReviewScreenshotUITests: XCTestCase {
     /// One row of 設定 opened; nil once its page replaced 設定.
     @MainActor
     private func pushFromSettings(_ app: XCUIApplication, _ row: XCUIElement, _ what: String) -> String? {
-        let title = app.navigationBars["設定"]
+        let title = app.navigationBars["Settings"]
         guard title.exists else { return "settings not shown" }
         guard reveal(row, app, maximumSwipes: 16) else { return what + " row not found" }
         row.tap()
@@ -3137,7 +3139,7 @@ final class ReviewScreenshotUITests: XCTestCase {
     /// The この子 tab with the first cat's page; nil when it is on screen.
     @MainActor
     private func reachStressHome(_ app: XCUIApplication, waitingFor identifier: String? = nil) -> String? {
-        guard tapTab(app, "main-tab-tools", "この子") else { return "この子 tab not found" }
+        guard tapTab(app, "main-tab-tools", "Your cat") else { return "この子 tab not found" }
         guard app.descendants(matching: .any)["cat-home-hero"].firstMatch.waitForExistence(timeout: 15) else {
             return "cat page not found"
         }
@@ -3184,7 +3186,7 @@ final class ReviewScreenshotUITests: XCTestCase {
     /// not reach the foreground (a known Simulator flake on hosted runners).
     @MainActor
     private func launch(_ arguments: [String], environment: [String: String] = [:],
-                        tools: Bool = false, declinesPhotos: Bool = true, english: Bool = false, region: String? = nil) -> XCUIApplication {
+                        tools: Bool = false, declinesPhotos: Bool = true, english: Bool = true, region: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         let appearance = reviewSet == "dark" ? "dark" : "light"
         let locale = (english ? "en_" : "ja_") + (region ?? (english ? "US" : "JP"))
@@ -3236,7 +3238,7 @@ final class ReviewScreenshotUITests: XCTestCase {
     }
 
     private func wants(_ name: String) -> Bool {
-        reviewSet != "se" || name.hasPrefix("locale_") || Self.seScreens.contains(name)
+        true // Review the whole selected English flow on the compact phone too.
     }
 
     private func note(_ text: String) {
@@ -3272,7 +3274,7 @@ final class ReviewScreenshotUITests: XCTestCase {
     /// the page's cat), then one tool's button.
     @MainActor
     private func openTool(_ app: XCUIApplication, _ tile: String, cat: String? = ReviewScreenshotUITests.mike) -> Bool {
-        guard tapTab(app, "main-tab-tools", "この子") else { return false }
+        guard tapTab(app, "main-tab-tools", "Your cat") else { return false }
         if let cat { _ = chooseHomeCat(app, cat) }
         let button = app.buttons[tile]
         guard button.waitForExistence(timeout: 15), reveal(button, app) else { return false }
@@ -3355,7 +3357,7 @@ final class ReviewScreenshotUITests: XCTestCase {
 
     @MainActor
     private func closeTop(_ app: XCUIApplication) {
-        for label in ["閉じる", "完了", "キャンセル"] {
+        for label in ["Close", "Done", "Cancel"] {
             let button = app.buttons[label].firstMatch
             if button.exists, button.isHittable { button.tap(); settle(0.8); return }
         }
@@ -3366,7 +3368,7 @@ final class ReviewScreenshotUITests: XCTestCase {
     @MainActor
     private func closeKeyboard(_ app: XCUIApplication) {
         guard app.keyboards.firstMatch.exists else { return }
-        let close = app.buttons["キーボードを閉じる"].firstMatch
+        let close = app.buttons["Dismiss keyboard"].firstMatch
         if close.waitForExistence(timeout: 3) { close.tap() }
         _ = app.keyboards.firstMatch.waitForNonExistence(timeout: 5)
     }
