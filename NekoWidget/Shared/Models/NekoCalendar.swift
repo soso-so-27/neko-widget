@@ -31,7 +31,12 @@ enum NekoDisplayLocale {
     static var inJapan: Bool { Locale.current.region?.identifier == "JP" }
 
     static func monthName(_ month: Int) -> String {
-        guard (usesEnglish || NekoOutput.english), (1...12).contains(month) else { return String(month) }
+        guard usesEnglish || NekoOutput.english else { return String(month) }
+        return englishMonthName(month)
+    }
+
+    private static func englishMonthName(_ month: Int) -> String {
+        guard (1...12).contains(month) else { return String(month) }
         var calendar = Calendar(identifier: .gregorian)
         calendar.locale = Locale(identifier: "en_US")
         return calendar.shortMonthSymbols[month - 1]
@@ -40,6 +45,14 @@ enum NekoDisplayLocale {
     static func englishDay(month: Int, day: Int, year: Int? = nil) -> String {
         let monthDay = "\(monthName(month)) \(day)"
         return year.map { "\(monthDay), \($0)" } ?? monthDay
+    }
+
+    /// Keep date-only records in their original day, even when the document is created abroad.
+    static func englishRecordDay(year: Int, month: Int, day: Int, usFormat: Bool = NekoDisplayLocale.inUS) -> String {
+        let name = englishMonthName(month)
+        if usFormat { return "\(name) \(day), \(year)" }
+        let paddedDay = (1...9).contains(day) ? "0\(day)" : String(day)
+        return "\(paddedDay) \(name) \(year)"
     }
 
     static func photoCount(_ number: String) -> String {
@@ -112,23 +125,13 @@ extension Date {
     /// Unambiguous Gregorian day in the selected document language.
     func nekoExportText(time: Date.FormatStyle.TimeStyle = .omitted,
                         english: Bool = NekoOutput.english, timeZone: TimeZone = .current, usFormat: Bool = NekoDisplayLocale.inUS) -> String {
-        if english {
-            let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: "en_US_POSIX")
-            formatter.calendar = Calendar(identifier: .gregorian)
-            formatter.timeZone = timeZone
-            formatter.dateFormat = usFormat ? "MMM d, yyyy" : "dd MMM yyyy"
-            let day = formatter.string(from: self)
-            guard time != .omitted else { return day }
-            let clock = formatted(Date.FormatStyle(date: .omitted, time: time, locale: .autoupdatingCurrent,
-                                                   calendar: .nekoGregorian, timeZone: timeZone))
-            return day + " " + clock
-        }
-        let c = Calendar.nekoGregorian
-        let parts = c.dateComponents(in: timeZone, from: self)
-        let day = "\(parts.year ?? 0)年\(parts.month ?? 0)月\(parts.day ?? 0)日"
+        let parts = Calendar.nekoGregorian.dateComponents(in: timeZone, from: self)
+        let day = english
+            ? NekoDisplayLocale.englishRecordDay(year: parts.year ?? 0, month: parts.month ?? 0,
+                                                 day: parts.day ?? 0, usFormat: usFormat)
+            : "\(parts.year ?? 0)年\(parts.month ?? 0)月\(parts.day ?? 0)日"
         guard time != .omitted else { return day }
         return day + " " + formatted(Date.FormatStyle(date: .omitted, time: time, locale: .autoupdatingCurrent,
-                                                       calendar: c, timeZone: timeZone))
+                                                       calendar: .nekoGregorian, timeZone: timeZone))
     }
 }

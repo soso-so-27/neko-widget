@@ -559,7 +559,50 @@ struct VerifyCatCare {
         for source in CatCareMemoWeights.sources(weights, cats: state.cats) { CatCareImport.apply(source, to: &state, now: t1) }
         try check(state.cats[0].weights.count == 2 && state.cats[0].activeWeights.count == 1, "deleted weight stays deleted")
 
-        // 11/21: a corrected memo corrects its weight; a day after today is never kept.
+        // Moving west across midnight must not delete or re-date a measurement.
+        var traveling = CatCareState(deviceID: "travel", now: t0)
+        traveling.cats = [CatCareRecord(catID: tool)]
+        let noon = Calendar.nekoGregorian.date(from: DateComponents(year: 2026, month: 10, day: 20, hour: 12))!
+        let earlier = noon.addingTimeInterval(-86400)
+        let measurement = CatCareImportSource(tool: "PhotoMemo", catID: tool, profileID: nil, weights: [("travel", day, 4100)])
+        CatCareImport.apply(measurement, to: &traveling, now: noon)
+        let saved = traveling.cats[0].weights
+        CatCareImport.apply(measurement, to: &traveling, now: earlier)
+        try check(saved.count == 1 && traveling.cats[0].weights == saved, "no deletion after a time zone change")
+        let fallback = CatCareMemoWeight(noteID: "travel", catID: tool, grams: 4100, measuredOn: nil, fallbackDate: earlier)
+        try check(CatCareMemoWeights.sources([fallback], cats: traveling.cats).first?.weights.first?.day == day,
+                  "do not reinterpret the original capture day")
+        CatCareImport.apply(measurement, to: &traveling, now: noon)
+        try check(traveling.cats[0].weights == saved, "same ID after the date catches up")
+
+        // Same instant, different calendar days, with two independently
+        // loaded copies like the ones reconciled by family sharing.
+        var tokyo = Calendar(identifier: .gregorian)
+        tokyo.timeZone = TimeZone(identifier: "Asia/Tokyo")!
+        var pacific = Calendar(identifier: .gregorian)
+        pacific.timeZone = TimeZone(identifier: "America/Los_Angeles")!
+        let measured = tokyo.date(from: DateComponents(year: 2026, month: 10, day: 20, hour: 0, minute: 30))!
+        let arrival = measured.addingTimeInterval(10 * 3600)
+        try check(CatCareDay(date: arrival, calendar: pacific)?.day == 19, "destination is still yesterday")
+        var home = CatCareState(deviceID: "home", now: measured)
+        home.cats = [CatCareRecord(catID: tool)]
+        CatCareImport.apply(measurement, to: &home, now: measured, calendar: tokyo)
+        var west = try CatCareDecoding.decode(CatCareDecoding.encode(home)).state
+        let captured = CatCareMemoWeight(noteID: "travel", catID: tool, grams: 4100,
+                                         measuredOn: nil, fallbackDate: measured)
+        for source in CatCareMemoWeights.sources([captured], cats: west.cats, calendar: pacific) {
+            CatCareImport.apply(source, to: &west, now: arrival, calendar: pacific)
+        }
+        CatCareImport.apply(measurement, to: &west, now: arrival, calendar: pacific)
+        try check(home.cats[0].activeWeights.count == 1 && west.cats[0].weights == home.cats[0].weights,
+                  "explicit and inferred measurement days survive travel")
+        for var joined in [CatCareMerge.merge(home, west), CatCareMerge.merge(west, home)] {
+            CatCareImport.apply(measurement, to: &joined, now: arrival.addingTimeInterval(86400), calendar: pacific)
+            CatCareImport.apply(measurement, to: &joined, now: arrival.addingTimeInterval(172800), calendar: tokyo)
+            try check(joined.cats[0].weights == home.cats[0].weights, "round trip and both merge orders keep the same record")
+        }
+
+        // A corrected memo corrects its weight. A new future day is not imported.
         let future = CatCareDay(year: 2099, month: 1, day: 1)!
         var memo = CatCareState(deviceID: "d", now: t0)
         memo.cats = [CatCareRecord(catID: tool)]

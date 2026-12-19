@@ -562,7 +562,8 @@ final class ReviewScreenshotUITests: XCTestCase {
             }
 
             let vet = launch(fixture + ["--app-store-screenshot-cat-care"], tools: true, english: english, region: region)
-            shot("locale_document_\(suffix)", vet) {
+            let preferences = vet.buttons["vet-document-settings"].firstMatch
+            shot("locale_vet_preview_\(suffix)", vet) {
                 guard tapTab(vet, "main-tab-tools", english ? "Your cat" : "この子") else { return "Cat tab missing" }
                 let tool = vet.buttons["tools-vet-open"].firstMatch
                 guard tool.waitForExistence(timeout: 15), tool.isHittable else { return "Vet button missing" }
@@ -570,8 +571,12 @@ final class ReviewScreenshotUITests: XCTestCase {
                 let show = vet.buttons["vet-show"]
                 guard show.waitForExistence(timeout: 15), show.isEnabled else { return "Vet preview unavailable" }
                 show.tap()
-                let preferences = vet.buttons["vet-document-settings"].firstMatch
-                guard preferences.waitForExistence(timeout: 15) else { return "Document settings missing" }
+                guard preferences.waitForExistence(timeout: 15), preferences.isHittable else { return "Document settings missing" }
+                guard preferences.label == (english ? "Document settings" : "資料の設定") else { return "Wrong settings label" }
+                return nil
+            }
+            shot("locale_document_\(suffix)", vet) {
+                guard preferences.exists && preferences.isHittable else { return "Document settings unavailable" }
                 preferences.tap()
                 guard vet.navigationBars[english ? "Document settings" : "資料の設定"].waitForExistence(timeout: 15)
                 else { return "Document language mismatch" }

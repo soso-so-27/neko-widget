@@ -140,15 +140,34 @@ enum BookEditionRenderer {
     }
 }
 
+/// Start with the whole cover even when the share button limits the height.
+/// PDFKit's continuous mode normally fits the width. Keep manual zoom on later layouts.
+private final class BookPreviewPDFView: PDFView {
+    private var fittedSize: CGSize = .zero
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let size = bounds.size
+        guard size != fittedSize, size.width > 24, size.height > 24,
+              let page = document?.page(at: 0) else { return }
+        let rect = page.bounds(for: displayBox)
+        guard rect.width > 0, rect.height > 0 else { return }
+        let scale = min((size.width - 24) / rect.width, (size.height - 24) / rect.height)
+        fittedSize = size
+        maxScaleFactor = max(maxScaleFactor, scale * 4)
+        minScaleFactor = scale
+        scaleFactor = scale
+    }
+}
+
 private struct BookPDFPreview: UIViewRepresentable {
     let document: PDFDocument
 
     func makeUIView(context: Context) -> PDFView {
-        let view = PDFView()
+        let view = BookPreviewPDFView()
         view.displayMode = .singlePageContinuous
         view.displayDirection = .vertical
         view.document = document
-        view.autoScales = true
         return view
     }
 

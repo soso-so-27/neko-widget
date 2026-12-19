@@ -357,11 +357,14 @@ private struct CareCatEditor: View {
     private var page: some View {
         Form { formContent }
             .toolPageSpacing()
-            .navigationTitle("預けるとき").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(NekoDisplayLocale.usesEnglish ? Text("お世話メモ") : Text("預けるとき"))
+            .navigationBarTitleDisplayMode(.inline)
             .announcesWhenShown(error)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) { OutputPreferencesLink() }
-            ToolbarItem(placement: .topBarTrailing) { moreMenu }
+                ToolbarItem(placement: .topBarTrailing) {
+                    OutputPreferencesLink(iconOnly: true)
+                }
+                ToolbarItem(placement: .topBarTrailing) { moreMenu }
             }
             .toolBottomBar { bottomBar }
     }
@@ -388,7 +391,8 @@ private struct CareCatEditor: View {
             } message: { Text("この子のお世話メモだけを削除します。元に戻せません。") }
             .navigationDestination(item: $preview) { item in
                 CareDisplayView(record: item.record) {
-                    store.recordMade(health: item.record.includesHealth, contacts: item.record.includesContacts)
+                    store.recordMade(health: item.record.includesHealth, contacts: item.record.includesContacts,
+                                     household: item.record.householdRequest)
                 }
             }
     }
@@ -508,6 +512,13 @@ extension CareCatEditor {
     private var requestLabel: ToolValueRow {
         let chosen = disclosure.catIDs
         let plan = store.plan
+        let groups = plan.requestGroups(chosen: chosen)
+        if groups.count > 1 {
+            return textRow(NSLocalizedString("期間とお願い", comment: ""), "calendar", groups.map { group in
+                let period = plan.requestText(\.period, \.period, chosen: group.ids)
+                return [group.label, period].filter { !$0.isEmpty }.joined(separator: "  ")
+            })
+        }
         return textRow(NSLocalizedString("期間とお願い", comment: ""), "calendar", [plan.requestText(\.period, \.period, chosen: chosen),
                                                   plan.requestText(\.recipient, \.recipient, chosen: chosen),
                                                   plan.requestText(\.request, \.request, chosen: chosen)])
@@ -617,19 +628,29 @@ extension CareCatEditor {
         .accessibilityIdentifier("care-call-when-choices")
     }
 
-    /// Period and request, written in one place (347): see CareHandoffPlan.requestText.
     private func request(_ key: WritableKeyPath<CareHandoffContext, String>,
-                         _ planKey: WritableKeyPath<CareHandoffPlan, String>) -> Binding<String> {
-        Binding(get: { store.plan.requestText(key, planKey, chosen: disclosure.catIDs) },
-                set: { new in store.update { $0.setRequestText(new, key, planKey, chosen: disclosure.catIDs) } })
+                         _ planKey: WritableKeyPath<CareHandoffPlan, String>,
+                         group: CareHandoffPlan.RequestGroup) -> Binding<String> {
+        let chosen = group.ids
+        return Binding(get: { store.plan.requestText(key, planKey, chosen: chosen) },
+                       set: { new in store.update { $0.setRequestText(new, key, planKey, chosen: chosen) } })
     }
     private var requestPage: some View {
         pushed(NSLocalizedString("期間とお願い", comment: ""), focuses: true) { focus in
-            Section {
-                CareField(label: NSLocalizedString("お願いする相手", comment: ""), example: NSLocalizedString("例：お母さん", comment: ""), identifier: "care-recipient", text: request(\.recipient, \.recipient),
-                          focus: focus)
-                CareField(label: NSLocalizedString("期間", comment: ""), example: NSLocalizedString("例：10月5日 夜〜10月7日 朝", comment: ""), identifier: "care-period", text: request(\.period, \.period))
-                CareField(label: NSLocalizedString("ほかにお願いしたいこと", comment: ""), example: NSLocalizedString("例：お世話が終わったら写真を1枚送ってください", comment: ""), identifier: "care-request", text: request(\.request, \.request))
+            let groups = store.plan.requestGroups(chosen: disclosure.catIDs)
+            if groups.isEmpty { Text("先にお願いする猫を選んでください。") }
+            ForEach(groups) { group in
+                let suffix = groups.count > 1 ? "-\(group.id.uuidString)" : ""
+                Section {
+                    CareField(label: NSLocalizedString("お願いする相手", comment: ""), example: NSLocalizedString("例：お母さん", comment: ""), identifier: "care-recipient" + suffix,
+                              text: request(\.recipient, \.recipient, group: group), focus: group.id == groups.first?.id ? focus : nil)
+                    CareField(label: NSLocalizedString("期間", comment: ""), example: NSLocalizedString("例：10月5日 夜〜10月7日 朝", comment: ""), identifier: "care-period" + suffix,
+                              text: request(\.period, \.period, group: group))
+                    CareField(label: NSLocalizedString("ほかにお願いしたいこと", comment: ""), example: NSLocalizedString("例：お世話が終わったら写真を1枚送ってください", comment: ""), identifier: "care-request" + suffix,
+                              text: request(\.request, \.request, group: group))
+                } header: {
+                    if groups.count > 1 { Text(verbatim: group.label).textCase(nil) }
+                }
             }
         }
     }

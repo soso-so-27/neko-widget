@@ -2583,6 +2583,12 @@ final class SoloMemoriesUITests: XCTestCase {
         XCTAssertFalse(reading.staticTexts["選んでいない別の猫の記録"].exists)
         XCTAssertLessThanOrEqual(weight.frame.maxX, app.frame.maxX)
         capture("vet-text-weight-without-photo-largest-text")
+        let settings = app.buttons["vet-document-settings"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        XCTAssertEqual(settings.label, "資料の設定")
+        XCTAssertTrue(settings.isHittable)
+        settings.tap()
+        XCTAssertTrue(app.navigationBars["資料の設定"].waitForExistence(timeout: 8))
         app.terminate()
     }
 
@@ -2788,6 +2794,31 @@ final class SoloMemoriesUITests: XCTestCase {
             app.swipeUp(velocity: .slow)
         }
         XCTAssertTrue(element.exists && element.isHittable, app.debugDescription)
+    }
+
+    @MainActor
+    func testCareHandoffSeparateFamilyPeriods() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--care-handoff-ui-fixture", "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"]
+        app.launchEnvironment["NEKO_CARE_FIXTURE_KEY"] = UUID().uuidString
+        app.launchEnvironment["NEKO_CARE_SEPARATE_STAYS"] = "1"
+        app.launch()
+        defer { app.terminate() }
+        XCTAssertTrue(app.buttons["care-preview-open"].waitForExistence(timeout: 15))
+        openToolRow("care-row-request", title: "期間とお願い", bottom: "care-preview-open", app: app)
+        let keyboard = app.keyboards.firstMatch
+        if keyboard.waitForExistence(timeout: 2) {
+            let close = app.buttons["キーボードを閉じる"].firstMatch
+            if close.exists && close.isHittable { close.tap() }
+        }
+        for (suffix, period) in [("1", "Jan 15–17"), ("2", "Jan 21–22")] {
+            let field = app.descendants(matching: .any)["care-period-C0260929-0000-0000-0000-00000000000" + suffix].firstMatch
+            if !field.waitForExistence(timeout: 3) { app.swipeUp() }
+            XCTAssertTrue(field.waitForExistence(timeout: 5))
+            XCTAssertEqual(field.value as? String, period)
+        }
+        capture("family-separate-care-periods")
     }
 
     @MainActor

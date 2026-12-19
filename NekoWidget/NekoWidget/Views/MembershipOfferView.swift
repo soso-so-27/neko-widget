@@ -331,7 +331,7 @@ struct MembershipOfferView: View {
                 if !isMember, let quote = offer {
                     if let trial = quote.trialText { Text(trial).font(.headline) }
                     Text(quote.billingLine).font(.subheadline)
-                    Text(quote.renewalText).font(.footnote).foregroundStyle(.secondary)
+                    Text(quote.renewalText).font(.subheadline).foregroundStyle(.primary)
                         .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                 }
             } else {
@@ -572,7 +572,7 @@ struct MembershipOfferView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("membership-offer-price")
                 Text(offer.renewalText)
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.subheadline).foregroundStyle(.primary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("membership-offer-renewal")

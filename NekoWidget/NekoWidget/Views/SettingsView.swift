@@ -1693,13 +1693,21 @@ private struct OwnerTwoDeviceEnrollmentView: View {
 #endif
 
 struct OutputPreferencesLink: View {
+    var iconOnly = false
+
     var body: some View {
         NavigationLink {
             Form {
                 OutputPreferences()
                 Text("資料の設定は次回も使います。名前や入力した文章は翻訳されません。").font(.footnote)
             }.navigationTitle("資料の設定")
-        } label: { Label("資料の設定", systemImage: "doc.text.gearshape") }
+        } label: {
+            if iconOnly {
+                Image(systemName: "gearshape").accessibilityLabel("資料の設定")
+            } else {
+                Label("資料の設定", systemImage: "doc.text.gearshape")
+            }
+        }
     }
 }
 

@@ -296,11 +296,11 @@ final class EvacuationStore: ObservableObject {
         let household = CatCareStore.shared.state?.household
         let contact = trimmed(plan.contact).isEmpty ? trimmed(household?.ownerContact?.value) : trimmed(plan.contact)
         let backup = trimmed(household?.backupContact?.value)
-        let vet = (household?.vet?.value).map { $0.vetStatus == CatCareVetStatus.none ? NSLocalizedString("まだない", comment: "") : [trimmed($0.name), trimmed($0.phone)].filter { !$0.isEmpty }.joined(separator: " ") } ?? ""
-        return [(NSLocalizedString("飼い主の連絡先", comment: ""), contact), (NSLocalizedString("つながらないときの連絡先", comment: ""), backup), (NSLocalizedString("かかりつけ病院", comment: ""), vet)]
+        let vet = (household?.vet?.value).map { $0.vetStatus == CatCareVetStatus.none ? NekoOutput.label("まだない", comment: "") : [trimmed($0.name), trimmed($0.phone)].filter { !$0.isEmpty }.joined(separator: " ") } ?? ""
+        return [(NekoOutput.label("飼い主の連絡先", comment: ""), contact), (NekoOutput.label("つながらないときの連絡先", comment: ""), backup), (NekoOutput.label("かかりつけ病院", comment: ""), vet)]
             .compactMap { line -> (String, String)? in
                 if !line.1.isEmpty { return line }
-                return includeEmpty ? (line.0, NSLocalizedString("未記入", comment: "")) : nil
+                return includeEmpty ? (line.0, NekoOutput.label("未記入", comment: "")) : nil
             }
     }
 
@@ -341,6 +341,21 @@ final class EvacuationStore: ObservableObject {
         followNotices()
     }
 
+    static func proofImages(for care: CatCareRecord?, includeProofs: Bool,
+                            photoURL: (CatCarePhotoRef) -> URL?) throws -> [(String, UIImage)] {
+        var attachments: [(String, UIImage)] = []
+        if includeProofs {
+            for vaccination in care?.activeVaccinations ?? [] {
+                // 11/21: a proof restored apart from its row counts too.
+                guard let proof = care?.vaccinationProof(vaccination.id) else { continue }
+                guard let url = photoURL(proof),
+                      let image = UIImage(contentsOfFile: url.path) else { throw EvacuationStorageError.proofUnavailable }
+                attachments.append((String(format: NekoOutput.label("%@の証明", comment: ""), "\(vaccination.kind)"), image))
+            }
+        }
+        return attachments
+    }
+
     func shareRecord(catID: UUID, disclosure: EvacuationDisclosure) throws -> EvacuationShareRecord {
         guard loadError == nil, saveError == nil,
               let cat = plan.cats.first(where: { $0.id == catID }) else { throw EvacuationStorageError.unreadable }
@@ -362,14 +377,8 @@ final class EvacuationStore: ObservableObject {
         // Shown to others: rows not written are left out, never 「未記入」 (347).
         let fields = CatCareSummary.shown(CatCareSummary.evacuationShareFields(care, legacy: cat,
             household: CatCareStore.shared.state?.household, planContact: plan.contact, disclosure: disclosure))
-        var attachments: [(String, UIImage)] = []
-        if disclosure.catCare {
-            for vaccination in care?.activeVaccinations ?? [] {
-                // 11/21: a proof restored apart from its row counts too.
-                guard let proof = care?.vaccinationProof(vaccination.id), let url = CatCareStore.shared.photoURL(proof),
-                      let image = UIImage(contentsOfFile: url.path) else { continue }
-                attachments.append((String(format: NekoOutput.label("%@の証明", comment: ""), "\(vaccination.kind)"), image))
-            }
+        let attachments = try Self.proofImages(for: care, includeProofs: disclosure.catCare) {
+            CatCareStore.shared.photoURL($0)
         }
         // 11/8: the plan's one 「最後に見直した日」, not a date per cat.
         return EvacuationShareRecord(name: cat.displayName, photos: photos,

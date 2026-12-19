@@ -1220,7 +1220,7 @@ enum DayText {
     static func japanese(_ day: String) -> String {
         let parts = day.split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3 else { return day }
-        if NekoOutput.english { return NekoDisplayLocale.englishDay(month: parts[1], day: parts[2], year: parts[0]) }
+        if NekoOutput.english { return NekoDisplayLocale.englishRecordDay(year: parts[0], month: parts[1], day: parts[2]) }
         return String(format: NekoOutput.label("%@年%@月%@日", comment: ""), "\(parts[0])", "\(parts[1])", "\(parts[2])")
     }
 }

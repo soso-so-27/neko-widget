@@ -577,10 +577,11 @@ class ReviewScreenshotWorkflowTests(unittest.TestCase):
         self.assertNotIn("secrets:", automatic)
         methods = automatic.split("only: ", 1)[1].splitlines()[0].strip()
         expected = self.collector.expected_screens("light", methods, self.ui_test)
-        self.assertEqual(len(set(expected)), 31)
+        self.assertEqual(len(set(expected)), 35)
         for lang in ("ja", "en"):
             self.assertIn(f"locale_{lang}_plus", expected)
             for region in ("jp", "us"):
+                self.assertIn(f"locale_vet_preview_{lang}_{region}", expected)
                 self.assertIn(f"locale_document_{lang}_{region}", expected)
         self.assertIn("locale_ja_us_export", expected)
         self.assertIn("locale_en_jp_paper", expected)
@@ -638,7 +639,8 @@ class ReviewScreenshotWorkflowTests(unittest.TestCase):
             self.assertEqual(self.collector.expected_screens(size, "testUSStoreAlbum", self.ui_test), ("locale_en_album",))
             self.assertEqual(set(self.collector.expected_screens(size, "testUSContextualUnits", self.ui_test)),
                              {"locale_settings_en_us", "locale_settings_ja_jp",
-                              "locale_document_en_us", "locale_document_en_jp", "locale_document_ja_us", "locale_document_ja_jp"})
+                              "locale_vet_preview_en_us", "locale_vet_preview_en_jp", "locale_vet_preview_ja_us", "locale_vet_preview_ja_jp",
+                 "locale_document_en_us", "locale_document_en_jp", "locale_document_ja_us", "locale_document_ja_jp"})
             self.assertEqual(len(localized), 20)
             self.assertIn("locale_en_notebook", localized)
             self.assertIn("locale_ja_notebook", localized)

@@ -34,6 +34,36 @@ final class FamilyJourneyTests: XCTestCase {
                         revoked: false, shareText: "fixture")
     }
 
+    func testSharedInvitationIsOneTextWithItsIntactLinkOnTheLastLine() throws {
+        // Use the real URL writers and readers offline. These fixtures never contact a service.
+        let sample = Data(repeating: 0xFF, count: 32)
+        let window = GroupInvitationCapability(
+            windowID: GroupWire.base64(Data(repeating: 1, count: 16)),
+            invitationID: GroupWire.base64(Data(repeating: 2, count: 16)),
+            privateKey: sample, ownerRoot: sample, expiresAt: .distantFuture)
+        let familyID = UUID()
+        let family = FamilyNotebookInvitationCapability(
+            familyID: familyID, invitationID: UUID(), secret: sample, inviterIdentityPublicKey: sample,
+            pin: FamilyNotebookRosterPin(familyID: familyID, epoch: 1, hash: sample))
+        for url in [try window.shareURL(), try family.url] {
+            let link = url.absoluteString
+            for message in ["Join “Milo & Luna”", "「むぎとあめ」の招待", ""] {
+                let sheet = GroupInvitationShareSheet(item: link, message: message, onFinish: {})
+                XCTAssertEqual(sheet.shareText.components(separatedBy: "\n"), message.isEmpty ? [link] : [message, link])
+                let last = try XCTUnwrap(sheet.shareText.split(separator: "\n").last)
+                let received = try XCTUnwrap(URL(string: String(last)))
+                XCTAssertEqual(received.absoluteString, link)
+                if GroupInvitationLink.isCandidate(received) {
+                    let parsed = try GroupInvitationCapability(url: received)
+                    XCTAssertEqual(parsed.windowID, window.windowID)
+                    XCTAssertEqual(parsed.invitationID, window.invitationID)
+                } else {
+                    XCTAssertEqual(try FamilyNotebookInvitationCapability(url: received), family)
+                }
+            }
+        }
+    }
+
     func testFirstInviteWaitsForBothCallbacksInEitherOrderAndAdvancesOnce() throws {
         for dismissFirst in [true, false] {
             var share = FirstInviteShare()

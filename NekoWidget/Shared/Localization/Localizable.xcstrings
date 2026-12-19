@@ -1,6 +1,108 @@
 {
   "sourceLanguage": "ja",
   "strings": {
+    "選んだ写真を読み込めなかったため、資料を作成できませんでした。写真を確認してからもう一度お試しください。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t create the document because a selected photo couldn’t be loaded. Check the photo and try again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選んだ写真を読み込めなかったため、資料を作成できませんでした。写真を確認してからもう一度お試しください。"
+          }
+        }
+      }
+    },
+    "ワクチンの証明写真を読み込めませんでした。登録した写真を確認してからもう一度お試しください。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load the vaccination certificate. Check the saved photo and try again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ワクチンの証明写真を読み込めませんでした。登録した写真を確認してからもう一度お試しください。"
+          }
+        }
+      }
+    },
+    "体重は30 kg（約66 lb）以下で入力してください。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a weight of up to 30 kg (about 66 lb)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "体重は30 kg（約66 lb）以下で入力してください。"
+          }
+        }
+      }
+    },
+    "（1文字多い）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "(1 character over)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "（1文字多い）"
+          }
+        }
+      }
+    },
+    "先にお願いする猫を選んでください。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose the cats staying with the sitter first."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先にお願いする猫を選んでください。"
+          }
+        }
+      }
+    },
+    "%@に席をとったよ。うちの子の写真を届け合おう。無料で入れるよ": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Join me in %@ to share cat photos. It’s free to join."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@に席をとったよ。うちの子の写真を届け合おう。無料で入れるよ"
+          }
+        }
+      }
+    },
     "猫の写真が1枚でも、翌月に作品がとどきます。": {
       "extractionState": "manual",
       "localizations": {
@@ -296,7 +398,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Position of %@"
+            "value": "Move %@ to"
           }
         },
         "ja": {
@@ -585,7 +687,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Combine %@ photos into one image"
+            "value": "Create a %@-photo collage"
           }
         },
         "ja": {
@@ -602,7 +704,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Create an image from selected photos in this book to share with family."
+            "value": "Share highlights from this book in a single image."
           }
         },
         "ja": {
@@ -636,7 +738,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A printed photo book"
+            "value": "Printed book survey"
           }
         },
         "ja": {
@@ -653,7 +755,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "View the design and estimated price"
+            "value": "See the proposed design and price"
           }
         },
         "ja": {
@@ -738,7 +840,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A5 portrait · 20 interior pages · Hardcover"
+            "value": "Proposed format · A5 hardcover with 20 interior pages"
           }
         },
         "ja": {
@@ -2795,7 +2897,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Trial ends %1$@. Renews automatically at %2$@/month. Cancel in Settings › your name › Subscriptions at least 24 hours before the trial ends."
+            "value": "Trial ends %1$@. Auto-renews at %2$@/month.\nCancel at least 24 hours before the trial ends in Settings › your name › Subscriptions."
           }
         },
         "ja": {
@@ -4597,7 +4699,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Renews automatically each month. Cancel in Settings › your name › Subscriptions at least 24 hours before renewal."
+            "value": "Renews automatically each month.\nCancel at least 24 hours before renewal in Settings › your name › Subscriptions."
           }
         },
         "ja": {
@@ -8558,7 +8660,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Our %@"
+            "value": "our %@"
           }
         },
         "ja": {
@@ -30828,7 +30930,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your iPhone finds the photos. They stay on your device."
+            "value": "Your iPhone finds cat photos without uploading them."
           }
         },
         "ja": {
@@ -33055,7 +33157,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No hidden photos"
+            "value": "No excluded photos"
           }
         },
         "ja": {
@@ -33089,7 +33191,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "To change photos, touch and hold the widget, tap Edit Widget, then choose Photo source. You can also select a window."
+            "value": "Touch and hold the widget, tap Edit Widget, then choose Photos to Show. You can also select a window."
           }
         },
         "ja": {
@@ -45584,7 +45686,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Renews automatically each month. Cancel in Settings › your name › Subscriptions at least 24 hours before the trial ends."
+            "value": "Renews automatically each month after the trial.\nCancel at least 24 hours before the trial ends in Settings › your name › Subscriptions."
           }
         },
         "ja": {
@@ -50191,7 +50293,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Photo source"
+            "value": "Photos to Show"
           }
         },
         "ja": {
@@ -58936,6 +59038,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "猫の姿がはっきり写った一枚を含めて、%dつの場面で一冊に。"
+          }
+        }
+      }
+    },
+    "その他の理由": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その他の理由"
+          }
+        }
+      }
+    },
+    "写真ギャラリー": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gallery"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真ギャラリー"
           }
         }
       }

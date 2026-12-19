@@ -173,6 +173,15 @@ struct ToolOutputVerifier {
                   "without a shared cat the memo's own request is printed")
         try check(household.requestFields(cat: plan.cats[0], plan: plan).isEmpty, "no per-cat request without a shared cat")
         try check(plan.cats[1].familyContext?.period == "11月10日まで", "the shared cat keeps its own request")
+        var other = CareCat()
+        other.familyContext = CareHandoffContext(period: "11/21–22")
+        plan.cats.append(other)
+        let all = Set(plan.cats.map(\.id))
+        try check(plan.requestGroups(chosen: all).count == 3, "independent recipients and periods")
+        plan.setRequestText("mixed", \.period, \.period, chosen: all)
+        plan.setRequestText("11/24–25", \.period, \.period, chosen: [other.id])
+        try check(plan.period == "土曜の朝まで" && plan.cats[1].familyContext?.period == "11月10日まで"
+                  && plan.cats[2].familyContext?.period == "11/24–25", "editing one stays within its group")
     }
 
     /// 11/8: the handed memo leaves out what is not written and always says
@@ -265,9 +274,16 @@ struct ToolOutputVerifier {
         for period in ["11月10日まで", "", "土曜の朝から月曜の夜", "11/1〜12/31", "2/30〜3/2", "1.5", "11/3から0泊"] {
             try check(days(period) == nil, "not a range: \(period)")
         }
+        for short in ["Jan 15–17", "January 15–17, 2027", "January 15 for 2 nights", "Jan 15 for 3 days",
+                      "Jan 15 to 17", "1/15-17", "1月15日〜17日"] {
+            try check(days(short) == days("2027/1/15〜2027/1/17"), "same three days: " + short)
+        }
+        try check(days("Jan 15 to 5:30") == nil && days("Jan 15 for 0 nights") == nil, "ambiguous end")
         try careMemoOldStayExpires(calendar: calendar)
-        let blank = CareCheckTable(period: "11月10日まで", catNames: ["むぎ", "あめ"], medicine: false, now: now, calendar: calendar)
-        try check(blank.days == Array(repeating: "", count: 7), "7 blank rows when the period is not a range")
+        let blank = CareCheckTable(stays: [("むぎ", "11月10日まで"), ("あめ", "11/10〜11/12")],
+                                   medicine: false, now: now, calendar: calendar)
+        try check(blank.rowsByCat[0] == Array(repeating: "", count: 7), "7 blank rows when the period is not a range")
+        try check(blank.rowsByCat[1] == days("11/10〜11/12"), "the other cat has its own dates")
         try check(blank.catNames == ["むぎ", "あめ"], "one block a cat")
         try check(blank.columns == ["ごはん", "トイレ", "様子"], "no 薬 column without medicine")
         try check(CareCheckTable.columns(medicine: true) == ["ごはん", "薬", "トイレ", "様子"], "the 薬 column with medicine")
@@ -307,6 +323,13 @@ struct ToolOutputVerifier {
         ahead.period = "12/1〜12/3"; ahead.madePeriod = ahead.period
         try check(!ahead.requestIsStale(now: later, calendar: calendar), "a stay still ahead is not old")
         try check(!ahead.clearStaleRequest(now: later, calendar: calendar) && ahead.period == "12/1〜12/3", "and stays")
+        try check(!plan.requestIsStale(now: made.addingTimeInterval(14 * 86400), calendar: calendar), "exactly 14 days")
+        for period in ["Jan 15–17", "1/15–17", "January 15 to February 20", "1月15日〜2月20日", "未定", ""] {
+            var pending = plan
+            pending.period = period; pending.madePeriod = period
+            try check(!pending.clearStaleRequest(now: later, calendar: calendar) && pending.request == plan.request,
+                      "future, long, or unclear requests stay: " + period)
+        }
         var older = plan
         older.madePeriod = nil; older.madeRequest = nil
         _ = older.clearStaleRequest(now: later, calendar: calendar)
