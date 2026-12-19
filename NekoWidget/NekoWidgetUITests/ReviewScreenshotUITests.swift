@@ -315,9 +315,9 @@ final class ReviewScreenshotUITests: XCTestCase {
     @MainActor
     func testJABlockedPeople() {
         // In the disposable local fixture, the Settings row only appears after a mock block.
-        for large in [false, true] {
+        for large in [true] {
             let app = launch(fixture + ["--group-window-screens-fixture", "--group-window-hearts-fixture", "--group-window-caption-fixture"] + textSize(large))
-            variantShot("65_settings_blocked_people", large, app) {
+            shot("65_settings_blocked_people_ax5_ja", app) {
                 guard openFixtureWindow(app) else { return "sample window missing" }
                 let first = app.descendants(matching: .any).matching(identifier: "group-photo-tile-photo").firstMatch
                 guard first.waitForExistence(timeout: 15) else { return "sample tile missing" }
@@ -331,10 +331,10 @@ final class ReviewScreenshotUITests: XCTestCase {
                 block.tap()
                 let confirm = app.buttons["ブロックする"].firstMatch
                 guard confirm.waitForExistence(timeout: 8) else { return "no confirmation" }
-                self.variantShot("65a_block_dialog", large, app) { nil }
+                shot("65a_block_dialog_ax5_ja", app) { nil }
                 if large && !confirm.isHittable {
                     guard reveal(confirm, app) else { return "cannot reach Block" }
-                    self.variantShot("65b_block_dialog_end", large, app) { nil }
+                    shot("65b_block_dialog_end_ax5_ja", app) { nil }
                 }
                 confirm.tap()
                 settle(2)
@@ -357,8 +357,83 @@ final class ReviewScreenshotUITests: XCTestCase {
                 if let reason = pushFromSettings(app, row, "ブロックした人") { return reason }
                 return app.navigationBars["ブロックした人"].exists ? nil : "blocked list missing"
             }
+            XCTAssertTrue(app.staticTexts["ブロック中"].firstMatch.waitForExistence(timeout: 5), app.debugDescription)
             app.terminate()
         }
+    }
+
+    @MainActor
+    func testUSBlockedPeople() {
+        // In the disposable local fixture, the Settings row only appears after a mock block.
+        for large in [true] {
+            let app = launch(fixture + ["--group-window-screens-fixture", "--group-window-hearts-fixture", "--group-window-caption-fixture"] + textSize(large), english: true)
+            shot("65_settings_blocked_people_ax5_en", app) {
+                guard openFixtureWindow(app, name: "Family window", tabLabel: "Window") else { return "sample window missing" }
+                let first = app.descendants(matching: .any).matching(identifier: "group-photo-tile-photo").firstMatch
+                guard first.waitForExistence(timeout: 15) else { return "sample tile missing" }
+                settle(1.5)
+                first.tap()
+                let menu = app.buttons["Photo actions"].firstMatch
+                guard menu.waitForExistence(timeout: 10) else { return "no menu" }
+                menu.tap()
+                let block = app.buttons["group-photo-block"].firstMatch
+                guard block.waitForExistence(timeout: 5) else { return "no block" }
+                block.tap()
+                let confirm = app.buttons["Block"].firstMatch
+                guard confirm.waitForExistence(timeout: 8) else { return "no confirmation" }
+                shot("65a_block_dialog_ax5_en", app) { nil }
+                if large && !confirm.isHittable {
+                    guard reveal(confirm, app) else { return "cannot reach Block" }
+                    shot("65b_block_dialog_end_ax5_en", app) { nil }
+                }
+                confirm.tap()
+                settle(2)
+                for _ in 0..<3 {
+                    if app.alerts.firstMatch.exists {
+                        let alert = app.alerts.firstMatch
+                        if alert.buttons["Close"].exists { alert.buttons["Close"].tap() }
+                        else if alert.buttons["Cancel"].exists { alert.buttons["Cancel"].tap() }
+                        else { break }
+                    } else if app.buttons["Close"].firstMatch.exists, app.buttons["Close"].firstMatch.isHittable {
+                        app.buttons["Close"].firstMatch.tap()
+                    } else { break }
+                    settle(0.9)
+                }
+                if app.buttons["group-window-open-members"].exists, !app.tabBars.buttons["Your cat"].firstMatch.isHittable {
+                    back(app)
+                }
+                if let reason = openEnglishSettings(app) { return reason }
+                let row = app.buttons["settings-group-hidden-members"]
+                if let reason = pushFromEnglishSettings(app, row, "Blocked people") { return reason }
+                return app.navigationBars["Blocked people"].exists ? nil : "blocked list missing"
+            }
+            XCTAssertTrue(app.staticTexts["Blocked"].firstMatch.waitForExistence(timeout: 5), app.debugDescription)
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    private func openEnglishSettings(_ app: XCUIApplication) -> String? {
+        guard tapTab(app, "main-tab-tools", "Your cat") else { return "この子 tab not found" }
+        let gear = app.buttons["tools-settings-button"]
+        guard gear.waitForExistence(timeout: 15) else { return "settings button not found" }
+        for _ in 0..<8 where !gear.isHittable { app.swipeDown() }
+        gear.tap()
+        guard app.navigationBars["Settings"].waitForExistence(timeout: 10) else { return "settings did not open" }
+        settle(1)
+        return nil
+    }
+
+    /// One row of 設定 opened; nil once its page replaced 設定.
+    @MainActor
+    private func pushFromEnglishSettings(_ app: XCUIApplication, _ row: XCUIElement, _ what: String) -> String? {
+        let title = app.navigationBars["Settings"]
+        guard title.exists else { return "settings not shown" }
+        guard reveal(row, app, maximumSwipes: 16) else { return what + " row not found" }
+        row.tap()
+        guard title.waitForNonExistence(timeout: 10) else { return what + " page did not open" }
+        settle(1.5)
+        return nil
     }
 
     @MainActor

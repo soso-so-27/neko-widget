@@ -5907,9 +5907,17 @@ struct GroupHiddenMembersView: View {
                 layout {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(GroupDisplayName.withSan(item.member.name))")
-                        Text(item.member.blocked == true ? item.window.name + NSLocalizedString("・ブロック中", comment: "") : item.window.name)
-                            .font(.caption).foregroundStyle(.secondary)
+                        Group {
+                            if typeSize.isAccessibilitySize {
+                                Text(verbatim: item.window.name)
+                                if item.member.blocked == true { Text("ブロック中") }
+                            } else {
+                                Text(item.member.blocked == true ? item.window.name + NSLocalizedString("・ブロック中", comment: "") : item.window.name)
+                            }
+                        }
+                        .font(.caption).foregroundStyle(.secondary)
                     }
+                    .fixedSize(horizontal: false, vertical: true)
                     if !typeSize.isAccessibilitySize { Spacer() }
                     Button {
                         running = item.id
