@@ -1850,7 +1850,7 @@ struct GroupWindowScreen: View {
                         .padding(.horizontal, 16)
                         .accessibilityIdentifier("group-window-rotation-wait")
                 }
-                if let message = model.message {
+                if let message = model.message, !model.isSending {
                     screenMessage(message)
                 }
                 if let window = model.shownWindow, !model.isFormer, showsSeatsRow(window) {
@@ -2967,16 +2967,17 @@ private struct GroupLibraryDeliveryStep: View {
                             .accessibilityIdentifier("group-library-delivery-destination")
                         }
                     }
-                    Section {
-                        if let image = UIImage(data: prepared.jpeg) {
+                    if !captionFocused, let image = UIImage(data: prepared.jpeg) {
+                        Section {
                             Image(uiImage: image).resizable().scaledToFit()
-                                .frame(maxWidth: .infinity, maxHeight: captionFocused ? 120 : 300)
+                                .frame(maxWidth: .infinity, maxHeight: 300)
                                 .accessibilityLabel("届ける写真")
                         }
                     }
                     // 11/25: nothing on this sheet changes while it is sent
                     // (build 412: the ひとこと stayed editable under 「届けています…」).
-                    GroupCaptionField(text: $memo, locked: sealing || model.locksCaption(for: prepared), focus: $captionFocused)
+                    GroupCaptionField(text: $memo, locked: sealing || model.locksCaption(for: prepared), focus: $captionFocused,
+                                      thumbnail: captionFocused ? prepared.jpeg : nil)
                     // 11/25: while 「届けています…」, no earlier sentence beside it.
                     if let message = sealMessage ?? (atLimit ? GroupWindowPresentation.dailyPhotoLimitMessage : model.message), !model.isSending {
                         // 11/22 (1122n): today's limit is a quiet notice, not an error.
@@ -3123,16 +3124,26 @@ private struct GroupCaptionField: View {
     var locked = false
     /// 11/26: the send sheet's focus, so the field and its footer stay in view.
     var focus: FocusState<Bool>.Binding? = nil
+    // Keep the entire preview next to the input while the keyboard is up.
+    var thumbnail: Data? = nil
     static let footerID = "group-window-send-caption-footer"
 
     var body: some View {
         Section {
-            TextField("例：おなかを見せて寝ていた", text: $text, axis: .vertical)
-                .lineLimit(2...5)
-                .modifier(GroupCaptionFocus(focus: focus))
-                .disabled(locked)
-                .foregroundStyle(locked ? Color.secondary : Color.primary)
-                .accessibilityIdentifier("group-window-send-caption")
+            HStack(alignment: .top, spacing: 12) {
+                if let thumbnail, let image = UIImage(data: thumbnail) {
+                    Image(uiImage: image).resizable().scaledToFit()
+                        .frame(width: 56, height: 56)
+                        .accessibilityLabel("届ける写真")
+                        .accessibilityIdentifier("group-caption-thumbnail")
+                }
+                TextField("例：おなかを見せて寝ていた", text: $text, axis: .vertical)
+                    .lineLimit(2...5)
+                    .modifier(GroupCaptionFocus(focus: focus))
+                    .disabled(locked)
+                    .foregroundStyle(locked ? Color.secondary : Color.primary)
+                    .accessibilityIdentifier("group-window-send-caption")
+            }
             if let message = GroupPhotoCaption.validationMessage(for: text) {
                 Text(message).font(.footnote).foregroundStyle(.orange)
             }
@@ -4106,8 +4117,11 @@ struct GroupInvitationShareSheet: UIViewControllerRepresentable {
     /// 11/22 (A5): only when the link was actually handed to an app.
     var onCompleted: (() -> Void)? = nil
 
+    var shareText: String { message.isEmpty ? item : message + "\n" + item }
+
     func makeUIViewController(context: Context) -> UIActivityViewController {
-        let controller = UIActivityViewController(activityItems: [message, item], applicationActivities: nil)
+        // One plain text item keeps the message and the complete link together on Copy.
+        let controller = UIActivityViewController(activityItems: [shareText], applicationActivities: nil)
         controller.completionWithItemsHandler = { _, completed, _, _ in
             if completed { UsageCounter.shared.count(completedUsage) }  // Usage (11/7)
             onFinish()
@@ -4135,6 +4149,7 @@ struct WorkingLabel: View {
 
 /// The selected cat's cover, then recent photos, fetched only from this iPhone.
 struct WindowEntryCard<Destination: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let candidates: [PlusOfferPhoto]
     let destination: () -> Destination
     @Environment(\.membershipAccess) private var access
@@ -4182,15 +4197,18 @@ struct WindowEntryCard<Destination: View>: View {
                     .font(.subheadline.weight(.semibold))
                     .fixedSize(horizontal: false, vertical: true)
                 NavigationLink { destination() } label: {
-                    HStack(spacing: 6) {
-                        Text("まどを作る")
+                    let layout = typeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 6))
+                    layout {
+                        Text("まどを作る").fixedSize(horizontal: false, vertical: true)
                         FamilyNotebookPlusMark()
                     }
+                    .multilineTextAlignment(.center)
                     .font(.headline)
                     .frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.capsule)
+                .buttonBorderShape(typeSize.isAccessibilitySize ? .roundedRectangle(radius: 16) : .capsule)
                 .accessibilityLabel(FamilyNotebookPlusMark.isShown(for: access) ? NSLocalizedString("まどを作る、Plus", comment: "") : NSLocalizedString("まどを作る", comment: ""))
                 .accessibilityIdentifier("group-window-empty-create")
             }
@@ -4745,6 +4763,15 @@ private struct WindowCardComposer: View {
                             .disabled(working || partial != nil)
                         }
                     }
+                } else if let room = eligibleRooms.first, recipients.selected == [room.id] {
+                    // One destination needs no picker, but it must still be visible before sending.
+                    Label {
+                        Text(String(format: NSLocalizedString("「%@」に届ける", comment: ""), room.name))
+                            .fixedSize(horizontal: false, vertical: true)
+                    } icon: {
+                        Image(systemName: "paperplane")
+                    }
+                    .accessibilityIdentifier("window-confirmed-recipient")
                 }
                 if selectedAtLimit {
                     Text(GroupWindowPresentation.dailyPhotoLimitMessage)
@@ -4753,12 +4780,13 @@ private struct WindowCardComposer: View {
                     Text(unavailableMessage)
                         .accessibilityIdentifier("card-undeliverable")
                 }
-                if let image = UIImage(data: photo.jpeg) {
+                if !captionFocused, let image = UIImage(data: photo.jpeg) {
                     Image(uiImage: image).resizable().scaledToFit()
                         .frame(maxWidth: .infinity, maxHeight: 220)
                         .accessibilityLabel("届ける写真")
                 }
-                GroupCaptionField(text: $memo, locked: working || partial != nil, focus: $captionFocused)
+                GroupCaptionField(text: $memo, locked: working || partial != nil, focus: $captionFocused,
+                                  thumbnail: captionFocused ? photo.jpeg : nil)
                 if let partial {
                     Text(partial.message)
                         .font(.footnote)
@@ -5857,6 +5885,7 @@ struct GroupWindowFirstInviteScreen: View {
 // MARK: - People blocked on this iPhone (設定「ブロックした人」)
 
 struct GroupHiddenMembersView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var windows: [GroupWindowLocalPhotoStore.KnownWindow] = []
     @State private var loaded = false
     /// The row whose button was pressed, so only that one says it is working (11/6).
@@ -5876,13 +5905,15 @@ struct GroupHiddenMembersView: View {
     var body: some View {
         List {
             ForEach(hidden) { item in
-                HStack {
+                let layout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout())
+                layout {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(GroupDisplayName.withSan(item.member.name))")
                         Text(item.member.blocked == true ? item.window.name + NSLocalizedString("・ブロック中", comment: "") : item.window.name)
                             .font(.caption).foregroundStyle(.secondary)
                     }
-                    Spacer()
+                    if !typeSize.isAccessibilitySize { Spacer() }
                     Button {
                         running = item.id
                         // Cleared here, not on safety.isWorking: 「表示する」 never sets it.
@@ -6658,6 +6689,7 @@ enum GroupReportUnavailableText {
 /// The photo's report sheet and block question, kept apart from the photo
 /// screen so its long chain of modifiers stays quick to compile.
 private struct GroupPhotoSafetyDialogs: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let windowID: String
     let current: GroupWindowLocalPhotoStore.Entry?
     @Binding var reportTarget: GroupWindowLocalPhotoStore.Entry?
@@ -6672,11 +6704,35 @@ private struct GroupPhotoSafetyDialogs: ViewModifier {
             }
             // Blocking stops photos both ways in this window. What already
             // arrived stays; the other person is not told.
-            .confirmationDialog(blockQuestion, isPresented: $showsBlockConfirmation, titleVisibility: .visible) {
+            .confirmationDialog(blockQuestion, isPresented: blockPresentation(expanded: false), titleVisibility: .visible) {
                 Button("ブロックする", role: .destructive) { block() }
                 Button("キャンセル", role: .cancel) {}
             } message: {
-                Text("このまどで、お互いの写真が届かなくなります。相手には知らせません。")
+                blockExplanation
+            }
+            .sheet(isPresented: blockPresentation(expanded: true)) {
+                // Keep the explanation and action in reading order, without a narrow popover.
+                NavigationStack {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 20) {
+                            Text(blockQuestion).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                            blockExplanation
+                            Button("ブロックする", role: .destructive) {
+                                showsBlockConfirmation = false
+                                block()
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.large)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding()
+                    }
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("キャンセル") { showsBlockConfirmation = false }
+                        }
+                    }
+                }
             }
             .alert("まど", isPresented: failureShown) {
                 if let pending = safety.pendingBlocks[windowID]?.first {
@@ -6689,6 +6745,15 @@ private struct GroupPhotoSafetyDialogs: ViewModifier {
                 }
                 Button("閉じる", role: .cancel) {}
             } message: { Text(safety.failureMessage) }
+    }
+
+    private var blockExplanation: Text {
+        Text("このまどで、お互いの写真が届かなくなります。相手には知らせません。")
+    }
+
+    private func blockPresentation(expanded: Bool) -> Binding<Bool> {
+        Binding(get: { showsBlockConfirmation && typeSize.isAccessibilitySize == expanded },
+                set: { showsBlockConfirmation = $0 })
     }
 
     private var blockQuestion: String {

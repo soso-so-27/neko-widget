@@ -353,6 +353,9 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
         XCTAssertTrue(cameraSend.isHittable)
         XCTAssertFalse(one.staticTexts["届け先"].exists)
         XCTAssertEqual(one.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "card-destination-")).count, 0)
+        let recipient = one.descendants(matching: .any)["window-confirmed-recipient"].firstMatch
+        XCTAssertTrue(recipient.waitForExistence(timeout: 5))
+        XCTAssertTrue(recipient.label.contains(roomNames[0]))
         shot("confirm_1", one)
         cameraSend.tap()
         XCTAssertTrue(one.buttons["group-today-photo-fixture-owner"].waitForExistence(timeout: 15), one.debugDescription)
@@ -522,6 +525,7 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
             XCTAssertEqual(button.frame, frame)
         }
         XCTAssertTrue(progress.isHittable)
+        XCTAssertFalse(app.descendants(matching: .any)["group-window-screen-message"].firstMatch.exists)
         shot("detail_sending", app)
     }
 

@@ -33089,7 +33089,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "To change photos, touch and hold the widget, tap Edit Widget, then choose Photo source. You can also select a window."
+            "value": "Touch and hold the widget, tap Edit Widget, then choose Photos to Show. You can also select a window."
           }
         },
         "ja": {
@@ -50191,7 +50191,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Photo source"
+            "value": "Photos to Show"
           }
         },
         "ja": {
@@ -58936,6 +58936,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "猫の姿がはっきり写った一枚を含めて、%dつの場面で一冊に。"
+          }
+        }
+      }
+    },
+    "その他の理由": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その他の理由"
           }
         }
       }

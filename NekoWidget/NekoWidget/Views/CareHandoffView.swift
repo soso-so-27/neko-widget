@@ -360,7 +360,9 @@ private struct CareCatEditor: View {
             .navigationTitle("預けるとき").navigationBarTitleDisplayMode(.inline)
             .announcesWhenShown(error)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) { OutputPreferencesLink() }
+                ToolbarItem(placement: .topBarTrailing) {
+                    OutputPreferencesLink().labelStyle(.iconOnly).accessibilityLabel("資料の設定")
+                }
             ToolbarItem(placement: .topBarTrailing) { moreMenu }
             }
             .toolBottomBar { bottomBar }

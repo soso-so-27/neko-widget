@@ -8108,8 +8108,8 @@ class MemoCaptionOneWayTests(unittest.TestCase):
         self.assertNotIn("PhotoMemoryNoteStore", field)
         self.assertNotIn("text = ", field)
         # 11/25: the library sheet's field also holds still while it sends.
-        self.assertEqual(self.screen.count("GroupCaptionField(text: $memo, locked: working || partial != nil, focus: $captionFocused)"), 1)
-        self.assertEqual(self.screen.count("GroupCaptionField(text: $memo, locked: sealing || model.locksCaption(for: prepared), focus: $captionFocused)"), 1)
+        self.assertEqual(self.screen.count("GroupCaptionField(text: $memo, locked: working || partial != nil, focus: $captionFocused,"), 1)
+        self.assertEqual(self.screen.count("GroupCaptionField(text: $memo, locked: sealing || model.locksCaption(for: prepared), focus: $captionFocused,"), 1)
         self.assertNotIn("GroupCaptionField(text: $memo, photoIdentifier:", self.screen)
         self.assertEqual(self.screen.count('@State private var memo = ""'), 3)
 

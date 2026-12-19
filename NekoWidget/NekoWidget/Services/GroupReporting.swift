@@ -16,7 +16,7 @@ enum GroupReportReason: String, CaseIterable, Codable, Sendable {
         case .objectionable: NSLocalizedString("不適切な内容", comment: "")
         case .harassment: NSLocalizedString("嫌がらせ", comment: "")
         case .privacy: NSLocalizedString("プライバシー", comment: "")
-        case .other: NSLocalizedString("その他", comment: "")
+        case .other: NSLocalizedString("その他の理由", comment: "")
         }
     }
 }

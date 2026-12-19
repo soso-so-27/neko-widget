@@ -154,7 +154,9 @@ class DeliveryTests(unittest.TestCase):
         # 11/26 (96e): 「届ける」 in the bottom inset; with the keyboard up the
         # photo shrinks and the field's footer is scrolled into view.
         self.assertIn(".safeAreaInset(edge: .bottom) {", step)
-        self.assertIn("maxHeight: captionFocused ? 120 : 300", step)
+        self.assertIn("if !captionFocused, let image = UIImage(data: prepared.jpeg)", step)
+        self.assertIn("thumbnail: captionFocused ? prepared.jpeg : nil", step)
+        self.assertIn('.accessibilityIdentifier("group-caption-thumbnail")', WINDOW)
         self.assertIn("scroller.scrollTo(GroupCaptionField.footerID, anchor: .bottom)", step)
         self.assertIn(".navigationBarTitleDisplayMode(.inline)", step)
         self.assertIn("ToolbarItem(placement: .principal) {", step)

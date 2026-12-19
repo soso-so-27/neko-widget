@@ -59,7 +59,8 @@ class InviteMessageTests(unittest.TestCase):
         self.assertIn("CatCareStore.shared.state?.cats", cat)
         # Only the share sheet carries it: the link stays the URL alone.
         sheet = section(WINDOW, "struct GroupInvitationShareSheet: UIViewControllerRepresentable {", "struct WorkingLabel: View {")
-        self.assertIn("UIActivityViewController(activityItems: [message, item], applicationActivities: nil)", sheet)
+        self.assertIn(r'message.isEmpty ? item : message + "\n" + item', sheet)
+        self.assertIn("UIActivityViewController(activityItems: [shareText], applicationActivities: nil)", sheet)
         self.assertNotIn("catName", read("NekoWidget/Services/GroupInvitationLink.swift"))
 
 

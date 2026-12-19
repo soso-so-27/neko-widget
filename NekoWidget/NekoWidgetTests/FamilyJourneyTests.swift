@@ -34,6 +34,18 @@ final class FamilyJourneyTests: XCTestCase {
                         revoked: false, shareText: "fixture")
     }
 
+    func testSharedInvitationIsOneTextWithItsIntactLinkOnTheLastLine() throws {
+        for path in ["join", "family-join"] {
+            let link = "https://example.invalid/\(path)#v=3&sample=a%2Bb%3D"
+            for message in ["Join “Milo & Luna”", "「むぎとあめ」の招待", ""] {
+                let sheet = GroupInvitationShareSheet(item: link, message: message, onFinish: {})
+                XCTAssertEqual(sheet.shareText.components(separatedBy: "\n"), message.isEmpty ? [link] : [message, link])
+                let last = try XCTUnwrap(sheet.shareText.split(separator: "\n").last)
+                XCTAssertEqual(URL(string: String(last))?.absoluteString, link)
+            }
+        }
+    }
+
     func testFirstInviteWaitsForBothCallbacksInEitherOrderAndAdvancesOnce() throws {
         for dismissFirst in [true, false] {
             var share = FirstInviteShare()
