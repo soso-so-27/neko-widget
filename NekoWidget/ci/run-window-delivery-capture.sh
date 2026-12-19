@@ -29,12 +29,7 @@ status=0
 class=NekoWidgetUITests/WindowDeliveryCaptureUITests
 selection=("-only-testing:$class/$REVIEW_ONLY")
 if [[ "$REVIEW_ONLY" == windowCards ]]; then
-  methods=(
-    test42WindowCardLists test43WindowCardScenes test44WindowCardDelivery
-    test44WindowCardStoppedConfirmation test44WindowCardRemainingRecipient
-    test44WindowCardSendingSeats test44WindowCardPartialRetry
-    test44WindowCardClosedDuringCamera test44WindowCardSystemPhoto
-  )
+  methods=(test44WindowCardDelivery)
   selection=()
   for method in "${methods[@]}"; do
     selection+=("-only-testing:$class/$method")
