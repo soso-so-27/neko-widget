@@ -1492,6 +1492,9 @@ private struct LostCatPreviewView: View {
                     Button { expanded = true } label: {
                         Image(uiImage: image).resizable().scaledToFit()
                             .lostCatSheetEdge()
+                            .containerRelativeFrame(.vertical) { height, _ in
+                                max(140, height - (format.sharesPost ? 68 : 16))
+                            }
                             .accessibilityLabel("共有する迷子の猫の画像")
                             .accessibilityValue(draft.message)
                     }.buttonStyle(.plain).padding(.horizontal).padding(.vertical, 4)

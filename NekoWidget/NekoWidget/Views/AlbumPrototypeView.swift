@@ -364,6 +364,13 @@ enum AlbumPrototype {
     /// When no photo is assigned, the registered cats (two names, or 「うちの3匹」).
     static func names(for photos: [PhotoPresentation], assignments: [String: Set<String>],
                       profileNames: [String: String]) -> String {
+        bookNames(for: photos, assignments: assignments, profileNames: profileNames).standalone
+    }
+
+    /// Only a generated description changes case in "A year with …".
+    /// A registered name may itself be "My cats".
+    static func bookNames(for photos: [PhotoPresentation], assignments: [String: Set<String>],
+                          profileNames: [String: String]) -> (standalone: String, inSentence: String) {
         var counts: [String: Int] = [:]
         for photo in photos {
             for id in assignments[photo.localIdentifier] ?? [] { counts[id, default: 0] += 1 }
@@ -371,14 +378,16 @@ enum AlbumPrototype {
         let names = counts.sorted { $0.value > $1.value }
             .compactMap { profileNames[$0.key] }
             .prefix(2)
-        if !names.isEmpty { return names.joined(separator: NekoDisplayLocale.usesEnglish ? " and " : "と") }
-        // No photo says which cat: name the household instead of 「うちの子」.
         let registered = profileNames.values.sorted()
-        switch registered.count {
-        case 0: return NSLocalizedString("うちの子", comment: "")
-        case 1, 2: return registered.joined(separator: NekoDisplayLocale.usesEnglish ? " and " : "と")
-        default: return String(format: NSLocalizedString("うちの%@匹", comment: ""), "\(registered.count)")
+        let english = NekoDisplayLocale.usesEnglish
+        if !names.isEmpty || (1...2).contains(registered.count) {
+            let actual = names.isEmpty ? registered : Array(names)
+            let text = actual.joined(separator: english ? " and " : "と")
+            return (text, text)
         }
+        let household = registered.isEmpty ? NSLocalizedString("うちの子", comment: "")
+            : String(format: NSLocalizedString("うちの%@匹", comment: ""), "\(registered.count)")
+        return (household, english ? household.lowercased() : household)
     }
 }
 
@@ -759,7 +768,8 @@ struct AlbumPrototypeView: View {
         let photos = AlbumPrototype.photos(inYear: year, from: catPhotos)
         return arrivalCard(arrival: AlbumPrototype.yearArrivalDate(year) ?? .distantFuture, id: id,
                            wrapped: !opened.contains(id), year: year, month: nil,
-                           names: AlbumPrototype.names(for: photos, assignments: assignments, profileNames: profileNames),
+                           names: AlbumPrototype.bookNames(for: photos, assignments: assignments,
+                                                           profileNames: profileNames).inSentence,
                            window: AlbumPrototype.windowPhoto(in: photos, assignments: assignments),
                            accessibilityTitle: String(format: NSLocalizedString("%@年の作品", comment: ""), "\(String(year))")) { yearStory = YearStory(year: year) }
             .accessibilityIdentifier("album-prototype-year")
@@ -1426,8 +1436,8 @@ struct AlbumFirstSpread {
               let lead = first.photos.first else { return nil }
         year = key.year
         month = nil
-        names = AlbumPrototype.names(for: photos, assignments: key.library.assignments,
-                                     profileNames: key.library.profileNames)
+        names = AlbumPrototype.bookNames(for: photos, assignments: key.library.assignments,
+                                         profileNames: key.library.profileNames).inSentence
         photo = lead
         caption = String(format: NSLocalizedString("%@月", comment: ""), AlbumPrototype.monthName(first.month))
     }
@@ -1556,17 +1566,23 @@ struct AlbumWorkGate<Content: View>: View {
                                                  reasonOverride: yearReason, onDeclined: { dismiss() })
                         .environment(\.plusOfferPhoto, coverPhoto)
                     if let sample {
-                        ScrollView {
-                            VStack(spacing: 0) {
-                                if decision == .membershipRequired {
-                                    AlbumFirstSpreadView(key: sample).id(sample)
+                        GeometryReader { space in
+                            // Keep room for the page control, explanation and price button on a short phone.
+                            // Scroll remains available for large text and landscape.
+                            let coverWidth = max(190, (space.size.height - 220) * 1122 / 1402)
+                            ScrollView {
+                                VStack(spacing: 0) {
+                                    if decision == .membershipRequired {
+                                        AlbumFirstSpreadView(key: sample).id(sample)
+                                            .frame(maxWidth: coverWidth)
+                                    }
+                                    prompt
                                 }
-                                prompt
+                                .frame(maxWidth: 520)
+                                .frame(maxWidth: .infinity)
                             }
-                            .frame(maxWidth: 520)
-                            .frame(maxWidth: .infinity)
+                            .scrollBounceBehavior(.basedOnSize)
                         }
-                        .scrollBounceBehavior(.basedOnSize)
                         .navigationTitle(decision == .membershipRequired ? NSLocalizedString("試し読み", comment: "") : "")
                         .navigationBarTitleDisplayMode(.inline)
                     } else {
@@ -2525,6 +2541,7 @@ private struct YearBookView: View {
     private var pageSelection: Binding<Int> { reading.selection(for: YearStoryView.periodIdentifier(year), in: leaves) }
     private var index: Int { pageSelection.wrappedValue }
     private let names: String
+    private let coverNames: String
     private let photoCount: Int
     private let monthCount: Int
 
@@ -2542,8 +2559,10 @@ private struct YearBookView: View {
         self.yearPhotos = yearPhotos
         let scenes = AlbumPrototype.yearScenes(year, photos: yearPhotos)
         let nine = scenes.count >= 9 ? AlbumPrototype.pickYear(scenes) : []
-        names = AlbumPrototype.names(for: yearPhotos, assignments: input.library.assignments,
-                                     profileNames: input.library.profileNames)
+        let titles = AlbumPrototype.bookNames(for: yearPhotos, assignments: input.library.assignments,
+                                              profileNames: input.library.profileNames)
+        names = titles.standalone
+        coverNames = titles.inSentence
         photoCount = yearPhotos.count
         let pages = AlbumPrototype.yearLayout(year, scenes: scenes)
         var result: [Leaf] = pages.isEmpty ? [] : [.cover]
@@ -2561,7 +2580,7 @@ private struct YearBookView: View {
                              page: exportPage, photos: yearPhotos,
                              leaves: leaves, index: pageSelection, months: chapters,
                              paperIdea: { edition in
-                                 AnnualPaperIdea(year: year, names: names,
+                                 AnnualPaperIdea(year: year, names: coverNames,
                                      shelfWindow: AlbumPrototype.windowPhoto(
                                          in: yearPhotos, assignments: input.library.assignments
                                      ), leaves: edition)
@@ -2630,7 +2649,7 @@ private struct YearBookView: View {
     @ViewBuilder private func leafView(_ leaf: Leaf, shown: Bool) -> some View {
         switch leaf {
         case .cover:
-            AlbumJacket(year: year, month: nil, names: names, placement: .reader)
+            AlbumJacket(year: year, month: nil, names: coverNames, placement: .reader)
         case let .month(page):
             if page.photos.count == 1, let photo = page.photos.first {
                 BookPrint(photo: photo, caption: String(format: NSLocalizedString("%@月", comment: ""), AlbumPrototype.monthName(page.month)), shown: shown)
@@ -2741,6 +2760,7 @@ private struct YearStoryContentView: View {
     @State private var pages: [Page] = []
     @State private var nine: [PhotoPresentation] = []
     @State private var names = NSLocalizedString("うちの子", comment: "")
+    @State private var coverNames = ""
     @State private var isBuilt = false
 
     private var cardTitle: String { String(format: NSLocalizedString("%@年の%@枚", comment: ""), "\(year)", NekoDisplayLocale.photoQuantityArgument(String(nine.count))) }
@@ -2755,7 +2775,9 @@ private struct YearStoryContentView: View {
     private func build() {
         let yearPhotos = AlbumPrototype.photos(inYear: year, from: catPhotos)
         nine = AlbumPrototype.pickYear(yearPhotos)
-        names = AlbumPrototype.names(for: yearPhotos, assignments: assignments, profileNames: profileNames)
+        let titles = AlbumPrototype.bookNames(for: yearPhotos, assignments: assignments, profileNames: profileNames)
+        names = titles.standalone
+        coverNames = titles.inSentence
         pages = Self.makePages(year: year, yearPhotos: yearPhotos, nine: nine, catPhotos: catPhotos,
                            assignments: assignments, profileNames: profileNames)
         isBuilt = true
@@ -2897,7 +2919,7 @@ private struct YearStoryContentView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(verbatim: String(year))
                         .font(.system(size: 72, weight: .bold, design: .serif))
-                    Text(verbatim: String(format: NSLocalizedString("%@の 1 年", comment: ""), "\(names)"))
+                    Text(verbatim: String(format: NSLocalizedString("%@の 1 年", comment: ""), coverNames))
                         .font(.footnote.weight(.semibold)).tracking(2).opacity(0.9)
                 }
                 .foregroundStyle(.white)

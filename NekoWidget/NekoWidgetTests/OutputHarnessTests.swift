@@ -595,6 +595,16 @@ final class OutputHarnessTests: XCTestCase {
     }
 
     @MainActor
+    func testAnnualCoverOnlyLowercasesGeneratedDescriptions() {
+        let named = AlbumPrototype.bookNames(for: [], assignments: [:], profileNames: ["cat": "My cats"])
+        XCTAssertEqual(named.standalone, "My cats")
+        XCTAssertEqual(named.inSentence, "My cats")
+        let unnamed = AlbumPrototype.bookNames(for: [], assignments: [:], profileNames: [:])
+        XCTAssertEqual(unnamed.inSentence, NekoDisplayLocale.usesEnglish
+                       ? unnamed.standalone.lowercased() : unnamed.standalone)
+    }
+
+    @MainActor
     func testAnnualBooksKeepQuietMonthsAndBoundBusyOnes() throws {
         let calendar = Calendar.nekoGregorian
         func shots(_ month: Int, _ count: Int) -> [PhotoPresentation] {

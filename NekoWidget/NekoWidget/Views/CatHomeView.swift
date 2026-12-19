@@ -255,7 +255,8 @@ enum CatHomeTool: CaseIterable {
         case .care: NSLocalizedString("預ける", comment: "")
         case .lost: NSLocalizedString("迷子", comment: "")
         case .evacuation: NSLocalizedString("避難", comment: "")
-        case .showcase: NSLocalizedString("見せる", comment: "")
+        case .showcase: NekoDisplayLocale.usesEnglish
+                ? NSLocalizedString("写真ギャラリー", comment: "") : NSLocalizedString("見せる", comment: "")
         }
     }
 
