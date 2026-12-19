@@ -604,8 +604,9 @@ final class FamilyNotebookStore: @unchecked Sendable {
                   !knownIDs.contains(h.version.operationID) else { throw FamilyNotebookError.operationCollision }
         }
         let operations = try FamilyNotebookCore.merge([], state.operations)
+        let activeMappings = state.snapshot.activeMappings
         guard operations.count == state.operations.count, state.clock >= (operations.map(\.version.clock).max() ?? 0),
-              Set(state.snapshot.activeMappings.map(\.sourceKey)).count == state.snapshot.activeMappings.count,
+              Set(activeMappings.map(\.sourceKey)).count == activeMappings.count,
               Set(state.mappings.map { $0.familyCatID.uuidString + ":" + $0.sourceKey }).count == state.mappings.count,
               state.mappings.allSatisfy({ FamilyNotebookCore.validIdentifier($0.sourceKey) }),
               state.ledgerKeys.allSatisfy(FamilyNotebookCore.validIdentifier),
@@ -622,14 +623,22 @@ final class FamilyNotebookStore: @unchecked Sendable {
                   mapping.recordID == nil || (mapping.recordID != mapping.familyCatID && mapping.recordID != familyID),
                   mapping.recordID == nil || (mapping.profileID == nil && mapping.toolCatID == nil)
             else { throw FamilyNotebookError.mappingConflict }
-            for other in state.snapshot.activeMappings where other != mapping {
-                if state.snapshot.unsharedCatIDs.contains(mapping.familyCatID) { continue }
-                let sameProfile = mapping.profileID != nil && mapping.profileID == other.profileID
-                let sameTool = mapping.toolCatID != nil && mapping.toolCatID == other.toolCatID
-                let sameRecord = mapping.recordID != nil && mapping.recordID == other.recordID
-                guard !(sameProfile || sameTool || sameRecord) || mapping.familyCatID == other.familyCatID
-                else { throw FamilyNotebookError.mappingConflict }
+        }
+        // Historical links must be well-formed too, but only active links
+        // own local IDs. Keep each kind of ID in its own namespace.
+        func register(_ id: UUID?, for cat: UUID, in owners: inout [UUID: UUID]) throws {
+            guard let id else { return }
+            if let owner = owners.updateValue(cat, forKey: id), owner != cat {
+                throw FamilyNotebookError.mappingConflict
             }
+        }
+        var profiles: [UUID: UUID] = [:]
+        var tools: [UUID: UUID] = [:]
+        var records: [UUID: UUID] = [:]
+        for mapping in activeMappings {
+            try register(mapping.profileID, for: mapping.familyCatID, in: &profiles)
+            try register(mapping.toolCatID, for: mapping.familyCatID, in: &tools)
+            try register(mapping.recordID, for: mapping.familyCatID, in: &records)
         }
         let decisions = state.farewellDecisions ?? []
         guard Set(decisions.map(\.actionID)).count == decisions.count else { throw FamilyNotebookError.corruptStorage }

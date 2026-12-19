@@ -348,7 +348,10 @@ struct FamilyNotebookSnapshot: Equatable, Sendable {
         Set(operations.filter { $0.target.collection == .cat && $0.target.field == .sharingEnded }.map { $0.target.familyCatID })
     }
     /// Retain old mappings for history/consent, but never use them for new local writes.
-    var activeMappings: [FamilyNotebookLocalMapping] { mappings.filter { !unsharedCatIDs.contains($0.familyCatID) } }
+    var activeMappings: [FamilyNotebookLocalMapping] {
+        let ended = unsharedCatIDs
+        return mappings.filter { !ended.contains($0.familyCatID) }
+    }
 
     func fieldState(for target: FamilyNotebookTarget) -> FamilyNotebookFieldState? {
         FamilyNotebookCore.resolve(target: target, operations: operations,
