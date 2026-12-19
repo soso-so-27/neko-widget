@@ -187,12 +187,104 @@ final class ReviewScreenshotUITests: XCTestCase {
     }
 
     @MainActor
+    func testUSMissingSettings() {
+        for large in [false, true] {
+            let family = launch(fixture + ["--app-store-screenshot-cat-care", "--family-report-replies-fixture", "--localized-family-entry"] + textSize(large), tools: true)
+            let notebook = family.navigationBars["Family Notebook"]
+            variantShot("66_family_notebook_top", large, family) {
+                if let reason = openSettings(family) { return reason }
+                let row = family.buttons["settings-family-notebook"]
+                guard reveal(row, family, maximumSwipes: 16) else { return "notebook row missing" }
+                row.tap()
+                guard notebook.waitForExistence(timeout: 12) else { return "notebook did not open" }
+                settle(2)
+                if family.alerts.firstMatch.exists, family.alerts.firstMatch.buttons["Close"].exists {
+                    family.alerts.firstMatch.buttons["Close"].tap()
+                    settle(1)
+                }
+                return nil
+            }
+            variantShot("66b_family_notebook_bottom", large, family) {
+                guard notebook.exists else { return "notebook missing" }
+                scrollToEnd(family, maximumSwipes: 10)
+                return nil
+            }
+            variantShot("66c_family_report_replies", large, family) {
+                let row = family.buttons["family-notebook-report-replies"].firstMatch
+                guard reveal(row, family, maximumSwipes: 14) else { return "report row missing" }
+                row.tap()
+                guard family.navigationBars["Report updates"].waitForExistence(timeout: 10) else { return "reports missing" }
+                settle(1)
+                return nil
+            }
+            family.terminate()
+        }
+        // With AX5 the last button is not materialized until scrolled into view.
+        let account = launch(["--managed-preservation-membership-ui-fixture", "--preservation-account-deletion-ui-fixture"] + textSize(true))
+        shot("73_autosave_account_deletion_ax5", account) {
+            guard account.navigationBars["Delete Auto Backup account"].waitForExistence(timeout: 20) else { return "no page" }
+            return nil
+        }
+        shot("73_autosave_account_deletion_button_ax5", account) {
+            reveal(account.buttons["preservation-account-delete"], account, maximumSwipes: 8) ? nil : "cannot reveal button"
+        }
+        account.terminate()
+    }
+
+    @MainActor
+    func testUSBlockedPeople() {
+        // In the disposable local fixture, the Settings row only appears after a mock block.
+        for large in [false, true] {
+            let app = launch(fixture + ["--group-window-screens-fixture", "--group-window-hearts-fixture", "--group-window-caption-fixture"] + textSize(large))
+            variantShot("65_settings_blocked_people", large, app) {
+                guard openFixtureWindow(app) else { return "sample window missing" }
+                let first = app.descendants(matching: .any).matching(identifier: "group-photo-tile-photo").firstMatch
+                guard first.waitForExistence(timeout: 15) else { return "sample tile missing" }
+                settle(1.5)
+                first.tap()
+                let menu = app.buttons["Photo actions"].firstMatch
+                guard menu.waitForExistence(timeout: 10) else { return "no menu" }
+                menu.tap()
+                let block = app.buttons["group-photo-block"].firstMatch
+                guard block.waitForExistence(timeout: 5) else { return "no block" }
+                block.tap()
+                let confirm = app.buttons["Block"].firstMatch
+                guard confirm.waitForExistence(timeout: 8) else { return "no confirmation" }
+                self.variantShot("65a_block_dialog", large, app) { nil }
+                confirm.tap()
+                settle(2)
+                for _ in 0..<3 {
+                    if app.alerts.firstMatch.exists {
+                        let alert = app.alerts.firstMatch
+                        if alert.buttons["Close"].exists { alert.buttons["Close"].tap() }
+                        else if alert.buttons["Cancel"].exists { alert.buttons["Cancel"].tap() }
+                        else { break }
+                    } else if app.buttons["Close"].firstMatch.exists, app.buttons["Close"].firstMatch.isHittable {
+                        app.buttons["Close"].firstMatch.tap()
+                    } else { break }
+                    settle(0.9)
+                }
+                if app.buttons["group-window-open-members"].exists, !app.tabBars.buttons["Your cat"].firstMatch.isHittable {
+                    back(app)
+                }
+                if let reason = openSettings(app) { return reason }
+                let row = app.buttons["settings-group-hidden-members"]
+                if let reason = pushFromSettings(app, row, "Blocked people") { return reason }
+                return app.navigationBars["Blocked people"].exists ? nil : "blocked list missing"
+            }
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func test34LostDraftSaveFailure() {
         let app = launch(["--lost-cat-draft-ui-fixture", "--lost-cat-fail-next-save"])
         let guide = app.buttons["lost-cat-row-guide"]
         XCTAssertTrue(guide.waitForExistence(timeout: 15))
         guide.tap()
-        let office = app.buttons["lost-cat-office-police"]
+        let office = app.buttons["lost-cat-office-animalCenter"]
+        XCTAssertTrue(office.waitForExistence(timeout: 6) || reveal(office, app))
+        shot("lost_guide_us", app) { nil }
         XCTAssertTrue(reveal(office, app))
         office.tap()
         app.buttons["Close"].tap()
@@ -209,6 +301,7 @@ final class ReviewScreenshotUITests: XCTestCase {
         guide.tap()
         XCTAssertTrue(reveal(office, app))
         XCTAssertTrue((office.value as? String)?.contains("Contacted") == true)
+        shot("lost_guide_us_after_retry", app) { nil }
     }
 
     @MainActor
