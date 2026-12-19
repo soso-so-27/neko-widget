@@ -286,7 +286,13 @@ struct PhotoMemoryNoteEditor: View {
             measuredOn: weightDateKnown ? Self.dayFormatter().string(from: weightDate) : nil,
             catName: weightCatName), catID: weightCatID)
     }
-    private var validWeight: Bool { !weightEnabled || draftWeight != nil }
+    // Let the owner edit the rest of an older memo without discarding its
+    // weight. A new or changed weight must also fit the cat's history.
+    private var validWeight: Bool {
+        guard weightEnabled else { return true }
+        guard let draftWeight else { return false }
+        return CatCareLimits.gramsRange.contains(draftWeight.value.grams) || draftWeight == originalWeight
+    }
     private func loadWeight(_ weight: PhotoMemoWeight?) {
         weightEnabled = weight != nil; weightKg = weight.map { ReportUnits.inputText($0.value.grams, unit: inputUnit) } ?? ""
         weightDateKnown = weight?.value.measuredOn != nil
@@ -396,7 +402,13 @@ struct PhotoMemoryNoteEditor: View {
                             .accessibilityIdentifier("memo-weight-input")
                         unitPicker
                     }
-                    if !weightKg.isEmpty && !validWeight { Text("選んだ単位で小数点以下3けたまで入力してください。").font(.caption).foregroundStyle(.secondary) }
+                    if !weightKg.isEmpty && !validWeight {
+                        if draftWeight != nil {
+                            Text("体重は30 kg（約66 lb）以下で入力してください。").font(.caption).foregroundStyle(.secondary)
+                        } else {
+                            Text("選んだ単位で小数点以下3けたまで入力してください。").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
                     if !weightCats.isEmpty {
                         Picker("測定した猫", selection: $weightCatID) {
                             Text(weightCatID == nil && weightCatName != nil ? String(format: NSLocalizedString("%@（どの子か選んでください）", comment: ""), "\(weightCatName!)") : NSLocalizedString("選ばない", comment: "")).tag(Optional<UUID>.none)
@@ -526,7 +538,7 @@ struct PhotoMemoryNoteEditor: View {
     }
 
     private func save(_ value: String) async {
-        guard isLoaded, !isSaving else { return }
+        guard isLoaded, !isSaving, validWeight else { return }
         isSaving = true
         defer { isSaving = false }
         do {

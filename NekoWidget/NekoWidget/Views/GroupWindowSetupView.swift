@@ -150,12 +150,13 @@ enum GroupWindowPresentation {
             || (window.ownerParticipantID != nil && window.ownerParticipantID == window.myParticipantID)
     }
 
-    /// 11/23 (猫友のまど): made on this iPhone from the まど's name and the
-    /// first named cat in この子. It goes only into the share sheet, where it
-    /// can be changed; nothing of it is sent to the relay.
+    /// Never guess which cat to name in text handed to another app.
     static func inviteMessage(windowName: String, catName: String?) -> String {
         let window = windowName.isEmpty ? NekoOutput.invitation("まど", comment: "") : String(format: NekoOutput.invitation("「%@」", comment: ""), windowName)
-        let cat = catName.map { String(format: NekoOutput.invitation("うちの%@", comment: ""), "\($0)") } ?? NekoOutput.invitation("うちの子", comment: "")
+        guard let catName else {
+            return String(format: NekoOutput.invitation("%@に席をとったよ。うちの子の写真を届け合おう。無料で入れるよ", comment: ""), window)
+        }
+        let cat = String(format: NekoOutput.invitation("うちの%@", comment: ""), catName)
         return String(format: NekoOutput.invitation("%@に席をとったよ。%@の写真を届け合おう。無料で入れるよ", comment: ""), "\(window)", "\(cat)")
     }
 
@@ -163,11 +164,16 @@ enum GroupWindowPresentation {
         inviteMessage(windowName: windowName, catName: ownCatName)
     }
 
-    /// The first named cat in この子, or nil (the message then says 「うちの子」).
     @MainActor static var ownCatName: String? {
-        (CatCareStore.shared.state?.cats ?? []).lazy
-            .compactMap { $0.name?.value.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .first { !$0.isEmpty }
+        invitationName(in: CatCareStore.shared.state?.cats ?? [])
+    }
+
+    static func invitationName(in cats: [CatCareRecord]) -> String? {
+        let live = cats.filter { $0.deletedAt == nil }
+        guard live.count == 1,
+              let name = live.first?.name?.value.trimmingCharacters(in: .whitespacesAndNewlines),
+              !name.isEmpty else { return nil }
+        return name
     }
 
     /// 11/23 (猫友のまど): the seats still open, under the same cap.

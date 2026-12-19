@@ -44,10 +44,14 @@ final class CareHandoffStore: ObservableObject {
     }
     /// 11/8: remembers what this memo included and when it was made; 11/21:
     /// with the period and the request it handed over (only they expire).
-    func recordMade(health: Bool, contacts: Bool, at date: Date = Date()) {
+    func recordMade(health: Bool, contacts: Bool, household: (period: String, request: String)?, at date: Date = Date()) {
         update {
-            $0.includesHealth = health; $0.includesContacts = contacts; $0.lastMadeAt = date
-            $0.madePeriod = $0.period; $0.madeRequest = $0.request
+            $0.includesHealth = health
+            $0.includesContacts = contacts
+            guard let household, $0.period == household.period, $0.request == household.request else { return }
+            $0.lastMadeAt = date
+            $0.madePeriod = household.period
+            $0.madeRequest = household.request
         }
     }
     /// 11/8: 14 days after the last memo, the period and the request it
@@ -247,7 +251,8 @@ final class CareHandoffStore: ObservableObject {
         guard !disclosure.catIDs.isEmpty, disclosure.catIDs.isSubset(of: Set(plan.cats.map(\.id)))
         else { throw CareHandoffError.noSelection }
         let household = CatCareStore.shared.state?.household
-        let cats = try plan.cats.filter { disclosure.catIDs.contains($0.id) }.map { cat in
+        let selected = plan.cats.filter { disclosure.catIDs.contains($0.id) }
+        let cats = try selected.map { cat in
             // Everyday care and health come from 「この子のこと」, one place for each cat.
             let care = CatCareSummary.record(toolCatID: cat.toolCatID ?? cat.id, profileIdentifier: cat.profileID)
             // 11/9: the face photo of 「この子のこと」 (the memo's own older photo
@@ -275,8 +280,12 @@ final class CareHandoffStore: ObservableObject {
             disclosure.catIDs.contains(cat.id) && CareCheckTable.hasMedicine(
                 CatCareSummary.record(toolCatID: cat.toolCatID ?? cat.id, profileIdentifier: cat.profileID))
         }
-        record.checkTable = CareCheckTable(period: plan.requestText(\.period, \.period, chosen: disclosure.catIDs),
-                                           catNames: cats.map(\.name), medicine: medicine)
+        if selected.contains(where: { $0.familyContext == nil }) {
+            record.householdRequest = (plan.period, plan.request)
+        }
+        record.checkTable = CareCheckTable(stays: selected.map { cat in
+            (name: cat.displayName, period: cat.familyContext?.period ?? plan.period)
+        }, medicine: medicine, now: record.createdAt)
         return record
     }
     private static func normalizedJPEG(_ data: Data) throws -> Data {

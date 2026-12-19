@@ -75,8 +75,9 @@ enum EvacuationExporter {
         }
         // The name is the header's; no line when there is no photo.
         for (label, value) in record.fields {
-            // A small grey label over its value, as on the screen.
-            body.append(NSAttributedString(string: NekoOutput.label(label, comment: "") + "\n", attributes: [
+            // The store already localized generated labels. Other headings
+            // are the owner's destination names, even when they match a key.
+            body.append(NSAttributedString(string: label + "\n", attributes: [
                 .font: UIFont.systemFont(ofSize: fontSize - 3), .foregroundColor: ToolMemoPage.labelColor,
                 .paragraphStyle: labelParagraph
             ]))

@@ -7,6 +7,30 @@ def source(name):
     return next((ROOT / "NekoWidget").rglob(name)).read_text(encoding="utf-8")
 
 class ToolsReviewContracts(unittest.TestCase):
+    def test_handed_records_keep_selected_observations_and_original_labels(self):
+        vet = source("VeterinaryVisitView.swift").split("private func renderDocument(pdf:", 1)[1]
+        self.assertNotIn("catCareFields.contains", vet)
+        self.assertIn("if let weight = entry.weight {", vet)
+        self.assertIn("let day = VeterinaryEntryDates.day(entry)", vet)
+        photo = vet.split("if entry.photoFile != nil {", 1)[1].split("images.append", 1)[0]
+        self.assertIn("guard let data", photo)
+        self.assertIn("exportError =", photo)
+        self.assertIn("return", photo)
+        store = source("EvacuationStore.swift")
+        proof = store.split("guard let proof = care?.vaccinationProof", 1)[1].split("attachments.append", 1)[0]
+        self.assertIn("else { continue }", proof)
+        self.assertIn("else { throw EvacuationStorageError.proofUnavailable }", proof)
+        exporter = source("EvacuationExporter.swift")
+        self.assertNotIn("NekoOutput.label(label,", exporter)
+        self.assertIn('string: label + "\\n"', exporter)
+
+    def test_weight_entry_honors_history_range_and_preserves_existing_memos(self):
+        memo = source("PhotoMemoryNoteView.swift")
+        self.assertIn("CatCareLimits.gramsRange.contains(draftWeight.value.grams) || draftWeight == originalWeight", memo)
+        self.assertIn("guard isLoaded, !isSaving, validWeight else", memo)
+        self.assertIn("CatCareLimits.isValidWeight(grams:", source("CatCareView.swift"))
+
+
     # 11/12 (案D): the tools are one row of five equal round buttons; at the
     # accessibility text sizes they become one column of rows (it was a
     # two-column grid of tiles with one column at those sizes).
@@ -71,8 +95,8 @@ class ToolsReviewContracts(unittest.TestCase):
         self.assertEqual(renderer.count('return try writeExport(data, fileName:'), 3)
         # Every file written for sharing is one the cleanup owns (round 2: the
         # story, the small flyer and 「見つかりました」 too).
-        self.assertIn('return try writeExport(data, fileName: "迷子の猫.png")', renderer)
-        self.assertIn('return try writeExport(data, fileName: "迷子の猫.pdf")', renderer)
+        self.assertIn('return try writeExport(data, fileName: NSLocalizedString("迷子の猫.png", comment: ""))', renderer)
+        self.assertIn('return try writeExport(data, fileName: NSLocalizedString("迷子の猫.pdf", comment: ""))', renderer)
         self.assertIn('return try writeExport(data, fileName: LostCatOutput.foundFileName)', renderer)
         self.assertEqual(renderer.count('fileName: output.fileName'), 2)
         self.assertIn('guard LostCatOutput.exportFileNames.contains(file.lastPathComponent) else { return }', renderer)

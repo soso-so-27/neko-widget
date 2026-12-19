@@ -837,8 +837,11 @@ struct LostCatDraftView: View {
                 .accessibilityLabel(title)
                 .accessibilityIdentifier("lost-cat-\(field)"), focus: focus)
             if FieldCount.isShown(text.wrappedValue.count, limit: limit) {
+                let excess = text.wrappedValue.count - limit
+                let warning = excess == 1 ? NSLocalizedString("（1文字多い）", comment: "")
+                    : String(format: NSLocalizedString("（%@文字多い）", comment: ""), "\(excess)")
                 Text(String(format: NSLocalizedString("%@ / %@文字", comment: ""), "\(text.wrappedValue.count)", "\(limit)")
-                     + (text.wrappedValue.count > limit ? String(format: NSLocalizedString("（%@文字多い）", comment: ""), "\(text.wrappedValue.count - limit)") : ""))
+                     + (excess > 0 ? warning : ""))
                     .font(.caption).monospacedDigit()
                     .foregroundStyle(text.wrappedValue.count > limit ? Color.red : Color.secondary)
                     .frame(maxWidth: .infinity, alignment: .trailing)

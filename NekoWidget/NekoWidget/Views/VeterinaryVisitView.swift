@@ -1911,14 +1911,20 @@ private struct VeterinaryReadView: View {
             let number = offset + 1
             // Every chosen photo (at most 20 per memo), made small enough to
             // keep the whole set in memory while the pages are drawn.
-            if entry.photoFile != nil, let data = try? await store.image(for: entry, visitID: visit.id),
-               let image = VeterinaryMemoExporter.image(data) {
+            if entry.photoFile != nil {
+                guard let data = try? await store.image(for: entry, visitID: visit.id),
+                      let image = VeterinaryMemoExporter.image(data) else {
+                    exportError = NSLocalizedString("選んだ写真を読み込めなかったため、資料を作成できませんでした。写真を確認してからもう一度お試しください。", comment: "")
+                    return
+                }
                 images.append((number, image))
             }
             var lines: [String] = []
             if let seconds = videos[entry.id] { lines.append(NekoOutput.label("動画 ", comment: "") + VeterinaryVisitEntry.durationText(seconds)) }
             if !entry.text.isEmpty { lines.append(entry.text) }
-            if let weight = entry.weight, !catCareFields.contains(where: { $0.1.contains(CatCareFormat.weight(weight.grams)) }) {
+            // A selected observation is part of the visit, even if a separate
+            // summary happens to contain the same rounded weight.
+            if let weight = entry.weight {
                 lines.append(String(format: NekoOutput.label("体重 %@", comment: ""), "\(CatCareFormat.weight(weight.grams))"))
             }
             if !lines.isEmpty, let day = VeterinaryEntryDates.day(entry) { lines.append(DayText.japanese(day)) }

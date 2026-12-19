@@ -500,10 +500,11 @@ struct EvacuationScheduledNotice: Equatable {
 }
 
 enum EvacuationStorageError: LocalizedError {
-    case invalidRecord, unreadable, photoUnavailable, tooLarge
+    case invalidRecord, unreadable, photoUnavailable, proofUnavailable, tooLarge
     var errorDescription: String? {
         switch self {
         case .invalidRecord, .unreadable: NSLocalizedString("避難の備えを開けませんでした。書いた内容は消えていません。", comment: "")
+        case .proofUnavailable: NSLocalizedString("ワクチンの証明写真を読み込めませんでした。登録した写真を確認してからもう一度お試しください。", comment: "")
         case .photoUnavailable: NSLocalizedString("写真を開けませんでした。もう一度選んでください。", comment: "")
         case .tooLarge: NSLocalizedString("内容が長すぎます。長い欄を短くしてください。", comment: "")
         }

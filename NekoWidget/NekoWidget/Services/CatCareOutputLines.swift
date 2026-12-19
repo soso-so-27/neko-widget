@@ -314,10 +314,12 @@ enum CatCareSummary {
                 let sign = diff > 0 ? "＋" : diff < 0 ? "−" : "±"
                 if ReportUnits.english || ReportUnits.weight == "lb" {
                     let unit = ReportUnits.weight
-                    let delta = String(format: "%.2f", ReportUnits.weightValue(grams: abs(diff), unit: unit))
+                    let change = ReportUnits.weightValue(grams: abs(diff), unit: unit)
+                    let delta = String(format: change > 0 && change < 0.005 ? "%.3f" : "%.2f", change)
                     line += String(format: NekoOutput.label("（前回から %@%@%@）", comment: ""), sign, delta, unit)
                 } else {
-                    line += "（前回から \(sign)\(String(format: "%.2f", Double(abs(diff)) / 1000))kg）"
+                    let delta = String(format: (1...4).contains(abs(diff)) ? "%.3f" : "%.2f", Double(abs(diff)) / 1000)
+                    line += "（前回から \(sign)\(delta)kg）"
                 }
             }
             return line

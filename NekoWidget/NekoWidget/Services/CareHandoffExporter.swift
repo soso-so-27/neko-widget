@@ -19,6 +19,8 @@ struct CareHandoffShareRecord {
     var isCareMemo = true
     /// Round 2 (11/8): 「日ごとのチェック表」, the last page of the PDF only.
     var checkTable: CareCheckTable? = nil
+    // Captured at preview time, never read from a different cat at export time.
+    var householdRequest: (period: String, request: String)? = nil
 
     /// Round 2 (11/8): 「文字で送る」, shared with the PDF or the image.
     var plainText: String {
@@ -123,7 +125,7 @@ enum CareHandoffExporter {
         // One block a cat; a block that does not fit goes on to the next page.
         struct TablePiece { let cat: Int; let rows: Range<Int>; let y: CGFloat }
         let rowHeight: CGFloat = 24
-        let table = pdf ? record.checkTable.flatMap { $0.days.isEmpty || $0.catNames.isEmpty ? nil : $0 } : nil
+        let table = pdf ? record.checkTable.flatMap { $0.catNames.isEmpty ? nil : $0 } : nil
         let tableTop = margin + 58, tableBottom = size.height - margin - 26
         let tableTitle: CGFloat = (table?.catNames.count ?? 0) > 1 ? 24 : 0
         var tablePages: [[TablePiece]] = []
@@ -131,9 +133,10 @@ enum CareHandoffExporter {
             var current: [TablePiece] = []
             var y = tableTop
             for cat in table.catNames.indices {
+                let rows = table.rowsByCat[cat]
                 var start = 0
-                while start < table.days.count {
-                    let left = table.days.count - start
+                while start < rows.count {
+                    let left = rows.count - start
                     let fit = Int((tableBottom - y - tableTitle - rowHeight) / rowHeight)
                     if fit < min(left, 3), !current.isEmpty {
                         tablePages.append(current); current = []; y = tableTop; continue
@@ -204,7 +207,7 @@ enum CareHandoffExporter {
                 }
                 for row in piece.rows {
                     let top = y + rowHeight * CGFloat(row - piece.rows.lowerBound + 1)
-                    let day = table.days[row]
+                    let day = table.rowsByCat[piece.cat][row]
                     text(day.isEmpty ? "　/　（　）" : day, in: CGRect(x: margin, y: top, width: dateWidth, height: rowHeight),
                          size: 12, color: day.isEmpty ? .gray : .black, centered: false)
                     for (column, left) in zip(table.columns, lefts) where column != "様子" {

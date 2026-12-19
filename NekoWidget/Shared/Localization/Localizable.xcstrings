@@ -1,6 +1,108 @@
 {
   "sourceLanguage": "ja",
   "strings": {
+    "選んだ写真を読み込めなかったため、資料を作成できませんでした。写真を確認してからもう一度お試しください。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t create the document because a selected photo couldn’t be loaded. Check the photo and try again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選んだ写真を読み込めなかったため、資料を作成できませんでした。写真を確認してからもう一度お試しください。"
+          }
+        }
+      }
+    },
+    "ワクチンの証明写真を読み込めませんでした。登録した写真を確認してからもう一度お試しください。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load the vaccination certificate. Check the saved photo and try again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ワクチンの証明写真を読み込めませんでした。登録した写真を確認してからもう一度お試しください。"
+          }
+        }
+      }
+    },
+    "体重は30 kg（約66 lb）以下で入力してください。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a weight of up to 30 kg (about 66 lb)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "体重は30 kg（約66 lb）以下で入力してください。"
+          }
+        }
+      }
+    },
+    "（1文字多い）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "(1 character over)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "（1文字多い）"
+          }
+        }
+      }
+    },
+    "先にお願いする猫を選んでください。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose the cats staying with the sitter first."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先にお願いする猫を選んでください。"
+          }
+        }
+      }
+    },
+    "%@に席をとったよ。うちの子の写真を届け合おう。無料で入れるよ": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Join me in %@ to share cat photos. It’s free to join."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@に席をとったよ。うちの子の写真を届け合おう。無料で入れるよ"
+          }
+        }
+      }
+    },
     "猫の写真が1枚でも、翌月に作品がとどきます。": {
       "extractionState": "manual",
       "localizations": {
@@ -8558,7 +8660,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Our %@"
+            "value": "our %@"
           }
         },
         "ja": {

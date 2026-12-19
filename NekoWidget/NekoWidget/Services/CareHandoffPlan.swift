@@ -172,27 +172,50 @@ struct CareHandoffPlan: Codable, Equatable {
     }
 
     static let staleRequestAge: TimeInterval = 14 * 24 * 60 * 60
-    /// 347: period and request are written in one place, where the memo is
-    /// made. A chosen cat shared in the family notebook prints its own shared
-    /// request (never this iPhone's household one), so that is read and written.
+    /// All local cats share the household's request. A family notebook cat
+    /// always has its own request, even when the current wording is identical.
+    struct RequestGroup: Identifiable {
+        let id: UUID
+        let cats: [CareCat]
+        var ids: Set<UUID> { Set(cats.map(\.id)) }
+        var label: String { cats.map(\.displayName).joined(separator: NekoOutput.label("・", comment: "")) }
+    }
+    func requestGroups(chosen: Set<UUID>) -> [RequestGroup] {
+        let selected = cats.filter { chosen.contains($0.id) }
+        let local = selected.filter { $0.familyContext == nil }
+        var groups: [RequestGroup] = []
+        if let first = local.first { groups.append(.init(id: first.id, cats: local)) }
+        for cat in selected where cat.familyContext != nil {
+            groups.append(.init(id: cat.id, cats: [cat]))
+        }
+        return groups
+    }
+
     func requestText(_ key: WritableKeyPath<CareHandoffContext, String>,
                      _ planKey: WritableKeyPath<CareHandoffPlan, String>, chosen: Set<UUID>) -> String {
-        cats.first(where: { chosen.contains($0.id) && $0.familyContext != nil })?.familyContext?[keyPath: key]
-            ?? self[keyPath: planKey]
+        let groups = requestGroups(chosen: chosen)
+        guard groups.count == 1, let group = groups.first, group.ids == chosen else { return "" }
+        return group.cats.first?.familyContext?[keyPath: key] ?? self[keyPath: planKey]
     }
     mutating func setRequestText(_ value: String, _ key: WritableKeyPath<CareHandoffContext, String>,
                                  _ planKey: WritableKeyPath<CareHandoffPlan, String>, chosen: Set<UUID>) {
-        let family = cats.indices.filter { chosen.contains(cats[$0].id) && cats[$0].familyContext != nil }
-        if family.isEmpty { self[keyPath: planKey] = value; return }
-        for index in family { cats[index].familyContext?[keyPath: key] = value }
+        let groups = requestGroups(chosen: chosen)
+        guard groups.count == 1, let group = groups.first, group.ids == chosen,
+              let index = cats.firstIndex(where: { $0.id == group.id }) else { return }
+        if cats[index].familyContext == nil { self[keyPath: planKey] = value }
+        else { cats[index].familyContext?[keyPath: key] = value }
     }
+
     /// 14 days after the last memo, unless its period is a stay still ahead
     /// (a memo made early for a trip is not old yet).
     func requestIsStale(now: Date = Date(), calendar: Calendar = CareCheckTable.calendar) -> Bool {
         guard let lastMadeAt, now.timeIntervalSince(lastMadeAt) > Self.staleRequestAge else { return false }
-        if let stay = CareCheckTable.range(period: period, now: lastMadeAt, calendar: calendar),
-           stay.end >= calendar.startOfDay(for: now) { return false }
-        return true
+        // A blank checklist is not evidence that the trip ended. Never expire
+        // new text, an ambiguous date, or a request with no matching snapshot.
+        guard madePeriod == period,
+              let stay = CareCheckTable.range(period: period, now: lastMadeAt, calendar: calendar)
+        else { return false }
+        return stay.end < calendar.startOfDay(for: now)
     }
     /// 11/8, 11/21: empties the period and the request of an old trip, only
     /// where they are still the text the last memo handed over. Text typed
@@ -536,19 +559,21 @@ struct CareHandoffDisclosure {
 /// a day when the period is a date range; else 7 blank rows to write the
 /// date in. 「薬」 only when a chosen cat takes medicine and health is shown.
 struct CareCheckTable: Equatable {
-    var days: [String]
-    var columns: [String]
-    var catNames: [String]
+    let rowsByCat: [[String]]
+    let columns: [String]
+    let catNames: [String]
 
     static let blankRows = 7
     static let longestPeriod = 31
 
-    init(period: String, catNames: [String], medicine: Bool, now: Date = Date(),
+    init(stays: [(name: String, period: String)], medicine: Bool, now: Date = Date(),
          calendar: Calendar = CareCheckTable.calendar) {
-        days = Self.days(period: period, now: now, calendar: calendar)
-            ?? Array(repeating: "", count: Self.blankRows)
+        rowsByCat = stays.map { stay in
+            Self.days(period: stay.period, now: now, calendar: calendar)
+                ?? Array(repeating: "", count: Self.blankRows)
+        }
         columns = Self.columns(medicine: medicine)
-        self.catNames = catNames
+        catNames = stays.map { $0.name }
     }
 
     /// Always the Western calendar: 「11/3（月）」 even on an iPhone set to 和暦.
@@ -578,7 +603,8 @@ struct CareCheckTable: Equatable {
     /// said as nights or days: 「11/3から2泊3日」, 「11/3から3日間」 (11/21).
     static func days(period: String, now: Date, calendar: Calendar) -> [String]? {
         guard let stay = range(period: period, now: now, calendar: calendar),
-              let count = calendar.dateComponents([.day], from: stay.start, to: stay.end).day else { return nil }
+              let count = calendar.dateComponents([.day], from: stay.start, to: stay.end).day,
+              (0..<longestPeriod).contains(count) else { return nil }
         let weekdays = ["日", "月", "火", "水", "木", "金", "土"]
         return (0...count).compactMap { offset in
             guard let day = calendar.date(byAdding: .day, value: offset, to: stay.start) else { return nil }
@@ -589,7 +615,7 @@ struct CareCheckTable: Equatable {
     }
 
     /// The first and the last day of the stay the period names (the start of
-    /// each day), or nil when it names no range of up to a month.
+    /// each day), or nil when the end is unclear. Only the printable table has a size limit.
     static func range(period: String, now: Date, calendar: Calendar) -> (start: Date, end: Date)? {
         var text = String(String.UnicodeScalarView(period.unicodeScalars.map { scalar -> Unicode.Scalar in
             switch scalar.value {
@@ -606,10 +632,17 @@ struct CareCheckTable: Equatable {
             let pattern = #"(?i)\b(?:"# + month + "|" + String(month.prefix(3)) + #"\.?)\s+(\d{1,2})\b"#
             text = text.replacingOccurrences(of: pattern, with: "\(index + 1)/$1", options: .regularExpression)
         }
+        // Resolve the shared month (and optional trailing year) before
+        // looking for two full dates. Never take the hour in "to 5:30".
+        text = text.replacingOccurrences(
+            of: #"(?i)\b(\d{1,2}/\d{1,2})\s*(?:[-–—]|to\b|through\b)\s*(\d{1,2}),\s*(\d{4})\b"#,
+            with: "$3/$1–$2", options: .regularExpression)
         text = text.replacingOccurrences(of: #"\b(\d{1,2})/(\d{1,2})(?:/|,\s*)(\d{4})\b"#,
                                          with: "$3/$1/$2", options: .regularExpression)
         guard let full = try? NSRegularExpression(pattern: #"(?:(\d{4})\s*[年/.\-]\s*)?(\d{1,2})\s*([月/.\-])\s*(\d{1,2})"#),
               // 「3日」 as the last day, never the 「3日」 of 「2泊3日」 or 「3日間」.
+              let lastDay = try? NSRegularExpression(pattern: #"(?i)^\s*(?:[-–—]|to\b|through\b)\s*(\d{1,2})\s*$"#),
+              let duration = try? NSRegularExpression(pattern: #"(?i)^\s*(?:for\s+)?(\d{1,2})\s+(night|day)s?\s*$"#),
               let dayOnly = try? NSRegularExpression(pattern: #"(?<![泊\d.])(\d{1,2})\s*日(?!間)"#),
               let nights = try? NSRegularExpression(pattern: #"(?<![\d.])(\d{1,2})\s*泊"#),
               let dayCount = try? NSRegularExpression(pattern: #"(?<![\d.])(\d{1,2})\s*日間"#) else { return nil }
@@ -649,11 +682,20 @@ struct CareCheckTable: Equatable {
             start = next
         }
         let rest = NSRange(location: NSMaxRange(first.range), length: whole.length - NSMaxRange(first.range))
+        let tail = whole.substring(with: rest)
+        let entireTail = NSRange(location: 0, length: rest.length)
         var end: Date?
         if let second = firstDate(in: rest), let month = number(second, 2), let day = number(second, 4) {
             let year = number(second, 1) ?? startYear
             end = date(year, month, day)
             if number(second, 1) == nil, let value = end, value < start { end = date(year + 1, month, day) }
+        } else if let match = lastDay.firstMatch(in: tail, range: entireTail),
+                  let day = Int((tail as NSString).substring(with: match.range(at: 1))), day >= startDay {
+            end = date(startYear, startMonth, day)
+        } else if let match = duration.firstMatch(in: tail, range: entireTail),
+                  let count = Int((tail as NSString).substring(with: match.range(at: 1))), count > 0 {
+            let nights = (tail as NSString).substring(with: match.range(at: 2)).lowercased() == "night"
+            end = calendar.date(byAdding: .day, value: nights ? count : count - 1, to: start)
         } else if let second = dayOnly.firstMatch(in: text, range: rest), let day = number(second, 1) {
             end = date(startYear, startMonth, day)
             if end.map({ $0 < start }) ?? true, let nextMonth = calendar.date(byAdding: .month, value: 1, to: start) {
@@ -666,8 +708,7 @@ struct CareCheckTable: Equatable {
             // 「3日間」: the first day is one of them.
             end = calendar.date(byAdding: .day, value: count - 1, to: start)
         }
-        guard let end, let count = calendar.dateComponents([.day], from: start, to: end).day,
-              (0..<longestPeriod).contains(count) else { return nil }
+        guard let end, end >= start else { return nil }
         return (start, end)
     }
 }

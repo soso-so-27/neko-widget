@@ -4563,8 +4563,10 @@ class CareHandoffReviewTests(unittest.TestCase):
         # A chosen family cat keeps its own shared request (never this iPhone's
         # household one), so the form writes there.
         self.assertNotIn("この子の期間とお願い", editor)
-        self.assertIn('text: request(\.period, \.period))', self.view)
-        self.assertIn("store.plan.requestText(key, planKey, chosen: disclosure.catIDs)", self.view)
+        self.assertIn(r'text: request(\.period, \.period, group: group))', self.view)
+        self.assertIn("ForEach(groups) { group in", self.view)
+        self.assertIn("let chosen = group.ids", self.view)
+        self.assertIn("store.plan.requestText(key, planKey, chosen: chosen)", self.view)
         self.assertIn("ci/verify-tool-outputs.swift", source("ci/run-quick-ios-checks.sh"))
         # 11/12: 「今回のお願い」 is the one heading over the trip's rows, once
         # for every cat; never a second form per cat.
@@ -4624,7 +4626,7 @@ class CareHandoffReviewTests(unittest.TestCase):
         # 11/12 (round 2): the two long texts start three lines tall.
         self.assertIn('identifier: "care-important", text: text(' + chr(92) + '.important),\n                          showsLabel: false, focus: focus, lines: 3...8)', editor)
         self.assertIn("}), showsLabel: false, focus: focus, lines: 3...8)", editor)
-        self.assertIn('.accessibilityIdentifier("care-call-when-choices")', section(editor, "private var callWhenChips", "/// Period and request"))
+        self.assertIn('.accessibilityIdentifier("care-call-when-choices")', section(editor, "private var callWhenChips", "private func request(_ key:"))
         self.assertIn(".accessibilityLabel(label).accessibilityIdentifier(identifier)", self.view)
         self.assertIn("if showsLabel { Text(label)", self.view)
         self.assertIn("if let focus { field.focused(focus) } else { field }", self.view)
@@ -4653,7 +4655,7 @@ class CareHandoffReviewTests(unittest.TestCase):
         self.assertNotIn('"care-unwritten"', editor)
         self.assertNotIn("まだ書いていないこと", self.view)
         # The period and request stay written in one place.
-        self.assertIn("store.update { $0.setRequestText(new, key, planKey, chosen: disclosure.catIDs) }", editor)
+        self.assertIn("store.update { $0.setRequestText(new, key, planKey, chosen: chosen) }", editor)
         # The choices of what goes on the memo are for this hand-off only: in
         # @State, set once when the page opens, never saved.
         self.assertIn("@State private var disclosure = CareHandoffDisclosure()", editor)
@@ -4777,7 +4779,11 @@ class CareHandoffRoundTwoTests(unittest.TestCase):
 
     def test_check_table_is_the_last_pdf_page_only(self) -> None:
         share = section(self.store, "func shareRecord(", "private static func normalizedJPEG(")
-        self.assertIn("record.checkTable = CareCheckTable(period: plan.requestText(\\.period, \\.period, chosen: disclosure.catIDs),", share)
+        self.assertIn("let selected = plan.cats.filter { disclosure.catIDs.contains($0.id) }", share)
+        self.assertIn("record.checkTable = CareCheckTable(stays: selected.map", share)
+        self.assertIn("period: cat.familyContext?.period ?? plan.period", share)
+        self.assertIn("table.rowsByCat[piece.cat][row]", self.exporter)
+        self.assertIn("table.rowsByCat[cat]", self.exporter)
         self.assertIn("let medicine = disclosure.health && plan.cats.contains { cat in", share)
         self.assertIn("disclosure.catIDs.contains(cat.id) && CareCheckTable.hasMedicine(", share)
         # PDF only; the image has no table.

@@ -5,6 +5,36 @@ import UIKit
 
 final class OutputHarnessTests: XCTestCase {
     @MainActor
+    func testWindowInvitationExcludesRemovedAndAmbiguousCats() {
+        var milo = CatCareRecord(catID: UUID())
+        milo.name = .init(value: "Milo", editedAt: Date(), editedBy: "fixture")
+        var luna = CatCareRecord(catID: UUID())
+        luna.name = .init(value: " Luna ", editedAt: Date(), editedBy: "fixture")
+        XCTAssertNil(GroupWindowPresentation.invitationName(in: [milo, luna]))
+        milo.deletedAt = Date()
+        XCTAssertNil(GroupWindowPresentation.invitationName(in: [milo]))
+        XCTAssertEqual(GroupWindowPresentation.invitationName(in: [milo, luna]), "Luna")
+    }
+
+    @MainActor
+    func testSmallWeightDeltaSurvivesBothDocumentUnitsAndLanguages() throws {
+        let day = try XCTUnwrap(CatCareDay(year: 2026, month: 12, day: 10))
+        let next = try XCTUnwrap(CatCareDay(year: 2026, month: 12, day: 11))
+        var cat = CatCareRecord(catID: UUID())
+        cat.weights = [.init(measuredOn: day, grams: 4200, editedAt: Date(), editedBy: "fixture"),
+                       .init(measuredOn: next, grams: 4201, editedAt: Date(), editedBy: "fixture")]
+        for language in ["ja", "en"] {
+            for unit in ["kg", "lb"] {
+                let line = NekoOutput.$language.withValue(language) {
+                    NekoOutput.$weight.withValue(unit) { CatCareSummary.weightTrend(cat)?.first ?? "" }
+                }
+                XCTAssertTrue(line.contains(unit == "kg" ? "＋0.001" : "＋0.002"), line)
+            }
+        }
+    }
+
+
+    @MainActor
     func testPaperIdeaRespectsEditsEligibilityAndExactShelfCrop() throws {
         typealias Leaf = MonthlyBookView.Leaf
         let photos = (0..<9).map { PhotoPresentation(localIdentifier: "paper-\($0)") }

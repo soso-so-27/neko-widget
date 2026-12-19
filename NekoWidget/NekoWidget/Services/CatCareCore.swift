@@ -772,7 +772,11 @@ enum CatCareImport {
                 return false
             }) {
                 guard r.weights[i].editedBy == by else { continue }
+                // Moving west can put an unchanged measurement a day ahead of
+                // the local clock. Keep its ID and wait for that day to arrive.
+                guard CatCareLimits.gramsRange.contains(weight.grams) else { continue }
                 if !valid {
+                    guard r.weights[i].measuredOn != weight.day else { continue }
                     r.weights.markDeleted(r.weights[i].id, at: now, by: by)
                 } else if r.weights[i].measuredOn != weight.day || r.weights[i].grams != weight.grams {
                     r.weights[i].measuredOn = weight.day
@@ -838,9 +842,16 @@ enum CatCareMemoWeights {
     static func sources(_ weights: [CatCareMemoWeight], cats: [CatCareRecord],
                         calendar: Calendar = .nekoGregorian) -> [CatCareImportSource] {
         cats.filter { $0.deletedAt == nil }.compactMap { cat in
+            // A capture timestamp has no measurement time zone. Once assigned,
+            // keep its civil day across travel. An explicit measurement wins.
+            var existingDays: [String: CatCareDay] = [:]
+            for entry in cat.weights where entry.deletedAt == nil {
+                if case let .photoMemo(noteID) = entry.source { existingDays[noteID] = entry.measuredOn }
+            }
             let mine = weights.compactMap { weight -> (noteID: String, day: CatCareDay, grams: Int)? in
                 guard let id = weight.catID, id == cat.catID || id == cat.profileID else { return nil }
                 guard let day = weight.measuredOn.flatMap(CatCareDay.init(isoDay:))
+                    ?? existingDays[weight.noteID]
                     ?? weight.fallbackDate.flatMap({ CatCareDay(date: $0, calendar: calendar) }) else { return nil }
                 return (weight.noteID, day, weight.grams)
             }
