@@ -8679,7 +8679,7 @@ class PlusMomentOfBuying1112Tests(unittest.TestCase):
         self.assertIn("presentsImmediately: sample == nil", gate)
         self.assertIn("bookSampleLine: sample?.offerLine", gate)
         self.assertRegex(gate, r"if decision == \.allowed \{\s*content\(\)\.environment\(reading\)\s*\} else")
-        self.assertRegex(gate, r"if decision == \.membershipRequired \{\s*AlbumFirstSpreadView\(key: sample\)\.id\(sample\)\s*\}\s*prompt")
+        self.assertRegex(gate, r"if decision == \.membershipRequired \{\s*AlbumFirstSpreadView\(key: sample\)\.id\(sample\)\s*\.frame\(maxWidth: coverWidth\)\s*\}\s*prompt")
 
     def test_memo_is_free_with_no_plus_mark_or_offer(self) -> None:
         # 11/13: a new memo is free, so the 「メモ」 button carries no Plus mark

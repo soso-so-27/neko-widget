@@ -296,7 +296,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Position of %@"
+            "value": "Move %@ to"
           }
         },
         "ja": {
@@ -585,7 +585,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Combine %@ photos into one image"
+            "value": "Create a %@-photo collage"
           }
         },
         "ja": {
@@ -602,7 +602,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Create an image from selected photos in this book to share with family."
+            "value": "Share highlights from this book in a single image."
           }
         },
         "ja": {
@@ -636,7 +636,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A printed photo book"
+            "value": "Printed book survey"
           }
         },
         "ja": {
@@ -653,7 +653,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "View the design and estimated price"
+            "value": "See the proposed design and price"
           }
         },
         "ja": {
@@ -738,7 +738,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A5 portrait · 20 interior pages · Hardcover"
+            "value": "Proposed format · A5 hardcover with 20 interior pages"
           }
         },
         "ja": {
@@ -2795,7 +2795,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Trial ends %1$@. Renews automatically at %2$@/month. Cancel in Settings › your name › Subscriptions at least 24 hours before the trial ends."
+            "value": "Trial ends %1$@. Auto-renews at %2$@/month.\nCancel at least 24 hours before the trial ends in Settings › your name › Subscriptions."
           }
         },
         "ja": {
@@ -4597,7 +4597,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Renews automatically each month. Cancel in Settings › your name › Subscriptions at least 24 hours before renewal."
+            "value": "Renews automatically each month.\nCancel at least 24 hours before renewal in Settings › your name › Subscriptions."
           }
         },
         "ja": {
@@ -30828,7 +30828,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your iPhone finds the photos. They stay on your device."
+            "value": "Your iPhone finds cat photos without uploading them."
           }
         },
         "ja": {
@@ -33055,7 +33055,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No hidden photos"
+            "value": "No excluded photos"
           }
         },
         "ja": {
@@ -45584,7 +45584,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Renews automatically each month. Cancel in Settings › your name › Subscriptions at least 24 hours before the trial ends."
+            "value": "Renews automatically each month after the trial.\nCancel at least 24 hours before the trial ends in Settings › your name › Subscriptions."
           }
         },
         "ja": {
@@ -58953,6 +58953,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "その他の理由"
+          }
+        }
+      }
+    },
+    "写真ギャラリー": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gallery"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真ギャラリー"
           }
         }
       }

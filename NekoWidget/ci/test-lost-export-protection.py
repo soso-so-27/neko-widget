@@ -1,6 +1,5 @@
 """Source boundaries for native fileProtection failure. Apple rerun required."""
 from pathlib import Path
-import subprocess
 import unittest
 ROOT = Path(__file__).resolve().parents[2]
 PATH = "NekoWidget/NekoWidget/Services/CatPreparednessStore.swift"
@@ -8,8 +7,8 @@ SOURCE = (ROOT / PATH).read_text(encoding="utf-8")
 
 class LostExportProtectionTests(unittest.TestCase):
     def test_atomic_final_file_is_protected_before_url_is_returned(self):
-        baseline = subprocess.check_output(["git", "show", "b2a6d82:" + PATH], cwd=ROOT).decode("utf-8")
-        self.assertNotIn("try enforceExportProtection(file)", baseline)
+        self.assertIn("case .native: try LostCatFlyerRenderer.enforceExportProtection(url, target: target)", SOURCE)
+        self.assertIn("try data.write(to: file, options: [.atomic, .completeFileProtection])", SOURCE)
         writer = SOURCE.split("private static func writeExport", 1)[1].split("private static func enforceExportProtection", 1)[0]
         self.assertLess(writer.index("try verification.verify(directory, target: .directory)"), writer.index("try data.write"))
         self.assertLess(writer.index("try data.write"), writer.index("try verification.verify(file, target: .file)"))
@@ -41,8 +40,8 @@ class LostExportProtectionTests(unittest.TestCase):
         self.assertIn("failure.diagnosticCode", fixture)
 
     def test_image_and_pdf_remain_on_same_owned_lifecycle(self):
-        self.assertIn('return try writeExport(data, fileName: "迷子の猫.png")', SOURCE)
-        self.assertIn('return try writeExport(data, fileName: "迷子の猫.pdf")', SOURCE)
+        self.assertIn('return try writeExport(data, fileName: NSLocalizedString("迷子の猫.png", comment: ""))', SOURCE)
+        self.assertIn('return try writeExport(data, fileName: NSLocalizedString("迷子の猫.pdf", comment: ""))', SOURCE)
         self.assertIn("value.deletingLastPathComponent() == root", SOURCE)
         self.assertIn("UUID(uuidString: String(value.lastPathComponent.dropFirst(exportPrefix.count)))", SOURCE)
         self.assertIn(".isSymbolicLinkKey", SOURCE)
