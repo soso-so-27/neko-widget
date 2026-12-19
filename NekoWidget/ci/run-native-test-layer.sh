@@ -106,6 +106,15 @@ if grep -q '^NekoWidgetUITests/WindowDeliveryCaptureUITests/' "$out/selected.txt
 fi
 # The public-presentation fixtures hide internal tools. Use the shipping
 # layout for this isolated Debug simulator, with every remote client off.
+record_ui_log() {
+  if [[ "$route" == standard ]]; then
+    # The app may already have been terminated by the time cleanup runs.
+    # Keep the log stream draining even if the optional observer fails.
+    tee "$out/xcodebuild.log" >(python3 ci/observe_ui_stalls.py "$device" "$out" || cat >/dev/null)
+  else
+    tee "$out/xcodebuild.log"
+  fi
+}
 xcodebuild -project NekoWidget.xcodeproj -scheme "$scheme" \
   -configuration Debug -sdk iphonesimulator \
   -destination "platform=iOS Simulator,id=$device" \
@@ -123,7 +132,7 @@ xcodebuild -project NekoWidget.xcodeproj -scheme "$scheme" \
   SHARING_REVIEW_PREVIEW_ENABLED=NO SHARING_API_BASE_URL= \
   SHARING_MODERATION_KEY_ID= SHARING_MODERATION_PUBLIC_KEY= \
   "${extension_settings[@]}" \
-  test 2>&1 | tee "$out/xcodebuild.log" || status=$?
+  test 2>&1 | record_ui_log || status=$?
 fi
 if [[ "$layer" == ui ]]; then
   python3 ci/native-ui-inventory.py report "$out/selected.txt" "$out/xcodebuild.log" "$out/results.md" || status=1
