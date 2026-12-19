@@ -93,7 +93,9 @@ enum WidgetInstallationState: Equatable, Sendable {
 /// independently verifiable.
 enum OnboardingPresentationCopy {
     /// Show what the search is for before asking for access.
-    static let purposeTitle = NSLocalizedString("撮りためた猫の写真を、\n毎日1枚、ホーム画面に。", comment: "")
+    static let purposeTitle = NSLocalizedString("撮りためた猫の写真を、\n自動でひとまとめに。", comment: "")
+    static let firstRunPrivacy = NSLocalizedString("写真はiPhoneの中だけで探します。\n外には送りません。", comment: "")
+    static let replayTitle = NSLocalizedString("撮りためた猫の写真を、\n毎日1枚、ホーム画面に。", comment: "")
     static let purposeBody = NSLocalizedString("写真はiPhoneの中だけで探します。外には送りません。", comment: "")
     static let purposeAction = NSLocalizedString("猫を探す", comment: "")
     /// 11/14 (family journey A1): people who installed from an invitation

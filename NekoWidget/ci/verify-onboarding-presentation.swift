@@ -232,7 +232,9 @@ enum OnboardingPresentationVerifier {
 
     private static func verifiesApprovedJapaneseCopy() throws {
         try require(
-            OnboardingPresentationCopy.purposeTitle == "撮りためた猫の写真を、\n毎日1枚、ホーム画面に。"
+            OnboardingPresentationCopy.purposeTitle == "撮りためた猫の写真を、\n自動でひとまとめに。"
+                && OnboardingPresentationCopy.firstRunPrivacy == "写真はiPhoneの中だけで探します。\n外には送りません。"
+                && OnboardingPresentationCopy.replayTitle == "撮りためた猫の写真を、\n毎日1枚、ホーム画面に。"
                 && OnboardingPresentationCopy.purposeBody == "写真はiPhoneの中だけで探します。外には送りません。",
             "page-one promise changed"
         )
