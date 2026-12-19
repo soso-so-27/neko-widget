@@ -410,19 +410,23 @@ final class ReviewScreenshotUITests: XCTestCase {
             guard tapTab(app, "main-tab-tools", "Your cat") else { return "この子 tab not found" }
             guard chooseHomeCat(app, Self.mike) else { return "cat page on この子 not found" }
             let card = app.descendants(matching: .any)["tools-cat-" + Self.mike].firstMatch
-            guard card.waitForExistence(timeout: 10), reveal(card, app) else { return "「この子のこと」 card not found" }
+            guard reveal(card, app) else { return "「この子のこと」 card not found" }
             card.tap()
             let row = app.descendants(matching: .any)["cat-care-temperament-row"].firstMatch
-            guard row.waitForExistence(timeout: 15), reveal(row, app, maximumSwipes: 14) else { return "「接し方」 row not found" }
+            guard reveal(row, app, maximumSwipes: 14) else { return "「接し方」 row not found" }
             row.tap()
             guard page.waitForExistence(timeout: 10), field.waitForExistence(timeout: 5) else { return "text page did not open" }
             settle(0.8)
-            field.tap()
+            if !app.keyboards.firstMatch.exists { field.tap() }
             guard app.keyboards.firstMatch.waitForExistence(timeout: 6) else { return "keyboard did not come up" }
             return nil
         }
         shot("97b_notebook_item_typed", app, after: 0) {
             guard field.exists else { return "text page not shown" }
+            if app.buttons["Continue"].firstMatch.exists, app.buttons["Continue"].firstMatch.isHittable {
+                app.buttons["Continue"].firstMatch.tap()
+                settle(0.8)
+            }
             field.typeText(" She likes her blue blanket.")
             return nil
         }
@@ -432,6 +436,24 @@ final class ReviewScreenshotUITests: XCTestCase {
             return nil
         }
         shot("97d_notebook_item_back_1s", app, after: 0) { settle(1); return nil }
+        app.terminate()
+    }
+
+
+    @MainActor
+    func testUSCompactExpandedButton() {
+        let args = windowEntryArguments + ["--ux-large-text", "--window-entry-no-photos"]
+        let app = launch(args, environment: ["NEKO_UX_RECOVERY_CASE": "cats"])
+        XCTAssertTrue(tapTab(app, "main-tab-windows", "Window"))
+        let entry = app.buttons["group-window-empty-create"].firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 18))
+        shot("entry_plain_ax5", app) { nil }
+        let center = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.57))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
+        center.press(forDuration: 0.12, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.6)
+        settle(1)
+        shot("entry_plain_scrolled_ax5", app) { nil }
+        XCTAssertTrue(reveal(entry, app))
         app.terminate()
     }
 
