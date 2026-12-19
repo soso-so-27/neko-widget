@@ -33,6 +33,7 @@ class UIStallTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp, patch.object(stalls, "command", side_effect=[(ROW, "ok"), (sample, "ok")]) as run:
             stalls.capture(DEVICE, Path(temp), "B/testThree", 2)
             self.assertEqual(run.call_args.args[0][:2], ["sample", "123"])
+            self.assertEqual(run.call_args.kwargs["timeout"], 50)
             saved = Path(temp, "ui-stall-2.json").read_text()
             self.assertIn("main-thread", saved)
             self.assertIn("wait (in NekoWidget)", saved)

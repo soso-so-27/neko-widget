@@ -16,7 +16,9 @@ def capture(device, output, case, number):
     apps = app_processes(raw, device) if raw else []
     frames = []
     if len(apps) == 1:
-        trace, status = command(["sample", str(apps[0]["pid"]), "1", "1", "-file", "/dev/stdout"])
+        # The first symbol lookup on a hosted runner can outlast the sampling
+        # interval. Do not extend XCTest's own deadline or delay log output.
+        trace, status = command(["sample", str(apps[0]["pid"]), "1", "10", "-file", "/dev/stdout"], timeout=50)
         if trace:
             frames = sample_frames(trace)
     elif raw is not None:
