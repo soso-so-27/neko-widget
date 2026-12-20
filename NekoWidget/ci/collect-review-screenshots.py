@@ -274,6 +274,9 @@ def expected_screens(review_set: str, only: str = "", source: str | None = None)
     if "testLocalizedJourney" in methods:
         names += tuple("locale_" + lang + "_" + screen for lang in ("en", "ja") for screen in
                        ("onboarding", "sample", "widget", "photos", "window", "shelf", "cat", "settings", "notebook", "plus"))
+    if "testLocalizedNotebookDailyLimits" in methods:
+        names += tuple(f"locale_{language}_{region}_notebook_{page}"
+                       for language in ("ja", "en") for region in ("jp", "us") for page in ("day", "policy"))
     if "testUSContextualUnits" in methods:
         names += ("locale_settings_en_us", "locale_settings_ja_jp")
         names += tuple("locale_vet_preview_" + lang + "_" + region for lang in ("en", "ja") for region in ("us", "jp"))
