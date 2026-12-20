@@ -123,7 +123,14 @@ struct SettingsPoliciesPage: View {
                 Text("のわの写真を切り替えるため、端末のタイムゾーンを送ります。")
                 Text("家族の手帳の書き込みと代表写真の上限は、毎日、日本時間の午前0時にリセットされます。")
                     .accessibilityIdentifier("settings-notebook-daily-limits")
-                Text("通知や通報への返信、保存期限のメールを送るため、それぞれの言語を保存します。言語やタイムゾーンを変えても、共有相手は変わりません。")
+                Text("まどと手帳の通知を登録するときにアプリの言語を送ります。通知は日本語で届く場合があります。")
+                    .accessibilityIdentifier("settings-language-push")
+                Text("通報時の言語を送ります。返答は、今のアプリの言語で表示します。")
+                    .accessibilityIdentifier("settings-language-reports")
+                Text("保存期限のメールは「自動保存」に言語の選択欄がある場合に変更できます。選択欄がない場合は日本語で届きます。")
+                    .accessibilityIdentifier("settings-language-email")
+                Text("言語やタイムゾーンを変えても、共有相手は変わりません。")
+                    .accessibilityIdentifier("settings-language-sharing")
             }
         }
         .navigationTitle("規約とポリシー")

@@ -162,10 +162,12 @@ final class ProductionGroupReporting: GroupReportingService {
     /// `reportGate: false` only for a block: blocking is not behind the
     /// report switch or the report intake (11/20), as on the relay.
     private func request(_ path: String, body: Data? = nil, actor: GroupDeviceIdentity,
-                         method: String? = nil, ciphertext: Bool = false, reportGate: Bool = true) async throws -> Data {
+                         method: String? = nil, ciphertext: Bool = false, reportGate: Bool = true,
+                         reportLanguage: String? = nil) async throws -> Data {
         guard !reportGate || !reportsDisabled else { throw GroupSafetyError.disabled }
         try sameIdentity(actor)
-        var request = try GroupHTTPRequest.make(endpoint: endpoint, path: path, body: body, identity: actor, method: method)
+        var request = try GroupHTTPRequest.make(endpoint: endpoint, path: path, body: body, identity: actor, method: method,
+                                                reportLanguage: reportLanguage)
         if ciphertext { request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type") }
         do {
             let reply = try await transport.send(request, maximumBytes: 32_768)
@@ -248,7 +250,8 @@ final class ProductionGroupReporting: GroupReportingService {
             reason: reason, progress: .preparing, reply: .none, sentAt: Date(), repliedAt: nil)
         try store.write(.init(endpoint: endpoint.absoluteString, personID: actor.personID, deviceID: actor.deviceID,
             reporterParticipantID: participantID, record: record, reserveBody: reserve, commitBody: commit,
-            evidenceSHA256: digest, evidenceSize: encrypted.count, ciphertext: encrypted, receipt: nil), createOnly: true)
+            evidenceSHA256: digest, evidenceSize: encrypted.count, ciphertext: encrypted, receipt: nil,
+            reportLanguage: GroupHTTPRequest.notificationLanguage), createOnly: true)
         keepCopy(record)
         return id
     }
@@ -356,7 +359,8 @@ final class ProductionGroupReporting: GroupReportingService {
             let base = "/v3/group-windows/" + draft.record.windowID + "/reports/"
             if draft.receipt == nil {
                 transmissionStarted = true
-                let data = try await request(base + "reserve", body: draft.reserveBody, actor: actor)
+                let data = try await request(base + "reserve", body: draft.reserveBody, actor: actor,
+                                             reportLanguage: draft.reportLanguage)
                 draft.receipt = try receipt(data, draft: draft)
                 draft.record.receiptNumber = draft.receipt?.receiptNumber; try store.write(draft)
             }

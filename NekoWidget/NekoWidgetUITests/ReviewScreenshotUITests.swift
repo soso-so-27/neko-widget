@@ -452,6 +452,67 @@ final class ReviewScreenshotUITests: XCTestCase {
     }
 
     @MainActor
+    func testLocalizedRecipientLanguage() {
+        for english in [false, true] {
+            for region in ["JP", "US"] {
+                let prefix = "locale_" + (english ? "en_" : "ja_") + region.lowercased() + "_recipient_"
+                for reports in [false, true] {
+                    let app = launch(fixture + (reports ? ["--family-report-replies-fixture"] : []),
+                                     tools: true, english: english, region: region)
+                    defer { app.terminate() }
+                    shot(prefix + (reports ? "reports" : "push"), app) {
+                        guard tapTab(app, "main-tab-tools", english ? "Your cat" : "この子") else { return "Cat tab unavailable" }
+                        let gear = app.buttons["tools-settings-button"]
+                        guard reveal(gear, app) else { return "Settings entry unavailable" }
+                        gear.tap()
+                        guard app.navigationBars[english ? "Settings" : "設定"].waitForExistence(timeout: 10) else {
+                            return "Settings unavailable"
+                        }
+                        if reports {
+                            let family = app.buttons["settings-family-notebook"].firstMatch
+                            guard reveal(family, app, maximumSwipes: 10) else { return "Missing notebook" }
+                            family.tap()
+                            let row = app.buttons["family-notebook-report-replies"].firstMatch
+                            _ = row.waitForExistence(timeout: 5)
+                            guard reveal(row, app) else { return "Missing report updates" }
+                            row.tap()
+                            let labels = english ? ["Received", "Reviewed", "Photo hidden"] :
+                                ["受け付けました", "確認しました", "この写真の表示を止めました"]
+                            for label in labels {
+                                guard app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", label))
+                                    .firstMatch.waitForExistence(timeout: 10) else {
+                                    return "Missing report status " + label
+                                }
+                            }
+                            return nil
+                        }
+                        let row = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ OR label == %@",
+                            "settings-policies", english ? "Terms and policies" : "規約とポリシー")).firstMatch
+                        guard reveal(row, app, maximumSwipes: 8) else { return "Missing policies" }
+                        row.tap()
+                        let push = app.staticTexts["settings-language-push"].firstMatch
+                        _ = push.waitForExistence(timeout: 5)
+                        guard reveal(push, app) else { return "Missing push language" }
+                        XCTAssertEqual(push.label, english ? "We send your app language when registering for Shared Window and Family Notebook notifications. Some may arrive in Japanese." : "まどと手帳の通知を登録するときにアプリの言語を送ります。通知は日本語で届く場合があります。")
+                        return nil
+                    }
+                    if !reports {
+                        shot(prefix + "email", app) {
+                            let end = app.staticTexts["settings-language-sharing"].firstMatch
+                            guard reveal(end, app, maximumSwipes: 4) else { return "Missing sharing scope" }
+                            let email = app.staticTexts["settings-language-email"].firstMatch
+                            let reply = app.staticTexts["settings-language-reports"].firstMatch
+                            XCTAssertEqual(email.label, english ? "If Auto Backup shows a language setting, you can use it for backup deadline emails. Otherwise, these emails are in Japanese." : "保存期限のメールは「自動保存」に言語の選択欄がある場合に変更できます。選択欄がない場合は日本語で届きます。")
+                            XCTAssertEqual(reply.label, english ? "We send your app language with each report. Updates appear in your current app language." : "通報時の言語を送ります。返答は、今のアプリの言語で表示します。")
+                            return nil
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @MainActor
     func testLocalizedNotebookDailyLimits() {
         for english in [false, true] {
             let expected = english

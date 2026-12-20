@@ -312,6 +312,16 @@ struct ManagedPreservationNoticeContact: Decodable, Equatable, Sendable {
     let email: String?
     let source: String?
 
+    var selectableLanguage: String? {
+        guard version == 1, source == "apple", email != nil, language == "ja" || language == "en" else { return nil }
+        return language
+    }
+
+    func canChangeLanguage(to requested: String) -> Bool {
+        guard let selectableLanguage, requested == "ja" || requested == "en" else { return false }
+        return requested != selectableLanguage
+    }
+
     func validated() throws -> Self {
         guard version == 1, (email == nil) == (source == nil),
               source == nil || source == "apple" else {
@@ -1136,11 +1146,12 @@ actor ManagedPreservationClient {
     }
 
     func setNoticeLanguage(_ language: String, owner: String) async throws -> ManagedPreservationNoticeContact {
+        guard language == "en" || language == "ja" else { throw ManagedPreservationError.invalidResponse }
         let checkpoint = try await prepareSession(expectedOwner: owner)
         let data = try await authenticated("POST", path: "/v1/notice-language",
             body: try JSONEncoder().encode(["language": language]), maximumBytes: 4096, checkpoint: checkpoint)
         let result: ManagedPreservationNoticeContact = try decode(data)
-        guard result.language == language else { throw ManagedPreservationError.invalidResponse }
+        guard result.selectableLanguage == language else { throw ManagedPreservationError.invalidResponse }
         return try result.validated()
     }
 

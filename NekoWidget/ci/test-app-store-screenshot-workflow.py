@@ -631,9 +631,15 @@ class ReviewScreenshotWorkflowTests(unittest.TestCase):
         self.assertEqual(len(methods), len(set(methods)))
         full_run = self.workflow.split("else\n            methods=(", 1)[1].split(")", 1)[0].split()
         # Localization compares two languages with its own explicitly selected fixture walk.
-        self.assertEqual(set(full_run) | {"testLocalizedJourney", "testLocalizedNotebookDailyLimits", "testUSDetails", "testUSFirstRun", "testUSStoreAlbum", "testUSContextualUnits", "testLocalizedBookExport"}, set(methods))
+        self.assertEqual(set(full_run) | {"testLocalizedJourney", "testLocalizedNotebookDailyLimits", "testLocalizedRecipientLanguage", "testUSDetails", "testUSFirstRun", "testUSStoreAlbum", "testUSContextualUnits", "testLocalizedBookExport"}, set(methods))
         for size in ("light", "se"):
             self.assertEqual(set(self.collector.expected_screens(size, "testLocalizedBookExport", self.ui_test)), book)
+            messages = self.collector.expected_screens(size, "testLocalizedRecipientLanguage", self.ui_test)
+            self.assertEqual(len(messages), 12)
+            self.assertEqual(set(messages), {f"locale_{locale}_recipient_{page}"
+                                             for locale in ("ja_jp", "ja_us", "en_jp", "en_us")
+                                             for page in ("push", "email", "reports")})
+            self.assertIn("testLocalizedRecipientLanguage|", self.workflow)
             limits = self.collector.expected_screens(size, "testLocalizedNotebookDailyLimits", self.ui_test)
             self.assertEqual(len(limits), 8)
             self.assertEqual(set(limits), {f"locale_{locale}_notebook_{page}"

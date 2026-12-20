@@ -1140,19 +1140,70 @@
         }
       }
     },
-    "通知や通報への返信、保存期限のメールを送るため、それぞれの言語を保存します。言語やタイムゾーンを変えても、共有相手は変わりません。": {
+    "まどと手帳の通知を登録するときにアプリの言語を送ります。通知は日本語で届く場合があります。": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "We save language preferences for notifications, replies to reports, and backup deadline emails. Changing your language or time zone won’t change who can see your photos or notes."
+            "value": "We send your app language when registering for Shared Window and Family Notebook notifications. Some may arrive in Japanese."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "通知や通報への返信、保存期限のメールを送るため、それぞれの言語を保存します。言語やタイムゾーンを変えても、共有相手は変わりません。"
+            "value": "まどと手帳の通知を登録するときにアプリの言語を送ります。通知は日本語で届く場合があります。"
+          }
+        }
+      }
+    },
+    "通報時の言語を送ります。返答は、今のアプリの言語で表示します。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We send your app language with each report. Updates appear in your current app language."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通報時の言語を送ります。返答は、今のアプリの言語で表示します。"
+          }
+        }
+      }
+    },
+    "保存期限のメールは「自動保存」に言語の選択欄がある場合に変更できます。選択欄がない場合は日本語で届きます。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If Auto Backup shows a language setting, you can use it for backup deadline emails. Otherwise, these emails are in Japanese."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存期限のメールは「自動保存」に言語の選択欄がある場合に変更できます。選択欄がない場合は日本語で届きます。"
+          }
+        }
+      }
+    },
+    "言語やタイムゾーンを変えても、共有相手は変わりません。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changing your language or time zone won’t change who can see your photos or notes."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "言語やタイムゾーンを変えても、共有相手は変わりません。"
           }
         }
       }

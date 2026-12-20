@@ -30,7 +30,7 @@ enum FamilyNotebookWriteContract {
 /// A まど subscription never stands for it.
 enum FamilyNotebookPushSubscription {
     static var language: String? {
-        Bundle.main.localizations.contains("en") && Bundle.main.preferredLocalizations.first == "en" ? "en" : nil
+        GroupHTTPRequest.notificationLanguage
     }
     struct Registration: Encodable { let operationID: String; let token: Data; let environment: String; let language: String? }
     struct Removal: Encodable { let operationID: String }

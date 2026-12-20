@@ -545,7 +545,14 @@ final class GroupURLSessionTransport: GroupHTTPTransport, Sendable {
 }
 
 enum GroupHTTPRequest {
-    static func make(endpoint: URL, path: String, body: Data?, identity: GroupDeviceIdentity?, now: Date = Date(), nonce: Data? = nil, method: String? = nil) throws -> URLRequest {
+    // The same value drives subscription renewal and the HTTP header.
+    // Older clients and the Japanese app omit the English hint.
+    static var notificationLanguage: String? {
+        Bundle.main.localizations.contains("en") && Bundle.main.preferredLocalizations.first == "en" ? "en" : nil
+    }
+
+    static func make(endpoint: URL, path: String, body: Data?, identity: GroupDeviceIdentity?, now: Date = Date(), nonce: Data? = nil,
+                     method: String? = nil, reportLanguage: String? = nil) throws -> URLRequest {
         guard let base = URLComponents(url: endpoint, resolvingAgainstBaseURL: false), base.scheme == "https", base.host != nil,
               base.user == nil, base.password == nil, base.query == nil, base.fragment == nil,
               ["", "/"].contains(base.path),
@@ -556,11 +563,14 @@ enum GroupHTTPRequest {
         var request = URLRequest(url: url)
         let verb = method ?? (body == nil ? "GET" : "POST")
         guard ["GET", "POST", "PUT"].contains(verb), verb != "GET" || body == nil else { throw GroupClientError.invalidResponse }
-        // Keep signed request bodies compatible with relays that reject extra keys.
-        if verb == "POST", path.hasPrefix("/v3/"),
-           path.hasSuffix("push-subscription") || path.hasSuffix("/reports/reserve") || path.hasSuffix("/reports"),
-           Bundle.main.preferredLocalizations.first == "en", Bundle.main.localizations.contains("en") {
-            request.setValue("en", forHTTPHeaderField: "X-Neko-Language")
+        // Language is deliberately outside the legacy, strictly validated body.
+        if verb == "POST" {
+            if path.hasSuffix("/push-subscription") || path.hasSuffix("/join-push-subscription") {
+                request.setValue(notificationLanguage, forHTTPHeaderField: "X-Neko-Language")
+            } else if (path.hasSuffix("/reports/reserve") || path.hasSuffix("/representative-photos/reports")),
+                      reportLanguage == "en" {
+                request.setValue("en", forHTTPHeaderField: "X-Neko-Language")
+            }
         }
         // Family Notebook uses the relay's daily limits. Do not send the
         // device zone or a saved preference on new writes or retries.
