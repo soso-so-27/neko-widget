@@ -19,10 +19,12 @@ afterEach(async () => {
     ]);
   }
 });
-const scheduledTime = Date.now()+100*day*1000;
-const tick = (mode: string, bucket: Pick<R2Bucket,'head'|'delete'> = media, cron = RELAY_CRON) =>
-  worker.scheduled({cron, noRetry() {}, scheduledTime} as ScheduledController,
-    {RELAY_MODE:mode, RELAY_CATCH_UP_AT:String(scheduledTime), RELAY_DB:db, RELAY_MEDIA:bucket});
+let scheduledTime = Date.now()+100*day*1000;
+const tick = (mode: string, bucket: Pick<R2Bucket,'head'|'delete'> = media, cron = RELAY_CRON, slot = (scheduledTime += 300000)) =>
+  worker.scheduled({cron, noRetry() {}, scheduledTime:slot} as ScheduledController,
+    {RELAY_MODE:mode, RELAY_CATCH_UP_AT:String(slot), RELAY_DB:db, RELAY_MEDIA:{
+      head:bucket.head.bind(bucket), delete:bucket.delete.bind(bucket), put:media.put.bind(media),
+    }});
 
 async function photo(age = 38*day, ack = false) {
   const owner = await plusOwner(), w = await create(owner);
@@ -48,7 +50,7 @@ async function photo(age = 38*day, ack = false) {
 it('uses a separate schedule and an aggregate-only audit, with no writes or storage reads', async () => {
   const p = await photo();
   const log = vi.spyOn(console,'info').mockImplementation(()=>{});
-  const bucket = {head:vi.fn(),delete:vi.fn()};
+  const bucket = {head:vi.fn(),delete:vi.fn(),put:vi.fn()};
   try {
     await tick('off',bucket);
     await tick('unknown',bucket);
@@ -88,7 +90,11 @@ it('keeps the first sweep to one full-age photo and never trusts a future schedu
   await tick('catch-up');
   expect(await oldest.state()).toBe('expired');
   expect(await next.state()).toBe('committed');
-  await tick('catch-up');
+  const firstSlot = scheduledTime;
+  await tick('catch-up',media,RELAY_CRON,firstSlot);
+  await tick('catch-up',media,RELAY_CRON,firstSlot-300000);
+  expect(await next.state()).toBe('committed');
+  expect(await media.head(next.key)).not.toBeNull();
   await tick('catch-up');
   expect(await next.state()).toBe('expired');
   expect(await early.state()).toBe('committed');
@@ -245,7 +251,8 @@ it('only one overlapping sweep can acquire the same deletion attempt',async()=>{
   const p=await photo();
   const remove=vi.fn(async (keys:string[])=>media.delete(keys));
   const bucket={head:media.head.bind(media),delete:remove};
-  const results=await Promise.allSettled([tick('catch-up',bucket),tick('catch-up',bucket)]);
+  const slot = scheduledTime += 300000;
+  const results=await Promise.allSettled([tick('catch-up',bucket,RELAY_CRON,slot),tick('catch-up',bucket,RELAY_CRON,slot)]);
   expect(results.some(r=>r.status==='fulfilled')).toBe(true);
   expect(remove).toHaveBeenCalledTimes(1);
   expect(await p.job()).toMatchObject({attempts:1,state:'completed'});

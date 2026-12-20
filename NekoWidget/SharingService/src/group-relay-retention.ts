@@ -7,7 +7,7 @@ type Bindings = {
   RELAY_MODE?: string;
   RELAY_CATCH_UP_AT?: string;
   RELAY_DB?: D1Database;
-  RELAY_MEDIA?: Pick<R2Bucket, 'head' | 'delete'>;
+  RELAY_MEDIA?: Pick<R2Bucket, 'head' | 'delete' | 'put'>;
 };
 type Mode = 'audit' | 'catch-up' | 'enforce';
 type Photo = {
@@ -59,7 +59,27 @@ function matches(object: R2Object | null, digest: string | null, size: number | 
     && object.customMetadata?.scope === 'group-v3' && object.customMetadata.digest === digest;
 }
 
-async function expire(db: D1Database, media: NonNullable<Bindings['RELAY_MEDIA']>, row: Photo, predicate: string) {
+// A scheduled event can be delivered twice, even after its first candidate
+// has disappeared from the query. Keep one timestamp, never a photo identifier.
+// The conditional write is the claim. A failed run needs a newly armed time.
+const slotKey = 'maintenance/relay-retention/v1/last-catch-up';
+type Media = NonNullable<Bindings['RELAY_MEDIA']>;
+async function claimSlot(media: Media, slot: number) {
+  const previous = await media.head(slotKey);
+  if (previous) {
+    const seen = Number(previous.customMetadata?.slot);
+    if (!Number.isSafeInteger(seen) || seen <= 0 || previous.customMetadata?.scope !== 'relay-retention-v1')
+      throw new Error('Unknown relay slot marker');
+    if (seen >= slot) return false;
+  }
+  const result = await media.put(slotKey, String(slot), {
+    onlyIf: previous ? {etagMatches:previous.etag} : {etagDoesNotMatch:'*'},
+    customMetadata: {scope:'relay-retention-v1', slot:String(slot)},
+  });
+  return result !== null;
+}
+
+async function expire(db: D1Database, media: Media, row: Photo, predicate: string, slot: number | undefined) {
   const key = row.object_key;
   if (!GROUP_RELAY_KEY.test(key)) return false;
   const caption = key + '.caption';
@@ -67,6 +87,8 @@ async function expire(db: D1Database, media: NonNullable<Bindings['RELAY_MEDIA']
   const retrying = (row.attempts ?? 0) > 0;
   if (!matches(photoObject, row.ciphertext_sha256, row.ciphertext_size, retrying)
     || !matches(captionObject, row.caption_hash, row.caption_size, retrying)) return false;
+
+  if (slot !== undefined && !await claimSlot(media, slot)) return 'duplicate';
 
   if (row.attempts === null) {
     // Recheck eligibility in the transaction. A conflicting queue insert must
@@ -123,9 +145,15 @@ async function tick(env: Bindings, mode: Mode) {
     ${sources} WHERE ${selectable} AND ${predicate}
     ORDER BY m.cleanup_at,m.id LIMIT ?`)
     .bind(mode === 'catch-up' ? 1 : 3).all<Photo>();
+  const slot = mode === 'catch-up' ? Number(env.RELAY_CATCH_UP_AT) : undefined;
   let completed = 0;
   for (const row of rows.results) {
-    if (await expire(db, media, row, predicate)) completed++;
+    const result = await expire(db, media, row, predicate, slot);
+    if (result === 'duplicate') {
+      console.info(JSON.stringify({event:'relay_retention', mode, duplicate:true}));
+      return;
+    }
+    if (result) completed++;
   }
   console.info(JSON.stringify({event:'relay_retention', mode, selected:rows.results.length, completed}));
   if (completed !== rows.results.length) throw new Error('Relay retention requires inspection');
