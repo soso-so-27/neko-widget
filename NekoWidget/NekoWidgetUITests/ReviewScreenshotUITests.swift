@@ -502,7 +502,7 @@ final class ReviewScreenshotUITests: XCTestCase {
                             guard reveal(end, app, maximumSwipes: 4) else { return "Missing sharing scope" }
                             let email = app.staticTexts["settings-language-email"].firstMatch
                             let reply = app.staticTexts["settings-language-reports"].firstMatch
-                            XCTAssertEqual(email.label, english ? "If Auto Backup shows a language setting, you can use it for backup deadline emails. Otherwise, these emails are in Japanese." : "保存期限のメールは「自動保存」に言語の選択欄がある場合に変更できます。選択欄がない場合は日本語で届きます。")
+                            XCTAssertEqual(email.label, english ? "If you see “Notice email language” in Auto Backup, you can choose a language for backup reminders. This won’t turn on email delivery." : "「自動保存」に「お知らせメールの言語」があれば、保存期限メールの言語を選べます。言語を選んでも配信は始まりません。")
                             XCTAssertEqual(reply.label, english ? "We send your app language with each report. Updates appear in your current app language." : "通報時の言語を送ります。返答は、今のアプリの言語で表示します。")
                             return nil
                         }

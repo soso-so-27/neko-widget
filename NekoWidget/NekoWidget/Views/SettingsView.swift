@@ -127,7 +127,7 @@ struct SettingsPoliciesPage: View {
                     .accessibilityIdentifier("settings-language-push")
                 Text("通報時の言語を送ります。返答は、今のアプリの言語で表示します。")
                     .accessibilityIdentifier("settings-language-reports")
-                Text("保存期限のメールは「自動保存」に言語の選択欄がある場合に変更できます。選択欄がない場合は日本語で届きます。")
+                Text("「自動保存」に「お知らせメールの言語」があれば、保存期限メールの言語を選べます。言語を選んでも配信は始まりません。")
                     .accessibilityIdentifier("settings-language-email")
                 Text("言語やタイムゾーンを変えても、共有相手は変わりません。")
                     .accessibilityIdentifier("settings-language-sharing")

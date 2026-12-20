@@ -83,7 +83,13 @@ private final class ReportingEvidence: @unchecked Sendable {
 }
 
 private enum ReportingLoss: Equatable, Sendable { case none, reserve, upload, commit, beforeCommit, block }
-private struct ReportingRequest: Sendable { let path: String; let method: String; let body: Data; let deviceID: String }
+private struct ReportingRequest: Sendable {
+    let path: String
+    let method: String
+    let body: Data
+    let deviceID: String
+    let language: String?
+}
 
 /// Only a signed-request echo with deliberate lost responses. Worker tests own
 /// actual membership/consent/quota/storage authority; this is not a fake server
@@ -185,7 +191,8 @@ private actor ReportingEcho: GroupHTTPTransport {
         let key = try Curve25519.Signing.PublicKey(rawRepresentation: signingPublicKey)
         try require(key.isValidSignature(GroupWire.bytes(signature, count: 64), for: transcript), "real HTTP signature")
         try require(nonces.insert(nonce).inserted, "retry has a fresh request nonce")
-        requests.append(.init(path: path, method: method, body: body, deviceID: device))
+        requests.append(.init(path: path, method: method, body: body, deviceID: device,
+                              language: request.value(forHTTPHeaderField: "X-Neko-Language")))
         if !connected { throw GroupClientError.offline }
         if path == "/v3/group-identities/reporting-availability" {
             try require(method == "GET" && body.isEmpty, "availability sends no evidence")
@@ -420,6 +427,10 @@ private struct VerifyGroupReporting {
         var service: ProductionGroupReporting? = try env.service()
         let id = try await env.prepare(service!), original = try env.draft(id)
         try require(original.ciphertext != nil && original.receipt == nil, "atomic prepared envelope and bodies")
+        // Reopen a draft created in the other supported language.
+        var saved = original
+        saved.reportLanguage = GroupHTTPRequest.notificationLanguage == "en" ? nil : "en"
+        try GroupReportDraftStore(directory: env.directory).write(saved)
         await env.echo.lose(loss)
         try await fails(.offline, name + " response loss") { _ = try await service!.submitReport(draftID: id) }
         service = nil
@@ -433,6 +444,10 @@ private struct VerifyGroupReporting {
         try require(after.reserveBody == original.reserveBody && after.commitBody == original.commitBody, "resume never replaces operation IDs")
         try require(env.evidence.reads() == 1, "restart never reads a different photo or regenerates envelope")
         let mutations = await env.mutationLog()
+        try require(before.reportLanguage == saved.reportLanguage, "restart keeps the original report language")
+        try require(mutations.contains { $0.path.hasSuffix("/reserve") } && mutations.allSatisfy {
+            $0.language == ($0.path.hasSuffix("/reserve") ? saved.reportLanguage : nil)
+        }, "only reservation attempts carry the saved report language")
         try require(mutations.filter { $0.path.hasSuffix("/reserve") }.allSatisfy { $0.body == original.reserveBody }, "every reserve matches saved bytes")
         try require(mutations.filter { $0.path.hasSuffix("/commit") }.allSatisfy { $0.body == original.commitBody }, "every commit matches saved bytes")
         try require(mutations.filter { $0.method == "PUT" }.allSatisfy { $0.body == original.ciphertext }, "every upload matches saved bytes")

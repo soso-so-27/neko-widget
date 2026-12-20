@@ -14,6 +14,7 @@ private actor Relay: GroupHTTPTransport {
         let hint = reset.map { ",\"resetsAt\":\($0)" } ?? ""
         dailyRefusal = Data("{\"error\":{\"code\":\"photo_daily_limit\"\(hint)}}".utf8)
     }
+    private(set) var reports: [(String?, Data?)] = []
     var commitBody: Data?
     init(_ pending: FamilyNotebookRepresentativePhotoClient.Pending) { self.pending = pending }
     func counts() -> (Int, Int, Int) { (puts, gets, requests) }
@@ -26,6 +27,10 @@ private actor Relay: GroupHTTPTransport {
         let r = pending.reservation, path = request.url!.path
         func reply(_ value: [String: Any]) throws -> GroupHTTPReply {
             .init(status: 200, data: try JSONSerialization.data(withJSONObject: value))
+        }
+        if path.hasSuffix("/representative-photos/reports") {
+            reports.append((request.value(forHTTPHeaderField: "X-Neko-Language"), request.httpBody))
+            throw Failure.lostReply
         }
         if path.hasSuffix("/slots") {
             let slot: [String: Any] = ["slotId": r.slotID.uuidString, "assetId": r.assetID.uuidString,
@@ -153,6 +158,22 @@ private actor Relay: GroupHTTPTransport {
             moderationKeyID: GroupReportCrypto.moderationKeyID, moderationPublicKey: GroupReportCrypto.moderationPublicKey)
         try check(report.assetID == reference.assetID && !report.ciphertext.isEmpty
             && GroupCanonical.hash(report.ciphertext) == report.ciphertextSHA256, "received JFIF photo can be reported")
+        // Reopen an English draft and a legacy draft. Simulate a lost response
+        // each time so the existing visibility and cache checks remain independent.
+        var legacy = report
+        legacy.language = nil
+        let legacyBody = try GroupWire.encode(legacy)
+        for language in ["en", nil] as [String?] {
+            var draft = legacy
+            draft.language = language
+            let saved = try GroupWire.encode(draft)
+            let reopened = try GroupWire.decode(FamilyNotebookRepresentativePhotoClient.PendingReport.self, saved)
+            do { _ = try await client().report(reopened); throw Failure.check("lost report receipt accepted") }
+            catch Failure.lostReply { }
+        }
+        let reports = await relay.reports
+        try check(reports.count == 2 && reports[0].0 == "en" && reports[1].0 == nil &&
+                  reports.allSatisfy { $0.1 == legacyBody }, "saved report language changes only the header")
         try check(JPEGPrivateMetadata.strippingAll(from: withJFIF).map { $0[$0.startIndex + 3] } != 0xE0,
             "shared sanitizer removes APP0")
         let hidden = try await resumed.image(slot: slot, reference: reference, roster: roster,
