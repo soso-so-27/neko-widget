@@ -21982,19 +21982,19 @@
         }
       }
     },
-    "スクリーンタイムなどの制限で、写真を読み込めません。制限を変えると、読み込めます。": {
+    "スクリーンタイムや、このiPhoneの管理設定を確認してください。": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Screen Time or another restriction is blocking photo access. Change the restriction to allow access."
+            "value": "Check Screen Time or device management settings on this iPhone."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "スクリーンタイムなどの制限で、写真を読み込めません。制限を変えると、読み込めます。"
+            "value": "スクリーンタイムや、このiPhoneの管理設定を確認してください。"
           }
         }
       }

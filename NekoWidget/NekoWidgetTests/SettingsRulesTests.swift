@@ -1,3 +1,4 @@
+import Photos
 import XCTest
 @testable import NekoWidget
 
@@ -265,5 +266,45 @@ final class SettingsRulesTests: XCTestCase {
     // A1: one wording for what 自動保存 keeps.
     func testSavedContentsWording() {
         XCTAssertEqual(AutoSaveWording.contents, "この子のこととメモ")
+    }
+}
+
+// A second tap may arrive while PhotoKit still owns the permission sheet.
+@MainActor
+final class PhotoAccessRequestTests: XCTestCase {
+    func testOverlappingTapsCannotStartAnotherRequest() async {
+        let gate = PhotoAccessRequestGate()
+        var calls = 0
+        let result = await gate.request(status: .notDetermined) {
+            calls += 1
+            let duplicate = await gate.request(status: .notDetermined) {
+                calls += 1
+                return .authorized
+            }
+            XCTAssertNil(duplicate)
+            return .limited
+        }
+        XCTAssertEqual(result, .limited)
+        XCTAssertEqual(calls, 1)
+        for status in [PHAuthorizationStatus.limited, .authorized, .denied, .restricted] {
+            let ignored = await gate.request(status: status) { XCTFail("Asked again"); return .denied }
+            XCTAssertNil(ignored)
+        }
+    }
+
+    func testAnUnansweredRequestCanBeRetriedAfterTheSheetCloses() async {
+        let gate = PhotoAccessRequestGate()
+        let unresolved = await gate.request(status: .notDetermined) { .notDetermined }
+        XCTAssertEqual(unresolved, .notDetermined)
+        let decision = await gate.request(status: .notDetermined) { .denied }
+        XCTAssertEqual(decision, .denied)
+    }
+
+    func testRecoveryMatchesTheActualPhotoAccessDecision() {
+        XCTAssertEqual(PhotoAccessGuidance(.notDetermined).message, OnboardingPresentationCopy.purposeBody)
+        XCTAssertEqual(PhotoAccessGuidance(.notDetermined).action, OnboardingPresentationCopy.permissionAction)
+        XCTAssertEqual(PhotoAccessGuidance(.denied).action, NSLocalizedString("設定を開く", comment: ""))
+        XCTAssertNil(PhotoAccessGuidance(.restricted).action)
+        XCTAssertNotEqual(PhotoAccessGuidance(.restricted).message, PhotoAccessGuidance(.denied).message)
     }
 }

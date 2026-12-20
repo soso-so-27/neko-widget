@@ -806,12 +806,17 @@ private struct MainlineAcceptanceFixtureRootView: View {
     @State private var finished = false
     @State private var action = ""
     @State private var movieStatus = "working"
+    @State private var retriedPhotoLoad = false
     @State private var firstRunPhoto: PhotoPresentation?
     @ObservedObject private var loadTracker = AppStoreScreenshotFixture.loadTracker
 
     init(scenario: String) {
         self.scenario = scenario
-        _page = State(initialValue: scenario == "invite-entry" ? .purpose : (scenario == "skip" ? .photoPermission : .scanResult))
+        switch scenario {
+        case "invite-entry", "photo-retry": _page = State(initialValue: .purpose)
+        case "skip", "photo-restricted": _page = State(initialValue: .photoPermission)
+        default: _page = State(initialValue: .scanResult)
+        }
     }
 
     var body: some View {
@@ -890,9 +895,13 @@ private struct MainlineAcceptanceFixtureRootView: View {
             } else {
                 OnboardingView(
                     page: $page,
-                    authorizationStatus: scenario == "skip" ? .notDetermined
-                        : (scenario == "limited-zero" ? .limited : .authorized),
-                    isPhotoRequestReady: true, scan: scan, resultPhotos: photos,
+                    authorizationStatus: scenario == "photo-restricted" ? .restricted
+                        : (["skip", "photo-retry"].contains(scenario) ? .notDetermined
+                            : (scenario == "limited-zero" ? .limited : .authorized)),
+                    isPhotoRequestReady: scenario != "photo-retry" || retriedPhotoLoad,
+                    isStartupLoadFailed: scenario == "photo-retry" && !retriedPhotoLoad,
+                    retryStartupLoad: { retriedPhotoLoad = true },
+                    scan: scan, resultPhotos: photos,
                     scanErrorMessage: nil, isLimitedAccess: scenario == "limited-zero",
                     requestPhotoAccess: { action = "request" }, skipPhotoAccess: { finished = true },
                     openPhotoSettings: { action = "settings" },

@@ -629,6 +629,20 @@ class ReviewScreenshotWorkflowTests(unittest.TestCase):
         self.assertTrue(set(self.collector.SE_SCREENS) <= captured | small_dark)
         methods = re.findall(r"\bfunc\s+(test\w+)\s*\(", self.ui_test)
         self.assertEqual(len(methods), len(set(methods)))
+        # Real Photos decisions and simulated recovery are opt-in only.
+        photo_walk = ("testLocalizedPhotoChoices", "testLocalizedPhotoRecovery")
+        for method in photo_walk:
+            self.assertIn(method, methods)
+            methods.remove(method)
+        for size in ("light", "se"):
+            chosen = set(self.collector.expected_screens(size, ",".join(photo_walk), self.ui_test))
+            self.assertEqual(chosen, {
+                f"locale_{locale}_access_{page}" for locale in ("ja_jp", "en_us", "ja_us", "en_jp")
+                for page in ("welcome", "later", "prompt", "denied")
+            } | {
+                f"locale_{locale}_access_{page}" for locale in ("ja_jp", "en_us")
+                for page in ("full", "limited", "restricted", "retry", "ready")
+            })
         full_run = self.workflow.split("else\n            methods=(", 1)[1].split(")", 1)[0].split()
         # Localization compares two languages with its own explicitly selected fixture walk.
         self.assertEqual(set(full_run) | {"testLocalizedJourney", "testUSDetails", "testUSFirstRun", "testUSStoreAlbum", "testUSContextualUnits", "testLocalizedBookExport"}, set(methods))

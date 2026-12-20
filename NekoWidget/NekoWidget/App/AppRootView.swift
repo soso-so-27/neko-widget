@@ -538,7 +538,10 @@ struct AppRootView: View {
             isLimitedAccess: viewModel.isLimitedAccess,
             isWidgetPlaced: widgetInstallationChecker.isInstalled,
             requestPhotoAccess: {
-                Task { await viewModel.requestAccess() }
+                Task { @MainActor in
+                    guard onboardingState.currentPage == .photoPermission else { return }
+                    await viewModel.requestAccess()
+                }
             },
             skipPhotoAccess: completeOnboardingWithoutPhotoAccess,
             openPhotoSettings: openSystemSettings,
@@ -721,6 +724,7 @@ struct AppRootView: View {
             catProfilesActions: catProfilesActions,
             hasPhotoAccess: hasPhotoAccess,
             isLimitedAccess: hasPhotoAccess && viewModel.isLimitedAccess,
+            photoAccessGuidance: PhotoAccessGuidance(viewModel.authorizationStatus),
             isScanning: hasPhotoAccess && viewModel.isScanning,
             shouldOfferWidgetPlacementGuide: widgetInstallationChecker
                 .shouldOfferPlacementGuide,
@@ -1504,8 +1508,14 @@ struct AppRootView: View {
     }
 
     private func requestOrOpenPhotoAccess() {
-        // The app's records failed to load: load them again first, or the
-        // request would silently do nothing (11/10).
+        if viewModel.authorizationStatus == .restricted {
+            if presentedError == nil { presentedError = PresentedError(message: PhotoAccessGuidance.restricted.message) }
+            return
+        }
+        if viewModel.authorizationStatus == .denied {
+            openSystemSettings()
+            return
+        }
         if viewModel.startupLoadFailed {
             Task {
                 await viewModel.retryStartup()
@@ -1513,15 +1523,8 @@ struct AppRootView: View {
             }
             return
         }
-        switch viewModel.authorizationStatus {
-        case .notDetermined:
+        if viewModel.authorizationStatus == .notDetermined {
             Task { await viewModel.requestAccess() }
-        case .denied, .restricted:
-            openSystemSettings()
-        case .authorized, .limited:
-            break
-        @unknown default:
-            openSystemSettings()
         }
     }
 

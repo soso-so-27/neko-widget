@@ -313,6 +313,7 @@ final class AppViewModel: ObservableObject {
         } ?? []
     }
 
+    private let photoRequestGate = PhotoAccessRequestGate()
     private let authorizationService: PhotoAuthorizationService
     private let scanner: any LibraryScanning
     private let changeTokens: any PhotoLibraryChangeTokenSource
@@ -1001,9 +1002,12 @@ final class AppViewModel: ObservableObject {
             logCandidateAuthorityUnavailable(operation: "request_access")
             return
         }
-        errorMessage = nil
-        SharedLog.app.info("permission", "Photo permission request started")
-        authorizationStatus = await authorizationService.requestAuthorization()
+        guard let answer = await photoRequestGate.request(status: authorizationStatus, prompt: {
+            self.errorMessage = nil
+            SharedLog.app.info("permission", "Photo permission request started")
+            return await self.authorizationService.requestAuthorization()
+        }) else { return }
+        authorizationStatus = answer
         SharedLog.app.info(
             "permission",
             "Photo permission request finished",

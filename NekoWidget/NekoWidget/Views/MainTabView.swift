@@ -346,6 +346,7 @@ struct MainTabView: View {
     let catProfilesActions: CatProfilesViewActions
     let hasPhotoAccess: Bool
     let isLimitedAccess: Bool
+    var photoAccessGuidance: PhotoAccessGuidance = .undecided
     let isScanning: Bool
     let shouldOfferWidgetPlacementGuide: Bool
     let privateWindowDisplayName: String
@@ -963,10 +964,16 @@ struct MainTabView: View {
             }
         }
         .alert("この作品は開けません", isPresented: $arrivalUnavailable) {
-            if !hasPhotoAccess { Button("写真へのアクセスを許可") { requestPhotoAccess() } }
+            if !hasPhotoAccess, let action = photoAccessGuidance.action {
+                Button(action) { requestPhotoAccess() }
+            }
             Button("閉じる", role: .cancel) { }
         } message: {
-            Text(hasPhotoAccess ? NSLocalizedString("表示する写真の範囲を確かめてください。", comment: "") : NSLocalizedString("写真へのアクセスを許可すると、作品を開けます。", comment: ""))
+            if !hasPhotoAccess && photoAccessGuidance == .restricted {
+                Text(photoAccessGuidance.message)
+            } else {
+                Text(hasPhotoAccess ? NSLocalizedString("表示する写真の範囲を確かめてください。", comment: "") : NSLocalizedString("写真へのアクセスを許可すると、作品を開けます。", comment: ""))
+            }
         }
         .onChange(of: pendingFamilyNotificationRoute, initial: true) { _, route in
             guard route != nil else { return }
@@ -1774,6 +1781,7 @@ struct MainTabView: View {
         let themes = photoThemeAlbums
         return HomeView(
             scan: scan, hasPhotoAccess: hasPhotoAccess, isLimitedAccess: isLimitedAccess,
+            photoAccessGuidance: photoAccessGuidance,
             shouldOfferWidgetPlacementGuide: shouldOfferWidgetPlacementGuide,
             requestPhotoAccess: requestPhotoAccess, chooseMorePhotos: chooseMorePhotos,
             showWidgetPlacementGuide: showWidgetPlacementGuide,

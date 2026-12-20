@@ -683,6 +683,144 @@ final class ReviewScreenshotUITests: XCTestCase {
         save.terminate()
     }
 
+    // Real system prompts on an empty, disposable simulator. No interruption
+    // handlers or automatic dismissals may mask an unexpected second request.
+    @MainActor
+    func testLocalizedPhotoChoices() {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let alert = springboard.alerts.firstMatch
+        let reset = ["NEKO_RESET_ONBOARDING_FOR_UI_TESTS": "1"]
+        for english in [false, true] {
+            for region in ["JP", "US"] {
+                let prefix = "locale_" + (english ? "en_" : "ja_") + region.lowercased() + "_access_"
+                XCUIApplication().resetAuthorizationStatus(for: .photos)
+                let welcome = launch([], environment: reset, declinesPhotos: false, english: english, region: region)
+                let start = welcome.buttons["onboarding-purpose-start"]
+                let later = welcome.buttons["onboarding-purpose-skip"]
+                guard start.waitForExistence(timeout: 30), later.isHittable, start.isHittable else {
+                    XCTFail("Missing first-run controls " + prefix); return
+                }
+                XCTAssertEqual(start.label, english ? "Find cat photos" : "猫を探す")
+                XCTAssertEqual(later.label, english ? "Add photos later" : "写真はあとで")
+                XCTAssertFalse(alert.exists)
+                shot(prefix + "welcome", welcome) { nil }
+                later.tap()
+                let choose = welcome.buttons["home-photo-permission"]
+                guard choose.waitForExistence(timeout: 25) else { XCTFail("No Photos entry after deferring " + prefix); return }
+                XCTAssertEqual(choose.label, english ? "Choose photo access" : "写真へのアクセスを選ぶ")
+                XCTAssertFalse(alert.waitForExistence(timeout: 2))
+                XCTAssertTrue(choose.isHittable)
+                shot(prefix + "later", welcome) { nil }
+                welcome.terminate()
+
+                if (region == "US") == english {
+                    let reopened = launch([], declinesPhotos: false, english: english, region: region)
+                    guard tapTab(reopened, "main-tab-photos", english ? "Photos" : "写真") else {
+                        XCTFail("Photos not reachable after reopening " + prefix); return
+                    }
+                    XCTAssertTrue(reopened.buttons["home-photo-permission"].waitForExistence(timeout: 12))
+                    XCTAssertFalse(reopened.buttons["onboarding-purpose-start"].exists)
+                    XCTAssertFalse(alert.exists)
+                    reopened.terminate()
+                }
+
+                // No permission reset in between: skipping must have left it undecided.
+                let app = launch([], environment: reset, declinesPhotos: false, english: english, region: region)
+                let find = app.buttons["onboarding-purpose-start"]
+                guard find.waitForExistence(timeout: 25), find.isHittable else { XCTFail("Missing Find button"); return }
+                find.tap()
+                guard alert.waitForExistence(timeout: 60) else { XCTFail("No system prompt after a single tap " + prefix); return }
+                let deny = alert.buttons.matching(NSPredicate(format: "label IN %@",
+                    ["Don’t Allow", "Don't Allow", "許可しない"])).firstMatch
+                let allow = alert.buttons.matching(NSPredicate(format: "label IN %@", [
+                    "Allow Full Access", "Allow Access to All Photos", "フルアクセスを許可", "すべての写真へのアクセスを許可"
+                ])).firstMatch
+                guard deny.waitForExistence(timeout: 8), allow.exists else {
+                    XCTFail("Unexpected system alert " + prefix + alert.debugDescription); return
+                }
+                shot(prefix + "prompt", app) { nil }
+                deny.tap()
+                app.activate()
+                let settings = app.buttons["home-photo-permission"]
+                guard settings.waitForExistence(timeout: 25) else { XCTFail("No recovery after denial " + prefix); return }
+                XCTAssertEqual(settings.label, english ? "Open Settings" : "設定を開く")
+                XCTAssertTrue(settings.isHittable)
+                XCTAssertFalse(alert.waitForExistence(timeout: 2))
+                shot(prefix + "denied", app) { nil }
+                app.terminate()
+
+                if (region == "US") == english {
+                    XCUIApplication().resetAuthorizationStatus(for: .photos)
+                    let grant = launch([], environment: reset, declinesPhotos: false, english: english, region: region)
+                    let button = grant.buttons["onboarding-purpose-start"]
+                    guard button.waitForExistence(timeout: 25) else { XCTFail("No welcome for full access"); return }
+                    button.tap()
+                    guard allow.waitForExistence(timeout: 60) else { XCTFail("Full access missing " + prefix); return }
+                    allow.tap()
+                    grant.activate()
+                    let empty = grant.staticTexts[english ? "No cat photos found" : "猫の写真は見つかりませんでした"]
+                    guard empty.waitForExistence(timeout: 60) else { XCTFail("No zero-photo result " + prefix); return }
+                    XCTAssertFalse(alert.exists)
+                    shot(prefix + "full", grant) { nil }
+                    grant.terminate()
+                    XCUIApplication().resetAuthorizationStatus(for: .photos)
+                }
+            }
+        }
+    }
+
+    @MainActor
+    func testLocalizedPhotoRecovery() {
+        for english in [false, true] {
+            let prefix = english ? "locale_en_us_access_" : "locale_ja_jp_access_"
+            func example(_ scenario: String) -> XCUIApplication {
+                launch(["--app-store-screenshot-fixture", "--seasonal-movie-hidden"],
+                       environment: ["NEKO_MAINLINE_ACCEPTANCE_CASE": scenario],
+                       declinesPhotos: false, english: english)
+            }
+            let limited = example("limited-zero")
+            let more = limited.buttons[english ? "Select more photos" : "写真を追加で選ぶ"]
+            guard more.waitForExistence(timeout: 18), reveal(more, limited) else {
+                XCTFail("Missing limited-library action"); return
+            }
+            XCTAssertFalse(limited.buttons["initial-scan-widget-guide"].exists)
+            shot(prefix + "limited", limited) { nil }
+            more.tap()
+            XCTAssertTrue(limited.staticTexts["mainline-action-choose"].waitForExistence(timeout: 5))
+            limited.buttons["initial-scan-continue"].tap()
+            XCTAssertTrue(limited.staticTexts["mainline-fixture-finished"].waitForExistence(timeout: 10))
+            limited.terminate()
+
+            let restricted = example("photo-restricted")
+            let skip = restricted.buttons["onboarding-photo-permission-skip"]
+            guard skip.waitForExistence(timeout: 18) else { XCTFail("Cannot defer restricted access"); return }
+            XCTAssertTrue(restricted.staticTexts[english ? "Photo access is restricted" : "写真へのアクセスが制限されています"].exists)
+            XCTAssertFalse(restricted.buttons["photo-permission-primary"].exists)
+            shot(prefix + "restricted", restricted) { nil }
+            skip.tap()
+            XCTAssertTrue(restricted.staticTexts["mainline-fixture-finished"].waitForExistence(timeout: 10))
+            restricted.terminate()
+
+            let retry = example("photo-retry")
+            let first = retry.buttons["onboarding-purpose-start"]
+            guard first.waitForExistence(timeout: 20) else { XCTFail("No first page for failed load"); return }
+            first.tap()
+            let again = retry.buttons["onboarding-load-retry"]
+            guard again.waitForExistence(timeout: 15) else { XCTFail("No retry for failed load"); return }
+            shot(prefix + "retry", retry) { nil }
+            again.tap()
+            let request = retry.buttons["onboarding-photo-permission-allow"]
+            guard request.waitForExistence(timeout: 12) else { XCTFail("No control after retry"); return }
+            let requested = retry.staticTexts["mainline-action-request"]
+            XCTAssertFalse(requested.waitForExistence(timeout: 2))
+            XCTAssertTrue(request.isHittable)
+            shot(prefix + "ready", retry) { nil }
+            request.tap()
+            XCTAssertTrue(requested.waitForExistence(timeout: 6))
+            retry.terminate()
+        }
+    }
+
     @MainActor
     func testUSFirstRun() {
         let app = launch(["--us-first-run-preview", "--isolated-app-records"], environment: ["NEKO_RESET_ONBOARDING_FOR_UI_TESTS": "1"], english: true)
@@ -696,7 +834,8 @@ final class ReviewScreenshotUITests: XCTestCase {
             button.tap()
             return true
         }
-        guard tap("onboarding-purpose-start"), tap("onboarding-photo-permission-skip") else { return }
+        // Opt out on the first page, before iOS can cover the app with its prompt.
+        guard tap("onboarding-purpose-skip") else { return }
         XCTAssertTrue(tapTab(app, "main-tab-photos", "Photos"))
         XCTAssertTrue(tapTab(app, "main-tab-tools", "Your cat"))
         guard tap("tools-settings-button") else { return }
