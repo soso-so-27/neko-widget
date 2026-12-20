@@ -459,30 +459,37 @@ final class ReviewScreenshotUITests: XCTestCase {
                 : "家族の手帳の書き込みと代表写真の上限は、毎日、日本時間の午前0時にリセットされます。"
             for region in ["JP", "US"] {
                 let prefix = "locale_" + (english ? "en_" : "ja_") + region.lowercased()
-                let app = launch(fixture + ["--family-report-replies-fixture"], tools: true,
-                                 english: english, region: region)
-                defer { app.terminate() }
-                XCTAssertTrue(tapTab(app, "main-tab-tools", english ? "Your cat" : "この子"))
-                let gear = app.buttons["tools-settings-button"]
-                guard reveal(gear, app) else { return XCTFail("Settings entry unavailable") }
-                gear.tap()
-                let family = app.buttons["settings-family-notebook"]
-                guard reveal(family, app, maximumSwipes: 14) else { return XCTFail("Notebook entry unavailable") }
-                family.tap()
-                let note = app.staticTexts["family-notebook-daily-limits"]
-                guard note.waitForExistence(timeout: 12) || app.navigationBars[english ? "Family Notebook" : "家族の手帳"].exists,
-                      reveal(note, app) else { return XCTFail("Daily limit notice unavailable") }
-                XCTAssertEqual(note.label, expected)
-                XCTAssertFalse(app.buttons[english ? "Time zone for entries" : "書き込みの基準時間帯"].exists)
-                shot(prefix + "_notebook_day", app) { nil }
-                back(app)
-                let policies = app.buttons["settings-policies"]
-                guard reveal(policies, app, maximumSwipes: 14) else { return XCTFail("Policy entry unavailable") }
-                policies.tap()
-                let policy = app.staticTexts["settings-notebook-daily-limits"]
-                guard policy.waitForExistence(timeout: 5), reveal(policy, app) else { return XCTFail("Policy notice unavailable") }
-                XCTAssertEqual(policy.label, expected)
-                shot(prefix + "_notebook_policy", app) { nil }
+                // Family Notebook is a sheet. Start both walks from a fresh
+                // Settings list rather than guessing which navigation bar is active.
+                for notebook in [true, false] {
+                    let name = prefix + (notebook ? "_notebook_day" : "_notebook_policy")
+                    let app = launch(fixture + (notebook ? ["--family-report-replies-fixture"] : []),
+                                     tools: true, english: english, region: region)
+                    defer { app.terminate() }
+                    shot(name, app) {
+                        guard tapTab(app, "main-tab-tools", english ? "Your cat" : "この子") else { return "Cat tab unavailable" }
+                        let gear = app.buttons["tools-settings-button"]
+                        guard reveal(gear, app) else { return "Settings entry unavailable" }
+                        gear.tap()
+                        guard app.navigationBars[english ? "Settings" : "設定"].waitForExistence(timeout: 10) else {
+                            return "Settings list unavailable"
+                        }
+                        let row = notebook ? app.buttons["settings-family-notebook"].firstMatch :
+                            app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ OR label == %@",
+                                "settings-policies", english ? "Terms and policies" : "規約とポリシー")).firstMatch
+                        guard reveal(row, app, maximumSwipes: 8) else { return "Missing row for " + name }
+                        row.tap()
+                        let id = notebook ? "family-notebook-daily-limits" : "settings-notebook-daily-limits"
+                        let notice = app.staticTexts[id].firstMatch
+                        _ = notice.waitForExistence(timeout: 5)
+                        guard reveal(notice, app, maximumSwipes: 4) else { return "Missing notice for " + name }
+                        XCTAssertEqual(notice.label, expected)
+                        if notebook {
+                            XCTAssertFalse(app.buttons[english ? "Time zone for entries" : "書き込みの基準時間帯"].exists)
+                        }
+                        return nil
+                    }
+                }
             }
         }
     }
