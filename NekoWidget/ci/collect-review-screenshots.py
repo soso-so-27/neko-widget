@@ -274,10 +274,30 @@ def expected_screens(review_set: str, only: str = "", source: str | None = None)
     if "testLocalizedJourney" in methods:
         names += tuple("locale_" + lang + "_" + screen for lang in ("en", "ja") for screen in
                        ("onboarding", "sample", "widget", "photos", "window", "shelf", "cat", "settings", "notebook", "plus"))
+    if "testLocalizedRecipientLanguage" in methods:
+        names += tuple(f"locale_{language}_{region}_recipient_{page}"
+                       for language in ("ja", "en") for region in ("jp", "us") for page in ("push", "email", "reports"))
+    if "testLocalizedNotebookDailyLimits" in methods:
+        names += tuple(f"locale_{language}_{region}_notebook_{page}"
+                       for language in ("ja", "en") for region in ("jp", "us") for page in ("day", "policy"))
     if "testUSContextualUnits" in methods:
         names += ("locale_settings_en_us", "locale_settings_ja_jp")
         names += tuple("locale_vet_preview_" + lang + "_" + region for lang in ("en", "ja") for region in ("us", "jp"))
         names += tuple("locale_document_" + lang + "_" + region for lang in ("en", "ja") for region in ("us", "jp"))
+    if "testLocalizedPhotoChoices" in methods:
+        names += tuple(f"locale_{lang}_{region}_access_{page}" for lang in ("ja", "en")
+                       for region in ("jp", "us") for page in ("welcome", "later", "prompt", "denied"))
+        names += ("locale_ja_jp_access_full", "locale_en_us_access_full")
+    if "testLocalizedPhotoDestinations" in methods:
+        names += tuple(f"locale_{locale}_access_{page}" for locale in ("ja_jp", "en_us")
+                       for page in ("returned", "started"))
+        names += ("locale_en_jp_access_reopened", "locale_ja_us_access_reopened")
+    if "testLocalizedPhotoRecovery" in methods:
+        names += tuple(f"locale_{locale}_access_{page}" for locale in ("ja_jp", "en_us")
+                       for page in ("limited", "restricted", "retry", "ready"))
+        names += tuple(f"locale_{locale}_access_scan_{state}_{library}"
+                       for locale in ("ja_jp", "en_us") for state in ("busy", "ready", "unavailable")
+                       for library in ("partial", "empty"))
     for method in ("testUSDetails", "testUSStoreAlbum", "testLocalizedBookExport"):
         if method in methods:
             names += tuple(by_method[method])

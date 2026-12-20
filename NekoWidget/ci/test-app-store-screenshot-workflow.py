@@ -629,11 +629,49 @@ class ReviewScreenshotWorkflowTests(unittest.TestCase):
         self.assertTrue(set(self.collector.SE_SCREENS) <= captured | small_dark)
         methods = re.findall(r"\bfunc\s+(test\w+)\s*\(", self.ui_test)
         self.assertEqual(len(methods), len(set(methods)))
+        # Real Photos decisions and simulated recovery are opt-in only.
+        destination = "testLocalizedPhotoDestinations"
+        self.assertIn(destination, methods)
+        methods.remove(destination)
+        for size in ("light", "se"):
+            self.assertEqual(set(self.collector.expected_screens(size, destination, self.ui_test)), {
+                f"locale_{locale}_access_{page}" for locale in ("ja_jp", "en_us")
+                for page in ("returned", "started")
+            } | {"locale_en_jp_access_reopened", "locale_ja_us_access_reopened"})
+        photo_walk = ("testLocalizedPhotoChoices", "testLocalizedPhotoRecovery")
+        for method in photo_walk:
+            self.assertIn(method, methods)
+            methods.remove(method)
+        for size in ("light", "se"):
+            chosen = set(self.collector.expected_screens(size, ",".join(photo_walk), self.ui_test))
+            self.assertEqual(chosen, {
+                f"locale_{locale}_access_{page}" for locale in ("ja_jp", "en_us", "ja_us", "en_jp")
+                for page in ("welcome", "later", "prompt", "denied")
+            } | {
+                f"locale_{locale}_access_{page}" for locale in ("ja_jp", "en_us")
+                for page in ("full", "limited", "restricted", "retry", "ready")
+            } | {
+                f"locale_{locale}_access_scan_{state}_{library}"
+                for locale in ("ja_jp", "en_us") for state in ("busy", "ready", "unavailable")
+                for library in ("partial", "empty")
+            })
         full_run = self.workflow.split("else\n            methods=(", 1)[1].split(")", 1)[0].split()
         # Localization compares two languages with its own explicitly selected fixture walk.
-        self.assertEqual(set(full_run) | {"testLocalizedJourney", "testUSDetails", "testUSFirstRun", "testUSStoreAlbum", "testUSContextualUnits", "testLocalizedBookExport"}, set(methods))
+        self.assertEqual(set(full_run) | {"testLocalizedJourney", "testLocalizedNotebookDailyLimits", "testLocalizedRecipientLanguage", "testUSDetails", "testUSFirstRun", "testUSStoreAlbum", "testUSContextualUnits", "testLocalizedBookExport"}, set(methods))
         for size in ("light", "se"):
             self.assertEqual(set(self.collector.expected_screens(size, "testLocalizedBookExport", self.ui_test)), book)
+            messages = self.collector.expected_screens(size, "testLocalizedRecipientLanguage", self.ui_test)
+            self.assertEqual(len(messages), 12)
+            self.assertEqual(set(messages), {f"locale_{locale}_recipient_{page}"
+                                             for locale in ("ja_jp", "ja_us", "en_jp", "en_us")
+                                             for page in ("push", "email", "reports")})
+            self.assertIn("testLocalizedRecipientLanguage|", self.workflow)
+            limits = self.collector.expected_screens(size, "testLocalizedNotebookDailyLimits", self.ui_test)
+            self.assertEqual(len(limits), 8)
+            self.assertEqual(set(limits), {f"locale_{locale}_notebook_{page}"
+                                           for locale in ("ja_jp", "ja_us", "en_jp", "en_us")
+                                           for page in ("day", "policy")})
+            self.assertIn("testLocalizedNotebookDailyLimits|", self.workflow)
             localized = self.collector.expected_screens(size, "testLocalizedJourney", self.ui_test)
             self.assertEqual(set(self.collector.expected_screens(size, "testUSDetails", self.ui_test)), details)
             self.assertEqual(self.collector.expected_screens(size, "testUSStoreAlbum", self.ui_test), ("locale_en_album",))

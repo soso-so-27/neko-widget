@@ -303,7 +303,7 @@ actor FamilyNotebookRepresentativePhotoClient {
         return PendingReport(schemaVersion: 1, operationID: UUID(), assetID: assetID,
             reasonCode: reasonCode, moderationKeyID: moderationKeyID, ciphertext: encrypted,
             ciphertextSHA256: GroupCanonical.hash(encrypted), consentedAt: Int64(Date().timeIntervalSince1970),
-            language: Bundle.main.localizations.contains("en") && Bundle.main.preferredLocalizations.first == "en" ? "en" : nil)
+            language: GroupHTTPRequest.notificationLanguage)
     }
     func report(_ pending: PendingReport) async throws -> ReportReceipt {
         guard pending.schemaVersion == 1, pending.ciphertext.count <= GroupReportCrypto.maximumEnvelopeBytes,
@@ -312,7 +312,8 @@ actor FamilyNotebookRepresentativePhotoClient {
         }
         var wire = pending
         wire.language = nil
-        let receipt = try GroupWire.decode(ReportReceipt.self, await call("/reports", body: GroupWire.encode(wire)))
+        let receipt = try GroupWire.decode(ReportReceipt.self, await call("/reports", body: GroupWire.encode(wire),
+                                                                           reportLanguage: pending.language))
         guard receipt.schemaVersion == 1, receipt.familyID == familyID, receipt.assetID == pending.assetID,
               receipt.state == "committed", receipt.committedAt > 0,
               receipt.committedAt <= Int64.max - 604_800,
@@ -360,14 +361,17 @@ actor FamilyNotebookRepresentativePhotoClient {
     /// `trace` (a delivery only): the reply's status as `traced`, or the
     /// fixed code of a send that got no reply.
     private func call(_ suffix: String, body: Data? = nil, method: String? = nil, maximum: Int = 262_144,
-                      trace: FamilyPhotoDeliveryTrace? = nil, traced: FamilyPhotoDeliveryStage = .reserveStatus) async throws -> Data {
+                      trace: FamilyPhotoDeliveryTrace? = nil, traced: FamilyPhotoDeliveryStage = .reserveStatus,
+                      reportLanguage: String? = nil) async throws -> Data {
         guard runtimeEnabled else { throw FamilyNotebookTransportError.unavailable }
-        var request = try GroupHTTPRequest.make(endpoint: endpoint, path: base + suffix, body: body, identity: identity, method: method)
+        var request = try GroupHTTPRequest.make(endpoint: endpoint, path: base + suffix, body: body, identity: identity, method: method,
+                                                reportLanguage: reportLanguage)
         if method == "PUT" { request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type") }
         let response: GroupHTTPReply
         do { response = try await transport.send(request, maximumBytes: maximum) }
         catch { trace?(.init(stage: traced, code: FamilyPhotoDeliveryLog.code(of: error))); throw error }
         guard response.status == 200 || response.status == 201 else {
+            FamilyNotebookDailyLimits.observe(response, request: request, person: identity.personID)
             struct Failure: Decodable { struct Detail: Decodable { let code: String }; let error: Detail }
             let parsed = try? GroupWire.decode(Failure.self, response.data)
             trace?(.init(stage: traced, status: response.status,

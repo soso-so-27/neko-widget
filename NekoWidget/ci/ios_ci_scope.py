@@ -786,7 +786,7 @@ SCOPES = (RESTORE_PAGES_SCOPE, SAVE_SETTINGS_LIST_RACE_SCOPE, JOURNAL_IDENTITY_S
 SHARING_JOB_PREFIX = "Sharing runtime self-test (iOS 18.5 / 26.2)"
 LANES = ("runtime", "app-ui", "gallery-normal", "gallery-variants")
 FULL_APP_UI_LANES = ("app-ui-solo-1", "app-ui-solo-2", "app-ui-other")
-SOLO_TEST_METHODS = (
+SOLO_ORIGINAL_METHODS = (
     'testAlbumCoversAndFavoritesRemainReachableWithLargestText',
     'testAlbumGroupedScanFailureDoesNotRemainPreparing',
     'testAlbumMemoReadFailureCanRetryAndKeepRecoveredMemoOnReturn',
@@ -838,6 +838,26 @@ SOLO_TEST_METHODS = (
     'testWeightOnlyMemoRemainsReadableAndEditable',
     'testWidgetPhotoOutsideCurrentScopeOffersAPathBack',
 )
+
+# Keep historical slots intact. Filtering before striding would move
+# surviving tests between the two jobs and invalidate prior assignments.
+SOLO_REMOVED_METHODS = frozenset((
+    "testCareHandoffUnregisteredCatSavesAtLargeText",
+    "testCatPhotoAlbumsLargeTextEmptyFilterAndDismissal",
+    "testEvacuationUnregisteredCatCanCreateAndRestoreRecord",
+    "testMemoryNoteExportCancellationKeepsText",
+    "testPersonalArchiveExportCancellationKeepsPhotoAndText",
+    "testPersonalArchiveRestoresPhotoAndTextAndExplicitlySavesNewText",
+))
+SOLO_NEW_METHODS = {
+    "testAutomaticSaveDestinationRebind": 0,
+    "testAutomaticSaveRefreshesVisibleUsage": 1,
+    "testCareHandoffSeparateFamilyPeriods": 0,
+    "testFamilyProofOpensAfterRestoreAndReconnects": 0,
+}
+SOLO_TEST_METHODS = tuple(sorted(
+    tuple(name for name in SOLO_ORIGINAL_METHODS if name not in SOLO_REMOVED_METHODS)
+    + tuple(SOLO_NEW_METHODS)))
 
 SOLO_RETIRED_METHODS = ("testWindowSettingsPrioritizeDisplayAndKeepSafetyReachable",)
 SOLO_SAVE_PROBE_METHODS = (
@@ -3967,9 +3987,10 @@ def solo_test_methods(source: str) -> tuple[str, ...]:
     before_automatic = tuple(name for name in before_partitioned if name not in SOLO_AUTOMATIC_RESTORE_METHODS)
     # Keep the pre-retirement snapshots tied to their original digest. The
     # removed method was last, so no surviving base method changes its shard.
-    historical_base = tuple(sorted(SOLO_TEST_METHODS + SOLO_RETIRED_METHODS))
+    historical_base = tuple(sorted(SOLO_ORIGINAL_METHODS + SOLO_RETIRED_METHODS))
+    original = tuple(sorted(SOLO_ORIGINAL_METHODS + tuple(name for name in complete if name not in SOLO_TEST_METHODS)))
     historical_complete = tuple(sorted(
-        tuple(name for name in complete if name not in SOLO_SAVE_PROBE_METHODS + SOLO_FAMILY_MEMBERSHIP_METHODS)
+        tuple(name for name in original if name not in SOLO_SAVE_PROBE_METHODS + SOLO_FAMILY_MEMBERSHIP_METHODS)
         + SOLO_RETIRED_METHODS))
     historical_partitioned = tuple(name for name in historical_complete if name != SOLO_PARTITIONED_RECORDS_METHOD)
     historical_automatic = tuple(name for name in historical_partitioned if name not in SOLO_AUTOMATIC_RESTORE_METHODS)
@@ -3977,13 +3998,18 @@ def solo_test_methods(source: str) -> tuple[str, ...]:
         actual == historical_base and source_digest(source) == SOLO_PRE_TOOL_BACKUP_SOURCE_DIGEST
         or actual == historical_automatic and source_digest(source) == SOLO_PRE_AUTOMATIC_RESTORE_SOURCE_DIGEST
         or actual == historical_partitioned and source_digest(source) == SOLO_PRE_PARTITIONED_RECORDS_SOURCE_DIGEST)
+    # Pre-retirement sources without the window settings test used the
+    # original base too. Retain their existing exact-source digest check.
+    def prior_inventory(methods):
+        return tuple(sorted(SOLO_ORIGINAL_METHODS + tuple(name for name in methods if name not in SOLO_TEST_METHODS)))
+
     if (len(actual) != len(set(actual))
             or len(complete) != len(set(complete))
-            or any(shard not in (0, 1) for shard in SOLO_ADDITIONAL_TEST_METHODS.values())
+            or any(shard not in (0, 1) for shard in (*SOLO_ADDITIONAL_TEST_METHODS.values(), *SOLO_NEW_METHODS.values()))
             or actual != complete and not historical and not (
-                actual == SOLO_TEST_METHODS and source_digest(source) == SOLO_PRE_TOOL_BACKUP_SOURCE_DIGEST
-                or actual == before_automatic and source_digest(source) == SOLO_PRE_AUTOMATIC_RESTORE_SOURCE_DIGEST
-                or actual == before_partitioned and source_digest(source) == SOLO_PRE_PARTITIONED_RECORDS_SOURCE_DIGEST)):
+                actual in (SOLO_TEST_METHODS, prior_inventory(SOLO_TEST_METHODS)) and source_digest(source) == SOLO_PRE_TOOL_BACKUP_SOURCE_DIGEST
+                or actual in (before_automatic, prior_inventory(before_automatic)) and source_digest(source) == SOLO_PRE_AUTOMATIC_RESTORE_SOURCE_DIGEST
+                or actual in (before_partitioned, prior_inventory(before_partitioned)) and source_digest(source) == SOLO_PRE_PARTITIONED_RECORDS_SOURCE_DIGEST)):
         raise ValueError("SoloMemoriesUITests changed: update both explicit shards")
     return actual
 
@@ -4004,8 +4030,11 @@ def lane_tests(scope: str, lane: str) -> tuple[str, ...]:
             methods = solo_test_methods(source)
             offset = 0 if lane == "app-ui-solo-1" else 1
             # Append reviewed additions without moving prior shard assignments.
-            base = SOLO_TEST_METHODS + tuple(name for name in SOLO_RETIRED_METHODS if name in methods)
-            assigned = base[offset::2] + tuple(
+            base = SOLO_ORIGINAL_METHODS + SOLO_RETIRED_METHODS
+            assigned = tuple(name for name in base[offset::2] if name in methods)
+            assigned += tuple(name for name, shard in SOLO_NEW_METHODS.items()
+                              if shard == offset and name in methods)
+            assigned += tuple(
                 method for method, shard in SOLO_ADDITIONAL_TEST_METHODS.items()
                 if shard == offset and method in methods)
             foreground = "testToolBackupShowsForegroundGuidanceAndResumesInterruptedDeletion"

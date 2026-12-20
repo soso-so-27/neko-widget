@@ -1,9 +1,42 @@
 import Photos
 import SwiftUI
 
-/// Photos access is off (denied or restricted) on the first run's page two.
-/// One state, one sentence, 「設定を開く」 (11/10: the old text listed
-/// features, Plus's movies among them, to someone who had just said no).
+enum PhotoAccessGuidance {
+    case undecided, denied, restricted
+
+    init(_ status: PHAuthorizationStatus) {
+        switch status {
+        case .denied: self = .denied
+        case .restricted: self = .restricted
+        default: self = .undecided
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .undecided: NSLocalizedString("猫の写真は、ここから探せます", comment: "")
+        case .denied: NSLocalizedString("写真へのアクセスがオフです", comment: "")
+        case .restricted: NSLocalizedString("写真へのアクセスが制限されています", comment: "")
+        }
+    }
+
+    var message: String {
+        switch self {
+        case .undecided: OnboardingPresentationCopy.purposeBody
+        case .denied: NSLocalizedString("設定で許可すると、猫の写真を探せます。", comment: "")
+        case .restricted: NSLocalizedString("スクリーンタイムや、このiPhoneの管理設定を確認してください。", comment: "")
+        }
+    }
+
+    var action: String? {
+        switch self {
+        case .undecided: OnboardingPresentationCopy.permissionAction
+        case .denied: NSLocalizedString("設定を開く", comment: "")
+        case .restricted: nil
+        }
+    }
+}
+
 struct PhotoPermissionView: View {
     let status: PHAuthorizationStatus
     let openSettings: () -> Void
@@ -28,41 +61,35 @@ struct PhotoPermissionView: View {
                 .accessibilityHidden(true)
 
             VStack(spacing: 10) {
-                Text(title)
+                Text(guidance.title)
                     .font(.title2.bold())
                     .multilineTextAlignment(.center)
 
-                Text(message)
+                Text(guidance.message)
                     .font(.body)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .lineSpacing(3)
             }
 
-            Button(action: openSettings) {
-                Text("設定を開く")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 5)
+            if let action = guidance.action {
+                Button(action: openSettings) {
+                    Text(action)
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 5)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .accessibilityIdentifier("photo-permission-primary")
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .accessibilityIdentifier("photo-permission-primary")
 
             Spacer()
         }
         .padding(28)
     }
 
-    private var title: String {
-        status == .restricted ? NSLocalizedString("写真へのアクセスが制限されています", comment: "") : NSLocalizedString("写真へのアクセスがオフです", comment: "")
-    }
-
-    private var message: String {
-        status == .restricted
-            ? NSLocalizedString("スクリーンタイムなどの制限で、写真を読み込めません。制限を変えると、読み込めます。", comment: "")
-            : NSLocalizedString("設定で許可すると、猫の写真を探せます。", comment: "")
-    }
+    private var guidance: PhotoAccessGuidance { PhotoAccessGuidance(status) }
 }
 
 struct LimitedAccessBanner: View {

@@ -9,6 +9,12 @@ private actor Relay: GroupHTTPTransport {
     let pending: FamilyNotebookRepresentativePhotoClient.Pending
     var state = "reserved", loseReply = true, current = true
     var puts = 0, gets = 0, requests = 0
+    private var dailyRefusal: Data?
+    func refuseOnce(_ reset: Int?) {
+        let hint = reset.map { ",\"resetsAt\":\($0)" } ?? ""
+        dailyRefusal = Data("{\"error\":{\"code\":\"photo_daily_limit\"\(hint)}}".utf8)
+    }
+    private(set) var reports: [(String?, Data?)] = []
     var commitBody: Data?
     init(_ pending: FamilyNotebookRepresentativePhotoClient.Pending) { self.pending = pending }
     func counts() -> (Int, Int, Int) { (puts, gets, requests) }
@@ -16,9 +22,15 @@ private actor Relay: GroupHTTPTransport {
     func send(_ request: URLRequest, maximumBytes: Int) async throws -> GroupHTTPReply {
         requests += 1
         try check(request.value(forHTTPHeaderField: "Neko-Signature") != nil, "photo call must be signed")
+        try check(request.value(forHTTPHeaderField: "X-Window-Time-Zone") == nil &&
+                  request.value(forHTTPHeaderField: "X-Window-Next-Zone") == nil, "photo uploads never set a zone")
         let r = pending.reservation, path = request.url!.path
         func reply(_ value: [String: Any]) throws -> GroupHTTPReply {
             .init(status: 200, data: try JSONSerialization.data(withJSONObject: value))
+        }
+        if path.hasSuffix("/representative-photos/reports") {
+            reports.append((request.value(forHTTPHeaderField: "X-Neko-Language"), request.httpBody))
+            throw Failure.lostReply
         }
         if path.hasSuffix("/slots") {
             let slot: [String: Any] = ["slotId": r.slotID.uuidString, "assetId": r.assetID.uuidString,
@@ -35,6 +47,10 @@ private actor Relay: GroupHTTPTransport {
             return .init(status: 200, data: pending.ciphertext)
         }
         if path.hasSuffix("/uploads") {
+            if let dailyRefusal {
+                self.dailyRefusal = nil
+                return .init(status: 409, data: dailyRefusal)
+            }
             try check(request.httpBody == (try GroupWire.encode(r)), "reservation retains exact descriptor")
             return try reply(["schemaVersion": 1, "assetId": r.assetID.uuidString,
                 "uploadId": r.assetID.uuidString, "reservedRevision": 1, "state": state])
@@ -78,6 +94,30 @@ private actor Relay: GroupHTTPTransport {
             .init(familyID: family, endpoint: URL(string: "https://synthetic.invalid")!, identity: identity,
                 transport: relay, journal: journal, runtimeEnabled: enabled)
         }
+        let defaults = UserDefaults.standard
+        let zoneKey = "notebook.nextZone." + identity.personID
+        let resetKey = FamilyNotebookDailyLimits.photoKey(family)
+        let entryKey = FamilyNotebookDailyLimits.entryKey(identity.personID)
+        defaults.set("America/New_York", forKey: zoneKey)
+        defer {
+            defaults.removeObject(forKey: zoneKey)
+            defaults.removeObject(forKey: resetKey)
+            defaults.removeObject(forKey: entryKey)
+        }
+        let reset = Int(Date().timeIntervalSince1970) + 3600
+        await relay.refuseOnce(reset)
+        do { try await client().deliver(pending); throw Failure.check("daily limit accepted") }
+        catch FamilyNotebookTransportError.server(let code, let status) {
+            try check(code == "photo_daily_limit" && status == 409, "preserve the photo service error")
+        }
+        try check(defaults.integer(forKey: resetKey) == reset && defaults.object(forKey: entryKey) == nil,
+                  "photo reset is scoped to the family, not the author")
+        await relay.refuseOnce(nil)
+        do { try await client().deliver(pending); throw Failure.check("legacy daily limit accepted") }
+        catch FamilyNotebookTransportError.server(let code, let status) {
+            try check(code == "photo_daily_limit" && status == 409, "legacy photo refusal")
+        }
+        try check(defaults.object(forKey: resetKey) == nil, "a legacy photo refusal supplies no reset time")
         do { try await client().deliver(pending); throw Failure.check("lost completion accepted") } catch Failure.lostReply { }
         let resumed = client(), queued = try await resumed.pendingDeliveries()
         try check(queued.count == 1, "pending ciphertext survives restart")
@@ -86,6 +126,8 @@ private actor Relay: GroupHTTPTransport {
         let count = await relay.counts()
         try await client().deliver(pending)
         try check(await relay.counts().2 == count.2, "completed retry does not send")
+        try check(defaults.string(forKey: zoneKey) == "America/New_York", "photo delivery leaves the preference on device")
+        print("Notebook photo limits: dated and legacy refusals, retry and saved choice passed")
         try check(count.0 == 1, "lost commit reply does not PUT again")
         let notebook = try FamilyNotebookStore(directory: root.appendingPathComponent("notebook"), familyID: family, deviceID: device)
         try notebook.receiveRetaining([FamilyNotebookOperationCrypto.openRetaining(pending.operation, roster: roster, key: key)])
@@ -116,6 +158,22 @@ private actor Relay: GroupHTTPTransport {
             moderationKeyID: GroupReportCrypto.moderationKeyID, moderationPublicKey: GroupReportCrypto.moderationPublicKey)
         try check(report.assetID == reference.assetID && !report.ciphertext.isEmpty
             && GroupCanonical.hash(report.ciphertext) == report.ciphertextSHA256, "received JFIF photo can be reported")
+        // Reopen an English draft and a legacy draft. Simulate a lost response
+        // each time so the existing visibility and cache checks remain independent.
+        var legacy = report
+        legacy.language = nil
+        let legacyBody = try GroupWire.encode(legacy)
+        for language in ["en", nil] as [String?] {
+            var draft = legacy
+            draft.language = language
+            let saved = try GroupWire.encode(draft)
+            let reopened = try GroupWire.decode(FamilyNotebookRepresentativePhotoClient.PendingReport.self, saved)
+            do { _ = try await client().report(reopened); throw Failure.check("lost report receipt accepted") }
+            catch Failure.lostReply { }
+        }
+        let reports = await relay.reports
+        try check(reports.count == 2 && reports[0].0 == "en" && reports[1].0 == nil &&
+                  reports.allSatisfy { $0.1 == legacyBody }, "saved report language changes only the header")
         try check(JPEGPrivateMetadata.strippingAll(from: withJFIF).map { $0[$0.startIndex + 3] } != 0xE0,
             "shared sanitizer removes APP0")
         let hidden = try await resumed.image(slot: slot, reference: reference, roster: roster,

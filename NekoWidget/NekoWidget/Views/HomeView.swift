@@ -536,6 +536,7 @@ struct HomeView: View {
     let catPhotos: [PhotoPresentation]
     let scan: ScanPresentation
     let hasPhotoAccess: Bool
+    let photoAccessGuidance: PhotoAccessGuidance
     let isLimitedAccess: Bool
     let shouldOfferWidgetPlacementGuide: Bool
     let requestPhotoAccess: () -> Void
@@ -582,6 +583,7 @@ struct HomeView: View {
         scan: ScanPresentation,
         hasPhotoAccess: Bool,
         isLimitedAccess: Bool,
+        photoAccessGuidance: PhotoAccessGuidance = .undecided,
         shouldOfferWidgetPlacementGuide: Bool,
         requestPhotoAccess: @escaping () -> Void,
         chooseMorePhotos: @escaping () -> Void,
@@ -613,6 +615,7 @@ struct HomeView: View {
         self.catPhotos = catPhotos
         self.scan = scan
         self.hasPhotoAccess = hasPhotoAccess
+        self.photoAccessGuidance = photoAccessGuidance
         self.isLimitedAccess = isLimitedAccess
         self.shouldOfferWidgetPlacementGuide = shouldOfferWidgetPlacementGuide
         self.requestPhotoAccess = requestPhotoAccess
@@ -765,18 +768,20 @@ struct HomeView: View {
 
     private var photoAccessCard: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Label("猫の写真は、ここから探せます", systemImage: "photo.on.rectangle.angled")
+            Label(photoAccessGuidance.title, systemImage: photoAccessGuidance == .restricted ? "lock.fill" : "photo.on.rectangle.angled")
                 .font(.headline)
 
-            Text(OnboardingPresentationCopy.purposeBody)
+            Text(photoAccessGuidance.message)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
 
-            Button(action: requestPhotoAccess) {
-                Text(OnboardingPresentationCopy.permissionAction).frame(maxWidth: .infinity)
+            if let action = photoAccessGuidance.action {
+                Button(action: requestPhotoAccess) {
+                    Text(action).frame(maxWidth: .infinity)
+                }
+                .nekoPrimaryButton()
+                .accessibilityIdentifier("home-photo-permission")
             }
-            .nekoPrimaryButton()
-            .accessibilityIdentifier("home-photo-permission")
         }
         .nekoGroupedCard()
     }
@@ -828,7 +833,7 @@ struct HomeView: View {
                       : scan.isPaused ? NSLocalizedString("写真を探すのを一時停止しています", comment: "") : NSLocalizedString("猫の写真を探しています", comment: ""),
                       systemImage: scan.hasFailed ? "exclamationmark.triangle" : "photo.badge.clock")
                     .font(.subheadline)
-                if scan.hasFailed || scan.isPaused {
+                if (scan.hasFailed || scan.isPaused) && !scan.isScanning && photoSourceStatus != .unavailable {
                     // Continues from where it stopped (photos already looked
                     // at are reused).
                     Button(scan.isPaused ? NSLocalizedString("続きを探す", comment: "") : NSLocalizedString("もう一度探す", comment: ""), action: resumeScan ?? rescan)
@@ -1047,8 +1052,10 @@ struct HomeView: View {
                 Label("写真を最後まで探せませんでした", systemImage: "exclamationmark.triangle")
             } actions: {
                 // 「写真を追加で選ぶ」 is the banner above (11/8: one door).
-                Button("もう一度探す", systemImage: "arrow.clockwise", action: rescan)
-                    .buttonStyle(.bordered)
+                if !scan.isScanning && photoSourceStatus != .unavailable {
+                    Button("もう一度探す", systemImage: "arrow.clockwise", action: rescan)
+                        .buttonStyle(.bordered)
+                }
             }
             .frame(maxWidth: .infinity, minHeight: 320)
             .accessibilityIdentifier("photo-hub-scan-failed")

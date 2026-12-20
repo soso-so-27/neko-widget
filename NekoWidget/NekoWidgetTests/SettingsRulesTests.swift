@@ -1,3 +1,4 @@
+import Photos
 import XCTest
 @testable import NekoWidget
 
@@ -134,6 +135,61 @@ final class LocalizationFoundationTests: XCTestCase {
 /// Synthetic values only: no network, no purchase, no photos.
 @MainActor
 final class SettingsRulesTests: XCTestCase {
+    func testRecipientLanguageStaysInTheIntendedRequests() throws {
+        let endpoint = try XCTUnwrap(URL(string: "https://example.invalid"))
+        let data = Data("{}".utf8)
+        func header(_ path: String, _ captured: String?, method: String = "POST") throws -> String? {
+            let request = try GroupHTTPRequest.make(endpoint: endpoint, path: path,
+                body: method == "GET" ? nil : data, identity: nil, method: method, reportLanguage: captured)
+            XCTAssertEqual(request.httpBody, method == "GET" ? nil : data)
+            return request.value(forHTTPHeaderField: "X-Neko-Language")
+        }
+        for path in ["/v3/group-windows/w/reports/reserve", "/v3/family-notebooks/f/representative-photos/reports"] {
+            XCTAssertEqual(try header(path, "en"), "en")
+            XCTAssertNil(try header(path, "ja"))
+            XCTAssertNil(try header(path, nil))
+            XCTAssertNil(try header(path, "en", method: "GET"))
+        }
+        for path in ["/v3/group-windows/w/push-subscription", "/v3/group-windows/w/join-push-subscription",
+                     "/v3/family-notebooks/f/push-subscription"] {
+            XCTAssertEqual(try header(path, "en"), GroupHTTPRequest.notificationLanguage)
+            XCTAssertNil(try header(path + "/remove", "en"))
+        }
+        XCTAssertNil(try header("/v3/family-notebooks/f/crypto/operations", "en"))
+        XCTAssertNil(try header("/v3/group-windows/w/reports/r/commit", "en"))
+    }
+
+    func testReportDraftKeepsItsLanguageAcrossRelaunchAndReadsOlderDrafts() throws {
+        let record = GroupReportRecord(id: UUID().uuidString, windowID: "w", photoID: "p", senderName: "Sample",
+                                       reason: .other, progress: .retryable, reply: .none, sentAt: Date(), repliedAt: nil)
+        var draft = GroupReportDraft(endpoint: "https://example.invalid", personID: "a", deviceID: "d",
+            reporterParticipantID: "r", record: record, reserveBody: Data([1]), commitBody: Data([2]),
+            evidenceSHA256: "sample", evidenceSize: 32, ciphertext: nil, receipt: nil)
+        let legacy = try JSONEncoder().encode(draft)
+        XCTAssertFalse(String(decoding: legacy, as: UTF8.self).contains("reportLanguage"))
+        XCTAssertNil(try JSONDecoder().decode(GroupReportDraft.self, from: legacy).reportLanguage)
+        draft.reportLanguage = "en"
+        let restored = try JSONDecoder().decode(GroupReportDraft.self, from: JSONEncoder().encode(draft))
+        XCTAssertEqual(restored.reportLanguage, "en")
+        XCTAssertEqual(restored.reserveBody, draft.reserveBody)
+        XCTAssertEqual(restored.commitBody, draft.commitBody)
+    }
+
+    func testBackupLanguageChangesRequireAnExplicitSupportedChoiceAndContact() throws {
+        func contact(_ lang: String?, hasEmail: Bool = true) -> ManagedPreservationNoticeContact {
+            .init(language: lang, version: 1, email: hasEmail ? "owner@example.invalid" : nil, source: hasEmail ? "apple" : nil)
+        }
+        let legacy = try contact(nil).validated()
+        XCTAssertNotNil(legacy.email)
+        XCTAssertFalse(legacy.canChangeLanguage(to: "en"))
+        XCTAssertFalse(contact("en", hasEmail: false).canChangeLanguage(to: "ja"))
+        XCTAssertFalse(contact("other").canChangeLanguage(to: "en"))
+        XCTAssertFalse(contact("ja").canChangeLanguage(to: "ja"))
+        XCTAssertFalse(contact("en").canChangeLanguage(to: "other"))
+        XCTAssertTrue(contact("en").canChangeLanguage(to: "ja"))
+        XCTAssertTrue(contact("ja").canChangeLanguage(to: "en"))
+    }
+
     private func future() -> Int64 { Int64(Date().addingTimeInterval(86_400).timeIntervalSince1970 * 1000) }
 
     // D1: 「Plusを始めると、保存が始まります。」 never next to saving the server allows.
@@ -265,5 +321,45 @@ final class SettingsRulesTests: XCTestCase {
     // A1: one wording for what 自動保存 keeps.
     func testSavedContentsWording() {
         XCTAssertEqual(AutoSaveWording.contents, "この子のこととメモ")
+    }
+}
+
+// A second tap may arrive while PhotoKit still owns the permission sheet.
+@MainActor
+final class PhotoAccessRequestTests: XCTestCase {
+    func testOverlappingTapsCannotStartAnotherRequest() async {
+        let gate = PhotoAccessRequestGate()
+        var calls = 0
+        let result = await gate.request(status: .notDetermined) {
+            calls += 1
+            let duplicate = await gate.request(status: .notDetermined) {
+                calls += 1
+                return .authorized
+            }
+            XCTAssertNil(duplicate)
+            return .limited
+        }
+        XCTAssertEqual(result, .limited)
+        XCTAssertEqual(calls, 1)
+        for status in [PHAuthorizationStatus.limited, .authorized, .denied, .restricted] {
+            let ignored = await gate.request(status: status) { XCTFail("Asked again"); return .denied }
+            XCTAssertNil(ignored)
+        }
+    }
+
+    func testAnUnansweredRequestCanBeRetriedAfterTheSheetCloses() async {
+        let gate = PhotoAccessRequestGate()
+        let unresolved = await gate.request(status: .notDetermined) { .notDetermined }
+        XCTAssertEqual(unresolved, .notDetermined)
+        let decision = await gate.request(status: .notDetermined) { .denied }
+        XCTAssertEqual(decision, .denied)
+    }
+
+    func testRecoveryMatchesTheActualPhotoAccessDecision() {
+        XCTAssertEqual(PhotoAccessGuidance(.notDetermined).message, OnboardingPresentationCopy.purposeBody)
+        XCTAssertEqual(PhotoAccessGuidance(.notDetermined).action, OnboardingPresentationCopy.permissionAction)
+        XCTAssertEqual(PhotoAccessGuidance(.denied).action, NSLocalizedString("設定を開く", comment: ""))
+        XCTAssertNil(PhotoAccessGuidance(.restricted).action)
+        XCTAssertNotEqual(PhotoAccessGuidance(.restricted).message, PhotoAccessGuidance(.denied).message)
     }
 }

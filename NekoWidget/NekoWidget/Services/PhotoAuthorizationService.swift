@@ -2,6 +2,21 @@
 import PhotosUI
 import UIKit
 
+/// Home and onboarding use the same model. A tap while the system is
+/// presenting its picker must not start another request or another scan.
+@MainActor
+final class PhotoAccessRequestGate {
+    private var inFlight = false
+
+    func request(status: PHAuthorizationStatus,
+                 prompt: @MainActor () async -> PHAuthorizationStatus) async -> PHAuthorizationStatus? {
+        guard !inFlight, status == .notDetermined else { return nil }
+        inFlight = true
+        defer { inFlight = false }
+        return await prompt()
+    }
+}
+
 struct PhotoAuthorizationService {
     var status: PHAuthorizationStatus {
 #if DEBUG
