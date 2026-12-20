@@ -1,6 +1,6 @@
 // A separate scheduled Worker. Do not dispatch the application's other maintenance
 // (legacy shares, notebooks, rosters, reports or billing) from this entry point.
-import { GROUP_RELAY_KEY, GROUP_ACK_SECONDS, GROUP_UNRECEIVED_SECONDS } from './group-relay-policy';
+import { GROUP_RELAY_KEY, GROUP_RELAY_PATH_SQL, GROUP_ACK_SECONDS, GROUP_UNRECEIVED_SECONDS } from './group-relay-policy';
 
 const RELAY_CRON = '4,9,14,19,24,29,34,39,44,49,54,59 * * * *';
 type Bindings = {
@@ -24,9 +24,7 @@ const eligible = `${due}
   AND m.created_at>0 AND m.committed_at>=m.created_at
   AND m.unreceived_expires_at=m.committed_at+${GROUP_UNRECEIVED_SECONDS}
   AND m.cleanup_at BETWEEN m.committed_at AND m.unreceived_expires_at
-  AND m.object_key='groups/v3/'||m.space_id||'/'||m.id||'/'||m.ciphertext_sha256
-  AND length(m.space_id)=22 AND length(m.id)=22 AND length(m.ciphertext_sha256)=43
-  AND (m.space_id||m.id||m.ciphertext_sha256) NOT GLOB '*[^A-Za-z0-9_-]*'
+  AND ${GROUP_RELAY_PATH_SQL}
   AND EXISTS (SELECT 1 FROM group_members s JOIN group_person_devices d ON d.person_id=s.person_id
     WHERE s.participant_id=m.sender_participant_id AND s.space_id=m.space_id AND d.id=m.sender_device_id)
   AND NOT EXISTS (SELECT 1 FROM group_identity_deletion_acceptance)

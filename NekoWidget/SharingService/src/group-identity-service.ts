@@ -1,3 +1,4 @@
+import {GROUP_RELAY_PATH_SQL} from './group-relay-policy';
 import {familyIdentityPhotos,type FamilyPhotoDeletion} from './family-photo-erasure';
 import {ApiError,jsonResponse} from './errors';
 import type {Env} from './env';
@@ -236,12 +237,41 @@ export async function identityDeletionAPI(request:Request,env:Env,ctx?:Execution
    const status=await receiptResult(env,id,receipt);nudge();return jsonResponse({protocolVersion:3,requestId:id,state:'processing',acceptedAt:status.acceptedAt,completedAt:null},202);
  }
  if(!same(control,applied))throw bad();
- const nonce=crypto.randomUUID();
- await env.DB.prepare('INSERT INTO group_identity_deletion_acceptance(request_id,subject_id,nonce,request_hash,accepted_at) VALUES (?,?,?,?,?) ON CONFLICT(request_id) DO NOTHING')
- .bind(id,actor.personId,nonce,actor.requestHash,claim.acceptedAt).run();
- const anchor=await env.DB.prepare('SELECT nonce,accepted_at FROM group_identity_deletion_acceptance WHERE request_id=? AND subject_id=? AND request_hash=?')
- .bind(id,actor.personId,actor.requestHash).first<{nonce:string;accepted_at:number}>();
- if(!anchor)throw new ApiError(409,'idempotency_conflict','The deletion request has different content.');
+ // Admission itself freezes this subject, clears recovery/delivery rows and
+ // occupies the only slot. Check every sender link in that same statement.
+ // Returning the existing nonce on a matching retry must not fire INSERT
+ // triggers twice. Still recapture the actual inventory under the freeze.
+ const anchor=await env.DB.prepare(`INSERT INTO group_identity_deletion_acceptance
+   (request_id,subject_id,nonce,request_hash,accepted_at)
+   SELECT ?1,?2,?3,?4,?5
+   WHERE EXISTS (SELECT 1 FROM group_identity_deletion_checkpoint
+     WHERE singleton=1 AND sequence=?6 AND request_id=?7)
+   AND EXISTS (SELECT 1 FROM group_person_devices actor JOIN group_people p ON p.id=actor.person_id
+     WHERE p.id=?2 AND actor.id=?8 AND p.state='active' AND actor.state='active'
+       AND actor.signing_public_key=?9 AND p.identity_public_key=?10)
+   AND NOT EXISTS (SELECT 1 FROM group_identity_deletion_acceptance WHERE request_id<>?1)
+   AND NOT EXISTS (
+     SELECT 1 FROM group_moments m
+     LEFT JOIN group_members s ON s.participant_id=m.sender_participant_id
+     LEFT JOIN group_person_devices d ON d.id=m.sender_device_id
+     WHERE (s.person_id=?2 OR d.person_id=?2) AND (
+       s.person_id IS NOT ?2 OR d.person_id IS NOT ?2 OR s.space_id IS NOT m.space_id
+       OR NOT (${GROUP_RELAY_PATH_SQL})
+       OR EXISTS (SELECT 1 FROM group_object_deletions q WHERE
+         (q.moment_id=m.id AND q.object_key<>m.object_key)
+         OR (q.object_key=m.object_key AND q.moment_id<>m.id))))
+   ON CONFLICT(request_id) DO UPDATE SET nonce=group_identity_deletion_acceptance.nonce
+     WHERE subject_id=excluded.subject_id AND request_hash=excluded.request_hash
+   RETURNING nonce,accepted_at`)
+   .bind(id,actor.personId,crypto.randomUUID(),actor.requestHash,claim.acceptedAt,control.sequence,control.requestId,
+     actor.deviceId,actor.signingPublicKey,actor.identityPublicKey)
+   .first<{nonce:string;accepted_at:number}>();
+ if(!anchor){
+   const conflict=await env.DB.prepare(`SELECT 1 FROM group_identity_deletion_acceptance WHERE request_id=?
+     AND (subject_id<>? OR request_hash<>?)`).bind(id,actor.personId,actor.requestHash).first();
+   if(conflict)throw new ApiError(409,'idempotency_conflict','The deletion request has different content.');
+   throw bad();
+ }
  const proof=anchor.nonce;claim.acceptedAt=anchor.accepted_at;
  const [markers,reports,photos,familyPhotos]=await protectedGroupRead(env,()=>Promise.all([
    captureDeletedDeliveries(env.DB,actor.personId,control.sequence+1,claim.acceptedAt),
