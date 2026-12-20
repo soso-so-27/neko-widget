@@ -22,7 +22,7 @@ afterEach(async () => {
 const scheduledTime = Date.now()+100*day*1000;
 const tick = (mode: string, bucket: Pick<R2Bucket,'head'|'delete'> = media, cron = RELAY_CRON) =>
   worker.scheduled({cron, noRetry() {}, scheduledTime} as ScheduledController,
-    {RELAY_MODE:mode, RELAY_CATCH_UP_AT:String(scheduledTime), RELAY_DB:db, RELAY_MEDIA:bucket}, {} as ExecutionContext);
+    {RELAY_MODE:mode, RELAY_CATCH_UP_AT:String(scheduledTime), RELAY_DB:db, RELAY_MEDIA:bucket});
 
 async function photo(age = 38*day, ack = false) {
   const owner = await plusOwner(), w = await create(owner);
@@ -55,7 +55,7 @@ it('uses a separate schedule and an aggregate-only audit, with no writes or stor
     await tick('enforce',bucket,'* * * * *');
     for (const slot of [undefined,String(scheduledTime-300000)]) {
       await worker.scheduled({cron:RELAY_CRON,scheduledTime,noRetry(){}},
-        {RELAY_MODE:'catch-up', RELAY_CATCH_UP_AT:slot, RELAY_DB:db, RELAY_MEDIA:bucket}, {} as ExecutionContext);
+        {RELAY_MODE:'catch-up', ...(slot ? {RELAY_CATCH_UP_AT:slot} : {}), RELAY_DB:db, RELAY_MEDIA:bucket});
     }
     expect(log).not.toHaveBeenCalled();
     await tick('audit',bucket);
