@@ -1123,19 +1123,19 @@
         }
       }
     },
-    "のわの写真を切り替えるため、端末のタイムゾーンを送ります。家族の手帳では、1日の上限を更新するためにタイムゾーンを保存します。": {
+    "のわの写真を切り替えるため、端末のタイムゾーンを送ります。": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your device sends its time zone so Nowa’s photo can change at midnight. We save a time zone for Family Notebook to reset daily limits."
+            "value": "Your device sends its time zone so Nowa’s photo can change at midnight."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "のわの写真を切り替えるため、端末のタイムゾーンを送ります。家族の手帳では、1日の上限を更新するためにタイムゾーンを保存します。"
+            "value": "のわの写真を切り替えるため、端末のタイムゾーンを送ります。"
           }
         }
       }
@@ -57393,36 +57393,36 @@
         }
       }
     },
-    "書き込みの基準時間帯": {
+    "家族の手帳の書き込みと代表写真の上限は、毎日、日本時間の午前0時にリセットされます。": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Time zone for entries"
+            "value": "Daily limits for Family Notebook entries and family photos reset at midnight Japan time."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "書き込みの基準時間帯"
+            "value": "家族の手帳の書き込みと代表写真の上限は、毎日、日本時間の午前0時にリセットされます。"
           }
         }
       }
     },
-    "次回から%@を使う": {
+    "以前選んだ時間帯はこのiPhoneに残っています。自動では適用されません。": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use %@ from the next reset"
+            "value": "Your previous time zone choice is still on this iPhone. It won’t be applied automatically."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "次回から%@を使う"
+            "value": "以前選んだ時間帯はこのiPhoneに残っています。自動では適用されません。"
           }
         }
       }
@@ -57457,40 +57457,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "次に代表写真を登録できる日時"
-          }
-        }
-      }
-    },
-    "変更を取り消す": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cancel change"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "変更を取り消す"
-          }
-        }
-      }
-    },
-    "変更は次の書き込みで送信します。今の上限と更新時刻は変わりません。家族の代表写真は手帳作成時の時間帯が基準です。": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your next entry sends the change. The current limit and reset time stay the same. Family photos follow the time zone where the notebook was created."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "変更は次の書き込みで送信します。今の上限と更新時刻は変わりません。家族の代表写真は手帳作成時の時間帯が基準です。"
           }
         }
       }

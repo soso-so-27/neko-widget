@@ -1444,10 +1444,6 @@ struct FamilyNotebookView: View {
     /// not answered (11/19): inviting, leaving and a person's page wait for it.
     private func notebook(_ membership: FamilyMembership?) -> some View {
         List {
-            if model.isReal, let author = model.currentAuthor, let family = model.snapshot?.familyID {
-                NotebookClockSettings(person: author.personID, family: family)
-                    .id(author.personID + family.uuidString)
-            }
             // One state line at most (11/19 UI/UX 整理).
             if let pause = sharing.pause {
                 pausedSection(pause)
@@ -1569,6 +1565,10 @@ struct FamilyNotebookView: View {
                         .accessibilityIdentifier("family-notebook-hidden-operations")
                     }
                 }
+            }
+            if model.isReal || FamilyReportReplies.showsFixture, let author = model.currentAuthor, let family = model.snapshot?.familyID {
+                NotebookDailyLimits(person: author.personID, family: family)
+                    .id(author.personID + family.uuidString)
             }
             // Leaving only the notebook, where the notebook is (11/7): it was
             // behind your own name, and Settings' row ends every window too.
@@ -3421,36 +3421,38 @@ struct FamilyReportRepliesView: View {
     }
 }
 
-private struct NotebookClockSettings: View {
+private struct NotebookDailyLimits: View {
     @AppStorage private var pending: String?
     @AppStorage private var entries: Double
     @AppStorage private var photos: Double
 
     init(person: String, family: UUID) {
+        // Read only. A preference from an earlier build is neither consent
+        // to transmit it later nor proof that the relay accepted it.
         _pending = AppStorage("notebook.nextZone." + person)
-        _entries = AppStorage(wrappedValue: 0, "notebook.entryReset." + person)
-        _photos = AppStorage(wrappedValue: 0, "notebook.photoReset." + family.uuidString.lowercased())
+        _entries = AppStorage(wrappedValue: 0, FamilyNotebookDailyLimits.entryKey(person))
+        _photos = AppStorage(wrappedValue: 0, FamilyNotebookDailyLimits.photoKey(family))
     }
 
     var body: some View {
         Section {
-            if entries > Date().timeIntervalSince1970 {
+            let now = Date().timeIntervalSince1970
+            if entries > now {
                 LabeledContent("次に書き込める日時", value: Date(timeIntervalSince1970: entries).formatted(date: .abbreviated, time: .shortened))
             }
-            if photos > Date().timeIntervalSince1970 {
+            if photos > now {
                 LabeledContent("次に代表写真を登録できる日時", value: Date(timeIntervalSince1970: photos).formatted(date: .abbreviated, time: .shortened))
             }
-            DisclosureGroup("書き込みの基準時間帯") {
-                Text("変更は次の書き込みで送信します。今の上限と更新時刻は変わりません。家族の代表写真は手帳作成時の時間帯が基準です。")
+            if entries <= now && photos <= now {
+                Text("家族の手帳の書き込みと代表写真の上限は、毎日、日本時間の午前0時にリセットされます。")
                     .font(.footnote)
-                if let pending {
-                    Text(verbatim: pending)
-                    Button("変更を取り消す") { self.pending = nil }
-                } else {
-                    Button { pending = TimeZone.current.identifier } label: {
-                        Text(String(format: NSLocalizedString("次回から%@を使う", comment: ""), TimeZone.current.identifier))
-                    }
-                }
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("family-notebook-daily-limits")
+            }
+            if pending != nil {
+                Text("以前選んだ時間帯はこのiPhoneに残っています。自動では適用されません。")
+                    .font(.footnote)
+                    .accessibilityIdentifier("family-notebook-zone-on-hold")
             }
         }
     }

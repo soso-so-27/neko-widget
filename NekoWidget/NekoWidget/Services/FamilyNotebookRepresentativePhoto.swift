@@ -368,6 +368,7 @@ actor FamilyNotebookRepresentativePhotoClient {
         do { response = try await transport.send(request, maximumBytes: maximum) }
         catch { trace?(.init(stage: traced, code: FamilyPhotoDeliveryLog.code(of: error))); throw error }
         guard response.status == 200 || response.status == 201 else {
+            FamilyNotebookDailyLimits.observe(response, request: request, person: identity.personID)
             struct Failure: Decodable { struct Detail: Decodable { let code: String }; let error: Detail }
             let parsed = try? GroupWire.decode(Failure.self, response.data)
             trace?(.init(stage: traced, status: response.status,

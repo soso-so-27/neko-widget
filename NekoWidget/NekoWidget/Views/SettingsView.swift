@@ -120,7 +120,9 @@ struct SettingsPoliciesPage: View {
                 .accessibilityIdentifier("settings-community-standards")
             }
             Section("言語とタイムゾーンの使い方") {
-                Text("のわの写真を切り替えるため、端末のタイムゾーンを送ります。家族の手帳では、1日の上限を更新するためにタイムゾーンを保存します。")
+                Text("のわの写真を切り替えるため、端末のタイムゾーンを送ります。")
+                Text("家族の手帳の書き込みと代表写真の上限は、毎日、日本時間の午前0時にリセットされます。")
+                    .accessibilityIdentifier("settings-notebook-daily-limits")
                 Text("通知や通報への返信、保存期限のメールを送るため、それぞれの言語を保存します。言語やタイムゾーンを変えても、共有相手は変わりません。")
             }
         }

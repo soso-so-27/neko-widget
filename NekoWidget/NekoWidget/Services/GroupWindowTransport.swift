@@ -562,16 +562,8 @@ enum GroupHTTPRequest {
            Bundle.main.preferredLocalizations.first == "en", Bundle.main.localizations.contains("en") {
             request.setValue("en", forHTTPHeaderField: "X-Neko-Language")
         }
-        if verb == "POST", path == "/v3/family-notebooks" ||
-            (path.hasPrefix("/v3/family-notebooks/") && (path.hasSuffix("/crypto/operations") ||
-              path.hasSuffix("/uploads") || path.hasSuffix("/commit"))) {
-            request.setValue(TimeZone.current.identifier, forHTTPHeaderField: "X-Window-Time-Zone")
-            if let identity, path.hasSuffix("/crypto/operations") || path.hasSuffix("/commit"),
-               let zone = UserDefaults.standard.string(forKey: "notebook.nextZone." + identity.personID),
-               TimeZone(identifier: zone) != nil {
-                request.setValue(zone, forHTTPHeaderField: "X-Window-Next-Zone")
-            }
-        }
+        // Family Notebook uses the relay's daily limits. Do not send the
+        // device zone or a saved preference on new writes or retries.
         request.httpMethod = verb
         request.httpBody = body
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")

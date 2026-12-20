@@ -452,6 +452,42 @@ final class ReviewScreenshotUITests: XCTestCase {
     }
 
     @MainActor
+    func testLocalizedNotebookDailyLimits() {
+        for english in [false, true] {
+            let expected = english
+                ? "Daily limits for Family Notebook entries and family photos reset at midnight Japan time."
+                : "家族の手帳の書き込みと代表写真の上限は、毎日、日本時間の午前0時にリセットされます。"
+            for region in ["JP", "US"] {
+                let prefix = "locale_" + (english ? "en_" : "ja_") + region.lowercased()
+                let app = launch(fixture + ["--family-report-replies-fixture"], tools: true,
+                                 english: english, region: region)
+                defer { app.terminate() }
+                XCTAssertTrue(tapTab(app, "main-tab-tools", english ? "Your cat" : "この子"))
+                let gear = app.buttons["tools-settings-button"]
+                guard reveal(gear, app) else { return XCTFail("Settings entry unavailable") }
+                gear.tap()
+                let family = app.buttons["settings-family-notebook"]
+                guard reveal(family, app, maximumSwipes: 14) else { return XCTFail("Notebook entry unavailable") }
+                family.tap()
+                let note = app.staticTexts["family-notebook-daily-limits"]
+                guard note.waitForExistence(timeout: 12) || app.navigationBars[english ? "Family Notebook" : "家族の手帳"].exists,
+                      reveal(note, app) else { return XCTFail("Daily limit notice unavailable") }
+                XCTAssertEqual(note.label, expected)
+                XCTAssertFalse(app.buttons[english ? "Time zone for entries" : "書き込みの基準時間帯"].exists)
+                shot(prefix + "_notebook_day", app) { nil }
+                back(app)
+                let policies = app.buttons["settings-policies"]
+                guard reveal(policies, app, maximumSwipes: 14) else { return XCTFail("Policy entry unavailable") }
+                policies.tap()
+                let policy = app.staticTexts["settings-notebook-daily-limits"]
+                guard policy.waitForExistence(timeout: 5), reveal(policy, app) else { return XCTFail("Policy notice unavailable") }
+                XCTAssertEqual(policy.label, expected)
+                shot(prefix + "_notebook_policy", app) { nil }
+            }
+        }
+    }
+
+    @MainActor
     func testLocalizedJourney() {
         let systemLanguage = ProcessInfo.processInfo.environment["REVIEW_JOURNEY_LANGUAGE"]
         let languages = systemLanguage == "en" ? [true] : systemLanguage == "ja" ? [false] : [true, false]
