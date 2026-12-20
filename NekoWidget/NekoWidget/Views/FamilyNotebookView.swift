@@ -744,12 +744,15 @@ final class FamilyNotebookPrototype: ObservableObject {
             for entry in then.entries { if let value = entry.value { oldValues[entry.target] = value } }
             let oldDeleted = Set(then.entries.filter { $0.target.field == nil }.map(\.target))
             for entry in now.entries {
-                let current = try store.snapshot().fieldState(for: entry.target)
+                // A snapshot reopens and validates the whole notebook. Check
+                // the local delta first, then read fresh state for each edit
+                // so earlier edits (including deletions) remain visible.
                 if entry.target.field == nil {
-                    guard !oldDeleted.contains(entry.target), current?.isDeleted != true else { continue }
+                    guard !oldDeleted.contains(entry.target) else { continue }
+                    guard try store.snapshot().fieldState(for: entry.target)?.isDeleted != true else { continue }
                 } else {
-                    guard let value = entry.value, let old = oldValues[entry.target], old != value,
-                          current?.operation.value != value else { continue }
+                    guard let value = entry.value, let old = oldValues[entry.target], old != value else { continue }
+                    guard try store.snapshot().fieldState(for: entry.target)?.operation.value != value else { continue }
                 }
                 do { try store.edit(target: entry.target, value: entry.value, author: Self.me) }
                 catch FamilyNotebookError.deletedTarget { continue }
