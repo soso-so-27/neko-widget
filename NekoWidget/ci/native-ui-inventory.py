@@ -35,6 +35,12 @@ def route(test):
     # (--app-store-screenshot-fixture, --review-public-presentation), so it
     # runs in the Debug preparation. The public Release build is covered by
     # testReviewPublicIPadCompatibility in the ipad preparation.
+    # The real Photos prompt tests continue from "No cat photos found".
+    # Standard imports three cat images. Use the unseeded simulator instead.
+    if test in (
+        'NekoWidgetUITests/ReviewScreenshotUITests/testLocalizedPhotoChoices',
+        'NekoWidgetUITests/ReviewScreenshotUITests/testLocalizedPhotoDestinations',
+    ): return 'empty'
     if test.endswith('/testGrantFullPhotoLibraryAccess'): return 'empty'
     # The movie case needs the real Photos permission granted just before by
     # testGrantFullPhotoLibraryAccess (as in run-simulator-smoke.sh). Alone in

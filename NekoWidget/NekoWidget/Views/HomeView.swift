@@ -536,6 +536,7 @@ struct HomeView: View {
     let catPhotos: [PhotoPresentation]
     let scan: ScanPresentation
     let hasPhotoAccess: Bool
+    let photoAccessGuidance: PhotoAccessGuidance
     let isLimitedAccess: Bool
     let shouldOfferWidgetPlacementGuide: Bool
     let requestPhotoAccess: () -> Void
@@ -582,6 +583,7 @@ struct HomeView: View {
         scan: ScanPresentation,
         hasPhotoAccess: Bool,
         isLimitedAccess: Bool,
+        photoAccessGuidance: PhotoAccessGuidance = .undecided,
         shouldOfferWidgetPlacementGuide: Bool,
         requestPhotoAccess: @escaping () -> Void,
         chooseMorePhotos: @escaping () -> Void,
@@ -613,6 +615,7 @@ struct HomeView: View {
         self.catPhotos = catPhotos
         self.scan = scan
         self.hasPhotoAccess = hasPhotoAccess
+        self.photoAccessGuidance = photoAccessGuidance
         self.isLimitedAccess = isLimitedAccess
         self.shouldOfferWidgetPlacementGuide = shouldOfferWidgetPlacementGuide
         self.requestPhotoAccess = requestPhotoAccess
@@ -765,18 +768,20 @@ struct HomeView: View {
 
     private var photoAccessCard: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Label("猫の写真は、ここから探せます", systemImage: "photo.on.rectangle.angled")
+            Label(photoAccessGuidance.title, systemImage: photoAccessGuidance == .restricted ? "lock.fill" : "photo.on.rectangle.angled")
                 .font(.headline)
 
-            Text(OnboardingPresentationCopy.purposeBody)
+            Text(photoAccessGuidance.message)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
 
-            Button(action: requestPhotoAccess) {
-                Text(OnboardingPresentationCopy.permissionAction).frame(maxWidth: .infinity)
+            if let action = photoAccessGuidance.action {
+                Button(action: requestPhotoAccess) {
+                    Text(action).frame(maxWidth: .infinity)
+                }
+                .nekoPrimaryButton()
+                .accessibilityIdentifier("home-photo-permission")
             }
-            .nekoPrimaryButton()
-            .accessibilityIdentifier("home-photo-permission")
         }
         .nekoGroupedCard()
     }

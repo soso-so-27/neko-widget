@@ -489,7 +489,10 @@ private struct OnboardingPhotoPermissionPage: View {
                     .controlSize(.large)
                     .accessibilityIdentifier("onboarding-load-retry")
                 } else {
-                    Button(action: requestAccess) {
+                    Button {
+                        requestPending = false
+                        requestAccess()
+                    } label: {
                         HStack(spacing: 9) {
                             if !isRequestReady {
                                 ProgressView()
@@ -513,7 +516,10 @@ private struct OnboardingPhotoPermissionPage: View {
                 }
 
                 // 「あとで」 is quiet grey text on every first-run page (11/12).
-                Button(OnboardingPresentationCopy.permissionSkipAction, action: skip)
+                Button(OnboardingPresentationCopy.permissionSkipAction) {
+                    requestPending = false
+                    skip()
+                }
                     .buttonStyle(.plain)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -524,10 +530,12 @@ private struct OnboardingPhotoPermissionPage: View {
             .padding(.vertical, 12)
             .background(Color(.systemBackground))
         }
-        .onChange(of: requestPending && isRequestReady && !isLoadFailed, initial: true) { _, ready in
+        // A failed load cancels the tap. Unlocking or retrying later is
+        // not a new decision to open the Photos permission sheet.
+        .onChange(of: requestPending && (isRequestReady || isLoadFailed), initial: true) { _, ready in
             guard ready else { return }
             requestPending = false
-            requestAccess()
+            if !isLoadFailed { requestAccess() }
         }
     }
 }

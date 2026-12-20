@@ -127,8 +127,11 @@ class AppWordsTests(unittest.TestCase):
         self.assertIn('case .notAllowed: NSLocalizedString("いまは、この操作はできません。", comment: "")', contract)
         for gone in ("試作のため", "もう一度サインインしてください。"):
             self.assertNotIn(gone, contract)
-        self.assertIn("スクリーンタイムなどの制限で、写真を読み込めません。制限を変えると、読み込めます。",
-                      read("NekoWidget/Views/PhotoPermissionView.swift"))
+        guidance = read("NekoWidget/Views/PhotoPermissionView.swift")
+        self.assertIn("スクリーンタイムや、このiPhoneの管理設定を確認してください。", guidance)
+        self.assertIn("case .restricted: nil", guidance)
+        self.assertIn('case .denied: NSLocalizedString("設定を開く", comment: "")', guidance)
+        self.assertIn("if let action = guidance.action", guidance)
         settings = read("NekoWidget/Views/SettingsView.swift")
         self.assertIn('"CFBundleVersion"', settings)
         self.assertIn('.accessibilityLabel(String(format: NSLocalizedString("ねこのまど バージョン %@、ビルド %@", comment: ""), "\\(appVersion)", "\\(appBuild)"))', settings)

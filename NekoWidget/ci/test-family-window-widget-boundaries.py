@@ -7731,7 +7731,10 @@ class ScreenTextTrimTests(unittest.TestCase):
         onboarding = source("NekoWidget/Views/OnboardingPresentation.swift")
         for gone in ("permissionPrivacyLines", "homePermissionBody", "permissionLimitedAccessNote"):
             self.assertNotIn(gone, onboarding)
-        self.assertIn("Text(OnboardingPresentationCopy.purposeBody)", source("NekoWidget/Views/HomeView.swift"))
+        self.assertIn("Text(photoAccessGuidance.message)", source("NekoWidget/Views/HomeView.swift"))
+        guidance = source("NekoWidget/Views/PhotoPermissionView.swift")
+        self.assertIn("case .undecided: OnboardingPresentationCopy.purposeBody", guidance)
+        self.assertIn("case .restricted: nil", guidance)
 
     def test_album_words(self) -> None:
         album = source("NekoWidget/Views/AlbumPrototypeView.swift")
