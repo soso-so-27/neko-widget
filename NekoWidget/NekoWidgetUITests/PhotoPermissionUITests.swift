@@ -2015,7 +2015,10 @@ final class SoloMemoriesUITests: XCTestCase {
         let openDraft = app.buttons["app-record-open-draft"]
         XCTAssertTrue(openDraft.isEnabled); openDraft.tap()
         let draft = app.textViews["photo-memory-note-text"]
-        XCTAssertTrue(draft.waitForExistence(timeout: 10), app.debugDescription); draft.tap(); draft.typeText("編集中の文章")
+        XCTAssertTrue(draft.waitForExistence(timeout: 10), app.debugDescription)
+        let original = NSPredicate(format: "value == %@", "保存した写真メモ")
+        wait(for: [expectation(for: original, evaluatedWith: draft)], timeout: 10)
+        draft.tap(); draft.typeText("編集中の文章")
         // Japanese input commits 「文章」 a moment after typeText returns (run
         // 45146319025 read 「編集中の」); keep the draft as it was typed.
         let typed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value CONTAINS %@", "編集中の文章"), object: draft)
@@ -2030,9 +2033,17 @@ final class SoloMemoriesUITests: XCTestCase {
         app.buttons["photo-memory-note-close"].tap()
         app.buttons["保存せずに閉じる"].tap()
         XCTAssertTrue(app.buttons["通常のツール画面"].waitForExistence(timeout: 10), app.debugDescription)
-        let resumed = expectation(for: NSPredicate(format: "label == %@", "復元しました"), evaluatedWith: app.staticTexts["app-record-fixture-status"])
-        wait(for: [resumed], timeout: 25)
+        let receipt = app.staticTexts["draft-restore-completed"]
+        XCTAssertTrue(receipt.waitForExistence(timeout: 25), app.debugDescription)
+        XCTAssertEqual(receipt.label, "復元しました")
         capture("automatic-restore-resumes-after-editor-is-closed")
+        // A saved status alone cannot prove either activation or draft isolation.
+        openDraft.tap()
+        let restored = app.textViews["photo-memory-note-text"]
+        XCTAssertTrue(restored.waitForExistence(timeout: 10))
+        wait(for: [expectation(for: original, evaluatedWith: restored)], timeout: 10)
+        XCTAssertNotEqual(restored.value as? String, draftText)
+        capture("automatic-restore-reopened-original-memo")
         app.terminate()
     }
 

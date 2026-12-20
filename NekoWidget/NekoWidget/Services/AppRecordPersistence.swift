@@ -4710,6 +4710,10 @@ private struct AppRecordFixtureContent: View {
     let counts: String
     let switchDevice: () -> Void
     @State private var path = NavigationPath()
+    // The next save check may replace the restore title between XCTest polls.
+    // Retain that event only for a new dataset in the draft protection fixture.
+    @State private var draftStartGeneration: UUID?
+    @State private var draftRestoreTitle: String?
     @State private var presentation: AppRecordFixturePresentation?
     @ObservedObject private var persistence: AppRecordPersistence
     init(fixture: AppRecordFixture, result: String, counts: String, switchDevice: @escaping () -> Void) {
@@ -4720,6 +4724,10 @@ private struct AppRecordFixtureContent: View {
         NavigationStack(path: $path) {
             List {
                 Text(persistence.title).accessibilityIdentifier("app-record-fixture-status")
+                if let baseline = draftStartGeneration, baseline != persistence.datasetGeneration,
+                   let draftRestoreTitle {
+                    Text(draftRestoreTitle).accessibilityIdentifier("draft-restore-completed")
+                }
                 // Why a save is waiting, so a failed UI check can say it.
                 if let detail = persistence.detail {
                     Text(detail).accessibilityIdentifier("app-record-fixture-detail")
@@ -4733,7 +4741,11 @@ private struct AppRecordFixtureContent: View {
                     .accessibilityIdentifier("review-backup-entry")
                 NavigationLink("預けるとき", value: AppRecordFixtureRoute.care)
                 NavigationLink("写真メモ", value: MemoriesRoute.memoryNotes)
-                Button("入力中の復元を検査") { presentation = .draft }
+                Button("入力中の復元を検査") {
+                    draftStartGeneration = persistence.datasetGeneration
+                    draftRestoreTitle = nil
+                    presentation = .draft
+                }
                     .accessibilityIdentifier("app-record-open-draft")
                 Button("通常のツール画面") { presentation = .tools }
                     .accessibilityIdentifier("app-record-open-tools")
@@ -4755,6 +4767,11 @@ private struct AppRecordFixtureContent: View {
                     }
                 }
         }.id(persistence.datasetGeneration)
+            .onReceive(persistence.$title) { title in
+                if draftStartGeneration != nil, title == NSLocalizedString("復元しました", comment: "") {
+                    draftRestoreTitle = title
+                }
+            }
             .fullScreenCover(item: $presentation) { screen in
                 switch screen {
                 case .draft: NavigationStack { AppRecordDraftProtectionFixture(fixture: fixture) }
