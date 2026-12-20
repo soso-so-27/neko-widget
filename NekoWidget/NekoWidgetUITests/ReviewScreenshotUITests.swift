@@ -1012,6 +1012,56 @@ final class ReviewScreenshotUITests: XCTestCase {
             request.tap()
             XCTAssertTrue(requested.waitForExistence(timeout: 6))
             retry.terminate()
+            verifyScanRetryControls(english: english, prefix: prefix)
+        }
+    }
+
+    @MainActor
+    private func verifyScanRetryControls(english: Bool, prefix: String) {
+        for library in ["partial", "empty"] {
+            for state in ["busy", "ready", "unavailable"] {
+                let scenario = "scan-retry-\(state)-\(library)"
+                let app = launch(["--app-store-screenshot-fixture"],
+                                 environment: ["NEKO_UX_RECOVERY_CASE": scenario],
+                                 declinesPhotos: false, english: english)
+                defer { app.terminate() }
+                guard tapTab(app, "main-tab-photos", english ? "Photos" : "写真") else {
+                    XCTFail("Cannot open photos: \(scenario)"); return
+                }
+                let action = app.buttons[english ? "Search again" : "もう一度探す"].firstMatch
+                let choose = app.buttons["photo-hub-source-recovery"]
+                let name = prefix + "scan_" + state + "_" + library
+                if state == "unavailable" {
+                    guard choose.waitForExistence(timeout: 15), choose.isHittable else {
+                        XCTFail("Cannot change source: \(scenario)"); return
+                    }
+                    XCTAssertFalse(action.exists)
+                    shot(name, app) { nil }
+                    choose.tap()
+                    XCTAssertTrue(app.navigationBars[english ? "Organize photos" : "写真の整理"].waitForExistence(timeout: 12))
+                    continue
+                }
+                if state == "busy" {
+                    let status = library == "empty" ? "photo-hub-scan-failed" : "photo-library-partial-status"
+                    let message = app.staticTexts[english ? "Couldn’t finish looking for photos" : "写真を最後まで探せませんでした"]
+                    guard app.descendants(matching: .any).matching(identifier: status).firstMatch.waitForExistence(timeout: 10)
+                            || message.firstMatch.waitForExistence(timeout: 5) else {
+                        XCTFail("No failure guidance: \(scenario)"); return
+                    }
+                    XCTAssertFalse(action.exists)
+                    XCTAssertFalse(choose.exists)
+                    shot(name, app) { nil }
+                    continue
+                }
+                guard action.waitForExistence(timeout: 15) else { XCTFail("Missing retry: \(scenario)"); return }
+                XCTAssertFalse(choose.exists)
+                XCTAssertTrue(action.isEnabled)
+                shot(name, app) { nil }
+                guard reveal(action, app) else { XCTFail("Cannot retry: \(scenario)"); return }
+                action.tap()
+                let expected = library == "empty" ? "rescan" : "resume"
+                XCTAssertTrue(app.staticTexts["retry-action-" + expected].waitForExistence(timeout: 10))
+            }
         }
     }
 

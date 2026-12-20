@@ -159,9 +159,10 @@ class LaneTests(unittest.TestCase):
             ('if savedStateReadFailed', 'if false'),
             ('if unavailableSavedPhotoCount > 0', 'if unavailableSavedPhotoCount > 999'),
             ('写真へのアクセスが必要です', '写真はありません'),
+            (r'"\(unavailableSavedPhotoCount.formatted())"', r'"\(visiblePhotos.count.formatted())"'),
             ('一部を読み込めませんでした', '保存済みです'),
-            (r'表示できない写真\(unavailableSavedPhotoCount.formatted())枚', 'すべて表示できます'),
-            (r'return "お気に入り、\(visiblePhotos.count.formatted())枚"', 'return "お気に入り"'),
+            (r'表示できない写真%@枚', 'すべて表示できます'),
+            (r'NSLocalizedString("お気に入り、%@枚", comment: "")', 'return "お気に入り"'),
         )
         for old, new in replacements:
             with self.subTest(old=old):
@@ -943,7 +944,7 @@ final class UnrelatedUITests: XCTestCase {
         foreground = "testToolBackupShowsForegroundGuidanceAndResumesInterruptedDeletion"
         if foreground in methods:
             added |= {foreground}
-        first_count = (25 + int("testAutomaticRestoreProtectsUnsavedMemoDraft" in methods)
+        first_count = (24 + int("testAutomaticRestoreProtectsUnsavedMemoDraft" in methods)
                        + int(scope.SOLO_PARTITIONED_RECORDS_METHOD in methods)
                        + int("testAutomaticSaveEfficiencyAndCleanupPriority" in methods)
                        + int("testFamilyNotebookUnshareRequiresConfirmation" in methods)
@@ -971,6 +972,29 @@ final class UnrelatedUITests: XCTestCase {
         self.assertIn("NO_CAPTION", scope.GALLERY_CONDITIONS["no-caption"])
         self.assertIn("LONG_CAPTION", scope.GALLERY_CONDITIONS["long-white-large"])
         self.assertIn("LARGE_TEXT", scope.GALLERY_CONDITIONS["long-white-large"])
+
+    def test_current_solo_slots_keep_every_surviving_test_and_require_all_four_additions(self):
+        source = (CI.parent / "NekoWidgetUITests/PhotoPermissionUITests.swift").read_text(encoding="utf-8")
+        groups = [{test.rsplit("/", 1)[-1] for test in scope.lane_tests(scope.FULL_SCOPE, lane)}
+                  for lane in ("app-ui-solo-1", "app-ui-solo-2")]
+        self.assertEqual(tuple(map(len, groups)), (29, 29))
+        self.assertEqual(len(scope.SOLO_REMOVED_METHODS), 6)
+        self.assertTrue(scope.SOLO_REMOVED_METHODS.issubset(scope.SOLO_ORIGINAL_METHODS))
+        for slot, name in enumerate(scope.SOLO_ORIGINAL_METHODS):
+            if name in scope.SOLO_REMOVED_METHODS:
+                self.assertNotIn(name, groups[0] | groups[1])
+            else:
+                self.assertIn(name, groups[slot % 2])
+        self.assertEqual(len(scope.SOLO_NEW_METHODS), 4)
+        for name, shard in scope.SOLO_NEW_METHODS.items():
+            self.assertIn(name, groups[shard])
+            self.assertEqual(source.count("func " + name + "("), 1)
+            with self.assertRaises(ValueError):
+                scope.solo_test_methods(source.replace("func " + name + "(", "func helper("))
+        for name in scope.SOLO_REMOVED_METHODS:
+            with self.assertRaises(ValueError):
+                scope.solo_test_methods(source.replace("final class SoloMemoriesUITests: XCTestCase {",
+                    "final class SoloMemoriesUITests: XCTestCase {\n    func " + name + "() {}", 1))
 
     def test_solo_explicit_inventory_rejects_added_removed_or_duplicate_methods(self):
         source = (CI.parent / "NekoWidgetUITests" / "PhotoPermissionUITests.swift").read_text(encoding="utf-8")
@@ -1028,7 +1052,7 @@ final class UnrelatedUITests: XCTestCase {
             if shard == 1: additions += extra
             self.assertEqual(shards[shard], original[shard] + tuple(
                 "NekoWidgetUITests/SoloMemoriesUITests/" + name for name in additions))
-        self.assertEqual(len(set(shards[0] + shards[1])), 51 + len(extra) + len(present_automatic))
+        self.assertEqual(len(set(shards[0] + shards[1])), 49 + len(extra) + len(present_automatic))
         self.assertEqual({test.rsplit("/", 1)[1] for test in shards[0] + shards[1]}, set(expected))
 
     def test_foreground_deletion_addition_is_exhaustive_and_only_appends_solo2(self):

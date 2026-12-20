@@ -295,6 +295,9 @@ def expected_screens(review_set: str, only: str = "", source: str | None = None)
     if "testLocalizedPhotoRecovery" in methods:
         names += tuple(f"locale_{locale}_access_{page}" for locale in ("ja_jp", "en_us")
                        for page in ("limited", "restricted", "retry", "ready"))
+        names += tuple(f"locale_{locale}_access_scan_{state}_{library}"
+                       for locale in ("ja_jp", "en_us") for state in ("busy", "ready", "unavailable")
+                       for library in ("partial", "empty"))
     for method in ("testUSDetails", "testUSStoreAlbum", "testLocalizedBookExport"):
         if method in methods:
             names += tuple(by_method[method])

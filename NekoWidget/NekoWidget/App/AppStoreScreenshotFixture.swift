@@ -491,6 +491,7 @@ struct AppStoreScreenshotFixtureRootView: View {
     @State private var selectedPhotoIdentifier: String?
     @State private var selectedPhotoShownAt: Date?
     @State private var showsFamilyWindow = false
+    @State private var scanRetryAction = ""
     @State private var photoPositionDiagnostics = ""
     @State private var addedToolProfiles: [CatProfilePresentation] = []
     @State private var deletedToolProfiles = Set<String>()
@@ -520,7 +521,12 @@ struct AppStoreScreenshotFixtureRootView: View {
     private var widgetRecoveryCase: String? {
         ProcessInfo.processInfo.environment["NEKO_UX_RECOVERY_CASE"]
     }
+    private var scanRetryCase: String? {
+        guard let name = widgetRecoveryCase, name.hasPrefix("scan-retry-") else { return nil }
+        return name
+    }
     private var scopedPhotos: [PhotoPresentation] {
+        if scanRetryCase?.hasSuffix("-empty") == true { return [] }
         if widgetRecoveryCase == "source-unavailable" || CommandLine.arguments.contains("--window-entry-no-photos") { return [] }
         if widgetRecoveryCase == "excluded" || widgetRecoveryCase == "scoped" {
             return Array(photos.dropFirst())
@@ -529,7 +535,7 @@ struct AppStoreScreenshotFixtureRootView: View {
     }
     private var sourceStatus: PhotoSourceAlbumStatus {
         switch widgetRecoveryCase {
-        case "source-unavailable": return .unavailable
+        case "source-unavailable", "scan-retry-unavailable-empty", "scan-retry-unavailable-partial": return .unavailable
         case "scoped":
             return .selected(PhotoSourceAlbumOption(localIdentifier: "fixture-album",
                 title: "確認用アルバム", accessibleAssetCount: scopedPhotos.count))
@@ -655,7 +661,7 @@ struct AppStoreScreenshotFixtureRootView: View {
             catProfilesActions: profileActions,
             hasPhotoAccess: photoAccess,
             isLimitedAccess: false,
-            isScanning: false,
+            isScanning: scan.isScanning,
             shouldOfferWidgetPlacementGuide: false,
             privateWindowDisplayName: "ミケのまど",
             deepLinkedPhotoIdentifier: $selectedPhotoIdentifier,
@@ -675,7 +681,7 @@ struct AppStoreScreenshotFixtureRootView: View {
             },
             albumOpened: { _, _ in },
             updateAlbum: {},
-            rescan: {},
+            rescan: { if scanRetryCase != nil { scanRetryAction = "rescan" } },
             savePhotoSettings: { _, _ in },
             saveDetectionSettings: { _, _ in },
             saveLifeReference: { _ in },
@@ -684,7 +690,8 @@ struct AppStoreScreenshotFixtureRootView: View {
             selectPhotoSourceAlbum: { _ in },
             refreshPhotoSourceAlbums: {},
             exportJSON: { nil },
-            startsInPhotos: startsInPhotos
+            startsInPhotos: startsInPhotos || scanRetryCase != nil,
+            resumeScan: { if scanRetryCase != nil { scanRetryAction = "resume" } }
         )
     }
 
@@ -725,6 +732,10 @@ struct AppStoreScreenshotFixtureRootView: View {
 
     private var loadedAccessibilityMarkers: some View {
         ZStack {
+            if !scanRetryAction.isEmpty {
+                Text("scan retry")
+                    .accessibilityIdentifier("retry-action-" + scanRetryAction)
+            }
             if widgetRecoveryCase == "paging",
                ProcessInfo.processInfo.environment["NEKO_PHOTO_UI_PREFERENCES_SUITE"] != nil {
                 Text("photo reading position diagnostics")
@@ -751,6 +762,13 @@ struct AppStoreScreenshotFixtureRootView: View {
         value.totalAssets = photos.count
         value.finalCatAssets = photos.count
         value.finalOldestDate = photos.compactMap(\.creationDate).min()
+        if let name = scanRetryCase {
+            value.finalCatAssets = nil
+            value.finalOldestDate = nil
+            value.preliminaryCatAssets = scopedPhotos.count
+            value.hasFailed = true
+            value.isScanning = name.contains("-busy-")
+        }
         if widgetRecoveryCase == "album-scan-failed" {
             value.finalCatAssets = nil
             value.finalOldestDate = nil

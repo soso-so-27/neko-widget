@@ -650,6 +650,10 @@ class ReviewScreenshotWorkflowTests(unittest.TestCase):
             } | {
                 f"locale_{locale}_access_{page}" for locale in ("ja_jp", "en_us")
                 for page in ("full", "limited", "restricted", "retry", "ready")
+            } | {
+                f"locale_{locale}_access_scan_{state}_{library}"
+                for locale in ("ja_jp", "en_us") for state in ("busy", "ready", "unavailable")
+                for library in ("partial", "empty")
             })
         full_run = self.workflow.split("else\n            methods=(", 1)[1].split(")", 1)[0].split()
         # Localization compares two languages with its own explicitly selected fixture walk.
