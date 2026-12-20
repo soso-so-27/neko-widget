@@ -630,6 +630,14 @@ class ReviewScreenshotWorkflowTests(unittest.TestCase):
         methods = re.findall(r"\bfunc\s+(test\w+)\s*\(", self.ui_test)
         self.assertEqual(len(methods), len(set(methods)))
         # Real Photos decisions and simulated recovery are opt-in only.
+        destination = "testLocalizedPhotoDestinations"
+        self.assertIn(destination, methods)
+        methods.remove(destination)
+        for size in ("light", "se"):
+            self.assertEqual(set(self.collector.expected_screens(size, destination, self.ui_test)), {
+                f"locale_{locale}_access_{page}" for locale in ("ja_jp", "en_us")
+                for page in ("returned", "started")
+            } | {"locale_en_jp_access_reopened", "locale_ja_us_access_reopened"})
         photo_walk = ("testLocalizedPhotoChoices", "testLocalizedPhotoRecovery")
         for method in photo_walk:
             self.assertIn(method, methods)

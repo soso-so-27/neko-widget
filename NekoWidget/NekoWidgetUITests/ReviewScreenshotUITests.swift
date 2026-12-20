@@ -770,6 +770,78 @@ final class ReviewScreenshotUITests: XCTestCase {
     }
 
     @MainActor
+    func testLocalizedPhotoDestinations() {
+        let alert = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        let preferences = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        let reset = ["NEKO_RESET_ONBOARDING_FOR_UI_TESTS": "1"]
+        for english in [false, true] {
+            let prefix = english ? "locale_en_us_access_" : "locale_ja_jp_access_"
+            let region = english ? "US" : "JP"
+            XCUIApplication().resetAuthorizationStatus(for: .photos)
+            let later = launch([], environment: reset, declinesPhotos: false, english: english, region: region)
+            let skip = later.buttons["onboarding-purpose-skip"]
+            guard skip.waitForExistence(timeout: 30) else { XCTFail("No first-run skip"); return }
+            skip.tap()
+            let choose = later.buttons["home-photo-permission"]
+            guard choose.waitForExistence(timeout: 25), choose.isHittable else { XCTFail("Photos entry unavailable"); return }
+            XCTAssertFalse(alert.exists)
+            choose.tap()
+            let decline = alert.buttons.matching(NSPredicate(format: "label IN %@",
+                ["Don’t Allow", "Don't Allow", "許可しない"])).firstMatch
+            guard decline.waitForExistence(timeout: 60) else { XCTFail("No system choice from Photos"); return }
+            decline.tap()
+            later.activate()
+            let settingsTitle = english ? "Open Settings" : "設定を開く"
+            let changed = later.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@",
+                "home-photo-permission", settingsTitle)).firstMatch
+            guard changed.waitForExistence(timeout: 20) else { XCTFail("Recovery control missing"); return }
+            changed.tap()
+            guard preferences.wait(for: .runningForeground, timeout: 25) else { XCTFail("Settings did not open"); return }
+            // Leave the authorization choice alone. Never capture Settings or alter it.
+            later.activate()
+            guard changed.waitForExistence(timeout: 25), changed.isHittable,
+                  !alert.waitForExistence(timeout: 2) else { XCTFail("Choice changed after returning"); return }
+            shot(prefix + "returned", later) { nil }
+            later.terminate()
+
+            XCUIApplication().resetAuthorizationStatus(for: .photos)
+            let first = launch([], environment: reset, declinesPhotos: false, english: english, region: region)
+            let find = first.buttons["onboarding-purpose-start"]
+            guard find.waitForExistence(timeout: 30) else { XCTFail("No first launch"); return }
+            find.tap()
+            let allow = alert.buttons.matching(NSPredicate(format: "label IN %@", [
+                "Allow Full Access", "Allow Access to All Photos", "フルアクセスを許可", "すべての写真へのアクセスを許可"
+            ])).firstMatch
+            guard allow.waitForExistence(timeout: 60) else { XCTFail("System prompt not ready"); return }
+            allow.tap()
+            first.activate()
+            let empty = first.staticTexts[english ? "No cat photos found" : "猫の写真は見つかりませんでした"]
+            guard empty.waitForExistence(timeout: 60) else { XCTFail("Expected an empty result"); return }
+            let start = first.buttons["initial-scan-continue"]
+            guard start.waitForExistence(timeout: 15), start.isHittable else { XCTFail("Cannot get started"); return }
+            XCTAssertEqual(start.label, english ? "Get started" : "はじめる")
+            start.tap()
+            guard tapTab(first, "main-tab-photos", english ? "Photos" : "写真") else { XCTFail("No Photos after start"); return }
+            XCTAssertFalse(first.buttons["onboarding-purpose-start"].exists)
+            XCTAssertFalse(first.buttons["home-photo-permission"].exists)
+            XCTAssertFalse(alert.exists)
+            shot(prefix + "started", first) { nil }
+            first.terminate()
+
+            // Relaunch with the opposite app language while leaving the region and permission alone.
+            let reopened = launch([], declinesPhotos: false, english: !english, region: region)
+            guard tapTab(reopened, "main-tab-photos", english ? "写真" : "Photos") else { XCTFail("Welcome repeated"); return }
+            XCTAssertFalse(reopened.buttons["onboarding-purpose-start"].exists)
+            XCTAssertFalse(reopened.buttons["home-photo-permission"].exists)
+            XCTAssertFalse(alert.waitForExistence(timeout: 2))
+            let other = english ? "locale_ja_us_access_" : "locale_en_jp_access_"
+            shot(other + "reopened", reopened) { nil }
+            reopened.terminate()
+            XCUIApplication().resetAuthorizationStatus(for: .photos)
+        }
+    }
+
+    @MainActor
     func testLocalizedPhotoRecovery() {
         for english in [false, true] {
             let prefix = english ? "locale_en_us_access_" : "locale_ja_jp_access_"

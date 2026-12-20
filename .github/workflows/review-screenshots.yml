@@ -102,7 +102,7 @@ jobs:
           if [[ "$REVIEW_ONLY" == *testUS* ]]; then language=en; region=US; fi
           # The system owns the Photos sheet. Use both system languages while
           # the app itself exercises all four language and region combinations.
-          if [[ "$REVIEW_ONLY" == *testLocalizedPhotoChoices* ]]; then
+          if [[ "$REVIEW_ONLY" == *testLocalizedPhotoChoices* || "$REVIEW_ONLY" == *testLocalizedPhotoDestinations* ]]; then
             if [[ "$REVIEW_SET" == light ]]; then language=en; region=US; else language=ja; region=JP; fi
           fi
           echo "REVIEW_LANGUAGE=$language" >> "$GITHUB_ENV"
@@ -286,7 +286,7 @@ jobs:
                 testLocalizedJourney|testLocalizedBookExport|testUS*|test12Onboarding|test33RecordedExpiredPurchase|test34LostDraftSaveFailure|test35PlusFeatureRows|test36WindowEntry|test37WindowCreation|test38WindowPlusLargestText|test40VaccinePhotoRemoval|test41VetPhotoRemoval)
                   grep -Fq "ReviewScreenshotUITests $method]' passed" "$WORK/test-2.log" || exit 1 ;;
               esac
-              if [[ "$method" == testLocalizedPhotoChoices || "$method" == testLocalizedPhotoRecovery ]]; then
+              if [[ "$method" == testLocalizedPhotoChoices || "$method" == testLocalizedPhotoRecovery || "$method" == testLocalizedPhotoDestinations ]]; then
                 grep -Fq "ReviewScreenshotUITests $method]' passed" "$WORK/test-2.log" || exit 1
               fi
             done
