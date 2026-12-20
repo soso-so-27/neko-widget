@@ -31,6 +31,8 @@ struct GroupReportDraft: Codable, Sendable {
     var ciphertext: Data?
     var receipt: GroupReportReceipt?
     var revision = 0
+    // Absent in older drafts. Never infer a different language on a background retry.
+    var reportLanguage: String? = nil
 }
 
 /// A dedicated app-private database; the smaller GroupOperationStore is not

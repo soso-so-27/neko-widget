@@ -452,6 +452,110 @@ final class ReviewScreenshotUITests: XCTestCase {
     }
 
     @MainActor
+    func testLocalizedRecipientLanguage() {
+        for english in [false, true] {
+            for region in ["JP", "US"] {
+                let prefix = "locale_" + (english ? "en_" : "ja_") + region.lowercased() + "_recipient_"
+                for reports in [false, true] {
+                    let app = launch(fixture + (reports ? ["--family-report-replies-fixture"] : []),
+                                     tools: true, english: english, region: region)
+                    defer { app.terminate() }
+                    shot(prefix + (reports ? "reports" : "push"), app) {
+                        guard tapTab(app, "main-tab-tools", english ? "Your cat" : "この子") else { return "Cat tab unavailable" }
+                        let gear = app.buttons["tools-settings-button"]
+                        guard reveal(gear, app) else { return "Settings entry unavailable" }
+                        gear.tap()
+                        guard app.navigationBars[english ? "Settings" : "設定"].waitForExistence(timeout: 10) else {
+                            return "Settings unavailable"
+                        }
+                        if reports {
+                            let family = app.buttons["settings-family-notebook"].firstMatch
+                            guard reveal(family, app, maximumSwipes: 10) else { return "Missing notebook" }
+                            family.tap()
+                            let row = app.buttons["family-notebook-report-replies"].firstMatch
+                            _ = row.waitForExistence(timeout: 5)
+                            guard reveal(row, app) else { return "Missing report updates" }
+                            row.tap()
+                            let labels = english ? ["Received", "Reviewed", "Photo hidden"] :
+                                ["受け付けました", "確認しました", "この写真の表示を止めました"]
+                            for label in labels {
+                                guard app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", label))
+                                    .firstMatch.waitForExistence(timeout: 10) else {
+                                    return "Missing report status " + label
+                                }
+                            }
+                            return nil
+                        }
+                        let row = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ OR label == %@",
+                            "settings-policies", english ? "Terms and policies" : "規約とポリシー")).firstMatch
+                        guard reveal(row, app, maximumSwipes: 8) else { return "Missing policies" }
+                        row.tap()
+                        let push = app.staticTexts["settings-language-push"].firstMatch
+                        _ = push.waitForExistence(timeout: 5)
+                        guard reveal(push, app) else { return "Missing push language" }
+                        XCTAssertEqual(push.label, english ? "We send your app language when registering for Shared Window and Family Notebook notifications. Some may arrive in Japanese." : "まどと手帳の通知を登録するときにアプリの言語を送ります。通知は日本語で届く場合があります。")
+                        return nil
+                    }
+                    if !reports {
+                        shot(prefix + "email", app) {
+                            let end = app.staticTexts["settings-language-sharing"].firstMatch
+                            guard reveal(end, app, maximumSwipes: 4) else { return "Missing sharing scope" }
+                            let email = app.staticTexts["settings-language-email"].firstMatch
+                            let reply = app.staticTexts["settings-language-reports"].firstMatch
+                            XCTAssertEqual(email.label, english ? "If you see “Notice email language” in Auto Backup, you can choose a language for backup reminders. This won’t turn on email delivery." : "「自動保存」に「お知らせメールの言語」があれば、保存期限メールの言語を選べます。言語を選んでも配信は始まりません。")
+                            XCTAssertEqual(reply.label, english ? "We send your app language with each report. Updates appear in your current app language." : "通報時の言語を送ります。返答は、今のアプリの言語で表示します。")
+                            return nil
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @MainActor
+    func testLocalizedNotebookDailyLimits() {
+        for english in [false, true] {
+            let expected = english
+                ? "Daily limits for Family Notebook entries and family photos reset at midnight Japan time."
+                : "家族の手帳の書き込みと代表写真の上限は、毎日、日本時間の午前0時にリセットされます。"
+            for region in ["JP", "US"] {
+                let prefix = "locale_" + (english ? "en_" : "ja_") + region.lowercased()
+                // Family Notebook is a sheet. Start both walks from a fresh
+                // Settings list rather than guessing which navigation bar is active.
+                for notebook in [true, false] {
+                    let name = prefix + (notebook ? "_notebook_day" : "_notebook_policy")
+                    let app = launch(fixture + (notebook ? ["--family-report-replies-fixture"] : []),
+                                     tools: true, english: english, region: region)
+                    defer { app.terminate() }
+                    shot(name, app) {
+                        guard tapTab(app, "main-tab-tools", english ? "Your cat" : "この子") else { return "Cat tab unavailable" }
+                        let gear = app.buttons["tools-settings-button"]
+                        guard reveal(gear, app) else { return "Settings entry unavailable" }
+                        gear.tap()
+                        guard app.navigationBars[english ? "Settings" : "設定"].waitForExistence(timeout: 10) else {
+                            return "Settings list unavailable"
+                        }
+                        let row = notebook ? app.buttons["settings-family-notebook"].firstMatch :
+                            app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ OR label == %@",
+                                "settings-policies", english ? "Terms and policies" : "規約とポリシー")).firstMatch
+                        guard reveal(row, app, maximumSwipes: 8) else { return "Missing row for " + name }
+                        row.tap()
+                        let id = notebook ? "family-notebook-daily-limits" : "settings-notebook-daily-limits"
+                        let notice = app.staticTexts[id].firstMatch
+                        _ = notice.waitForExistence(timeout: 5)
+                        guard reveal(notice, app, maximumSwipes: 4) else { return "Missing notice for " + name }
+                        XCTAssertEqual(notice.label, expected)
+                        if notebook {
+                            XCTAssertFalse(app.buttons[english ? "Time zone for entries" : "書き込みの基準時間帯"].exists)
+                        }
+                        return nil
+                    }
+                }
+            }
+        }
+    }
+
+    @MainActor
     func testLocalizedJourney() {
         let systemLanguage = ProcessInfo.processInfo.environment["REVIEW_JOURNEY_LANGUAGE"]
         let languages = systemLanguage == "en" ? [true] : systemLanguage == "ja" ? [false] : [true, false]

@@ -170,6 +170,15 @@ private enum VerifyFamilyNotebookTransport {
                 try FamilyNotebookTransport.validateCryptoReceipt(reply, body: sent, familyID: family, operationID: operation, action: "operation", path: path)
             }
         }
+        // A saved preference is not an instruction to change either quota.
+        let pendingZone = "notebook.nextZone." + identity.personID
+        let defaults = UserDefaults.standard
+        defaults.set("America/Los_Angeles", forKey: pendingZone)
+        defer { defaults.removeObject(forKey: pendingZone) }
+        let create = try GroupHTTPRequest.make(endpoint: URL(string: "https://family.invalid")!,
+                                               path: "/v3/family-notebooks", body: Data("{}".utf8), identity: identity)
+        try check(create.value(forHTTPHeaderField: "X-Window-Time-Zone") == nil &&
+                  create.value(forHTTPHeaderField: "X-Window-Next-Zone") == nil, "creation uses server defaults")
         let first = try client(), op = UUID(), original = try body(op, large: true)
         await relay.set(.lostAfterCommit)
         try await rejects(.unknownOutcome) { _ = try await send(first, op, original) }
@@ -177,6 +186,36 @@ private enum VerifyFamilyNotebookTransport {
         try await rejects(.unknownOutcome) { _ = try await send(restart, op, body(op, epoch: 2), replace: true) }
         _ = try await send(restart, op, body(op, epoch: 2))
         let requests = await relay.sent()
+        try check(requests.allSatisfy { $0.value(forHTTPHeaderField: "X-Window-Next-Zone") == nil &&
+                                       $0.value(forHTTPHeaderField: "X-Window-Time-Zone") == nil },
+                  "neither a write nor a receipt replay changes a quota clock")
+        try check(defaults.string(forKey: pendingZone) == "America/Los_Angeles", "a receipt cannot discard a preference")
+        let entryKey = FamilyNotebookDailyLimits.entryKey(identity.personID)
+        let photoKey = FamilyNotebookDailyLimits.photoKey(family)
+        defer { defaults.removeObject(forKey: entryKey); defaults.removeObject(forKey: photoKey) }
+        let instant = Date(timeIntervalSince1970: 1_800_000_000)
+        let reset = 1_800_003_600
+        func refusal(_ detail: [String: Any], _ request: URLRequest) throws {
+            let data = try JSONSerialization.data(withJSONObject: ["error": detail])
+            FamilyNotebookDailyLimits.observe(.init(status: 409, data: data), request: request,
+                                              person: identity.personID, now: instant)
+        }
+        let code = "family_notebook_limit_exceeded"
+        try refusal(["code": code, "reason": "total_bytes", "resetsAt": reset], requests[0])
+        try check(defaults.object(forKey: entryKey) == nil, "a total limit has no daily reset")
+        for reason in ["daily_bytes", "daily_operations"] {
+            try refusal(["code": code, "reason": reason, "resetsAt": reset], requests[0])
+            try check(defaults.integer(forKey: entryKey) == reset, "per-person server reset")
+            try refusal(["code": code, "reason": reason], requests[0])
+            try check(defaults.object(forKey: entryKey) == nil, "legacy refusal must not show a stale time")
+        }
+        for invalid in [1_799_999_999, 1_800_172_801] {
+            try refusal(["code": code, "reason": "daily_bytes", "resetsAt": invalid], requests[0])
+            try check(defaults.object(forKey: entryKey) == nil, "ignore stale or implausible reset")
+        }
+        try refusal(["code": "photo_daily_limit", "resetsAt": reset], requests[0])
+        try check(defaults.object(forKey: photoKey) == nil, "writing cannot set the family photo reset")
+        print("Notebook clock: creation, lost reply, retry, saved choice and daily versus total limits passed")
         try check(requests.count == 2 && requests[0].httpBody == original && requests[1].httpBody == original, "restart retries exactly the persisted large ciphertext")
         try check(requests[0].value(forHTTPHeaderField: "Neko-Nonce") != requests[1].value(forHTTPHeaderField: "Neko-Nonce"), "retry uses a fresh authentication nonce")
         try check(await relay.storedCount() == 1, "lost ACK never duplicates the edit")

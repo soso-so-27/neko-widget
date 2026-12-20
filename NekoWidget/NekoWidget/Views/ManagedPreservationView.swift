@@ -442,7 +442,7 @@ struct ManagedPreservationView: View {
                 if let email = contact.email {
                     Text(email).textSelection(.enabled)
                         .accessibilityIdentifier("preservation-notice-contact-email")
-                    if let language = contact.language, language == "en" || language == "ja" {
+                    if let language = contact.selectableLanguage {
                         Picker("お知らせメールの言語", selection: Binding(get: { language }, set: { coordinator.changeNoticeLanguage($0) })) {
                             Text(verbatim: "English").tag("en")
                             Text(verbatim: "日本語").tag("ja")
