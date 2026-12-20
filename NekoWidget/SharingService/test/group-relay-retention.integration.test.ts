@@ -19,9 +19,9 @@ afterEach(async () => {
     ]);
   }
 });
-let scheduledTime = Date.now()+100*day*1000;
-const tick = (mode: string, bucket: Pick<R2Bucket,'head'|'delete'> = media, cron = RELAY_CRON, slot = (scheduledTime += 300000)) =>
-  worker.scheduled({cron, noRetry() {}, scheduledTime:slot} as ScheduledController,
+let scheduledTime = Math.floor(Date.now()/60000)*60000+100*day*1000;
+const tick = (mode: string, bucket: Pick<R2Bucket,'head'|'delete'> = media, cron = RELAY_CRON, slot = (scheduledTime += 300000), offset = 0) =>
+  worker.scheduled({cron, noRetry() {}, scheduledTime:slot+offset} as ScheduledController,
     {RELAY_MODE:mode, RELAY_CATCH_UP_AT:String(slot), RELAY_DB:db, RELAY_MEDIA:{
       head:bucket.head.bind(bucket), delete:bucket.delete.bind(bucket), put:media.put.bind(media),
     }});
@@ -87,11 +87,14 @@ it('removes only the matching expired photo and caption and keeps reporting hist
 
 it('keeps the first sweep to one full-age photo and never trusts a future schedule time',async()=>{
   const oldest=await photo(40*day), next=await photo(35*day), early=await photo(9*day,true), live=await photo(7*day-120,true);
-  await tick('catch-up');
+  const firstSlot = scheduledTime += 300000;
+  await tick('catch-up',media,RELAY_CRON,firstSlot,-1);
+  await tick('catch-up',media,RELAY_CRON,firstSlot,60000);
+  expect(await oldest.state()).toBe('committed');
+  await tick('catch-up',media,RELAY_CRON,firstSlot,1000);
   expect(await oldest.state()).toBe('expired');
   expect(await next.state()).toBe('committed');
-  const firstSlot = scheduledTime;
-  await tick('catch-up',media,RELAY_CRON,firstSlot);
+  await tick('catch-up',media,RELAY_CRON,firstSlot,59999);
   await tick('catch-up',media,RELAY_CRON,firstSlot-300000);
   expect(await next.state()).toBe('committed');
   expect(await media.head(next.key)).not.toBeNull();

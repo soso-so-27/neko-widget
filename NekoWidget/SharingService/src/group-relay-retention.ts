@@ -163,11 +163,14 @@ export default {
   async scheduled(controller, env) {
     const mode = env.RELAY_MODE;
     if (controller.cron !== RELAY_CRON || (mode !== 'audit' && mode !== 'catch-up' && mode !== 'enforce')) return;
-    // A canary is armed only for one scheduled UTC instant. It cannot silently
-    // continue deleting on subsequent five-minute ticks if the operator leaves.
-    if (mode === 'catch-up' && (controller.scheduledTime <= 0 ||
-      !Number.isSafeInteger(controller.scheduledTime) ||
-      env.RELAY_CATCH_UP_AT !== String(controller.scheduledTime))) return;
+    // Cron timestamps can include seconds (e.g. 04:39:01 UTC for 04:39).
+    // Compare the scheduled minute, never arrival time. The marker consumes
+    // that same canonical minute even if redeliveries have different seconds.
+    if (mode === 'catch-up') {
+      const minute = Math.floor(controller.scheduledTime / 60000) * 60000;
+      if (!Number.isSafeInteger(controller.scheduledTime) || minute <= 0 ||
+          env.RELAY_CATCH_UP_AT !== String(minute)) return;
+    }
     controller.noRetry();
     try {
       await tick(env, mode);
