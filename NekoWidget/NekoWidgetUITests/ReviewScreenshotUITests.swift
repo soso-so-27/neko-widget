@@ -817,9 +817,27 @@ final class ReviewScreenshotUITests: XCTestCase {
             first.activate()
             let empty = first.staticTexts[english ? "No cat photos found" : "猫の写真は見つかりませんでした"]
             guard empty.waitForExistence(timeout: 60) else { XCTFail("Expected an empty result"); return }
-            let start = first.buttons["initial-scan-continue"]
-            guard start.waitForExistence(timeout: 15), start.isHittable else { XCTFail("Cannot get started"); return }
-            XCTAssertEqual(start.label, english ? "Get started" : "はじめる")
+            // The searching page's Later button has the same identifier.
+            // Wait for the final action and its on-screen frame before asking
+            // XCTest for a hit point during the transition.
+            let startTitle = english ? "Get started" : "はじめる"
+            let start = first.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@",
+                "initial-scan-continue", startTitle)).firstMatch
+            let deadline = Date().addingTimeInterval(15)
+            let viewport = first.frame
+            var lastFrame = CGRect.zero
+            var ready = false
+            repeat {
+                let current = start.exists ? start.frame : .zero
+                if !current.isEmpty, viewport.contains(current), current == lastFrame, start.isEnabled, start.isHittable {
+                    ready = true
+                    break
+                }
+                lastFrame = current
+                settle(0.15)
+            } while Date() < deadline
+            guard ready else { XCTFail("Cannot get started \(prefix), last frame \(lastFrame)"); return }
+            XCTAssertEqual(start.label, startTitle)
             start.tap()
             guard tapTab(first, "main-tab-photos", english ? "Photos" : "写真") else { XCTFail("No Photos after start"); return }
             XCTAssertFalse(first.buttons["onboarding-purpose-start"].exists)
