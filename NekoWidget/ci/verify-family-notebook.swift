@@ -37,6 +37,7 @@ struct VerifyFamilyNotebook {
         try deletion(root.appendingPathComponent("deletion"))
         try acknowledgements(root.appendingPathComponent("ack"))
         try persistence(root.appendingPathComponent("persistence"))
+        try mappingOwnership(root.appendingPathComponent("mapping-ownership"))
         try participationEnd(root.appendingPathComponent("participation-end"))
         try endReasons(root.appendingPathComponent("end-reasons"))
         try payerStateContract()
@@ -45,6 +46,59 @@ struct VerifyFamilyNotebook {
         try backup(root.appendingPathComponent("backup"))
         try backupByteStability(root.appendingPathComponent("backup-stability"))
         print("Family notebook: convergence, offline restart, conflicts, tombstones, ACK, persistence and retained exit checks passed")
+    }
+
+    private static func mappingOwnership(_ path: URL) throws {
+        typealias Link = FamilyNotebookLocalMapping
+        let other = UUID(), local = UUID(), tool = UUID()
+        let old = Link(sourceKey: "old", familyCatID: cat, profileID: local, toolCatID: tool)
+        let next = Link(sourceKey: "next", familyCatID: other, profileID: local)
+        let record = Link(sourceKey: "record", familyCatID: cat, recordID: local)
+        var state = FamilyNotebookStore.State(familyID: family)
+        func verify(_ links: [Link], _ expected: FamilyNotebookError? = nil) throws {
+            var candidate = state
+            candidate.mappings = links
+            do {
+                try FamilyNotebookStore.validate(candidate, familyID: family)
+                try check(expected == nil, "accepted conflicting mappings")
+            } catch let error as FamilyNotebookError {
+                try check(expected == error, "unexpected mapping error \(error)")
+            }
+        }
+        try verify([old, next], .mappingConflict)
+        try verify([Link(sourceKey: "tool", familyCatID: other, toolCatID: tool), old], .mappingConflict)
+        try verify([record, Link(sourceKey: "other", familyCatID: other, recordID: local)], .mappingConflict)
+        try verify([old, record, Link(sourceKey: "alias", familyCatID: cat, profileID: local),
+                    Link(sourceKey: "separate", familyCatID: other, toolCatID: local)])
+        let reuse = Link(sourceKey: "old", familyCatID: other, profileID: local)
+        try verify([old, reuse], .corruptStorage)
+        state.schemaVersion = 2
+        state.sharingEnded = true
+        try verify([old, next], .mappingConflict)
+
+        let deleted = try store(path.appendingPathComponent("deletion"), "device-a")
+        let deletion = try deleted.edit(target: .init(familyCatID: cat, field: nil), value: nil, author: a)
+        state = FamilyNotebookStore.State(familyID: family, clock: deletion.version.clock, operations: [deletion])
+        try verify([old, next], .mappingConflict)
+
+        let live = try store(path, "device-a")
+        try live.applyLocalChanges(.init(familyID: family, entries: [], mappings: [old]), author: a)
+        let file = path.appendingPathComponent("family-notebook.json")
+        let original = try Data(contentsOf: file)
+        do {
+            try live.applyLocalChanges(.init(familyID: family, entries: [], mappings: [next]), author: a)
+            throw Failure.check("accepted another cat's local profile")
+        } catch FamilyNotebookError.mappingConflict {}
+        try check(try Data(contentsOf: file) == original, "conflict must preserve original bytes")
+        _ = try live.edit(target: .init(familyCatID: cat, field: .sharingEnded), value: nil, author: a)
+        state = try JSONDecoder().decode(FamilyNotebookStore.State.self, from: Data(contentsOf: file))
+        try verify([old, reuse])
+        try verify([reuse, old])
+        try verify([old, old], .corruptStorage)
+        try verify([Link(sourceKey: "bad", familyCatID: cat, recordID: local, profileID: tool)], .mappingConflict)
+        try live.applyLocalChanges(.init(familyID: family, entries: [], mappings: [reuse]), author: a)
+        let reopened = try store(path, "device-b").snapshot()
+        try check(reopened.mappings == [old, reuse] && reopened.activeMappings == [reuse], "retain old links as history only")
     }
 
     private static func backupByteStability(_ path: URL) throws {
