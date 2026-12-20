@@ -1,3 +1,4 @@
+import { GROUP_RELAY_KEY } from './group-relay-policy';
 import { dailyQuotaDay } from './daily-quota-day';
 import type { Env } from './env';
 import { runGroupReportCleanup } from './group-report-cleanup';
@@ -5,7 +6,7 @@ import { cleanupExpiredGroupAdmissionPush } from './group-admission-push';
 
 // Only this feature's temporary relay objects. This never follows local file
 // paths or private archive/legacy prefixes and never reacts to Plus pausing.
-export const GROUP_RELAY_KEY=/^groups\/v3\/[A-Za-z0-9_-]{22}\/[A-Za-z0-9_-]{22}\/[A-Za-z0-9_-]{43}$/u;
+export { GROUP_RELAY_KEY };
 const BATCH=50,RECEIPT_SECONDS=172800;
 const UNUSED_CHALLENGE_GRACE_SECONDS=86400;
 const due="state IN ('reserved','uploaded','committed') AND cleanup_at<=?";

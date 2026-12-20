@@ -1,3 +1,4 @@
+import { GROUP_UNRECEIVED_SECONDS, GROUP_ACK_SECONDS } from './group-relay-policy';
 import { putGroupUpload } from './group-identity-upload';
 import { requireCurrentIdentity } from './group-identity-service';
 import { groupCaption,parseGroupCaption,type GroupCaptionDescriptor } from './group-captions';
@@ -14,8 +15,7 @@ import { binaryField,exactKeys,integerField,opaqueId,stringField,uuidField,type 
 
 export const GROUP_MAX_CIPHERTEXT=1048576;
 export const GROUP_UPLOAD_SECONDS=1800;
-export const GROUP_UNRECEIVED_SECONDS=30*86400;
-export const GROUP_ACK_SECONDS=7*86400;
+export { GROUP_UNRECEIVED_SECONDS, GROUP_ACK_SECONDS };
 export interface GroupMomentRow {
   id:string;space_id:string;client_moment_id:string;sender_participant_id:string;sender_device_id:string;
   key_epoch:number;roster_revision:number;roster_hash:string;ciphertext_size:number;ciphertext_sha256:string;sender_signature:string;
