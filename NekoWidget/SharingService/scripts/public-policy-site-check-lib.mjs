@@ -213,7 +213,23 @@ const PUBLIC_1_0_PAGES = Object.freeze([
 const CURRENT_PUBLIC_PAGES = PUBLIC_1_0_PAGES.map(page => page.name === "privacy"
   ? Object.freeze({
       ...page,
-      requiredPhrases: [...page.requiredPhrases, "Meta Platforms, Inc.", "初日とそれ以降に分けて件数を集計します"],
+      visibleRevisionDate: "2026-12-21",
+      requiredPhrases: [
+        ...page.requiredPhrases, "Meta Platforms, Inc.", "初日とそれ以降に分けて件数を集計します",
+        "日本時間の午前0時に戻ります",
+        "この上限の管理にiPhoneのタイムゾーンを送りません",
+        "通知は日本語で届く場合があります",
+        "言語を選んでも配信は始まりません",
+        "受領確認から7日後と送信から30日後のうち、早い方まで",
+        "中継用のコピーは削除対象",
+        "期限が切れた端末では再取得できません",
+      ],
+      forbiddenPhrases: [
+        ...page.forbiddenPhrases,
+        "作成や記入、代表写真の登録時にタイムゾーンを送ります",
+        "変更先のタイムゾーンも保存します",
+        "最長で約37日",
+      ],
     })
   : page);
 

@@ -192,7 +192,7 @@ test('the generated pages pass the production policy checker before publication'
   const out = join(parent, 'assets');
   await preparePublicDocuments(out);
   const headers = await readFile(join(out, '_headers'), 'utf8');
-  const check = (omitDisclosure = false) => checkPublicPolicySite({
+  const check = (mutatePrivacy = html => html) => checkPublicPolicySite({
     profile: 'public-1.0', siteBase: 'https://nekonomado.com/', expectedRevision: '2026-11-09',
     lookupImpl: async () => [{address:'8.8.8.8',family:4}],
     fetchImpl: async url => {
@@ -203,13 +203,26 @@ test('the generated pages pass the production policy checker before publication'
       const csp = section?.match(/  Content-Security-Policy: (.+)/u)?.[1];
       assert.ok(csp, 'no generated CSP for ' + path);
       const html = await readFile(join(out, policyFile(path)), 'utf8');
-      return new Response(omitDisclosure ? html.replace('言語とタイムゾーンの使い方', '') : html,
+      return new Response(path === '/privacy/' ? mutatePrivacy(html) : html,
         {headers: {'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':csp}});
     },
   });
   const result = await check();
   assert.equal(result.pages.length, policyPaths.length);
-  await assert.rejects(check(true), /privacy is missing required policy content/u);
+  for (const phrase of [
+    '言語とタイムゾーンの使い方', 'この上限の管理にiPhoneのタイムゾーンを送りません',
+    '通知は日本語で届く場合があります', '言語を選んでも配信は始まりません',
+    '受領確認から7日後と送信から30日後のうち、早い方まで', '中継用のコピーは削除対象',
+  ]) {
+    await assert.rejects(check(html => html.replace(phrase, '')), /privacy is missing required policy content/u);
+  }
+  // The new explanation must not coexist with an older, contradictory paragraph.
+  for (const legacy of ['作成や記入、代表写真の登録時にタイムゾーンを送ります', '最長で約37日']) {
+    await assert.rejects(check(html => html.replace('</main>', '<p>' + legacy + '</p></main>')),
+      /privacy contains forbidden policy content/u);
+  }
+  await assert.rejects(check(html => html.replace('2026年12月21日', '2026年12月17日')),
+    /privacy is missing the visible policy revision/u);
 });
 
 test('Japanese and English invitations keep the same destination and private fragment', async () => {
