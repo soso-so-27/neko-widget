@@ -101,8 +101,29 @@ class IrreversibleChoiceTests(unittest.TestCase):
         self.assertIn('Text("ほかのiPhoneで保存した記録は削除され、元に戻せません。")', dialog)
         self.assertNotIn("使わなくなります", PERSISTENCE)
 
+    def test_new_head_cannot_silently_replace_a_partial_save(self):
+        reconcile = SYNC.index("remote?.1.snapshotID == pending")
+        restore = SYNC.index("} else if let remote, try AppRecordDataset.isEmpty()", reconcile)
+        activate = SYNC.index("try await AppRecordDataset.activate(", restore)
+        gate = between(SYNC[restore:activate], "guard value.pending == nil,", "throw ManagedPreservationError.conflict")
+        self.assertIn("(value.unsaved ?? []).isEmpty", gate)
+        self.assertIn("(value.pendingUnsaved ?? []).isEmpty", gate)
+        self.assertNotIn("value.unsaved = nil", SYNC[restore:activate])
+
     def test_only_the_confirmed_button_lets_local_records_win(self):
-        self.assertEqual(PERSISTENCE.count("resolveConflict(useRemote: false)"), 1)
+        call = "resolveConflict(useRemote: false)"
+        # The test device explicitly chooses its recovered local copy. Keep
+        # exactly one call in the shipping code, inside the destructive dialog.
+        shipping, boundary, fixture = PERSISTENCE.partition("#if DEBUG\n/// Isolated synthetic transport.")
+        self.assertTrue(boundary)
+        self.assertNotIn("#else", fixture.split("#endif", 1)[0])
+        self.assertEqual(shipping.count(call), 1)
+        self.assertIn("await persistence." + call, between(
+            shipping, 'Button("このiPhoneの記録を使う", role: .destructive)',
+            '} message: { Text("ほかのiPhoneで保存した記録は削除され、元に戻せません。")'))
+        self.assertEqual(fixture.count(call), 1)
+        self.assertIn("await reopened." + call, between(
+            fixture.split("#endif", 1)[0], "if checkRemoteRevision {", "func verifySettingsSessionInterference()"))
         # A non-empty iPhone with a saved copy elsewhere is a conflict, never an overwrite.
         self.assertIn("} else if let remote, try AppRecordDataset.isEmpty() || value.fingerprint == currentFingerprint {", SYNC)
         self.assertIn("} else { throw ManagedPreservationError.conflict }", SYNC)

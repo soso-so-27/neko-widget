@@ -1832,6 +1832,14 @@ final class AppRecordPersistence: ObservableObject {
                     releaseUploadedPayload(pending, owner: value.owner)
                 } else if let remote, try AppRecordDataset.isEmpty() || value.fingerprint == currentFingerprint {
                     try AppRecordEditingLease.requireIdle()
+                    // The fingerprint describes the local manifests, including items a
+                    // partial save omitted. A matching fingerprint alone cannot prove
+                    // that replacing this dataset is safe. An acknowledged pending
+                    // snapshot has already been reconciled in the branch above.
+                    guard value.pending == nil, (value.unsaved ?? []).isEmpty,
+                          (value.pendingUnsaved ?? []).isEmpty else {
+                        throw ManagedPreservationError.conflict
+                    }
                     title = NSLocalizedString("記録を復元しています…", comment: "")
                     let record = try await index(remote.1)
                     try saveIntent.require(intent)
@@ -3857,6 +3865,7 @@ private final class AppRecordFixture {
             guard let readable = try await PhotoMemoryNoteStore.shared.photoURL(for: oldNote.id),
                   try Data(contentsOf: readable) == originalJPEG else { throw ToolBackupError.storage }
             let priorGeneration = persistence.datasetGeneration
+            let writesBefore = await server.savedMeasurement().1
             try await server.advanceHeadRevision()
             await persistence.retry()
             let nowURL = AppRecordDataset.directory("PhotoMemoryNotes").appendingPathComponent("state.json")
@@ -3871,8 +3880,41 @@ private final class AppRecordFixture {
             let keptBytes = selected.map { (try? Data(contentsOf: $0)) == originalJPEG } ?? false
             let oldBytes = (try? Data(contentsOf: damagedPhoto)) == originalJPEG
             Self.preparationPhase = "partial revision: changed=\(changed) conflict=\(persistence.conflict) text=\(keptText) ref=\(explicitReference) bytes=\(keptBytes) previous=\(oldBytes)"
-            guard !persistence.busy, keptText, keptBytes,
-                  persistence.conflict || changed else { throw ToolBackupError.storage }
+            let outcome = Self.preparationPhase
+            let writesAfter = await server.savedMeasurement().1
+            guard !persistence.busy, keptText, keptBytes, persistence.conflict,
+                  !changed, oldBytes, writesAfter == writesBefore,
+                  try AppRecordJSON.read(notesURL) == notes else { throw ToolBackupError.storage }
+
+            // Re-read the real on-disk binding. The protection cannot depend on
+            // in-memory state or on the six-hour retry timer still being set.
+            Self.preparationPhase = "reopen before choosing"
+            let reopened = AppRecordPersistence(configuration: configuration, client: authenticationClient())
+            await reopened.retry()
+            let writesReopened = await server.savedMeasurement().1
+            guard reopened.conflict, !reopened.busy, writesReopened == writesBefore,
+                  AppRecordDataset.directory("PhotoMemoryNotes").appendingPathComponent("state.json") == notesURL,
+                  try AppRecordJSON.read(notesURL) == notes,
+                  let available = try await PhotoMemoryNoteStore.shared.photoURL(for: oldNote.id),
+                  try Data(contentsOf: available) == originalJPEG else { throw ToolBackupError.storage }
+
+            // Only after explicitly choosing this device may the remote head
+            // advance. Verify the new saved copy actually includes the JPEG.
+            Self.preparationPhase = "explicit local choice"
+            await reopened.resolveConflict(useRemote: false)
+            let writesChosen = await server.savedMeasurement().1
+            guard !reopened.conflict, !reopened.busy, writesChosen == writesBefore + 1,
+                  try AppRecordJSON.read(notesURL) == notes,
+                  try Data(contentsOf: damagedPhoto) == originalJPEG else { throw ToolBackupError.storage }
+            Self.preparationPhase = "read back chosen photo"
+            let after = try AppRecordHead.decode(await client.detail(headID).document)
+            guard after.snapshotID != head.snapshotID else { throw ToolBackupError.storage }
+            let newRecord = try await client.detail(after.snapshotID).record
+            let chosen = try await ToolBackupTransfer.restore(newRecord, client: client) { _, _ in }
+            guard chosen.index.files.contains(where: { $0.path == "PhotoMemoryNotes/" + name }) else {
+                throw ToolBackupError.storage
+            }
+            Self.preparationPhase = outcome + " reopened=true localChoice=true photoSaved=true"
             return
         }
 
