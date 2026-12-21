@@ -977,7 +977,9 @@ final class UnrelatedUITests: XCTestCase {
         source = (CI.parent / "NekoWidgetUITests/PhotoPermissionUITests.swift").read_text(encoding="utf-8")
         groups = [{test.rsplit("/", 1)[-1] for test in scope.lane_tests(scope.FULL_SCOPE, lane)}
                   for lane in ("app-ui-solo-1", "app-ui-solo-2")]
-        self.assertEqual(tuple(map(len, groups)), (29, 29))
+        self.assertEqual(tuple(map(len, groups)), (29, 30))
+        self.assertIn("testAutomaticPartialSaveAcrossRemoteRevision", groups[1])
+        self.assertNotIn("testAutomaticPartialSaveAcrossRemoteRevision", groups[0])
         self.assertEqual(len(scope.SOLO_REMOVED_METHODS), 6)
         self.assertTrue(scope.SOLO_REMOVED_METHODS.issubset(scope.SOLO_ORIGINAL_METHODS))
         for slot, name in enumerate(scope.SOLO_ORIGINAL_METHODS):
