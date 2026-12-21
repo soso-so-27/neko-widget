@@ -1704,6 +1704,22 @@ final class SoloMemoriesUITests: XCTestCase {
     }
 
     @MainActor
+    func testAutomaticPartialSaveAcrossRemoteRevision() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--app-records-ui-fixture", "--app-records-partial-revision-probe",
+                               "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"]
+        app.launch()
+        defer { app.terminate() }
+        let status = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "partial-revision ")).firstMatch
+        guard status.waitForExistence(timeout: 90) else {
+            return XCTFail("Missing partial-save result: \(app.debugDescription)")
+        }
+        let result = status.label
+        print(result)
+        XCTAssertTrue(result.hasPrefix("partial-revision OK:"), result)
+    }
+
+    @MainActor
     func testAutomaticSaveSettingsDoNotInvalidateSession() {
         continueAfterFailure = false
         let app = XCUIApplication()

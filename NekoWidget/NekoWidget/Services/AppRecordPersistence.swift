@@ -3811,13 +3811,14 @@ private final class AppRecordFixture {
               try Data(contentsOf: manifest) == bytes else { throw ToolBackupError.storage }
         Self.measurementSummary += "; backgroundComparison=PASS; editingLease=PASS; pauseDuringACK=PASS; localBytesUnchanged=PASS"
     }
-    func verifyPartialSaveAndSignOut() async throws {
+    func verifyPartialSaveAndSignOut(checkRemoteRevision: Bool = false) async throws {
         Self.preparationPhase = "写真一枚が読めない状態から保存"
         let notesURL = AppRecordDataset.directory("PhotoMemoryNotes").appendingPathComponent("state.json")
         let notes = try AppRecordJSON.read(notesURL)
         let snapshot = try JSONDecoder().decode(PhotoMemoryNoteSnapshot.self, from: notes)
         guard let name = snapshot.notes["fixture-local-only"]?.photoFile else { throw ToolBackupError.invalid }
         let damagedPhoto = notesURL.deletingLastPathComponent().appendingPathComponent(name)
+        let originalJPEG = try Data(contentsOf: damagedPhoto)
         let badJPEG = Data([0x00, 0x01, 0x02])
         try ToolBackupFiles.write(badJPEG, to: damagedPhoto)
         await server.useIndexVersion(4)
@@ -3838,6 +3839,42 @@ private final class AppRecordFixture {
         let paths = Set(restored.index.files.map(\.path))
         guard paths.contains("PhotoMemoryNotes/state.json"), !paths.contains("PhotoMemoryNotes/" + name),
               paths.contains(where: { $0.hasPrefix("CareHandoff/") && $0.hasSuffix(".jpg") }) else { throw ToolBackupError.storage }
+
+        if checkRemoteRevision {
+            // Make the skipped synthetic file readable again without editing its manifest.
+            Self.preparationPhase = "local recovery"
+            let baseline = try AppRecordDataset.fingerprint()
+            try ToolBackupFiles.write(originalJPEG, to: damagedPhoto)
+            guard try Data(contentsOf: damagedPhoto) == originalJPEG,
+                  try AppRecordJSON.read(notesURL) == notes,
+                  try AppRecordDataset.fingerprint() == baseline,
+                  let oldNote = snapshot.notes["fixture-local-only"],
+                  oldNote.photoFile == name else { throw ToolBackupError.storage }
+
+            // The same test double is used for draft protection. Keep the head
+            // payload stable so only its revision differs. No user choice is made.
+            Self.preparationPhase = "revision advance"
+            guard let readable = try await PhotoMemoryNoteStore.shared.photoURL(for: oldNote.id),
+                  try Data(contentsOf: readable) == originalJPEG else { throw ToolBackupError.storage }
+            let priorGeneration = persistence.datasetGeneration
+            try await server.advanceHeadRevision()
+            await persistence.retry()
+            let nowURL = AppRecordDataset.directory("PhotoMemoryNotes").appendingPathComponent("state.json")
+            let current = try JSONDecoder().decode(PhotoMemoryNoteSnapshot.self, from: AppRecordJSON.read(nowURL))
+            let matches = current.notes.values.filter { $0.id == oldNote.id }
+            let changed = priorGeneration != persistence.datasetGeneration || nowURL != notesURL
+            let keptText = matches.count == 1 && matches.first?.text == oldNote.text
+            let explicitReference = matches.first?.photoFile == name
+            // A missing photoFile may still resolve via the UUID filename. Ask
+            // the same store as the memo detail instead of relying on the field.
+            let selected = try await PhotoMemoryNoteStore.shared.photoURL(for: oldNote.id)
+            let keptBytes = selected.map { (try? Data(contentsOf: $0)) == originalJPEG } ?? false
+            let oldBytes = (try? Data(contentsOf: damagedPhoto)) == originalJPEG
+            Self.preparationPhase = "partial revision: changed=\(changed) conflict=\(persistence.conflict) text=\(keptText) ref=\(explicitReference) bytes=\(keptBytes) previous=\(oldBytes)"
+            guard !persistence.busy, keptText, keptBytes,
+                  persistence.conflict || changed else { throw ToolBackupError.storage }
+            return
+        }
 
         Self.preparationPhase = "サインアウト後は自動保存を再開しない"
         let account = ManagedPreservationCoordinator(configuration: configuration, client: authenticationClient(), purpose: .account)
@@ -4526,6 +4563,14 @@ struct AppRecordPersistenceFixtureView: View {
                     try await probe.verifyResponsiveSaveAndPause { result = "保存中の停止を確認できます" }
                     result = "保存の回数・片づけの分離・編集の集約を確認しました"
                 } catch { result = "効率の検査失敗: " + AppRecordFixture.preparationPhase }
+                return
+            }
+            if CommandLine.arguments.contains("--app-records-partial-revision-probe") {
+                do {
+                    let probe = try await AppRecordFixture.make()
+                    try await probe.verifyPartialSaveAndSignOut(checkRemoteRevision: true)
+                    result = "partial-revision OK: \(AppRecordFixture.preparationPhase)"
+                } catch { result = "partial-revision FAIL: \(AppRecordFixture.preparationPhase)" }
                 return
             }
             if CommandLine.arguments.contains("--app-records-partial-signout-probe") {
