@@ -18,6 +18,44 @@ export function validationSummary(report, secrets) {
         .map(k => [k, safeText(c[k], [...secrets, report.appId, report.versionId, c.resourceId])]))),
   };
 }
+// A completed, empty lookup is distinct from a failed or partial Apple response.
+// Processing and invalid builds also occupy their number.
+export function lookupIOSBuild(read, app, build) {
+  if (app !== '6801962436' || !/^\d{1,6}$/.test(build)) throw Error('Unexpected app or build');
+  const builds = read(['builds','list','--app',app,'--platform','IOS','--build-number',build,
+    '--processing-state','all','--include','betaGroups,buildBetaDetail','--output','json']);
+  const rows = builds?.data;
+  const total = builds?.meta?.paging?.total;
+  if (!Array.isArray(rows) || builds.errors != null || builds.links?.next ||
+      (total !== undefined && total !== rows.length) || rows.length > 1) {
+    throw Error('Build lookup incomplete');
+  }
+  if (rows.length === 0) return null;
+  const [result] = rows;
+  if (result?.type !== 'builds' || !result.id || result.attributes?.version !== build) {
+    throw Error('Unexpected build identity');
+  }
+  return {builds, result};
+}
+
+// Read relationship IDs only. Never log tester IDs, addresses or group names.
+export function checkAssignments(read, result, ownerID) {
+  const groups = result.relationships?.betaGroups;
+  const assigned = Boolean(ownerID && Array.isArray(groups?.data) &&
+    groups.data.some(group => group?.type === 'betaGroups' && group.id === ownerID));
+  const ownerGroupOnly = assigned && groups.data.length === 1 && !groups.links?.next &&
+    (groups.meta?.paging?.total ?? 1) === 1;
+  let noIndividualTesters = false;
+  if (ownerGroupOnly) {
+    const links = read(['builds','links','view','--build-id',result.id,
+      '--type','individualTesters','--limit','1','--output','json']);
+    noIndividualTesters = Array.isArray(links?.data) && links.data.length === 0 &&
+      links.errors == null && !links.links?.next && (links.meta?.paging?.total ?? 0) === 0;
+  }
+  return {ownerGroupAssigned: assigned, ownerGroupOnly, noIndividualTesters,
+    internalOnly: result.attributes?.buildAudienceType === 'INTERNAL_ONLY'};
+}
+
 function main() {
   const env = {...process.env, ASC_TELEMETRY_DISABLED:'1', DO_NOT_TRACK:'1'};
   const build = env.ASC_READ_BUILD;
@@ -43,14 +81,17 @@ function main() {
   const matches = apps.data?.filter(a => a.attributes?.name === 'ねこのまど');
   if (matches?.length !== 1) throw Error('App identity is not unique');
   const app = matches[0].id; secrets.push(app);
-  const builds = read(['builds','list','--app',app,'--build-number',build,'--include','betaGroups,buildBetaDetail','--output','json']);
-  const result = builds.data?.find(b => b.attributes?.version === build);
-  if (!result) throw Error('Requested build not found');
-  const groupIDs = result.relationships?.betaGroups?.data?.map(g => g.id) ?? [];
+  const lookup = lookupIOSBuild(read, app, build);
+  if (!lookup) {
+    console.log(JSON.stringify({build, platform:'IOS', found:false}));
+    return;
+  }
+  const {builds, result} = lookup;
+  const assignments = checkAssignments(read, result, process.env.OWNER_INTERNAL_GROUP_ID);
   const detail = builds.included?.find(d => d.type === 'buildBetaDetails' && d.relationships?.build?.data?.id === result.id)
     ?? builds.included?.find(d => d.type === 'buildBetaDetails');
   console.log(JSON.stringify({build,processingState:result.attributes.processingState,expired:result.attributes.expired,
-    ownerGroupAssigned:groupIDs.includes(process.env.OWNER_INTERNAL_GROUP_ID),internalBuildState:detail?.attributes?.internalBuildState ?? 'unverified'}));
+    ...assignments,internalBuildState:detail?.attributes?.internalBuildState ?? 'unverified'}));
   const report = read(['validate','--app',app,'--version','1.0','--output','json'],true);
   console.log('VALIDATION '+JSON.stringify(validationSummary(report,secrets)));
   for (const kind of ['crashes','feedback']) {
