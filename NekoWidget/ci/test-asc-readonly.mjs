@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkAssignments, lookupIOSBuild, safeText, validationSummary } from './asc-readonly.mjs';
+import { attachedVersion, checkAssignments, lookupIOSBuild, safeText, validationSummary } from './asc-readonly.mjs';
 test('summary excludes identities, links, and remediation command IDs', () => {
   const result=validationSummary({appId:'1234567890',versionId:'private-version',summary:{errors:1},checks:[{
     id:'build.missing',severity:'error',resourceId:'private-build',message:'App 1234567890 private-version key-secret person@example.com',
@@ -23,7 +23,7 @@ test('checks the exact iOS app and build across all processing states', () => {
   const reads = [];
   assert.equal(lookupIOSBuild(args => { reads.push(args); return empty; }, app, build), null);
   assert.deepEqual(reads, [['builds','list','--app',app,'--platform','IOS','--build-number',build,
-    '--processing-state','all','--include','betaGroups,buildBetaDetail','--output','json']]);
+    '--processing-state','all','--include','betaGroups,buildBetaDetail,appStoreVersion','--output','json']]);
 });
 
 test('a build in any processing state is never reported as absent', () => {
@@ -79,4 +79,19 @@ test('individual recipients and incomplete or failed lookups never confirm an em
     assert.doesNotMatch(JSON.stringify(result), /private-/);
   }
   assert.throws(() => checkAssignments(() => { throw Error('Read unavailable'); }, assignedBuild, member.id));
+});
+
+test('validates only the App Store version attached to this exact build', () => {
+  const ref = {type:'appStoreVersions', id:'attached'};
+  const related = {...ref, attributes:{platform:'IOS',versionString:'1.0.6'}};
+  const result = {...row, relationships:{appStoreVersion:{data:ref}}};
+  const lookup = included => ({result,builds:{included}});
+  assert.equal(attachedVersion(lookup([{...related, id:'other'}, related])), '1.0.6');
+  assert.equal(attachedVersion({result:row, builds:{included:[related]}}), null);
+  assert.equal(attachedVersion({result:{relationships:{appStoreVersion:{data:null}}},builds:{}}), null);
+  for (const rows of [[],[related, related],[{...related,id:'other'}],
+    [{...related, attributes:{platform:'IOS',versionString:'--bad'}}],
+    [{...related, attributes:{platform:'MAC_OS',versionString:'1.0.6'}}]]) {
+    assert.throws(() => attachedVersion(lookup(rows)), /version linkage/);
+  }
 });

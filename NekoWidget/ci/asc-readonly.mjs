@@ -1,4 +1,5 @@
 // No raw API output, credentials, resource IDs, feedback text, or attachments in CI logs.
+import { read106 } from './inspect-106.mjs';
 import { spawnSync } from 'node:child_process';
 import { createPrivateKey, sign } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
@@ -23,7 +24,7 @@ export function validationSummary(report, secrets) {
 export function lookupIOSBuild(read, app, build) {
   if (app !== '6801962436' || !/^\d{1,6}$/.test(build)) throw Error('Unexpected app or build');
   const builds = read(['builds','list','--app',app,'--platform','IOS','--build-number',build,
-    '--processing-state','all','--include','betaGroups,buildBetaDetail','--output','json']);
+    '--processing-state','all','--include','betaGroups,buildBetaDetail,appStoreVersion','--output','json']);
   const rows = builds?.data;
   const total = builds?.meta?.paging?.total;
   if (!Array.isArray(rows) || builds.errors != null || builds.links?.next ||
@@ -56,7 +57,20 @@ export function checkAssignments(read, result, ownerID) {
     internalOnly: result.attributes?.buildAudienceType === 'INTERNAL_ONLY'};
 }
 
-function main() {
+// A TestFlight upload may not be attached to any App Store version yet.
+export function attachedVersion({builds, result}) {
+  const rel = result.relationships?.appStoreVersion;
+  if (rel?.data == null) return null;
+  const id = rel.data.id;
+  const rows = builds.included?.filter(item => item.type === 'appStoreVersions' && item.id === id);
+  const attributes = rows?.[0]?.attributes;
+  if (!id || rel.data.type !== 'appStoreVersions' || rows?.length !== 1 ||
+      attributes?.platform !== 'IOS' || typeof attributes.versionString !== 'string' ||
+      !/^\d+(?:\.\d+){0,2}$/.test(attributes.versionString)) throw Error('Invalid App Store version linkage');
+  return attributes.versionString;
+}
+
+async function main() {
   const env = {...process.env, ASC_TELEMETRY_DISABLED:'1', DO_NOT_TRACK:'1'};
   const build = env.ASC_READ_BUILD;
   if (!/^\d{1,6}$/.test(build ?? '')) throw Error('Invalid build number');
@@ -70,13 +84,22 @@ function main() {
     }
     return data;
   }
-  if (read(['telemetry','status']).enabled !== false) throw Error('Telemetry not disabled');
   const now = Math.floor(Date.now()/1000);
   const b64 = x => Buffer.from(JSON.stringify(x)).toString('base64url');
   const unsigned = b64({alg:'ES256',kid:env.APP_STORE_CONNECT_KEY_ID,typ:'JWT'})+'.'+b64({iss:env.APP_STORE_CONNECT_ISSUER_ID,iat:now,exp:now+1200,aud:'appstoreconnect-v1'});
   const key = createPrivateKey(Buffer.from(env.APP_STORE_CONNECT_PRIVATE_KEY_BASE64, 'base64'));
-  env.ASC_BEARER_TOKEN = unsigned+'.'+sign('sha256',Buffer.from(unsigned),{key,dsaEncoding:'ieee-p1363'}).toString('base64url');
-  for (const name of Object.keys(env)) if (name.startsWith('APP_STORE_CONNECT_') || name.startsWith('OWNER_INTERNAL_')) delete env[name];
+  const token = unsigned+'.'+sign('sha256',Buffer.from(unsigned),{key,dsaEncoding:'ieee-p1363'}).toString('base64url');
+  if (env.ASC_INSPECT_106 === 'true') {
+    if (build !== '462') throw Error('The 1.0.6 preflight only checks candidate 462');
+    const status = await read106(token);
+    console.log('IOS_106 '+JSON.stringify(status));
+    return;
+  }
+  for (const name of Object.keys(env)) {
+    if (name.startsWith('APP_STORE_CONNECT_') || name.startsWith('OWNER_INTERNAL_') || name === 'ASC_BEARER_TOKEN') delete env[name];
+  }
+  if (read(['telemetry','status']).enabled !== false) throw Error('Telemetry not disabled');
+  env.ASC_BEARER_TOKEN = token;
   const apps = read(['apps','list','--name','ねこのまど','--output','json']);
   const matches = apps.data?.filter(a => a.attributes?.name === 'ねこのまど');
   if (matches?.length !== 1) throw Error('App identity is not unique');
@@ -92,8 +115,13 @@ function main() {
     ?? builds.included?.find(d => d.type === 'buildBetaDetails');
   console.log(JSON.stringify({build,processingState:result.attributes.processingState,expired:result.attributes.expired,
     ...assignments,internalBuildState:detail?.attributes?.internalBuildState ?? 'unverified'}));
-  const report = read(['validate','--app',app,'--version','1.0','--output','json'],true);
-  console.log('VALIDATION '+JSON.stringify(validationSummary(report,secrets)));
+  const version = attachedVersion(lookup);
+  if (version) {
+    const report = read(['validate','--app',app,'--version',version,'--output','json'],true);
+    console.log('VALIDATION '+JSON.stringify({version,...validationSummary(report,secrets)}));
+  } else {
+    console.log('No attached App Store version verified. Version readiness not checked.');
+  }
   for (const kind of ['crashes','feedback']) {
     const reports = read(['testflight',kind,'list','--app',app,'--include','build','--paginate','--output','json']);
     const versions = new Map((reports.included ?? []).filter(x=>x.type==='builds').map(x=>[x.id,x.attributes?.version]));
@@ -107,5 +135,5 @@ function main() {
   }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  try { main(); } catch (e) { console.error(e.message.startsWith('Read unavailable') ? e.message : 'Read-only report stopped; no raw diagnostic or credential output'); process.exitCode=1; }
+  try { await main(); } catch (e) { console.error(e.message.startsWith('Read unavailable') ? e.message : 'Read-only report stopped; no raw diagnostic or credential output'); process.exitCode=1; }
 }
