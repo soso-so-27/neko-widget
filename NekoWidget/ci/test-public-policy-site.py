@@ -168,6 +168,17 @@ class PublicPolicySiteTests(unittest.TestCase):
         for phrase in ("日本語と英語の両方に対応するバージョンから", "言語とタイムゾーンの使い方", "記入は利用者ごと", "代表写真は手帳ごと", "通報ごと", "メールの言語", "GPSの位置情報は使いません"):
             self.assertIn(phrase, html)
 
+        for phrase in ("日本時間の午前0時に戻ります",
+                       "この上限の管理にiPhoneのタイムゾーンを送りません",
+                       "通知は日本語で届く場合があります",
+                       "言語を選んでも配信は始まりません",
+                       "最初に通報したときの言語を引き継ぎます", "期限が切れた端末では再取得できません"):
+            self.assertIn(phrase, html)
+        for obsolete in ("作成や記入、代表写真の登録時にタイムゾーンを送ります",
+                         "変更先のタイムゾーンも保存します",
+                         "最長で約37日"):
+            self.assertNotIn(obsolete, html)
+
     def test_policy_revision_is_valid_and_shared(self):
         revisions: dict[pathlib.Path, str] = {}
         for page in PAGES:
@@ -180,7 +191,7 @@ class PublicPolicySiteTests(unittest.TestCase):
         visible_revision = f"最終更新日：{year}年{month}月{day}日"
         for page in PAGES[1:]:
             # 11/19: the privacy page describes the family notebook's representative photo.
-            pinned = {"privacy": "最終更新日：2026年12月17日", "support": "最終更新日：2026年11月22日", "guide": "最終更新日：2026年11月22日"}
+            pinned = {"privacy": "最終更新日：2026年12月21日", "support": "最終更新日：2026年11月22日", "guide": "最終更新日：2026年11月22日"}
             expected = pinned.get(page.parent.name, visible_revision)
             self.assertIn(expected, "".join(self.parsed(page).text), page)
 
@@ -314,9 +325,11 @@ class PublicPolicySiteTests(unittest.TestCase):
             "エンドツーエンド暗号化",
             "確認用の画像は7日で消えます",
             "対応の記録は、停止が続いている間は残し、問題なし・解除と決めたものは決定から1年で消します",
-            "受け取ったあとはその人の分が最長7日",
+            "受領確認から7日後と送信から30日後のうち、早い方まで",
             "あなたが通報したときの確認用の画像、あなたが「写真を書き出す」で共有先に渡したもの",
-            "まだ受け取っていない人がいる間は最長30日",
+            "受け取れるのは、送信から最長30日",
+            "中継用のコピーは削除対象",
+            "1つのまどにつき新しいものから500枚まで残ります",
             "通知用デバイストークン",
             "Appleが無効と返したときに削除対象",
             "Apple Push Notification service（APNs）",
