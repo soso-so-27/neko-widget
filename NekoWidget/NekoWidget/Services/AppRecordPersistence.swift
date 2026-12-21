@@ -1830,6 +1830,12 @@ final class AppRecordPersistence: ObservableObject {
                     value.pendingPrevious = nil
                     value.pendingFingerprint = nil; value.pendingBase = nil; try write(value, intent: intent)
                     releaseUploadedPayload(pending, owner: value.owner)
+                } else if value.pending != nil || !(value.unsaved ?? []).isEmpty || !(value.pendingUnsaved ?? []).isEmpty {
+                    // Local manifests still include items a partial save left out.
+                    // Protect them before checking for an empty dataset or matching
+                    // fingerprint. Our own accepted upload was handled above.
+                    try AppRecordEditingLease.requireIdle()
+                    throw ManagedPreservationError.conflict
                 } else if let remote, try AppRecordDataset.isEmpty() || value.fingerprint == currentFingerprint {
                     try AppRecordEditingLease.requireIdle()
                     title = NSLocalizedString("記録を復元しています…", comment: "")
@@ -3811,17 +3817,19 @@ private final class AppRecordFixture {
               try Data(contentsOf: manifest) == bytes else { throw ToolBackupError.storage }
         Self.measurementSummary += "; backgroundComparison=PASS; editingLease=PASS; pauseDuringACK=PASS; localBytesUnchanged=PASS"
     }
-    func verifyPartialSaveAndSignOut() async throws {
+    func verifyPartialSaveAndSignOut(checkRemoteRevision: Bool = false) async throws {
         Self.preparationPhase = "写真一枚が読めない状態から保存"
         let notesURL = AppRecordDataset.directory("PhotoMemoryNotes").appendingPathComponent("state.json")
         let notes = try AppRecordJSON.read(notesURL)
         let snapshot = try JSONDecoder().decode(PhotoMemoryNoteSnapshot.self, from: notes)
         guard let name = snapshot.notes["fixture-local-only"]?.photoFile else { throw ToolBackupError.invalid }
         let damagedPhoto = notesURL.deletingLastPathComponent().appendingPathComponent(name)
+        let originalJPEG = try Data(contentsOf: damagedPhoto)
         let badJPEG = Data([0x00, 0x01, 0x02])
         try ToolBackupFiles.write(badJPEG, to: damagedPhoto)
         await server.useIndexVersion(4)
         await persistence.enable()
+        if checkRemoteRevision { await persistence.finishCleanupForFixture() }
         guard persistence.title == "一部を保存できませんでした",
               persistence.detail == "1件のほかは、保存しました。",
               try AppRecordJSON.read(notesURL) == notes, try Data(contentsOf: damagedPhoto) == badJPEG else {
@@ -3838,6 +3846,106 @@ private final class AppRecordFixture {
         let paths = Set(restored.index.files.map(\.path))
         guard paths.contains("PhotoMemoryNotes/state.json"), !paths.contains("PhotoMemoryNotes/" + name),
               paths.contains(where: { $0.hasPrefix("CareHandoff/") && $0.hasSuffix(".jpg") }) else { throw ToolBackupError.storage }
+
+        if checkRemoteRevision {
+            // Make the skipped synthetic file readable again without editing its manifest.
+            Self.preparationPhase = "local recovery"
+            let baseline = try AppRecordDataset.fingerprint()
+            try ToolBackupFiles.write(originalJPEG, to: damagedPhoto)
+            guard try Data(contentsOf: damagedPhoto) == originalJPEG,
+                  try AppRecordJSON.read(notesURL) == notes,
+                  try AppRecordDataset.fingerprint() == baseline,
+                  let oldNote = snapshot.notes["fixture-local-only"],
+                  oldNote.photoFile == name else { throw ToolBackupError.storage }
+
+            // The same test double is used for draft protection. Keep the head
+            // payload stable so only its revision differs. No user choice is made.
+            Self.preparationPhase = "revision advance"
+            guard let readable = try await PhotoMemoryNoteStore.shared.photoURL(for: oldNote.id),
+                  try Data(contentsOf: readable) == originalJPEG else { throw ToolBackupError.storage }
+            let priorGeneration = persistence.datasetGeneration
+            let writesBefore = await server.savedMeasurement().1
+            let callsBefore = await server.counts().0
+            try await server.advanceHeadRevision()
+            await persistence.retry()
+            let nowURL = AppRecordDataset.directory("PhotoMemoryNotes").appendingPathComponent("state.json")
+            let current = try JSONDecoder().decode(PhotoMemoryNoteSnapshot.self, from: AppRecordJSON.read(nowURL))
+            let matches = current.notes.values.filter { $0.id == oldNote.id }
+            let changed = priorGeneration != persistence.datasetGeneration || nowURL != notesURL
+            let keptText = matches.count == 1 && matches.first?.text == oldNote.text
+            let explicitReference = matches.first?.photoFile == name
+            // A missing photoFile may still resolve via the UUID filename. Ask
+            // the same store as the memo detail instead of relying on the field.
+            let selected = try await PhotoMemoryNoteStore.shared.photoURL(for: oldNote.id)
+            let keptBytes = selected.map { (try? Data(contentsOf: $0)) == originalJPEG } ?? false
+            let oldBytes = (try? Data(contentsOf: damagedPhoto)) == originalJPEG
+            Self.preparationPhase = "partial revision: changed=\(changed) conflict=\(persistence.conflict) text=\(keptText) ref=\(explicitReference) bytes=\(keptBytes) previous=\(oldBytes)"
+            let callsAfter = await server.counts().0
+            let writesAfter = await server.savedMeasurement().1
+            let detail = persistence.detail ?? "-"
+            let outcome = Self.preparationPhase
+            Self.preparationPhase += " status=\(persistence.title) calls=\(callsAfter - callsBefore) commits=\(writesAfter - writesBefore) busy=\(persistence.busy) enabled=\(persistence.enabled) detail=\(detail)"
+            guard !persistence.busy, keptText, keptBytes, persistence.conflict,
+                  !changed, oldBytes, writesAfter == writesBefore,
+                  try AppRecordJSON.read(notesURL) == notes else { throw ToolBackupError.storage }
+
+            // Re-read the real on-disk binding. The protection cannot depend on
+            // in-memory state or on the six-hour retry timer still being set.
+            Self.preparationPhase = "reopen before choosing"
+            let reopened = AppRecordPersistence(configuration: configuration, client: authenticationClient())
+            await reopened.retry()
+            let writesReopened = await server.savedMeasurement().1
+            Self.preparationPhase = "reopen: \(reopened.title) conflict=\(reopened.conflict) commits=\(writesReopened - writesBefore)"
+            guard reopened.conflict, !reopened.busy, writesReopened == writesBefore,
+                  AppRecordDataset.directory("PhotoMemoryNotes").appendingPathComponent("state.json") == notesURL,
+                  try AppRecordJSON.read(notesURL) == notes,
+                  let available = try await PhotoMemoryNoteStore.shared.photoURL(for: oldNote.id),
+                  try Data(contentsOf: available) == originalJPEG else { throw ToolBackupError.storage }
+
+            // Only after explicitly choosing this device may the remote head
+            // advance. Verify the new saved copy actually includes the JPEG.
+            Self.preparationPhase = "explicit local choice"
+            await reopened.resolveConflict(useRemote: false)
+            await reopened.finishCleanupForFixture()
+            let writesChosen = await server.savedMeasurement().1
+            Self.preparationPhase = "local choice: \(reopened.title) conflict=\(reopened.conflict) commits=\(writesChosen - writesBefore)"
+            guard !reopened.conflict, !reopened.busy, writesChosen == writesBefore + 1,
+                  try AppRecordJSON.read(notesURL) == notes,
+                  try Data(contentsOf: damagedPhoto) == originalJPEG else { throw ToolBackupError.storage }
+            // A new, empty fixture device must be able to open the saved photo.
+            // It cannot fall back to the original file or the writer's cache.
+            Self.preparationPhase = "open clean test device"
+            try AppRecordDataset.nextFixtureDevice()
+            let next = AppRecordFixture(configuration: configuration, server: server, profiles: profiles)
+            let reader = next.authenticationClient()
+            Self.preparationPhase = "read updated head"
+            let after = try AppRecordHead.decode(await reader.detail(headID).document)
+            guard after.snapshotID != head.snapshotID else { throw ToolBackupError.storage }
+            Self.preparationPhase = "read updated index"
+            let newRecord = try await reader.detail(after.snapshotID).record
+            let chosen = try await ToolBackupTransfer.loadIndex(newRecord, client: reader)
+            Self.preparationPhase = "find saved memo JPEG / \(reopened.title) / \(reopened.detail ?? "-")"
+            guard chosen.files.contains(where: { $0.path == "PhotoMemoryNotes/" + name }) else {
+                throw ToolBackupError.storage
+            }
+            Self.preparationPhase = "new device restore"
+            await next.persistence.enable()
+            guard next.persistence.title == NSLocalizedString("復元しました", comment: "") else {
+                Self.preparationPhase += " / \(next.persistence.title) / \(next.persistence.detail ?? "-")"
+                throw ToolBackupError.storage
+            }
+            Self.preparationPhase = "compare restored memo"
+            let records = try await PhotoMemoryNoteStore.shared.records()
+            let restoredNotes = records.filter { $0.id == oldNote.id }
+            guard restoredNotes.count == 1, restoredNotes.first?.note.text == oldNote.text,
+                  restoredNotes.first?.note.photoFile == name else { throw ToolBackupError.storage }
+            Self.preparationPhase = "compare restored JPEG"
+            guard let file = try await PhotoMemoryNoteStore.shared.photoURL(for: oldNote.id),
+                  file != damagedPhoto, try Data(contentsOf: file) == originalJPEG,
+                  try Data(contentsOf: damagedPhoto) == originalJPEG else { throw ToolBackupError.storage }
+            Self.preparationPhase = outcome + " reopened=true localChoice=true photoSaved=true coldBytes=true"
+            return
+        }
 
         Self.preparationPhase = "サインアウト後は自動保存を再開しない"
         let account = ManagedPreservationCoordinator(configuration: configuration, client: authenticationClient(), purpose: .account)
@@ -4526,6 +4634,14 @@ struct AppRecordPersistenceFixtureView: View {
                     try await probe.verifyResponsiveSaveAndPause { result = "保存中の停止を確認できます" }
                     result = "保存の回数・片づけの分離・編集の集約を確認しました"
                 } catch { result = "効率の検査失敗: " + AppRecordFixture.preparationPhase }
+                return
+            }
+            if CommandLine.arguments.contains("--app-records-partial-revision-probe") {
+                do {
+                    let probe = try await AppRecordFixture.make()
+                    try await probe.verifyPartialSaveAndSignOut(checkRemoteRevision: true)
+                    result = "partial-revision OK: \(AppRecordFixture.preparationPhase)"
+                } catch { result = "partial-revision FAIL: \(AppRecordFixture.preparationPhase)" }
                 return
             }
             if CommandLine.arguments.contains("--app-records-partial-signout-probe") {

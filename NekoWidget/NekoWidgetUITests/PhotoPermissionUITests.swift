@@ -1704,6 +1704,22 @@ final class SoloMemoriesUITests: XCTestCase {
     }
 
     @MainActor
+    func testAutomaticPartialSaveAcrossRemoteRevision() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--app-records-ui-fixture", "--app-records-partial-revision-probe",
+                               "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"]
+        app.launch()
+        defer { app.terminate() }
+        let status = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "partial-revision ")).firstMatch
+        guard status.waitForExistence(timeout: 90) else {
+            return XCTFail("Missing partial-save result: \(app.debugDescription)")
+        }
+        let result = status.label
+        print(result)
+        XCTAssertTrue(result.hasPrefix("partial-revision OK:"), result)
+    }
+
+    @MainActor
     func testAutomaticSaveSettingsDoNotInvalidateSession() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -2038,9 +2054,16 @@ final class SoloMemoriesUITests: XCTestCase {
         XCTAssertEqual(receipt.label, "復元しました")
         capture("automatic-restore-resumes-after-editor-is-closed")
         // A saved status alone cannot prove either activation or draft isolation.
-        openDraft.tap()
+        // The list is rebuilt when the restored dataset becomes active.
+        let reopen = app.buttons["app-record-open-draft"]
+        let ready = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "enabled == true AND hittable == true"), object: reopen)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 5), .completed, app.debugDescription)
+        reopen.tap()
+        let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: receipt)
+        XCTAssertEqual(XCTWaiter.wait(for: [dismissed], timeout: 5), .completed, app.debugDescription)
         let restored = app.textViews["photo-memory-note-text"]
-        XCTAssertTrue(restored.waitForExistence(timeout: 10))
+        XCTAssertTrue(restored.waitForExistence(timeout: 10), app.debugDescription)
         wait(for: [expectation(for: original, evaluatedWith: restored)], timeout: 10)
         XCTAssertNotEqual(restored.value as? String, draftText)
         capture("automatic-restore-reopened-original-memo")

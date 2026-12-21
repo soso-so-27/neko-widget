@@ -863,6 +863,7 @@ SOLO_RETIRED_METHODS = ("testWindowSettingsPrioritizeDisplayAndKeepSafetyReachab
 SOLO_SAVE_PROBE_METHODS = (
     "testAutomaticSaveEfficiencyAndCleanupPriority",
     "testAutomaticSaveSettingsDoNotInvalidateSession",
+    "testAutomaticPartialSaveAcrossRemoteRevision",
 )
 
 # Historical pre-addition sources remain supported only by their exact digest;
@@ -890,6 +891,7 @@ SOLO_ADDITIONAL_TEST_METHODS = {
     SOLO_PARTITIONED_RECORDS_METHOD: 0,
     "testAutomaticSaveEfficiencyAndCleanupPriority": 0,
     "testAutomaticSaveSettingsDoNotInvalidateSession": 1,
+    "testAutomaticPartialSaveAcrossRemoteRevision": 1,
 }
 
 LANE_JOB_PREFIX = "Sharing checks"
