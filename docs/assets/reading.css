@@ -101,3 +101,10 @@ footer { border-top:1px solid var(--line) }
 .growth-check { border-block:1px solid var(--line); margin:1.3em auto; padding:.8em 0 }
 .growth-check summary { color:var(--brand); font-weight:700; cursor:pointer }
 .growth-check[open] summary { margin-bottom:.8em }
+.record-example, .delivery-example {width:min(100%,350px);margin:1.4em auto}
+.record-example div, .delivery-example div {overflow:hidden;border:1px solid var(--line);border-radius:18px;aspect-ratio:600/579;background:var(--paper)}
+.delivery-example div {aspect-ratio:600/623}
+.record-example img, .delivery-example img {display:block;width:100%;height:auto;border-radius:0}
+.record-example img {transform:translateY(-39.15%)}
+.delivery-example img {transform:translateY(-42.1%)}
+.record-example figcaption,.delivery-example figcaption {margin-top:.76em}

@@ -68,6 +68,11 @@ export async function preparePublicDocuments(output) {
     // Only reference the public, already packaged images; never read new photo files.
     if (home || reading) {
       const allowed = new Set(storeImages.map(name => '/app/images/store/' + name));
+      if (path === '/guide/first-apps/') {
+        for (const name of ['nekonomado-photos.jpg', 'nekonomado-family.jpg']) {
+          if (pressImages.includes(name)) allowed.add('/press/images/' + name);
+        }
+      }
       if (home) {
         for (const name of pressImages) allowed.add('/press/images/' + name);
         allowed.add('/app/images/app-icon-180.png');
