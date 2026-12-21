@@ -3829,6 +3829,7 @@ private final class AppRecordFixture {
         try ToolBackupFiles.write(badJPEG, to: damagedPhoto)
         await server.useIndexVersion(4)
         await persistence.enable()
+        if checkRemoteRevision { await persistence.finishCleanupForFixture() }
         guard persistence.title == "一部を保存できませんでした",
               persistence.detail == "1件のほかは、保存しました。",
               try AppRecordJSON.read(notesURL) == notes, try Data(contentsOf: damagedPhoto) == badJPEG else {
@@ -3905,20 +3906,44 @@ private final class AppRecordFixture {
             // advance. Verify the new saved copy actually includes the JPEG.
             Self.preparationPhase = "explicit local choice"
             await reopened.resolveConflict(useRemote: false)
+            await reopened.finishCleanupForFixture()
             let writesChosen = await server.savedMeasurement().1
             Self.preparationPhase = "local choice: \(reopened.title) conflict=\(reopened.conflict) commits=\(writesChosen - writesBefore)"
             guard !reopened.conflict, !reopened.busy, writesChosen == writesBefore + 1,
                   try AppRecordJSON.read(notesURL) == notes,
                   try Data(contentsOf: damagedPhoto) == originalJPEG else { throw ToolBackupError.storage }
-            Self.preparationPhase = "read back chosen photo"
-            let after = try AppRecordHead.decode(await client.detail(headID).document)
+            // A new, empty fixture device must be able to open the saved photo.
+            // It cannot fall back to the original file or the writer's cache.
+            Self.preparationPhase = "open clean test device"
+            try AppRecordDataset.nextFixtureDevice()
+            let next = AppRecordFixture(configuration: configuration, server: server, profiles: profiles)
+            let reader = next.authenticationClient()
+            Self.preparationPhase = "read updated head"
+            let after = try AppRecordHead.decode(await reader.detail(headID).document)
             guard after.snapshotID != head.snapshotID else { throw ToolBackupError.storage }
-            let newRecord = try await client.detail(after.snapshotID).record
-            let chosen = try await ToolBackupTransfer.restore(newRecord, client: client) { _, _ in }
-            guard chosen.index.files.contains(where: { $0.path == "PhotoMemoryNotes/" + name }) else {
+            Self.preparationPhase = "read updated index"
+            let newRecord = try await reader.detail(after.snapshotID).record
+            let chosen = try await ToolBackupTransfer.loadIndex(newRecord, client: reader)
+            Self.preparationPhase = "find saved memo JPEG / \(reopened.title) / \(reopened.detail ?? "-")"
+            guard chosen.files.contains(where: { $0.path == "PhotoMemoryNotes/" + name }) else {
                 throw ToolBackupError.storage
             }
-            Self.preparationPhase = outcome + " reopened=true localChoice=true photoSaved=true"
+            Self.preparationPhase = "new device restore"
+            await next.persistence.enable()
+            guard next.persistence.title == NSLocalizedString("復元しました", comment: "") else {
+                Self.preparationPhase += " / \(next.persistence.title) / \(next.persistence.detail ?? "-")"
+                throw ToolBackupError.storage
+            }
+            Self.preparationPhase = "compare restored memo"
+            let records = try await PhotoMemoryNoteStore.shared.records()
+            let restoredNotes = records.filter { $0.id == oldNote.id }
+            guard restoredNotes.count == 1, restoredNotes.first?.note.text == oldNote.text,
+                  restoredNotes.first?.note.photoFile == name else { throw ToolBackupError.storage }
+            Self.preparationPhase = "compare restored JPEG"
+            guard let file = try await PhotoMemoryNoteStore.shared.photoURL(for: oldNote.id),
+                  file != damagedPhoto, try Data(contentsOf: file) == originalJPEG,
+                  try Data(contentsOf: damagedPhoto) == originalJPEG else { throw ToolBackupError.storage }
+            Self.preparationPhase = outcome + " reopened=true localChoice=true photoSaved=true coldBytes=true"
             return
         }
 
