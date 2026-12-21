@@ -3534,25 +3534,30 @@ final class SoloMemoriesUITests: XCTestCase {
         // 11/13: 写真を見せる opens for the この子 page's cat (the one place the
         // cat is chosen). The page is chosen here, so the stored page from an
         // earlier test does not decide the result.
-        // 11/14: by swiping (the round menu shows only from five cats), until
-        // the cat's 「この子のこと」 row is on the page on screen.
-        func choosePage(_ identifier: String) {
+        func choosePage(_ index: Int) {
+            let identifier = "fixture-cat-\(index)"
             let row = app.buttons.matching(NSPredicate(
                 format: "identifier == %@ OR identifier == %@", "tools-cat-" + identifier, "tools-family-cat-" + identifier)).firstMatch
             XCTAssertTrue(app.descendants(matching: .any)["cat-home-hero"].firstMatch.waitForExistence(timeout: 10))
-            var found = row.waitForExistence(timeout: 2)
-            let add = app.buttons["cat-home-add"]
-            for _ in 0..<13 where !found && !add.exists {
-                app.swipeLeft()
-                found = row.waitForExistence(timeout: 2)
+            if row.waitForExistence(timeout: 2) { return }
+            // The earlier stress test can leave dozens of tool-only cats after
+            // the two fixture profiles, including cats with identical names.
+            // If the page dot is visible, use it. Outside its range use the menu
+            // keyed by the actual profile ID. Never accept the name alone.
+            let dot = app.buttons["cat-home-dot-\(index)"]
+            if dot.exists && dot.isHittable {
+                dot.tap()
+            } else {
+                let menu = app.buttons["tools-cat-menu"]
+                XCTAssertTrue(menu.waitForExistence(timeout: 5), app.debugDescription)
+                menu.tap()
+                let item = app.buttons["tools-cat-menu-\(identifier)"]
+                XCTAssertTrue(item.waitForExistence(timeout: 5), app.debugDescription)
+                item.tap()
             }
-            for _ in 0..<13 where !found {
-                app.swipeRight()
-                found = row.waitForExistence(timeout: 2)
-            }
-            XCTAssertTrue(found, app.debugDescription)
+            XCTAssertTrue(row.waitForExistence(timeout: 8), app.debugDescription)
         }
-        choosePage("fixture-cat-1")
+        choosePage(1)
         showcase.tap()
         let scope = app.buttons["showcase-gallery-scope"]
         XCTAssertTrue(scope.waitForExistence(timeout: 5))
@@ -3577,12 +3582,12 @@ final class SoloMemoriesUITests: XCTestCase {
         XCTAssertEqual(app.buttons.matching(identifier: "showcase-gallery-scope").count, 1)
         app.buttons["閉じる"].tap()
         // Another page, another cat: the page decides, not the set shown last.
-        choosePage("fixture-cat-0")
+        choosePage(0)
         app.buttons["tools-showcase-open"].tap()
         XCTAssertTrue(scope.waitForExistence(timeout: 5))
         XCTAssertTrue(scope.label.contains("ミケ"), scope.label)
         app.buttons["閉じる"].tap()
-        choosePage("fixture-cat-1")
+        choosePage(1)
         app.buttons["tools-showcase-open"].tap()
         XCTAssertTrue(scope.waitForExistence(timeout: 5))
         XCTAssertTrue(scope.label.contains("ソラ"), scope.label)
