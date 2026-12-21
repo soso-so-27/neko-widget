@@ -7,6 +7,11 @@ on:
         default: '352'
         required: true
         type: string
+      inspect_106:
+        description: Only inspect iOS 1.0.5, 1.0.6, pending reviews and candidate 462 (set build_number to 462)
+        type: boolean
+        default: false
+        required: false
 permissions:
   contents: read
 jobs:
@@ -23,6 +28,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install pinned asc and verify telemetry is disabled
+        if: ${{ !inputs.inspect_106 }}
         shell: bash
         run: |
           set -euo pipefail
@@ -38,11 +44,14 @@ jobs:
           echo "$RUNNER_TEMP/asc-bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/asc-bin/asc" version
           "$RUNNER_TEMP/asc-bin/asc" telemetry status
-      - name: Read build, version readiness, and feedback (redacted summary only)
+      - name: Verify read-only reporting with offline fixtures
+        run: node --test NekoWidget/ci/test-asc-readonly.mjs NekoWidget/ci/test-inspect-106.mjs
+      - name: Read the selected Apple report (redacted summary only)
         env:
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           APP_STORE_CONNECT_PRIVATE_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY_BASE64 }}
           OWNER_INTERNAL_GROUP_ID: ${{ secrets.OWNER_INTERNAL_GROUP_ID }}
+          ASC_INSPECT_106: ${{ inputs.inspect_106 }}
           ASC_READ_BUILD: ${{ inputs.build_number }}
         run: node NekoWidget/ci/asc-readonly.mjs
