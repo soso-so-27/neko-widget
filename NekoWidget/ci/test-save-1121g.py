@@ -105,9 +105,10 @@ class IrreversibleChoiceTests(unittest.TestCase):
         reconcile = SYNC.index("remote?.1.snapshotID == pending")
         restore = SYNC.index("} else if let remote, try AppRecordDataset.isEmpty()", reconcile)
         activate = SYNC.index("try await AppRecordDataset.activate(", restore)
-        gate = between(SYNC[restore:activate], "guard value.pending == nil,", "throw ManagedPreservationError.conflict")
-        self.assertIn("(value.unsaved ?? []).isEmpty", gate)
-        self.assertIn("(value.pendingUnsaved ?? []).isEmpty", gate)
+        first_check = SYNC.index("try AppRecordDataset.isEmpty()", reconcile)
+        gate = between(SYNC[reconcile:first_check], "} else if value.pending != nil", "throw ManagedPreservationError.conflict")
+        self.assertIn("|| !(value.unsaved ?? []).isEmpty", gate)
+        self.assertIn("|| !(value.pendingUnsaved ?? []).isEmpty", gate)
         self.assertNotIn("value.unsaved = nil", SYNC[restore:activate])
 
     def test_only_the_confirmed_button_lets_local_records_win(self):

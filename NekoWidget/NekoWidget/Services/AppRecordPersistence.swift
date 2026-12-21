@@ -1830,16 +1830,14 @@ final class AppRecordPersistence: ObservableObject {
                     value.pendingPrevious = nil
                     value.pendingFingerprint = nil; value.pendingBase = nil; try write(value, intent: intent)
                     releaseUploadedPayload(pending, owner: value.owner)
+                } else if value.pending != nil || !(value.unsaved ?? []).isEmpty || !(value.pendingUnsaved ?? []).isEmpty {
+                    // Local manifests still include items a partial save left out.
+                    // Protect them before checking for an empty dataset or matching
+                    // fingerprint. Our own accepted upload was handled above.
+                    try AppRecordEditingLease.requireIdle()
+                    throw ManagedPreservationError.conflict
                 } else if let remote, try AppRecordDataset.isEmpty() || value.fingerprint == currentFingerprint {
                     try AppRecordEditingLease.requireIdle()
-                    // The fingerprint describes the local manifests, including items a
-                    // partial save omitted. A matching fingerprint alone cannot prove
-                    // that replacing this dataset is safe. An acknowledged pending
-                    // snapshot has already been reconciled in the branch above.
-                    guard value.pending == nil, (value.unsaved ?? []).isEmpty,
-                          (value.pendingUnsaved ?? []).isEmpty else {
-                        throw ManagedPreservationError.conflict
-                    }
                     title = NSLocalizedString("記録を復元しています…", comment: "")
                     let record = try await index(remote.1)
                     try saveIntent.require(intent)
@@ -3866,6 +3864,7 @@ private final class AppRecordFixture {
                   try Data(contentsOf: readable) == originalJPEG else { throw ToolBackupError.storage }
             let priorGeneration = persistence.datasetGeneration
             let writesBefore = await server.savedMeasurement().1
+            let callsBefore = await server.counts().0
             try await server.advanceHeadRevision()
             await persistence.retry()
             let nowURL = AppRecordDataset.directory("PhotoMemoryNotes").appendingPathComponent("state.json")
@@ -3880,8 +3879,11 @@ private final class AppRecordFixture {
             let keptBytes = selected.map { (try? Data(contentsOf: $0)) == originalJPEG } ?? false
             let oldBytes = (try? Data(contentsOf: damagedPhoto)) == originalJPEG
             Self.preparationPhase = "partial revision: changed=\(changed) conflict=\(persistence.conflict) text=\(keptText) ref=\(explicitReference) bytes=\(keptBytes) previous=\(oldBytes)"
-            let outcome = Self.preparationPhase
+            let callsAfter = await server.counts().0
             let writesAfter = await server.savedMeasurement().1
+            let detail = persistence.detail ?? "-"
+            let outcome = Self.preparationPhase
+            Self.preparationPhase += " status=\(persistence.title) calls=\(callsAfter - callsBefore) commits=\(writesAfter - writesBefore) busy=\(persistence.busy) enabled=\(persistence.enabled) detail=\(detail)"
             guard !persistence.busy, keptText, keptBytes, persistence.conflict,
                   !changed, oldBytes, writesAfter == writesBefore,
                   try AppRecordJSON.read(notesURL) == notes else { throw ToolBackupError.storage }
@@ -3892,6 +3894,7 @@ private final class AppRecordFixture {
             let reopened = AppRecordPersistence(configuration: configuration, client: authenticationClient())
             await reopened.retry()
             let writesReopened = await server.savedMeasurement().1
+            Self.preparationPhase = "reopen: \(reopened.title) conflict=\(reopened.conflict) commits=\(writesReopened - writesBefore)"
             guard reopened.conflict, !reopened.busy, writesReopened == writesBefore,
                   AppRecordDataset.directory("PhotoMemoryNotes").appendingPathComponent("state.json") == notesURL,
                   try AppRecordJSON.read(notesURL) == notes,
@@ -3903,6 +3906,7 @@ private final class AppRecordFixture {
             Self.preparationPhase = "explicit local choice"
             await reopened.resolveConflict(useRemote: false)
             let writesChosen = await server.savedMeasurement().1
+            Self.preparationPhase = "local choice: \(reopened.title) conflict=\(reopened.conflict) commits=\(writesChosen - writesBefore)"
             guard !reopened.conflict, !reopened.busy, writesChosen == writesBefore + 1,
                   try AppRecordJSON.read(notesURL) == notes,
                   try Data(contentsOf: damagedPhoto) == originalJPEG else { throw ToolBackupError.storage }
