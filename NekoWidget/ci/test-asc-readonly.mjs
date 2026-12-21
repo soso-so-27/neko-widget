@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { lookupIOSBuild, safeText, validationSummary } from './asc-readonly.mjs';
+import { checkAssignments, lookupIOSBuild, safeText, validationSummary } from './asc-readonly.mjs';
 test('summary excludes identities, links, and remediation command IDs', () => {
   const result=validationSummary({appId:'1234567890',versionId:'private-version',summary:{errors:1},checks:[{
     id:'build.missing',severity:'error',resourceId:'private-build',message:'App 1234567890 private-version key-secret person@example.com',
@@ -44,4 +44,39 @@ test('an incomplete or mismatched result cannot establish absence', () => {
   assert.throws(() => lookupIOSBuild(() => { throw Error('Read unavailable'); }, app, build), /Read unavailable/);
   assert.throws(() => lookupIOSBuild(() => empty, 'different-app', build));
   assert.throws(() => lookupIOSBuild(() => empty, app, '--help'));
+});
+
+const member = {type: 'betaGroups', id: 'private-owner'};
+const assignedBuild = {...row, attributes: {...row.attributes, buildAudienceType: 'INTERNAL_ONLY'},
+  relationships: {betaGroups: {data: [member]}}};
+
+test('reports only the owner group and no individual assignments using linkage only', () => {
+  const result = checkAssignments(args => {
+    assert.deepEqual(args, ['builds','links','view','--build-id',row.id,
+      '--type','individualTesters','--limit','1','--output','json']);
+    return empty;
+  }, assignedBuild, member.id);
+  assert.deepEqual(result, {ownerGroupAssigned:true, ownerGroupOnly:true, noIndividualTesters:true, internalOnly:true});
+});
+
+test('other groups, incomplete membership or missing pins cannot confirm owner-only distribution', () => {
+  for (const groups of [{data: [member, {...member, id:'other'}]}, {data: [member], links: {next:'next'}},
+    {data: [member], meta: {paging: {total: 2}}}, {data: [null]}, {}, null]) {
+    const build = {...row, relationships: {betaGroups:groups}};
+    const result = checkAssignments(() => assert.fail(), build, member.id);
+    assert.equal(result.ownerGroupOnly, false);
+    assert.equal(result.noIndividualTesters, false);
+    assert.equal(result.internalOnly, false);
+  }
+  assert.equal(checkAssignments(() => assert.fail(), assignedBuild, undefined).ownerGroupAssigned, false);
+});
+
+test('individual recipients and incomplete or failed lookups never confirm an empty list', () => {
+  for (const response of [{data:[{id:'private-tester'}]}, {data:[], links:{next:'next'}},
+    {data:[], meta:{paging:{total:1}}}, {data:[], errors:[{}]}, {}, null]) {
+    const result = checkAssignments(() => response, assignedBuild, member.id);
+    assert.equal(result.noIndividualTesters, false);
+    assert.doesNotMatch(JSON.stringify(result), /private-/);
+  }
+  assert.throws(() => checkAssignments(() => { throw Error('Read unavailable'); }, assignedBuild, member.id));
 });
