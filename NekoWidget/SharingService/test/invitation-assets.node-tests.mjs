@@ -73,6 +73,10 @@ test('packs both exact invitation paths from docs with hash-scoped active conten
     const html = await readFile(join(out, policyFile(article)), 'utf8');
     assert.ok(html.includes('rel="canonical" href="https://nekonomado.com' + article + '"'));
     assert.ok(html.includes('../../assets/reading.css'));
+    const examples = [...html.matchAll(/<img src="(\/press\/images\/[^"]+)"/gu)].map(m => m[1]);
+    assert.deepEqual(examples, article === '/guide/first-apps/' ? [
+      '/press/images/nekonomado-photos.jpg', '/press/images/nekonomado-family.jpg',
+    ] : []);
     assert.doesNotMatch(html, /<script|<form|<iframe|noindex/iu);
     for (const target of [article, '/' + policyFile(article)]) {
       const rules = h.split('\n' + target + '\n')[1].split(/\n(?=\S)/)[0];
