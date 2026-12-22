@@ -24,6 +24,27 @@ it('renews only approved limits, preserves counters, avoids model-only warning a
   expect(await state()).toMatchObject({enabled:1,reviewed_at:base,valid_until:base+p.lifetimeMs,monthly_attempts:3,monthly_bytes:123});
   expect(await db.prepare('SELECT warning FROM pa_intake_renewal').first()).toEqual({warning:0});
 });
+it.each(['paused','expired','expired-during','deadline','too-long','invalid','budget','operator'])(
+ 'a provisional billing review respects the current receipt and cannot reopen intake (%s)', async scenario => {
+  if (scenario==='paused') await db.prepare('UPDATE pa_intake_control SET enabled=0').run();
+  if (scenario==='expired') await db.prepare('UPDATE pa_intake_control SET valid_until=?').bind(base).run();
+  if (scenario==='expired-during') await db.prepare('UPDATE pa_intake_control SET valid_until=?').bind(base+1).run();
+  let clock=base;
+  const result=await renewIntake(db,()=>clock,async()=>{
+    if (scenario==='operator') await db.batch([
+      db.prepare('UPDATE pa_intake_renewal SET enabled=0,generation=generation+1'),
+      db.prepare('UPDATE pa_intake_control SET enabled=0,valid_until=reviewed_at')]);
+    clock++;
+    return {...evidence(),cloudflareMonthlyUsd:scenario==='budget'?100:1,
+      cloudflareRolloverUntil:scenario==='deadline'?clock:scenario==='too-long'?base+86400001:
+        scenario==='invalid'?NaN:base+86400000};
+  });
+  expect(result).toBe(scenario==='operator'?'superseded':'closed');
+  expect(await state()).toMatchObject({enabled:0,monthly_attempts:3,monthly_bytes:123});
+  if (scenario!=='operator') expect(await db.prepare('SELECT result,reason FROM pa_intake_cost_history').first())
+    .toEqual(scenario==='budget'?{result:'budget',reason:'budget'}:
+      {result:'evidence-rejected',reason:'rollover_continuation_denied'});
+});
 it('unexpected collector failure closes new writes after IO and does not touch owner records', async () => {
   const ownersBefore = (await db.prepare('SELECT * FROM pa_owners').all()).results;
   expect(await renewIntake(db,()=>base,async()=>{expect((await state()).enabled).toBe(1);throw Error('unknown');})).toBe('closed');

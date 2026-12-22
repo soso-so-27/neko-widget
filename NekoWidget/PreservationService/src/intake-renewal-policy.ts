@@ -19,6 +19,8 @@ export interface CostObservation {
   awsPages: number;
   oldestCoveredAt: number;
   includesEntireAccounts: true;
+  /** Provisional. May continue a live receipt, never start or reopen intake. */
+  cloudflareRolloverUntil?: number;
 }
 export function measuredCostYen(o: CostObservation, now: number): number {
   if (!Number.isSafeInteger(o.collectedAt) || o.collectedAt > now || o.collectedAt <= now - 60000

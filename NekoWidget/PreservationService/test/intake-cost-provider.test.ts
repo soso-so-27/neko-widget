@@ -1,4 +1,6 @@
 import { env } from 'cloudflare:workers';
+import { IntakeControl } from '../src/intake-control';
+import { notifyIntakeState } from '../src/intake-notifications';
 import { renewIntake } from '../src/intake-renewal';
 import { expect, it } from 'vitest';
 import { collectCosts, type CostFetch } from '../src/intake-cost-provider';
@@ -132,9 +134,106 @@ it('keeps a month-end billing anchor after a shorter month', async () => {
   return collectCosts(config,()=>at,async input => Response.json(
    String(input).includes('amazonaws.com') ? {ResultsByTime:periods(at)} : data));
  };
- await expect(collectAt(28)).resolves.toHaveProperty('cloudflareMonthlyUsd');
+ expect((await collectAt(28)).cloudflareRolloverUntil).toBeUndefined();
  current!.ChargePeriodEnd = '2026-03-31T00:00:00Z';
- await expect(collectAt(31)).rejects.toMatchObject({code:'COST_EVIDENCE_UNAVAILABLE'});
+ expect((await collectAt(31)).cloudflareRolloverUntil).toBe(Date.UTC(2026,3,1));
+ await expect(collectAt(32)).rejects.toMatchObject({code:'COST_EVIDENCE_UNAVAILABLE'});
+});
+
+const boundary = Date.parse('2026-12-22T00:00:00Z');
+function rollover(oldEnd = boundary, hours = 0) {
+ const data = cf(), row = data.result[0]!;
+ row.BillingPeriodStart = row.ChargePeriodStart = '2026-11-22T00:00:00Z';
+ row.ChargePeriodEnd = new Date(oldEnd).toISOString();
+ row.ContractedCost = 0.3;
+ if (hours) data.result.push({...row, BillingPeriodStart:new Date(boundary).toISOString(),
+  ChargePeriodStart:new Date(boundary).toISOString(), ChargePeriodEnd:new Date(boundary+hours*3600000).toISOString(),
+  ContractedCost:0.001});
+ return data;
+}
+
+it('continues an active intake only through the first billing day and restores normal review on new data', async () => {
+ const db=(env as unknown as {DB:D1Database}).DB;
+ await db.prepare('UPDATE pa_intake_renewal SET enabled=1,last_slot=-1,lease_until=0,approved_until=?').bind(boundary+3*day).run();
+ await db.prepare('UPDATE pa_intake_control SET '+Object.keys(policy.limits).map(k=>k+'=?').join(',')+
+  ',monthly_attempts=3,monthly_bytes=123').bind(...Object.values(policy.limits)).run();
+ const state=()=>db.prepare('SELECT enabled,valid_until,forecast_yen,monthly_attempts,monthly_bytes FROM pa_intake_control').first();
+ const at=(slot:number)=>boundary+slot*policy.intervalMs+60000;
+ const run=(slot:number,data:ReturnType<typeof cf>)=>renewIntake(db,()=>at(slot),record=>
+  collectCosts(config,()=>at(slot),async input=>Response.json(String(input).includes('amazonaws.com')
+   ? {ResultsByTime:periods(at(slot))} : data),record));
+
+ const before=rollover(boundary-day);
+ const notices:string[]=[];
+ const notify=(t:number)=>notifyIntakeState({DB:db,GROUP_REPORT_EMAIL_ENABLED:'YES'},t,
+   async (_,kind)=>{notices.push(kind);},()=>{});
+ const admit=(t:number)=>new IntakeControl(db,()=>t,{requireCostEvidence:true}).admit(1);
+ before.result[0]!.ContractedCost=13;
+ expect(await run(-1,before)).toBe('renewed');
+ const prior=await state();
+ expect(prior?.forecast_yen).toBeGreaterThan(8610);
+ for (const slot of [0,1,2,3]) {
+  const data=slot===0 ? before : slot===1 ? rollover() : rollover(boundary,slot*6);
+  expect(await run(slot,data)).toBe('renewed');
+  expect(await state()).toEqual({enabled:1,valid_until:Math.min(at(slot)+policy.lifetimeMs,boundary+day),
+   forecast_yen:prior?.forecast_yen,monthly_attempts:3,monthly_bytes:123});
+  expect(await db.prepare('SELECT result,reason FROM pa_intake_cost_history WHERE slot=?')
+   .bind(Math.floor(at(slot)/policy.intervalMs)).first()).toEqual({result:'renewed',reason:'billing_rollover'});
+  await notify(at(slot));
+ }
+ expect(notices).not.toContain('closed');
+ await admit(boundary+day-1);
+ await expect(admit(boundary+day)).rejects.toMatchObject({code:'PRESERVATION_INTAKE_PAUSED'});
+ expect(await run(4,rollover())).toBe('closed');
+ expect(await state()).toMatchObject({enabled:0});
+ await notify(at(4));
+ expect(notices.filter(kind=>kind==='closed')).toHaveLength(1);
+ expect(await run(5,rollover(boundary,24))).toBe('renewed');
+ expect(await state()).toMatchObject({enabled:1,valid_until:at(5)+policy.lifetimeMs,forecast_yen:8610});
+ await admit(at(5));
+});
+
+it('projects reported first-day costs immediately and never treats old charges as new spend', async () => {
+ const events: CostDiagnosticEvent[]=[];
+ const at=boundary+policy.intervalMs;
+ const old=await collectSparse(rollover(),at,events);
+ expect(old.cloudflareMonthlyUsd).toBeCloseTo(0.3*31/30);
+ expect(events[0]?.costs?.cloudflareCycleUsd.workers).toBe(0);
+ const data=rollover(boundary,6);
+ data.result[1]!.ContractedCost=1;
+ const high=await collectSparse(data,at,events);
+ expect(high.cloudflareMonthlyUsd).toBe(124);
+ expect(forecastYen(high,at)).toBeGreaterThan(policy.stopYen);
+ expect(events[1]?.costs?.cloudflareCycleUsd.workers).toBe(1);
+ expect(high.cloudflareRolloverUntil).toBe(boundary+day);
+});
+
+it('only allows the last daily account cutoff, never backfills gaps or borrows another subscription’s data', async () => {
+ for (const failure of ['gap','end','lag','cross','missing','duplicate','no-prior','wrong-month','late','incomplete']) {
+  const data=rollover(boundary,6);
+  const [previous,current]=data.result;
+  if (failure==='gap') current!.ChargePeriodStart=new Date(boundary+1).toISOString();
+  if (failure==='end') { data.result.pop(); previous!.ChargePeriodEnd=new Date(boundary-1).toISOString(); }
+  if (failure==='lag') current!.SubscriptionId='other';
+  if (failure==='cross') { data.result.pop(); previous!.ChargePeriodEnd=new Date(boundary+1).toISOString(); }
+  if (failure==='missing') data.result.push({...previous!,ServiceName:'R2 Storage'});
+  if (failure==='duplicate') data.result.push({...current!});
+  if (failure==='no-prior') data.result.shift();
+  if (failure==='wrong-month') previous!.BillingPeriodStart=previous!.ChargePeriodStart='2026-11-21T00:00:00Z';
+  if (failure==='late') data.result.pop();
+  if (failure==='incomplete') previous!.ChargePeriodEnd=new Date(boundary-day).toISOString();
+  const at=boundary+(failure==='late'?day:policy.intervalMs);
+  await expect(collectSparse(data,at),failure).rejects.toMatchObject({code:'COST_EVIDENCE_UNAVAILABLE'});
+ }
+ const lagged=rollover(boundary-day);
+ lagged.result.push({...rollover().result[0]!,SubscriptionId:'up-to-date'});
+ await expect(collectSparse(lagged,boundary)).rejects.toThrow();
+ const mixed=rollover();
+ mixed.result.push({...lagged.result[0]!,SubscriptionId:'ordinary',BillingPeriodStart:'2026-12-01T00:00:00Z',
+  ChargePeriodStart:'2026-12-01T00:00:00Z',ChargePeriodEnd:new Date(boundary).toISOString(),ContractedCost:1});
+ const result=await collectSparse(mixed,boundary);
+ expect(result.cloudflareMonthlyUsd).toBeCloseTo(31/21+0.3*31/30);
+ expect(result.cloudflareRolloverUntil).toBe(boundary+day);
 });
 
 it('missing credentials make no provider requests',async()=>{

@@ -40,6 +40,7 @@ export async function renewIntake(db: D1Database, now: () => number,
   const before = claimed[3]?.results[0] as Row | undefined;
   const snapshot = [before?.enabled, before?.reviewed_at, before?.valid_until, before?.forecast_yen].map(v => v ?? null);
   let forecast: number | null = null, warning = false, decision: Decision = 'limits';
+  let rolloverUntil: number | undefined;
   let event: CostDiagnosticEvent | undefined;
   if (before && Object.entries(p.limits).every(([key,value]) => before[key] === value)) {
     decision = 'cost-unavailable';
@@ -49,6 +50,10 @@ export async function renewIntake(db: D1Database, now: () => number,
       const observedAt = now();
       forecast = forecastYen(observation, observedAt);
       warning = measuredCostYen(observation, observedAt) >= p.warningYen;
+      rolloverUntil = observation.cloudflareRolloverUntil;
+      if (rolloverUntil !== undefined && typeof before.forecast_yen === 'number') {
+        forecast = Math.max(forecast, before.forecast_yen);
+      }
       decision = forecast >= p.stopYen ? 'budget' : 'renewed';
     } catch (error) {
       if (error instanceof ServiceError && error.code === 'COST_FETCH_INTERRUPTED') decision = 'fetch-failed';
@@ -58,11 +63,27 @@ export async function renewIntake(db: D1Database, now: () => number,
       }
     }
   }
-  const finished = now(), validUntil = finished + p.lifetimeMs;
+  const finished = now();
+  let validUntil = finished + p.lifetimeMs;
+  if (decision === 'renewed' && rolloverUntil !== undefined) {
+    // The claim already invalidated expired/unapproved receipts. The original
+    // must still be live when collection finishes, and unchanged at commit.
+    if (!Number.isSafeInteger(rolloverUntil) || rolloverUntil <= finished || rolloverUntil > start + 86400000 ||
+        before?.enabled !== 1 || typeof before.valid_until !== 'number' || before.valid_until <= finished ||
+        typeof before.forecast_yen !== 'number' || !Number.isSafeInteger(before.forecast_yen) || before.forecast_yen < 0) {
+      decision = 'evidence-rejected';
+    } else {
+      validUntil = Math.min(validUntil, rolloverUntil);
+    }
+  }
   // Decide against live authority and the original receipt in one transaction. Active
   // admissions can update counters during IO. Neither the comparison nor the write touches them.
   const owns = 'SELECT 1 FROM pa_intake_renewal WHERE singleton=1 AND generation=? AND claim_id=?';
-  const detail = event?.outcome === 'failure' ? event : decision === 'renewed' ? event?.lastRetry : undefined;
+  const detail = event?.outcome === 'failure' ? event :
+    rolloverUntil !== undefined && decision !== 'budget'
+      ? { provider: 'cloudflare', stage: 'coverage', httpStatus: event?.httpStatus ?? null,
+          reason: decision === 'renewed' ? 'billing_rollover' : 'rollover_continuation_denied' }
+      : decision === 'renewed' ? event?.lastRetry : undefined;
   const finalWrites = [
     db.prepare(`UPDATE pa_intake_renewal SET last_result=CASE
       WHEN enabled=0 OR NOT EXISTS(SELECT 1 FROM pa_intake_control WHERE singleton=1 AND ${receipt}) THEN 'superseded'
