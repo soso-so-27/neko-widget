@@ -152,12 +152,12 @@ function rollover(oldEnd = boundary, hours = 0) {
  return data;
 }
 
-it('continues an active intake only through the first billing day and restores normal review on new data', async () => {
+it('continues intake across rollover and missing statements, reporting provisional and unavailable costs', async () => {
  const db=(env as unknown as {DB:D1Database}).DB;
  await db.prepare('UPDATE pa_intake_renewal SET enabled=1,last_slot=-1,lease_until=0,approved_until=?').bind(boundary+3*day).run();
  await db.prepare('UPDATE pa_intake_control SET '+Object.keys(policy.limits).map(k=>k+'=?').join(',')+
-  ',monthly_attempts=3,monthly_bytes=123').bind(...Object.values(policy.limits)).run();
- const state=()=>db.prepare('SELECT enabled,valid_until,forecast_yen,monthly_attempts,monthly_bytes FROM pa_intake_control').first();
+  ',enabled=1,reviewed_at=0,monthly_attempts=3,monthly_bytes=123').bind(...Object.values(policy.limits)).run();
+ const state=()=>db.prepare('SELECT c.enabled,c.valid_until,r.forecast_yen,c.monthly_attempts,c.monthly_bytes FROM pa_intake_control c JOIN pa_intake_renewal r USING(singleton)').first();
  const at=(slot:number)=>boundary+slot*policy.intervalMs+60000;
  const run=(slot:number,data:ReturnType<typeof cf>)=>renewIntake(db,()=>at(slot),record=>
   collectCosts(config,()=>at(slot),async input=>Response.json(String(input).includes('amazonaws.com')
@@ -167,7 +167,7 @@ it('continues an active intake only through the first billing day and restores n
  const notices:string[]=[];
  const notify=(t:number)=>notifyIntakeState({DB:db,GROUP_REPORT_EMAIL_ENABLED:'YES'},t,
    async (_,kind)=>{notices.push(kind);},()=>{});
- const admit=(t:number)=>new IntakeControl(db,()=>t,{requireCostEvidence:true}).admit(1);
+ const admit=(t:number)=>new IntakeControl(db,()=>t,{requireRenewalAuthority:true}).admit(1);
  before.result[0]!.ContractedCost=13;
  expect(await run(-1,before)).toBe('renewed');
  const prior=await state();
@@ -175,7 +175,7 @@ it('continues an active intake only through the first billing day and restores n
  for (const slot of [0,1,2,3]) {
   const data=slot===0 ? before : slot===1 ? rollover() : rollover(boundary,slot*6);
   expect(await run(slot,data)).toBe('renewed');
-  expect(await state()).toEqual({enabled:1,valid_until:Math.min(at(slot)+policy.lifetimeMs,boundary+day),
+  expect(await state()).toEqual({enabled:1,valid_until:at(slot)+policy.lifetimeMs,
    forecast_yen:prior?.forecast_yen,monthly_attempts:3,monthly_bytes:123});
   expect(await db.prepare('SELECT result,reason FROM pa_intake_cost_history WHERE slot=?')
    .bind(Math.floor(at(slot)/policy.intervalMs)).first()).toEqual({result:'renewed',reason:'billing_rollover'});
@@ -183,11 +183,11 @@ it('continues an active intake only through the first billing day and restores n
  }
  expect(notices).not.toContain('closed');
  await admit(boundary+day-1);
- await expect(admit(boundary+day)).rejects.toMatchObject({code:'PRESERVATION_INTAKE_PAUSED'});
- expect(await run(4,rollover())).toBe('closed');
- expect(await state()).toMatchObject({enabled:0});
+ await admit(boundary+day);
+ expect(await run(4,rollover())).toBe('renewed');
+ expect(await state()).toMatchObject({enabled:1,forecast_yen:null});
  await notify(at(4));
- expect(notices.filter(kind=>kind==='closed')).toHaveLength(1);
+ expect(notices).toEqual(['provisional','unavailable']);
  expect(await run(5,rollover(boundary,24))).toBe('renewed');
  expect(await state()).toMatchObject({enabled:1,valid_until:at(5)+policy.lifetimeMs,forecast_yen:8610});
  await admit(at(5));
@@ -203,7 +203,7 @@ it('projects reported first-day costs immediately and never treats old charges a
  data.result[1]!.ContractedCost=1;
  const high=await collectSparse(data,at,events);
  expect(high.cloudflareMonthlyUsd).toBe(124);
- expect(forecastYen(high,at)).toBeGreaterThan(policy.stopYen);
+ expect(forecastYen(high,at)).toBeGreaterThan(policy.actionYen);
  expect(events[1]?.costs?.cloudflareCycleUsd.workers).toBe(1);
  expect(high.cloudflareRolloverUntil).toBe(boundary+day);
 });
@@ -240,7 +240,7 @@ it('missing credentials make no provider requests',async()=>{
  let calls=0;await expect(collectCosts({},()=>now,async()=>{calls++;throw Error();})).rejects.toThrow();expect(calls).toBe(0);
 });
 
-it.each([401,403])('closes a valid receipt on HTTP %i without retrying either provider', async status => {
+it.each([401,403])('renews independently on a billing HTTP %i without retrying either provider', async status => {
  const db=(env as unknown as {DB:D1Database}).DB;
  for (const provider of ['aws','cloudflare']) {
   await db.prepare('UPDATE pa_intake_renewal SET enabled=1,last_slot=-1,lease_until=0,approved_until=?').bind(now+day).run();
@@ -252,10 +252,10 @@ it.each([401,403])('closes a valid receipt on HTTP %i without retrying either pr
    calls.push(name);
    return name===provider?new Response(null,{status}):Response.json({ResultsByTime:periods()});
   };
-  expect(await renewIntake(db,()=>now,record=>collectCosts(config,()=>now,fetcher,record,async ms=>{waits.push(ms);}))).toBe('closed');
+  expect(await renewIntake(db,()=>now,record=>collectCosts(config,()=>now,fetcher,record,async ms=>{waits.push(ms);}))).toBe('renewed');
   expect(calls).toEqual(provider==='aws'?['aws']:['aws','cloudflare']);
   expect(waits).toEqual([]);
-  expect(await db.prepare('SELECT enabled,valid_until FROM pa_intake_control').first()).toEqual({enabled:0,valid_until:now-1000});
+  expect(await db.prepare('SELECT enabled,valid_until FROM pa_intake_control').first()).toEqual({enabled:1,valid_until:now+policy.lifetimeMs});
   expect(await db.prepare('SELECT result,provider,http_status FROM pa_intake_cost_history WHERE slot=?')
    .bind(Math.floor(now/policy.intervalMs)).first()).toEqual({result:'credentials',provider,http_status:status});
  }
@@ -330,10 +330,10 @@ it('accepts an old zero-cost sparse meter and uses account freshness for renewal
  const result = await collectSparse(sparseUsage());
  expect(result.oldestCoveredAt).toBe(Date.parse('2026-11-28T00:00:00Z'));
  expect(result.cloudflareMonthlyUsd).toBeCloseTo(0.1 * 31 / 6);
- expect(forecastYen(result,sparseAt)).toBeLessThan(policy.stopYen);
+ expect(forecastYen(result,sparseAt)).toBeLessThan(policy.actionYen);
 });
 it('accepts at most 1% of the stop level, but rejects a stale service above it using current cycle charges', async () => {
- const threshold = policy.stopYen * 0.01 / (policy.yenPerUsd * policy.taxMultiplier);
+ const threshold = policy.actionYen * 0.01 / (policy.yenPerUsd * policy.taxMultiplier);
  for (const cost of [0,threshold,threshold + 0.001]) {
   const data = sparseUsage();data.result[2]!.ContractedCost = cost;
   const events: CostDiagnosticEvent[] = [];
@@ -425,7 +425,7 @@ it('exhausts transient failures without exceeding the paid call ceiling',async()
 it('records the recovered transport, subsequent exhausted fetch, and explicit coverage refusal in D1',async()=>{
   const db=(env as unknown as {DB:D1Database}).DB;
   await db.prepare('UPDATE pa_intake_renewal SET enabled=1,last_slot=-1,lease_until=0,approved_until=?').bind(now+3*day).run();
-  await db.prepare('UPDATE pa_intake_control SET '+Object.keys(policy.limits).map(k=>k+'=?').join(','))
+  await db.prepare('UPDATE pa_intake_control SET '+Object.keys(policy.limits).map(k=>k+'=?').join(',')+',enabled=1,reviewed_at=0')
     .bind(...Object.values(policy.limits)).run();
   let at=now,calls=0;
   const fetcher:CostFetch=async(input)=>{
@@ -445,14 +445,14 @@ it('records the recovered transport, subsequent exhausted fetch, and explicit co
   expect(await run()).toBe('renewed');
   expect(await history()).toMatchObject({result:'renewed',provider:'aws',stage:'fetch',reason:'transport',http_status:null,forecast_yen:8610});
   at+=policy.intervalMs;
-  expect(await run()).toBe('held');
-  expect(await history()).toMatchObject({result:'cost-held',provider:'cloudflare',stage:'fetch',reason:'http',http_status:503,forecast_yen:null});
+  expect(await run()).toBe('renewed');
+  expect(await history()).toMatchObject({result:'fetch-failed',provider:'cloudflare',stage:'fetch',reason:'http',http_status:503,forecast_yen:null});
   // Get a fresh approval so the rejection below happens while admission is still valid.
   at+=policy.intervalMs;
   const observations=await collectCosts(config,()=>now,withCloudflare(cf()));
   await renewIntake(db,()=>at,async()=>({...observations,collectedAt:at,oldestCoveredAt:at-day}));
   at+=policy.intervalMs;
-  expect(await run()).toBe('closed');
+  expect(await run()).toBe('renewed');
   expect(await history()).toMatchObject({result:'evidence-rejected',provider:'cloudflare',stage:'coverage',reason:'missing_days_or_services',http_status:200});
-  expect(await db.prepare('SELECT enabled FROM pa_intake_control').first()).toEqual({enabled:0});
+  expect(await db.prepare('SELECT enabled FROM pa_intake_control').first()).toEqual({enabled:1});
 });

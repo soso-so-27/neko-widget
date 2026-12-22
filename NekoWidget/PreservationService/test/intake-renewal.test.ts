@@ -19,13 +19,13 @@ beforeEach(async () => {
     .bind(...Object.values(p.limits),base-1000,base+100000).run();
 });
 const state = () => db.prepare('SELECT enabled,reviewed_at,valid_until,monthly_attempts,monthly_bytes FROM pa_intake_control').first<any>();
-it('renews only approved limits, preserves counters, avoids model-only warning and bounds lifetime', async () => {
+it('renews only approved limits, preserves counters, warns on the full forecast and bounds lifetime', async () => {
   expect(await renewIntake(db,()=>base,async()=>evidence())).toBe('renewed');
   expect(await state()).toMatchObject({enabled:1,reviewed_at:base,valid_until:base+p.lifetimeMs,monthly_attempts:3,monthly_bytes:123});
-  expect(await db.prepare('SELECT warning FROM pa_intake_renewal').first()).toEqual({warning:0});
+  expect(await db.prepare('SELECT warning FROM pa_intake_renewal').first()).toEqual({warning:1});
 });
 it.each(['paused','expired','expired-during','deadline','too-long','invalid','budget','operator'])(
- 'a provisional billing review respects the current receipt and cannot reopen intake (%s)', async scenario => {
+ 'provisional costs do not control renewal or undo a stop (%s)', async scenario => {
   if (scenario==='paused') await db.prepare('UPDATE pa_intake_control SET enabled=0').run();
   if (scenario==='expired') await db.prepare('UPDATE pa_intake_control SET valid_until=?').bind(base).run();
   if (scenario==='expired-during') await db.prepare('UPDATE pa_intake_control SET valid_until=?').bind(base+1).run();
@@ -39,18 +39,18 @@ it.each(['paused','expired','expired-during','deadline','too-long','invalid','bu
       cloudflareRolloverUntil:scenario==='deadline'?clock:scenario==='too-long'?base+86400001:
         scenario==='invalid'?NaN:base+86400000};
   });
-  expect(result).toBe(scenario==='operator'?'superseded':'closed');
-  expect(await state()).toMatchObject({enabled:0,monthly_attempts:3,monthly_bytes:123});
-  if (scenario!=='operator') expect(await db.prepare('SELECT result,reason FROM pa_intake_cost_history').first())
-    .toEqual(scenario==='budget'?{result:'budget',reason:'budget'}:
-      {result:'evidence-rejected',reason:'rollover_continuation_denied'});
+  const blocked = scenario==='operator'||scenario==='paused';
+  expect(result).toBe(scenario==='operator'?'superseded':blocked?'closed':'renewed');
+  expect(await state()).toMatchObject({enabled:blocked?0:1,monthly_attempts:3,monthly_bytes:123});
+  if (!blocked) expect(await db.prepare('SELECT result FROM pa_intake_cost_history').first())
+    .toEqual({result:scenario==='budget'?'budget':['invalid','deadline','too-long'].includes(scenario)?'evidence-rejected':'renewed'});
 });
-it('unexpected collector failure closes new writes after IO and does not touch owner records', async () => {
+it('refreshes admission before billing IO even if collection fails; leaves owners untouched', async () => {
   const ownersBefore = (await db.prepare('SELECT * FROM pa_owners').all()).results;
-  expect(await renewIntake(db,()=>base,async()=>{expect((await state()).enabled).toBe(1);throw Error('unknown');})).toBe('closed');
-  expect(await state()).toMatchObject({enabled:0,monthly_attempts:3,monthly_bytes:123});
+  expect(await renewIntake(db,()=>base,async()=>{expect((await state()).valid_until).toBe(base+p.lifetimeMs);throw Error('unknown');})).toBe('renewed');
+  expect(await state()).toMatchObject({enabled:1,monthly_attempts:3,monthly_bytes:123});
   expect(await db.prepare('SELECT last_result FROM pa_intake_renewal').first()).toEqual({last_result:'cost-unavailable'});
-  await expect(new IntakeControl(db,()=>base).admit(1)).rejects.toMatchObject({code:'PRESERVATION_INTAKE_PAUSED'});
+  await new IntakeControl(db,()=>base,{requireRenewalAuthority:true}).admit(1);
   expect((await db.prepare('SELECT * FROM pa_owners').all()).results).toEqual(ownersBefore);
 });
 it('one concurrent claim makes at most one bounded provider call per six-hour slot', async () => {
@@ -59,18 +59,19 @@ it('one concurrent claim makes at most one bounded provider call per six-hour sl
   expect(calls).toBe(1);expect(rs.filter(r=>r==='renewed')).toHaveLength(1);
   expect(await renewIntake(db,()=>base+1000,async()=>{throw Error('must not call');})).toBe('not-due');
 });
-it('stale, future and over-budget evidence never renews', async () => {
-  for(const change of [{collectedAt:base-60000},{collectedAt:base+1},{oldestCoveredAt:base-3*86400000},{awsMonthlyUsd:1000}]){
+it('stale, future, unrepresentable and over-budget observations cannot veto renewal', async () => {
+  for(const change of [{collectedAt:base-60000},{collectedAt:base+1},{oldestCoveredAt:base-3*86400000},{awsMonthlyUsd:Number.MAX_VALUE},{awsMonthlyUsd:1000}]){
     await db.prepare('UPDATE pa_intake_renewal SET last_slot=-1').run();
-    expect(await renewIntake(db,()=>base,async()=>({...evidence(),...change}))).toBe('closed');
-    expect((await state()).enabled).toBe(0);
+    expect(await renewIntake(db,()=>base,async()=>({...evidence(),...change}))).toBe('renewed');
+    expect((await state()).enabled).toBe(1);
   }
   expect(()=>forecastYen({...evidence(),awsPages:3},base)).toThrow();
 });
-it('expiry while collecting cannot reopen, even with a fresh observation', async () => {
+it('slow fee request loses its observation, not the operating grant', async () => {
   let clock=base;
-  expect(await renewIntake(db,()=>clock,async()=>{clock+=p.leaseMs;return evidence(clock);})).toBe('closed');
-  expect((await state()).enabled).toBe(0);
+  expect(await renewIntake(db,()=>clock,async()=>{clock+=p.leaseMs;return evidence(clock);})).toBe('renewed');
+  expect((await state()).enabled).toBe(1);
+  expect(await db.prepare('SELECT last_result FROM pa_intake_renewal').first()).toEqual({last_result:'cost-unavailable'});
 });
 it('operator stop or changed limits wins against a late collection', async () => {
   expect(await renewIntake(db,()=>base,async()=>{
@@ -79,6 +80,7 @@ it('operator stop or changed limits wins against a late collection', async () =>
   })).toBe('superseded');
   expect((await state()).enabled).toBe(0);
   await db.prepare('UPDATE pa_intake_renewal SET enabled=1,last_slot=-1,lease_until=0').run();
+  await db.prepare('UPDATE pa_intake_control SET enabled=1').run();
   expect(await renewIntake(db,()=>base,async()=>{
     await db.prepare('UPDATE pa_intake_control SET daily_attempt_limit=1').run();return evidence();
   })).toBe('closed');expect((await state()).enabled).toBe(0);
@@ -94,7 +96,8 @@ it('expired authorization and malformed limits consume no paid calls', async () 
 });
 it('cannot grant time past authorization or reset an exhausted counter', async () => {
   await db.prepare('UPDATE pa_intake_renewal SET approved_until=?').bind(base+1000).run();
-  expect(await renewIntake(db,()=>base,async()=>evidence())).toBe('closed');
+  expect(await renewIntake(db,()=>base,async()=>evidence())).toBe('renewed');
+  expect((await state()).valid_until).toBe(base+1000);
   await db.prepare('UPDATE pa_intake_renewal SET approved_until=?,last_slot=-1').bind(base+86400000).run();
   await db.prepare("UPDATE pa_intake_control SET month='2026-11',monthly_attempts=?").bind(p.limits.monthly_attempt_limit).run();
   await renewIntake(db,()=>base,async()=>evidence());
@@ -108,96 +111,91 @@ it('public entry is 404 and OFF scheduled invocation touches no dependency', asy
   await worker.scheduled({} as ScheduledController,{ENVIRONMENT:'staging',INTAKE_RENEWAL_ENABLED:'YES',DB:noDB});
 });
 
-it('measured 5000 yen warns without adding model floor or preservation reserve', async () => {
+it('preserves the original measured cost calculation alongside the forecast', async () => {
   const o={...evidence(),awsMonthlyUsd:14,cloudflareMonthlyUsd:0};
   expect(measuredCostYen(o,base)).toBeGreaterThanOrEqual(5000);
   expect(forecastYen(o,base)).toBe(Math.ceil((14+5+9.5+4.96)*160*1.1+3000));
   expect(await renewIntake(db,()=>base,async()=>o)).toBe('renewed');
   expect(await db.prepare('SELECT warning FROM pa_intake_renewal').first()).toEqual({warning:1});
 });
-it('forecast at or above 10000 closes even while measured cost is less', async () => {
+it('forecast at or above 10000 alerts without closing even while measured cost is less', async () => {
   const o={...evidence(),awsMonthlyUsd:23,cloudflareMonthlyUsd:0};
   expect(measuredCostYen(o,base)).toBeLessThan(10000);
   expect(forecastYen(o,base)).toBeGreaterThanOrEqual(10000);
-  expect(await renewIntake(db,()=>base,async()=>o)).toBe('closed');
-  expect((await state()).enabled).toBe(0);
+  expect(await renewIntake(db,()=>base,async()=>o)).toBe('renewed');
+  expect((await state()).enabled).toBe(1);
   expect(await db.prepare('SELECT last_result FROM pa_intake_renewal').first()).toEqual({last_result:'budget'});
 });
 
-it('includes the full polling ceiling only in the stop forecast',async()=>{
+it('includes the full polling ceiling only in the forecast',async()=>{
  const o={...evidence(),awsMonthlyUsd:12,cloudflareMonthlyUsd:0};
  expect(measuredCostYen(o,base)).toBeCloseTo(4664);
  expect(forecastYen(o,base)).toBe(8610);
  expect(await renewIntake(db,()=>base,async()=>o)).toBe('renewed');
- expect(await db.prepare('SELECT warning FROM pa_intake_renewal').first()).toEqual({warning:0});
+ expect(await db.prepare('SELECT warning FROM pa_intake_renewal').first()).toEqual({warning:1});
  const high={...o,awsMonthlyUsd:23};expect(forecastYen(high,base)).toBe(Math.ceil((23+5+9.5+4.96)*160*1.1+3000));
 });
 
 const offline = async () => { throw new ServiceError('COST_FETCH_INTERRUPTED',503); };
-it('keeps the last forecast and sends one warning across a held slot and recovery', async () => {
+it('reports unavailable cost separately, deduplicates outages, and resumes forecast notices', async () => {
   const sent:string[]=[];
-  for (const [index,result] of ['renewed','held','renewed'].entries()) {
+  for (const [index,missing] of [false,true,true,false].entries()) {
     const at=base+index*p.intervalMs;
-    expect(await renewIntake(db,()=>at,result==='held'?offline:async()=>({...evidence(at),awsMonthlyUsd:14}))).toBe(result);
+    expect(await renewIntake(db,()=>at,missing?offline:async()=>evidence(at))).toBe('renewed');
     expect(await db.prepare('SELECT warning,forecast_yen FROM pa_intake_renewal').first())
-      .toEqual({warning:1,forecast_yen:forecastYen({...evidence(at),awsMonthlyUsd:14},at)});
+      .toEqual(missing?{warning:0,forecast_yen:null}:{warning:1,forecast_yen:8610});
     await notifyIntakeState({DB:db,GROUP_REPORT_EMAIL_ENABLED:'YES'},at,async(_,kind)=>{sent.push(kind);},()=>{});
   }
-  expect(sent).toEqual(['warning']);
+  expect(sent).toEqual(['warning','unavailable','warning']);
 });
 
-// Fail the final history write after the close, rolling back the entire D1 batch.
 async function breakFinalBatch() {
   await db.prepare(`CREATE TRIGGER fail_final BEFORE UPDATE ON pa_intake_cost_history
     BEGIN SELECT RAISE(ABORT,'final history unavailable'); END`).run();
-  onTestFinished(async () => {
-    await db.batch([db.prepare('DROP TRIGGER fail_final'),db.prepare('DROP TRIGGER IF EXISTS fail_close')]);
-  });
+  onTestFinished(async () => { await db.prepare('DROP TRIGGER fail_final').run(); });
 }
-it.each(['budget','evidence-rejected','credentials'])('closes independently after a rolled-back %s decision', async reason => {
-  await breakFinalBatch();
-  expect(await renewIntake(db,()=>base,async()=>{
-    if (reason==='credentials') throw new ServiceError('COST_CREDENTIAL_REJECTED',503);
-    return reason==='budget'?{...evidence(),awsMonthlyUsd:100}:evidence(base-60000);
-  })).toBe('closed');
-  expect(await state()).toMatchObject({enabled:0,valid_until:base-1000,monthly_attempts:3,monthly_bytes:123});
-});
-it('propagates a standalone close failure to the scheduler', async () => {
-  await breakFinalBatch();
-  await db.prepare(`CREATE TRIGGER fail_close BEFORE UPDATE OF enabled ON pa_intake_control
-    WHEN NEW.enabled=0 BEGIN SELECT RAISE(ABORT,'close unavailable'); END`).run();
-  await expect(renewIntake(db,()=>base,async()=>({...evidence(),awsMonthlyUsd:100}))).rejects.toThrow(/close unavailable/);
-});
-it('a failed batch cannot close a receipt issued during collection', async () => {
+it.each(['budget','evidence-rejected','credentials'])('reports a rolled-back %s history write without closing', async reason => {
   await breakFinalBatch();
   await expect(renewIntake(db,()=>base,async()=>{
-    await db.prepare('UPDATE pa_intake_control SET reviewed_at=?,valid_until=?').bind(base,base+p.lifetimeMs).run();
+    if (reason==='credentials') throw new ServiceError('COST_CREDENTIAL_REJECTED',503);
+    return reason==='budget'?{...evidence(),awsMonthlyUsd:100}:evidence(base-60000);
+  })).rejects.toThrow(/final history unavailable/);
+  expect(await state()).toMatchObject({enabled:1,valid_until:base+p.lifetimeMs,monthly_attempts:3,monthly_bytes:123});
+  expect(await db.prepare('SELECT last_result FROM pa_intake_renewal').first()).toEqual({last_result:'cost-unavailable'});
+});
+it('a failed batch cannot change an operator receipt issued during collection', async () => {
+  await breakFinalBatch();
+  await expect(renewIntake(db,()=>base,async()=>{
+    await db.prepare('UPDATE pa_intake_control SET valid_until=?').bind(base+1234).run();
     return {...evidence(),awsMonthlyUsd:100};
   })).rejects.toThrow();
-  expect(await state()).toMatchObject({enabled:1,reviewed_at:base,valid_until:base+p.lifetimeMs});
+  expect(await state()).toMatchObject({enabled:1,reviewed_at:base,valid_until:base+1234});
 });
-it('retains only the previous receipt, admits until its exact expiry, and closes after two unavailable slots', async () => {
-  const previous = base - p.intervalMs, expiry = previous + p.lifetimeMs;
-  await renewIntake(db,()=>previous,async()=>evidence(previous));
-  const prior = await state();
-  expect(await renewIntake(db,()=>base,offline)).toBe('held');
-  expect(await state()).toEqual(prior);
-  const writes = (at:number) => new IntakeControl(db,()=>at,{requireCostEvidence:true}).admit(1);
-  await writes(expiry-1);
-  await expect(writes(expiry)).rejects.toMatchObject({code:'PRESERVATION_INTAKE_PAUSED'});
-  expect(await renewIntake(db,()=>base+p.intervalMs,offline)).toBe('closed');
-  expect((await state()).enabled).toBe(0);
-  expect((await db.prepare('SELECT result FROM pa_intake_cost_history ORDER BY slot').all()).results)
-    .toEqual([{result:'renewed'},{result:'cost-held'},{result:'fetch-failed'}]);
+it('new owners and current users can save through repeated failures and high estimates', async () => {
+  const owner=crypto.randomUUID();
+  for(let index=0;index<10;index++) {
+    const at=base+index*p.intervalMs;
+    const result=await renewIntake(db,()=>at,index%3===0?async()=>({...evidence(at),awsMonthlyUsd:500}):offline);
+    expect(result).toBe('renewed');
+    const gate = new IntakeControl(db,()=>at+p.intervalMs-1,{requireRenewalAuthority:true});
+    await gate.createOwner(index===0?owner:crypto.randomUUID(),crypto.randomUUID().replaceAll('-','').repeat(2),at);
+    await gate.admitMutation(owner,5);
+    await gate.admit(1);
+    expect((await state()).valid_until).toBe(at+p.lifetimeMs);
+  }
+  const expiry=base+9*p.intervalMs+p.lifetimeMs;
+  await expect(new IntakeControl(db,()=>expiry,{requireRenewalAuthority:true}).admit(1))
+    .rejects.toMatchObject({code:'PRESERVATION_INTAKE_PAUSED'});
 });
 it('recovers on the next scheduled success without losing concurrent admissions', async () => {
   const previous = base - p.intervalMs, next = base+p.intervalMs;
+  await db.prepare('UPDATE pa_intake_control SET reviewed_at=?').bind(previous-1000).run();
   await renewIntake(db,()=>previous,async()=>evidence(previous));
   const result = await renewIntake(db,()=>base,async()=>{
     await new IntakeControl(db,()=>base).admit(7);
     return offline();
   });
-  expect(result).toBe('held');
+  expect(result).toBe('renewed');
   expect(await renewIntake(db,()=>next,async()=>evidence(next))).toBe('renewed');
   expect(await state()).toMatchObject({enabled:1,reviewed_at:next,valid_until:next+p.lifetimeMs,monthly_bytes:7});
   const later = next+p.intervalMs;
@@ -211,6 +209,7 @@ it('never revives an already closed intake or overwrites a newer review on fetch
   await db.prepare('UPDATE pa_intake_control SET enabled=0').run();
   expect(await renewIntake(db,()=>base,offline)).toBe('closed');
   const next = base+p.intervalMs;
+  await db.prepare('UPDATE pa_intake_control SET enabled=1').run();
   expect(await renewIntake(db,()=>next,async()=>{
     await db.prepare('UPDATE pa_intake_control SET reviewed_at=?,valid_until=?,enabled=1').bind(next,next+1000).run();
     return offline();

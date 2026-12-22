@@ -46,15 +46,16 @@ it('expired authorization alerts without calling cost APIs or reopening intake',
  await notifyIntakeState(config,now,async(_,k)=>{kinds.push(k);},()=>{});expect(kinds).toEqual(['expired']);
  expect(await DB.prepare('SELECT enabled FROM pa_intake_control').first()).toEqual({enabled:0});
 });
-it('rejected cost credentials persist a scrubbed reason and keep writes closed',async()=>{
+it('rejected billing credentials persist a scrubbed reason without closing writes',async()=>{
  await DB.prepare('UPDATE pa_intake_renewal SET enabled=1,approved_until=?').bind(now+86400000).run();
- const keys=Object.keys(renewalPolicy.limits);await DB.prepare('UPDATE pa_intake_control SET '+keys.map(k=>k+'=?').join(',')).bind(...Object.values(renewalPolicy.limits)).run();
- expect(await renewIntake(DB,()=>now,async()=>{throw new ServiceError('COST_CREDENTIAL_REJECTED',503);})).toBe('closed');
+ const keys=Object.keys(renewalPolicy.limits);await DB.prepare('UPDATE pa_intake_control SET '+keys.map(k=>k+'=?').join(',')+',enabled=1').bind(...Object.values(renewalPolicy.limits)).run();
+ expect(await renewIntake(DB,()=>now,async()=>{throw new ServiceError('COST_CREDENTIAL_REJECTED',503);})).toBe('renewed');
  expect(await DB.prepare('SELECT last_result FROM pa_intake_renewal').first()).toEqual({last_result:'credentials'});
 });
 it('operator mail only uses configured single recipient and fixed text; invalid headers fail',async()=>{
  const messages:any[]=[];const mail={GROUP_REPORT_EMAIL_ENABLED:'YES',GROUP_REPORT_EMAIL_TO:'owner@example.invalid',GROUP_REPORT_EMAIL_FROM:'notices@example.invalid',GROUP_REPORT_EMAIL:{send:async(x:any)=>{messages.push(x);}} as unknown as SendEmail};
- await sendOperatorMail(mail,'warning');expect(messages[0]).toEqual({from:'notices@example.invalid',to:'owner@example.invalid',subject:'保存の実測費用が警戒額に達しました',text:'保存の実測費用が警戒額に達しました'});
+ await sendOperatorMail(mail,'warning');expect(messages[0]).toMatchObject({from:'notices@example.invalid',to:'owner@example.invalid',subject:'保存の月額予測が5,000円以上です'});
+ expect(messages[0].text).toContain('自動停止することはありません');
  await expect(sendOperatorMail({...mail,GROUP_REPORT_EMAIL_TO:'x@example.invalid\r\nBcc: y@example.invalid'},'closed')).rejects.toThrow();expect(messages).toHaveLength(1);
 });
 
@@ -67,31 +68,48 @@ it('closure mail explains the recorded reason, preservation and next action with
  const messages:any[]=[];
  const mail={...config,GROUP_REPORT_EMAIL_TO:'owner@example.invalid',GROUP_REPORT_EMAIL_FROM:'notices@example.invalid',
   GROUP_REPORT_EMAIL:{send:async(x:any)=>{messages.push(x);}} as unknown as SendEmail};
- for(const [result,phrase] of [['cost-unavailable','費用を安全に確認できなかった'],['budget','費用の見込みが停止額に達した'],
-  ['fetch-failed','分類：費用の取得失敗'],['evidence-rejected','分類：費用明細による拒否'],
-  ['limits','上限設定が承認済みの設定と一致しなかった'],['closed','詳しい理由を特定できません']]){
+ for(const [result,phrase] of [['limits','上限設定が承認済みの設定と一致しなかった'],['closed','詳しい理由を特定できません']]){
   await DB.prepare("UPDATE pa_intake_notification SET observed_kind='normal',delivered_kind='normal',next_attempt=0").run();
   await DB.prepare('UPDATE pa_intake_renewal SET last_result=?').bind(result).run();
   const before=await DB.prepare('SELECT * FROM pa_intake_control').first();
   await notifyIntakeState(mail,now,sendOperatorMail,()=>{});
   const message=messages.at(-1);
   expect(message.subject).toBe('新しい保存の受付を閉じました');
-  expect(message.text.split('\n')).toHaveLength(['budget','fetch-failed','evidence-rejected'].includes(result!)?4:3);
+  expect(message.text.split('\n')).toHaveLength(3);
   expect(message.text).toContain(phrase);
   expect(message.text).toContain('保存済みの記録は消えず、戻せます');
   expect(message.text).toContain('持ち主の承認後');
-  expect(message.text).toContain('続けない場合は、そのままで構いません');
   expect(await DB.prepare('SELECT * FROM pa_intake_control').first()).toEqual(before);
  }
- expect(messages).toHaveLength(6);
+ expect(messages).toHaveLength(2);
  await expect(sendOperatorMail(mail,'closed','secret account id' as any)).rejects.toThrow('invalid_reason');
- expect(messages).toHaveLength(6);
+ expect(messages).toHaveLength(2);
 });
 
-it('sends no mail for an unavailable slot while the prior approval is valid',async()=>{
-  await DB.prepare("UPDATE pa_intake_renewal SET enabled=1,last_result='cost-held',approved_until=?").bind(now+86400000).run();
-  await DB.prepare("UPDATE pa_intake_control SET enabled=1,valid_until=?").bind(now+3600000).run();
-  let sent=0;
-  await notifyIntakeState(config,now,async()=>{sent++;},()=>{});
-  expect(sent).toBe(0);
+it('alerts the operator on cost failures without claiming a closure or disclosing provider details',async()=>{
+  const messages:any[]=[];
+  const mail={...config,GROUP_REPORT_EMAIL_TO:'owner@example.invalid',GROUP_REPORT_EMAIL_FROM:'notices@example.invalid',
+    GROUP_REPORT_EMAIL:{send:async(x:any)=>{messages.push(x);}} as unknown as SendEmail};
+  await DB.prepare('UPDATE pa_intake_control SET enabled=1,valid_until=?').bind(now+3600000).run();
+  for(const result of ['credentials','cost-held','fetch-failed','evidence-rejected','cost-unavailable','budget']) {
+    await DB.prepare("UPDATE pa_intake_notification SET observed_kind='normal',delivered_kind='normal',next_attempt=0").run();
+    await DB.prepare('UPDATE pa_intake_renewal SET enabled=1,last_result=?,approved_until=?').bind(result,now+86400000).run();
+    await notifyIntakeState(mail,now,sendOperatorMail,()=>{});
+    expect(messages.at(-1).text).toContain('自動停止することはありません');
+    expect(messages.at(-1).text).not.toMatch(/閉じ|受け付けません|開け直/);
+    expect(messages.at(-1).subject).toContain(result==='budget'?'1万円':result==='credentials'?'認証':'確認できません');
+  }
+  expect(messages).toHaveLength(6);
+  expect(await DB.prepare('SELECT enabled FROM pa_intake_control').first()).toEqual({enabled:1});
+});
+it('escalates at the exact estimate thresholds and never changes intake when delivery fails',async()=>{
+ const sent:string[]=[];
+ await DB.prepare("UPDATE pa_intake_renewal SET enabled=1,last_result='renewed',approved_until=?").bind(now+86400000).run();
+ await DB.prepare("UPDATE pa_intake_control SET enabled=1,valid_until=?").bind(now+3600000).run();
+ for(const amount of [4999,5000,8999,9000,9999,10000,50000]){
+  await DB.prepare('UPDATE pa_intake_renewal SET forecast_yen=?,warning=?').bind(amount,amount>=5000?1:0).run();
+  await notifyIntakeState(config,now,async(_,kind)=>{sent.push(kind);if(kind==='urgent')throw Error('offline');},()=>{});
+ }
+ expect(sent).toEqual(['warning','urgent','action']);
+ expect(await DB.prepare('SELECT enabled FROM pa_intake_control').first()).toEqual({enabled:1});
 });

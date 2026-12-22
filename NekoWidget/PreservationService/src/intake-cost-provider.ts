@@ -154,7 +154,7 @@ function cloudflareCosts(cf: any, account: string, started: number, diagnostic: 
   diagnostic.stage = 'freshness'; diagnostic.reason = 'stale_account';
   if (coveredAt < started - 2 * day) throw unavailable();
   diagnostic.reason = 'stale_material_service';
-  const materialServiceUsd = p.stopYen * 0.01 / (p.yenPerUsd * p.taxMultiplier);
+  const materialServiceUsd = p.actionYen * 0.01 / (p.yenPerUsd * p.taxMultiplier);
   if (staleServices.some(service => currentServiceCosts.get(service)! > materialServiceUsd)) {
     throw unavailable();
   }

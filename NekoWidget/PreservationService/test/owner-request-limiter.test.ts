@@ -265,7 +265,7 @@ it('preserves expired-member read/export/delete after cost-review expiry until r
     writtenAt: null, updatedAt: null, catNames: [], photoFile: null };
   await archive.put(f.first.token, recordId, { expectedRevision: null, consentVersion: 'managed-preservation-v1', document, photoBase64: null });
   f.services.archive = new ArchiveStore({ ...options, membership: { status: async () => 'expired' },
-    intakeControl: new IntakeControl(db, Date.now, { requireCostEvidence: true }), requireIntakeControl: true });
+    intakeControl: new IntakeControl(db, Date.now, { requireRenewalAuthority: true }), requireIntakeControl: true });
   expect(await db.prepare('SELECT enabled,valid_until FROM pa_intake_control WHERE singleton=1').first()).toEqual({ enabled: 0, valid_until: 0 });
   const listing = await route(request(f.first.token, '/v1/records'), f.services);
   expect(listing.status).toBe(200);
