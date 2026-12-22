@@ -160,17 +160,23 @@ function cloudflareCosts(cf: any, account: string, started: number, diagnostic: 
   }
 
   let monthlyUsd = 0;
+  let rolloverUntil: number | undefined;
   for (const cycles of subscriptions.values()) {
     const starts = [...cycles.keys()].sort((a, b) => a - b);
     const currentStart = starts.at(-1)!;
     const previousStart = starts.at(-2);
-    // A previous cycle can still be fresh for 48 hours after it closes.
-    // Its freshness cannot substitute for evidence of the new monthly cycle.
+    // Daily usage cannot cover a full day at the instant a cycle turns.
+    // Anchor the deadline to the subscription, never to the time of a retry.
     diagnostic.stage = 'coverage'; diagnostic.reason = 'missing_days_or_services';
-    if (started >= nextBillingStart(currentStart, previousStart)) throw unavailable();
+    const boundary = nextBillingStart(currentStart, previousStart);
+    const waiting = started >= boundary;
+    const partial = started < currentStart + day;
+    if (started >= boundary + day) throw unavailable();
+    if (partial && (previousStart === undefined ||
+        nextBillingStart(previousStart, starts.at(-3)) !== currentStart)) throw unavailable();
 
     for (const [index, start] of starts.entries()) {
-      const next = starts[index + 1] ?? started;
+      const next = starts[index + 1] ?? Math.min(started, boundary);
       for (const series of cycles.get(start)!.values()) {
         series.intervals.sort((a, b) => a.from - b.from);
         let previousEnd = start;
@@ -189,15 +195,18 @@ function cloudflareCosts(cf: any, account: string, started: number, diagnostic: 
     let currentForecast = 0, latest = currentStart;
     for (const series of current.values()) {
       const end = series.intervals.at(-1)!.to;
-      if (end - currentStart < day) throw unavailable();
+      if (end - currentStart < day && !partial) throw unavailable();
       latest = Math.max(latest, end);
       currentForecast += series.cost * 31 * day / (end - currentStart);
-      diagnostic.addCloudflare(series.service, series.cost);
+      if (!waiting) diagnostic.addCloudflare(series.service, series.cost);
     }
 
     diagnostic.stage = 'coverage'; diagnostic.reason = 'missing_days_or_services';
     const currentIntervals = [...current.values()].flatMap(series => series.intervals);
     if (coveredThrough(currentStart, currentIntervals) !== latest) throw unavailable();
+    // Allow one unpublished final UTC day only when the entire account ends
+    // at that cutoff. A gap, a lagging subscription or a crossing still fails.
+    if (waiting && latest !== boundary && !(latest === boundary - day && latest === coveredAt)) throw unavailable();
 
     let previousForecast = 0;
     if (previousStart !== undefined) {
@@ -211,14 +220,19 @@ function cloudflareCosts(cf: any, account: string, started: number, diagnostic: 
         // Metered series with sparse usage need only contribute where reported.
         if (coveredThrough(previousStart, series.intervals) !== currentStart) continue;
         const intervals = current.get(key)?.intervals;
-        if (!intervals || coveredThrough(currentStart, intervals) !== intervals.at(-1)!.to) throw unavailable();
+        if (!intervals || coveredThrough(currentStart, intervals) !== intervals.at(-1)!.to ||
+            ((waiting || partial) && intervals.at(-1)!.to !== latest)) throw unavailable();
       }
       previousForecast = previousCost * 31 * day / (currentStart - previousStart);
+    }
+    if (waiting || partial) {
+      const until = (waiting ? boundary : currentStart) + day;
+      rolloverUntil = Math.min(rolloverUntil ?? until, until);
     }
     monthlyUsd += Math.max(currentForecast, previousForecast);
   }
   if (!Number.isFinite(monthlyUsd)) throw unavailable();
-  return { monthlyUsd, coveredAt };
+  return { monthlyUsd, coveredAt, rolloverUntil };
 }
 
 /** Full account totals are conservative: no unverified resource allocation,
@@ -285,5 +299,6 @@ async function collect(env: CostEnv, now: () => number, fetcher: CostFetch, diag
   const cloudflare = cloudflareCosts(cf, env.COST_CLOUDFLARE_ACCOUNT_ID!, started, diagnostic);
   diagnostic.awsMonthlyUsd = aws * 31 / 30; diagnostic.cloudflareMonthlyUsd = cloudflare.monthlyUsd;
   return { collectedAt: now(), awsMonthlyUsd: aws * 31 / 30, cloudflareMonthlyUsd: cloudflare.monthlyUsd,
-    awsPages: pages, oldestCoveredAt: Math.min(end, cloudflare.coveredAt), includesEntireAccounts: true };
+    awsPages: pages, oldestCoveredAt: Math.min(end, cloudflare.coveredAt), includesEntireAccounts: true,
+    ...(cloudflare.rolloverUntil === undefined ? {} : { cloudflareRolloverUntil: cloudflare.rolloverUntil }) };
 }
