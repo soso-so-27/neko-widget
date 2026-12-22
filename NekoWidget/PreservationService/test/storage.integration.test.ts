@@ -1181,8 +1181,9 @@ it('charges general edit/retry/malformed PUT bytes before work and preserves rea
     forecast_yen=1,pause_forecast_yen=2,daily_mutation_limit=100,monthly_mutation_limit=100,
     monthly_mutation_bytes_limit=?,mutation_month='1970-01',monthly_mutation_bytes=0`)
     .bind(now, now + 86_400_000, amount * 3).run();
+  await binding.DB.prepare('UPDATE pa_intake_renewal SET enabled=1,approved_until=?').bind(now+86_400_000).run();
   const archive = new ArchiveStore({...f.options,
-    mutationAdmission: new IntakeControl(binding.DB, f.options.now, {requireCostEvidence: true})});
+    mutationAdmission: new IntakeControl(binding.DB, f.options.now, {requireRenewalAuthority: true})});
   await expect(archive.put(f.session.token, id, f.request({document: null})))
     .rejects.toMatchObject({code: 'INVALID_RECORD'});
   await archive.put(f.session.token, id, f.request()); // An unchanged retry is still charged.
@@ -1194,7 +1195,7 @@ it('charges general edit/retry/malformed PUT bytes before work and preserves rea
   const stopped = new ArchiveStore({...f.options, requireOwnerRecovery: true,
     ownerRecovery: {copyCurrent: unavailable} as unknown as OwnerRecoveryCopy,
     keys: {seal: unavailable, open: unavailable}, photos: {validateJPEG: unavailable},
-    mutationAdmission: new IntakeControl(binding.DB, f.options.now, {requireCostEvidence: true})});
+    mutationAdmission: new IntakeControl(binding.DB, f.options.now, {requireRenewalAuthority: true})});
   for (const nextId of [id, crypto.randomUUID()]) {
     await expect(stopped.put(f.session.token, nextId, f.request({expectedRevision: 2})))
       .rejects.toMatchObject({code: 'PRESERVATION_INTAKE_PAUSED'});

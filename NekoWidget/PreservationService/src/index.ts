@@ -336,7 +336,7 @@ export function configuredServices(env: Env): Services {
       || !['staging', 'production'].includes(env.ENVIRONMENT ?? ''))) {
     throw new ServiceError('PRESERVATION_NOT_CONFIGURED', 503);
   }
-  const intakeControl = new IntakeControl(env.DB, now, { requireCostEvidence: general });
+  const intakeControl = new IntakeControl(env.DB, now, { requireRenewalAuthority: general });
   const admission = general ? intakeControl : pilot;
   const toolTrial = internalPilot && !general ? new ToolOwnerTrial(env.DB, now) : undefined;
   const pilotAccess = toolTrial ? trialPilotAccess(toolTrial, pilot) : pilot;

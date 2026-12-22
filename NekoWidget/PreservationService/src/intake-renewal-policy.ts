@@ -1,7 +1,6 @@
-/** Approved 1102c monetary boundaries. Attempt/byte values are the initial
- * proposal; provisioning does not apply them to the live admission row. */
+/** Monetary amounts only determine operator notifications. Keep admission limits separate. */
 export const renewalPolicy = Object.freeze({
-  warningYen: 5000, stopYen: 10000, preservationReserveYen: 3000,
+  warningYen: 5000, urgentYen: 9000, actionYen: 10000, preservationReserveYen: 3000,
   modelFloorYen: 5610, yenPerUsd: 160, taxMultiplier: 1.1,
   intervalMs: 6 * 60 * 60 * 1000, lifetimeMs: 8 * 60 * 60 * 1000,
   leaseMs: 60000, maxCostPages: 2, retryDelaysMs: Object.freeze([500, 1500]),
@@ -9,7 +8,6 @@ export const renewalPolicy = Object.freeze({
     maximum_owners: 100, daily_registration_limit: 10,
     daily_attempt_limit: 200, monthly_attempt_limit: 6200, monthly_bytes_limit: 3100000000,
     daily_mutation_limit: 600, monthly_mutation_limit: 18600, monthly_mutation_bytes_limit: 6200000000,
-    pause_forecast_yen: 10000,
   }),
 });
 export interface CostObservation {
@@ -19,7 +17,7 @@ export interface CostObservation {
   awsPages: number;
   oldestCoveredAt: number;
   includesEntireAccounts: true;
-  /** Provisional. May continue a live receipt, never start or reopen intake. */
+  /** Provisional cost data during a billing-period change. */
   cloudflareRolloverUntil?: number;
 }
 export function measuredCostYen(o: CostObservation, now: number): number {
@@ -32,7 +30,7 @@ export function measuredCostYen(o: CostObservation, now: number): number {
   }
   // Credits never erase costs. Include full shared account usage conservatively,
   // Cloudflare's fixed plan and Apple/domain allocation. Future CE polling
-  // is a reserve for stopping, not measured spending for warning.
+  // is included only in the forecast.
   const measured = (o.awsMonthlyUsd + o.cloudflareMonthlyUsd + 5 + 9.5)
     * renewalPolicy.yenPerUsd * renewalPolicy.taxMultiplier;
   return measured;

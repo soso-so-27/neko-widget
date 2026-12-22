@@ -4,21 +4,21 @@ const paused = () => new ServiceError('PRESERVATION_INTAKE_PAUSED', 503);
 const dayMs = 24 * 60 * 60 * 1000;
 
 /** A fail-closed, global admission counter, not a claim about currency costs.
- * Operator review must be refreshed from usage/cost evidence within 24 hours.
+ * Operator review must be refreshed within 24 hours. Billing is advisory.
  * Every admitted attempt consumes its allowance even if downstream work fails;
  * otherwise repeated invalid JPEGs or outages could evade the work limit.
  * No user identifiers/content are stored. Pausing does not erase any data.
  */
 export class IntakeControl {
   constructor(private readonly db: D1Database, private readonly now: () => number,
-    private readonly options: { requireCostEvidence?: boolean } = {}) {}
+    private readonly options: { requireRenewalAuthority?: boolean } = {}) {}
 
-  private costFence(): string {
-    // General admission needs a reviewed forecast and an explicit stop point.
-    // The finite pilot retains its separate forecast gate. Neither is a cloud
-    // bill cap: reads, historical versions and fixed fees remain chargeable.
-    return this.options.requireCostEvidence
-      ? ' AND forecast_yen IS NOT NULL AND pause_forecast_yen>0 AND forecast_yen<pause_forecast_yen'
+  private authority(): string {
+    // General writes require the operator's active grant as well as the
+    // short-lived receipt. Never consult the billing monitor for permission.
+    return this.options.requireRenewalAuthority
+      ? ` AND EXISTS (SELECT 1 FROM pa_intake_renewal r WHERE r.singleton=1
+          AND r.enabled=1 AND r.approved_until>=pa_intake_control.valid_until)`
       : '';
   }
 
@@ -37,7 +37,7 @@ export class IntakeControl {
       const result = await this.db.batch([
         this.db.prepare(`UPDATE pa_intake_control SET registration_day=?,
           daily_registrations=CASE WHEN registration_day=? THEN daily_registrations+1 ELSE 1 END
-          WHERE singleton=1 AND enabled=1${this.costFence()} AND reviewed_at<=? AND reviewed_at>?
+          WHERE singleton=1 AND enabled=1${this.authority()} AND reviewed_at<=? AND reviewed_at>?
           AND valid_until>? AND valid_until<=reviewed_at+? AND registration_day<=?
           AND (CASE WHEN registration_day=? THEN daily_registrations ELSE 0 END)<daily_registration_limit
           AND (SELECT count(*) FROM pa_owners)<maximum_owners`)
@@ -66,7 +66,7 @@ export class IntakeControl {
         daily_mutations=CASE WHEN mutation_day=? THEN daily_mutations+1 ELSE 1 END,
         monthly_mutations=CASE WHEN mutation_month=? THEN monthly_mutations+1 ELSE 1 END,
         monthly_mutation_bytes=CASE WHEN mutation_month=? THEN monthly_mutation_bytes+? ELSE ? END
-        WHERE singleton=1 AND enabled=1${this.costFence()} AND reviewed_at<=? AND reviewed_at>?
+        WHERE singleton=1 AND enabled=1${this.authority()} AND reviewed_at<=? AND reviewed_at>?
         AND valid_until>? AND valid_until<=reviewed_at+? AND mutation_day<=? AND mutation_month<=?
         AND (CASE WHEN mutation_day=? THEN daily_mutations ELSE 0 END)<daily_mutation_limit
         AND (CASE WHEN mutation_month=? THEN monthly_mutations ELSE 0 END)<monthly_mutation_limit
@@ -93,7 +93,7 @@ export class IntakeControl {
         daily_attempts=CASE WHEN day=? THEN daily_attempts+1 ELSE 1 END,
         monthly_attempts=CASE WHEN month=? THEN monthly_attempts+1 ELSE 1 END,
         monthly_bytes=CASE WHEN month=? THEN monthly_bytes+? ELSE ? END,
-        day=?,month=? WHERE singleton=1 AND enabled=1${this.costFence()}
+        day=?,month=? WHERE singleton=1 AND enabled=1${this.authority()}
         AND reviewed_at<=? AND reviewed_at>? AND valid_until>? AND valid_until<=reviewed_at+?
         AND day<=? AND month<=?
         AND (CASE WHEN day=? THEN daily_attempts ELSE 0 END)<daily_attempt_limit
