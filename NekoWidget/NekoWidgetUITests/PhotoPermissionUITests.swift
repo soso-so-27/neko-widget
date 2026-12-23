@@ -3804,6 +3804,58 @@ final class SoloMemoriesUITests: XCTestCase {
     }
 
     @MainActor
+    func testUsageSharingDefaultsOffAndPersistsWithdrawal() {
+        // Isolated simulator only. The synthetic fixture has no reporting URL.
+        let app = launchRecordPortabilityFixture()
+        defer { app.terminate() }
+
+        @MainActor
+        func showSwitch(english: Bool = false) -> XCUIElement {
+            if english {
+                let tab = app.buttons["main-tab-tools"]
+                if tab.waitForExistence(timeout: 5) { tab.tap() }
+                else { app.tabBars.buttons["Your cat"].tap() }
+                let gear = app.buttons["tools-settings-button"]
+                XCTAssertTrue(gear.waitForExistence(timeout: 10))
+                for _ in 0..<8 where !gear.isHittable { app.swipeDown() }
+                gear.tap()
+            } else {
+                openSettings(in: app)
+            }
+            let row = app.buttons["settings-usage-sharing"].firstMatch
+            for _ in 0..<7 where !row.isHittable { app.swipeUp() }
+            XCTAssertTrue(row.isHittable)
+            row.tap()
+            let control = app.switches["usage-sharing-switch"].firstMatch
+            XCTAssertTrue(control.waitForExistence(timeout: 8))
+            XCTAssertTrue(app.navigationBars[english ? "Share Usage Data" : "利用統計の共有"].exists)
+            return control
+        }
+
+        @MainActor
+        func flip(_ control: XCUIElement, to expected: String) {
+            control.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+            let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", expected), object: control)
+            XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 5), .completed)
+        }
+
+        let initial = showSwitch()
+        XCTAssertEqual(initial.value as? String, "0")
+        capture("usage-sharing-ja-off")
+        flip(initial, to: "1")
+        app.terminate()
+        app.launchArguments = app.launchArguments.map { $0 == "(ja)" ? "(en)" : $0 }
+        app.launch()
+        let resumed = showSwitch(english: true)
+        XCTAssertEqual(resumed.value as? String, "1")
+        capture("usage-sharing-en-on")
+        flip(resumed, to: "0")
+        app.terminate()
+        app.launch()
+        XCTAssertEqual(showSwitch(english: true).value as? String, "0")
+    }
+
+    @MainActor
     func testManagedPreservationDisabledHidesEntries() {
         let app = launchRecordPortabilityFixture()
         openSettings(in: app)

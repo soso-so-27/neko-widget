@@ -88,6 +88,43 @@ struct SettingsGuidePage: View {
     }
 }
 
+@MainActor
+private struct UsageSharingPage: View {
+    @State private var enabled = UsageCounter.shared.isEnabled
+    @State private var saveFailed = false
+
+    var body: some View {
+        List {
+            Section {
+                Toggle("利用統計を送る", isOn: Binding(
+                    get: { enabled },
+                    set: { requested in
+                        UsageCounter.shared.setEnabled(requested)
+                        enabled = UsageCounter.shared.isEnabled
+                        saveFailed = requested && !enabled
+                    }
+                ))
+                .accessibilityIdentifier("usage-sharing-switch")
+                if saveFailed {
+                    Text("設定を保存できなかったため、共有はオフのままです。")
+                }
+            } footer: {
+                Text("アプリの改善に協力する場合だけオンにしてください。オフでもすべての機能を使えます。")
+            }
+            Section("送る内容") {
+                Text("機能ごとの利用回数、Plusや無料体験の利用状況、写真へのアクセス権、ウィジェットや家族の手帳の利用状況、猫やまどのおおよその数、アプリとiOSのバージョンを運営者に送ります。")
+                Text("写真、猫の名前、メモの内容は送りません。")
+            }
+            Section("いつでも停止できます") {
+                Text("オフにすると集計と送信を停止し、端末に残っている未送信の統計を削除します。すでに届いた統計は取り消せません。")
+            }
+        }
+        .onAppear { enabled = UsageCounter.shared.isEnabled }
+        .navigationTitle("利用統計の共有")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
 /// 設定 → 規約とポリシー (11/24): the three documents, two taps from 設定.
 @MainActor
 struct SettingsPoliciesPage: View {
@@ -458,8 +495,6 @@ struct SettingsView: View {
                 }
             }
 
-            // Anonymous usage counts have no switch here (11/8: told in the
-            // policy instead; a switch comes back only if people ask for one).
             // The app's own pages and telling a friend, in one place.
             Section {
                 guideLinkRow
@@ -472,6 +507,10 @@ struct SettingsView: View {
                         Text("The support page is in Japanese. Please leave out private photos and invitation links.").font(.footnote).foregroundStyle(.secondary)
                     }
                 }
+                NavigationLink { UsageSharingPage() } label: {
+                    Label("利用統計の共有", systemImage: "chart.bar")
+                }
+                .accessibilityIdentifier("settings-usage-sharing")
                 // 11/24: the three documents behind one row, each two taps away.
                 if SettingsPoliciesPage.hasAny {
                     NavigationLink { SettingsPoliciesPage() } label: {

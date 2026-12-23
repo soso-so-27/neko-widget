@@ -426,3 +426,52 @@ struct UsageLedger: Codable, Equatable, Sendable {
         return days.count - 1
     }
 }
+
+/// Local only. A restored preference alone, a legacy ledger or a stale file
+/// left behind after withdrawal can never authorize a later upload.
+struct UsageConsentRecord: Codable {
+    let revision: UUID
+    let ledger: UsageLedger
+
+    static func restore(preference: String?, data: Data?) -> Self? {
+        guard let preference, let data,
+              let saved = try? JSONDecoder().decode(Self.self, from: data),
+              saved.revision.uuidString == preference else { return nil }
+        return saved
+    }
+}
+
+/// One object per opt-in. Starting a request and revoking permission share
+/// a lock. Never run cancellation callbacks while holding that lock.
+final class UsagePermission: @unchecked Sendable {
+    typealias Cancel = @Sendable () -> Void
+    let revision: UUID
+    private let lock = NSLock()
+    private var active = true
+    private var pending: [UUID: Cancel] = [:]
+
+    init(revision: UUID) { self.revision = revision }
+
+    func start(_ id: UUID, launch: () -> Cancel) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard active, !Task.isCancelled else { return false }
+        pending[id] = launch()
+        return true
+    }
+
+    func finish(_ id: UUID, cancel: Bool = false) {
+        lock.lock()
+        let action = pending.removeValue(forKey: id)
+        lock.unlock()
+        if cancel { action?() }
+    }
+
+    func revoke() {
+        lock.lock()
+        active = false
+        let actions = Array(pending.values)
+        pending.removeAll()
+        lock.unlock()
+        for action in actions { action() }
+    }
+}
