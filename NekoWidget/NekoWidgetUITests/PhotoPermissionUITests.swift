@@ -3833,26 +3833,41 @@ final class SoloMemoriesUITests: XCTestCase {
         }
 
         @MainActor
-        func flip(_ control: XCUIElement, to expected: String) {
-            control.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
-            let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", expected), object: control)
-            XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 5), .completed)
+        func flip(_ control: XCUIElement, to expected: String, screenshot: String) {
+            // SwiftUI can expose the whole row or just the switch. Tap the
+            // switch centre in either case, once, and observe the actual value.
+            let frame = control.frame
+            let x = frame.width > 100 ? min(frame.maxX - 30, app.frame.maxX - 61) : frame.midX
+            print("Usage switch frame", frame, "tap", x, frame.midY)
+            let point = app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: x - app.frame.minX, dy: frame.midY - app.frame.minY))
+            point.tap()
+            capture(screenshot)
+            let current = app.switches["usage-sharing-switch"].firstMatch
+            var value = current.value as? String
+            for _ in 0..<3 where value != expected {
+                Thread.sleep(forTimeInterval: 0.5)
+                value = current.value as? String
+            }
+            print("Usage switch after tap", value ?? "unavailable", "expected", expected)
+            XCTAssertEqual(value, expected)
         }
 
         let initial = showSwitch()
         XCTAssertEqual(initial.value as? String, "0")
         capture("usage-sharing-ja-off")
-        flip(initial, to: "1")
+        flip(initial, to: "1", screenshot: "usage-sharing-ja-on")
         app.terminate()
         app.launchArguments = app.launchArguments.map { $0 == "(ja)" ? "(en)" : $0 }
         app.launch()
         let resumed = showSwitch(english: true)
         XCTAssertEqual(resumed.value as? String, "1")
         capture("usage-sharing-en-on")
-        flip(resumed, to: "0")
+        flip(resumed, to: "0", screenshot: "usage-sharing-en-off")
         app.terminate()
         app.launch()
         XCTAssertEqual(showSwitch(english: true).value as? String, "0")
+        capture("usage-sharing-en-restored")
     }
 
     @MainActor
