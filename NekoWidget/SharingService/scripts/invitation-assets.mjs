@@ -9,10 +9,14 @@ export const invitationPaths = ['/join', '/family-join'];
 export const policyPaths = ['/', '/privacy/', '/support/', '/community/', '/guide/', '/tokushoho/'];
 // These pages live on the official static host only. Keep legacy GitHub redirects unchanged.
 export const readingPaths = ['/guide/first-week/', '/guide/vet-visit/', '/guide/first-apps/', '/guide/choosing-photos/', '/guide/cat-care-note/', '/guide/adoption-update/', '/guide/cat-id-photos/', '/guide/two-cats/', '/guide/family-meals/', '/guide/cat-documents/'];
+export const englishPaths = ['/en/', '/en/support/', '/en/plus/', '/en/privacy/', '/en/community/'];
 const pressPath = '/press/';
 // Like LP photos, only the explicitly listed exports from outside Git belong in the full package.
 const pressImages = ['nekonomado-icon.png', 'nekonomado-widget.jpg', 'nekonomado-family.jpg', 'nekonomado-photos.jpg'];
 export const policyFile = path => path === '/' ? 'index.html' : path.slice(1) + 'index.html';
+// Keep the verified HTML intact in transit. Invitation secrets are fragments,
+// so only the static page is served and it must be revalidated on every visit.
+const verifiedCache = "  Cache-Control: public, max-age=0, must-revalidate, no-transform\n";
 const baseHeaders = `/*
   Referrer-Policy: no-referrer
   Content-Security-Policy: default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
@@ -33,7 +37,7 @@ export async function preparePublicDocuments(output) {
     const html = (await readFile(join(repository, 'docs', path.slice(1)+'.html'), 'utf8')).replace(/\r\n/g, '\n');
     if (!html.includes('<link rel="stylesheet" href="assets/site.css">')) throw Error('Expected shared stylesheet');
     if (/<(?:form|input|iframe|img)\b|<script[^>]+src|\bon\w+\s*=/iu.test(html)) throw Error('Unexpected active content');
-    if (!html.includes('nekowidget://' + path.slice(1)) || !html.includes('https://apps.apple.com/jp/app/id6801962436')) throw Error('Invitation target missing');
+    if (!html.includes('nekowidget://' + path.slice(1)) || !html.includes('class="button primary" href="https://apps.apple.com/jp/app/id6801962436"')) throw Error('Invitation target missing');
     // No Smart App Banner: its 「開く」 cannot carry the fragment, so it would open the app without the invitation (11/24).
     if (html.includes('apple-itunes-app')) throw Error('Smart App Banner would drop the invitation');
     return html.replace('<link rel="stylesheet" href="assets/site.css">', '<style>' + css + '</style>');
@@ -43,15 +47,15 @@ export async function preparePublicDocuments(output) {
   for (let i = 0; i < pages.length; i++) {
     const hashes = tag => [...pages[i].matchAll(new RegExp('<' + tag + '>([\\s\\S]*?)</' + tag + '>', 'g'))].map(m => hash(m[1])).join(' ');
     // Override, rather than append to, the restrictive wildcard CSP.
-    headers += invitationPaths[i] + "\n  Content-Type: text/html; charset=utf-8\n  ! Content-Security-Policy\n  Content-Security-Policy: default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; script-src " + hashes('script') + "; style-src 'self' " + hashes('style') + "\n";
+    headers += invitationPaths[i] + "\n" + verifiedCache + "  Content-Type: text/html; charset=utf-8\n  ! Content-Security-Policy\n  Content-Security-Policy: default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; script-src " + hashes('script') + "; style-src 'self' " + hashes('style') + "\n";
   }
   await mkdir(output); // Refuse existing output; never erase a prior deployment.
   await mkdir(join(output, '.well-known'));
   await writeFile(join(output, '.well-known/apple-app-site-association'), aasa);
   for (let i=0;i<pages.length;i++) await writeFile(join(output, invitationPaths[i].slice(1)), pages[i]);
   let redirects = '';
-  for (const path of [...policyPaths, ...readingPaths, pressPath]) {
-    const home = path === '/';
+  for (const path of [...policyPaths, ...readingPaths, pressPath, ...englishPaths]) {
+    const home = path === '/' || path === '/en/';
     const reading = readingPaths.includes(path);
     const press = path === pressPath;
     const file = policyFile(path);
@@ -89,11 +93,11 @@ export async function preparePublicDocuments(output) {
     if (path !== '/') redirects += path.slice(0, -1) + ' ' + path + ' 301\n';
     // The deployed rules map sorts "/" before "/*", so a path-only root
     // detach runs too early. A host-qualified root sorts after the wildcard.
-    for (const target of [path === '/' ? 'https://nekonomado.com/' : path, '/' + file]) headers += target + "\n  Content-Type: text/html; charset=utf-8\n  ! Content-Security-Policy\n  Content-Security-Policy: default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; style-src 'self'" + (home || reading || press ? "; img-src 'self'" : "") + "\n";
+    for (const target of [path === '/' ? 'https://nekonomado.com/' : path, '/' + file]) headers += target + "\n" + ((policyPaths.includes(path) || englishPaths.includes(path)) ? verifiedCache : "") + "  Content-Type: text/html; charset=utf-8\n  ! Content-Security-Policy\n  Content-Security-Policy: default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; style-src 'self'" + (home || reading || press ? "; img-src 'self'" : "") + "\n";
   }
   await mkdir(join(output, 'assets'));
   await writeFile(join(output, 'assets/site.css'), css);
-  for (const file of ['assets/home.css', 'assets/reading.css', 'press/press.css', 'sitemap.xml', 'robots.txt']) {
+  for (const file of ['assets/en.css', 'assets/home.css', 'assets/reading.css', 'press/press.css', 'sitemap.xml', 'robots.txt']) {
     const text = await readFile(join(repository, 'docs', file), 'utf8');
     await writeFile(join(output, file), text.replace(/\r\n/g, '\n'));
   }

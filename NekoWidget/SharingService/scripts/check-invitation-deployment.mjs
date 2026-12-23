@@ -1,7 +1,7 @@
 import {requireSingleHtmlCsp} from './public-policy-site-check-lib.mjs';
 import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';import {join} from 'node:path';
-import {preparePublicDocuments,invitationPaths,policyPaths,policyFile} from './invitation-assets.mjs';
+import {preparePublicDocuments,invitationPaths,policyPaths,englishPaths,policyFile} from './invitation-assets.mjs';
 import {checkGithubPagesRedirects} from './github-pages-redirect-check.mjs';
 const root=await mkdtemp(join(tmpdir(),'neko-invitation-compare-'));
 try{
@@ -13,7 +13,7 @@ try{
   if(response.status!==200||await response.text()!==expected)throw Error('Published invitation differs from docs: '+path+'; deploy the generated assets (do not change AASA).');
   console.log('MATCH',path);
  }
- for(const path of policyPaths){
+ for(const path of [...policyPaths, ...englishPaths]){
   const expected=await readFile(join(output,policyFile(path)),'utf8');
   for(const url of ['https://nekonomado.com'+path]){
    const response=await fetch(url,{signal:AbortSignal.timeout(15000)});
@@ -29,5 +29,7 @@ try{
  }
  const css=await fetch('https://nekonomado.com/assets/site.css');
  if(css.status!==200||await css.text()!==await readFile(join(output,'assets/site.css'),'utf8'))throw Error('Policy CSS differs');
+ const enCss=await fetch('https://nekonomado.com/assets/en.css',{redirect:'manual',signal:AbortSignal.timeout(15000)});
+ if(enCss.status!==200||await enCss.text()!==await readFile(join(output,'assets/en.css'),'utf8'))throw Error('English CSS differs');
  await checkGithubPagesRedirects();
 }finally{await rm(root,{recursive:true,force:true});}
