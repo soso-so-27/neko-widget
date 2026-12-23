@@ -7,8 +7,8 @@ permissions:
   contents: read
 jobs:
   remaining:
-    runs-on: macos-26
-    timeout-minutes: 105
+    runs-on: macos-26-intel
+    timeout-minutes: 115
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
@@ -24,7 +24,7 @@ jobs:
           xcodebuild -version
           xcodebuild -version | grep -F 'Xcode 26.3'
       - name: Build and inspect synthetic public products
-        timeout-minutes: 25
+        timeout-minutes: 32
         run: bash NekoWidget/ci/run-quick-ios-checks.sh public-build
       - name: Launch verified public product
         timeout-minutes: 8
@@ -72,5 +72,5 @@ jobs:
         run: bash NekoWidget/ci/run-native-test-layer.sh unit
       - name: Verify privacy, saved data and sharing
         if: ${{ !cancelled() && steps.version.outcome == 'success' }}
-        timeout-minutes: 20
+        timeout-minutes: 25
         run: bash NekoWidget/ci/run-cheap-safety-checks.sh
