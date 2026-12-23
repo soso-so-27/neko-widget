@@ -23,7 +23,8 @@ jobs:
           test "$(git rev-parse HEAD)" = "a47a8494756d8817a961217f99b1aec814cae72c"
           xcodebuild -version
           xcodebuild -version | grep -F 'Xcode 26.3'
-      - name: Allow time for the Intel simulator to complete first boot
+      - name: Prepare iOS 26.2 and bound initial simulator boot
+        id: prep
         run: |
           xcrun simctl list runtimes
           python3 - <<'PY'
@@ -32,9 +33,9 @@ jobs:
           script = (ci / "run-native-test-layer.sh").read_text()
           assert script.count("check=True,timeout=120)") == 1
           script = script.replace("check=True,timeout=120)", "check=True,timeout=600)")
-          old = 'if r.get("isAvailable") and ".iOS-" in r["identifier"]'
+          old = 'if x.get("isAvailable") and ".iOS-" in x["identifier"]'
           assert script.count(old) == 1
-          script = script.replace(old, old + ' and r["version"]=="26.2"')
+          script = script.replace(old, old + ' and x["version"]=="26.2"')
           (ci / "consent-xctest.sh").write_text(script)
           PY
       - name: Exercise sharing settings in Japanese and English
@@ -44,7 +45,7 @@ jobs:
           NEKO_NATIVE_FILTER: testUsageSharingDefaultsOffAndPersistsWithdrawal
         run: bash NekoWidget/ci/consent-xctest.sh ui 0 standard
       - name: Export synthetic settings attachments
-        if: ${{ !cancelled() && steps.version.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.prep.outcome == 'success' }}
         run: |
           result="$RUNNER_TEMP/native-ui-standard-0/Tests.xcresult"
           xcrun xcresulttool export attachments --path "$result" --output-path "$RUNNER_TEMP/captures"
@@ -66,7 +67,7 @@ jobs:
           print("Settings screenshots", len(list(out.iterdir())))
           PY
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        if: ${{ !cancelled() && steps.version.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.prep.outcome == 'success' }}
         with:
           name: usage-sharing-synthetic
           path: |
@@ -75,6 +76,6 @@ jobs:
           retention-days: 3
           if-no-files-found: warn
       - name: Run app-hosted output and migration tests
-        if: ${{ !cancelled() && steps.version.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.prep.outcome == 'success' }}
         timeout-minutes: 42
         run: bash NekoWidget/ci/consent-xctest.sh unit
