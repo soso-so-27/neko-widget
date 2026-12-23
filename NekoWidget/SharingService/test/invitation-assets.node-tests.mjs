@@ -3,21 +3,47 @@ import assert from 'node:assert/strict';
 import { access, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { preparePublicDocuments, prepareInvitationAssets, applicationIdentifier, policyPaths, policyFile } from '../scripts/invitation-assets.mjs';
+import { preparePublicDocuments, prepareInvitationAssets, applicationIdentifier, policyPaths, englishPaths, policyFile } from '../scripts/invitation-assets.mjs';
 
 test('packs both exact invitation paths from docs with hash-scoped active content and unchanged AASA', async () => {
   const parent = await mkdtemp(join(tmpdir(), 'neko-invitation-'));
   const out=join(parent,'assets');
   await preparePublicDocuments(out);
-  assert.deepEqual((await readdir(out)).sort(), ['.well-known','_headers','_redirects','assets','community','family-join','guide','index.html','join','press','privacy','robots.txt','sitemap.xml','support','tokushoho']);
-  for (const path of policyPaths) {
+  assert.deepEqual((await readdir(out)).sort(), ['.well-known','_headers','_redirects','assets','community','en','family-join','guide','index.html','join','press','privacy','robots.txt','sitemap.xml','support','tokushoho']);
+  for (const path of [...policyPaths, ...englishPaths]) {
     const file = policyFile(path);
     const html = await readFile(join(out,file),'utf8');
     assert.equal(html, (await readFile(new URL('../../../docs/'+file,import.meta.url),'utf8')).replace(/\r\n/g,'\n'));
     assert.deepEqual([...html.matchAll(/<link rel="canonical" href="([^"]+)"/gu)].map(m => m[1]), ['https://nekonomado.com' + path]);
   }
   const redirects = await readFile(join(out,'_redirects'),'utf8');
-  assert.equal(redirects, '/ /index.html 200\n/privacy/ /privacy/index.html 200\n/privacy /privacy/ 301\n/support/ /support/index.html 200\n/support /support/ 301\n/community/ /community/index.html 200\n/community /community/ 301\n/guide/ /guide/index.html 200\n/guide /guide/ 301\n/tokushoho/ /tokushoho/index.html 200\n/tokushoho /tokushoho/ 301\n/guide/first-week/ /guide/first-week/index.html 200\n/guide/first-week /guide/first-week/ 301\n/guide/vet-visit/ /guide/vet-visit/index.html 200\n/guide/vet-visit /guide/vet-visit/ 301\n/guide/first-apps/ /guide/first-apps/index.html 200\n/guide/first-apps /guide/first-apps/ 301\n/guide/choosing-photos/ /guide/choosing-photos/index.html 200\n/guide/choosing-photos /guide/choosing-photos/ 301\n/guide/cat-care-note/ /guide/cat-care-note/index.html 200\n/guide/cat-care-note /guide/cat-care-note/ 301\n/guide/adoption-update/ /guide/adoption-update/index.html 200\n/guide/adoption-update /guide/adoption-update/ 301\n/guide/cat-id-photos/ /guide/cat-id-photos/index.html 200\n/guide/cat-id-photos /guide/cat-id-photos/ 301\n/guide/two-cats/ /guide/two-cats/index.html 200\n/guide/two-cats /guide/two-cats/ 301\n/guide/family-meals/ /guide/family-meals/index.html 200\n/guide/family-meals /guide/family-meals/ 301\n/guide/cat-documents/ /guide/cat-documents/index.html 200\n/guide/cat-documents /guide/cat-documents/ 301\n/press/ /press/index.html 200\n/press /press/ 301\n');
+  assert.equal(redirects, '/ /index.html 200\n/privacy/ /privacy/index.html 200\n/privacy /privacy/ 301\n/support/ /support/index.html 200\n/support /support/ 301\n/community/ /community/index.html 200\n/community /community/ 301\n/guide/ /guide/index.html 200\n/guide /guide/ 301\n/tokushoho/ /tokushoho/index.html 200\n/tokushoho /tokushoho/ 301\n/guide/first-week/ /guide/first-week/index.html 200\n/guide/first-week /guide/first-week/ 301\n/guide/vet-visit/ /guide/vet-visit/index.html 200\n/guide/vet-visit /guide/vet-visit/ 301\n/guide/first-apps/ /guide/first-apps/index.html 200\n/guide/first-apps /guide/first-apps/ 301\n/guide/choosing-photos/ /guide/choosing-photos/index.html 200\n/guide/choosing-photos /guide/choosing-photos/ 301\n/guide/cat-care-note/ /guide/cat-care-note/index.html 200\n/guide/cat-care-note /guide/cat-care-note/ 301\n/guide/adoption-update/ /guide/adoption-update/index.html 200\n/guide/adoption-update /guide/adoption-update/ 301\n/guide/cat-id-photos/ /guide/cat-id-photos/index.html 200\n/guide/cat-id-photos /guide/cat-id-photos/ 301\n/guide/two-cats/ /guide/two-cats/index.html 200\n/guide/two-cats /guide/two-cats/ 301\n/guide/family-meals/ /guide/family-meals/index.html 200\n/guide/family-meals /guide/family-meals/ 301\n/guide/cat-documents/ /guide/cat-documents/index.html 200\n/guide/cat-documents /guide/cat-documents/ 301\n/press/ /press/index.html 200\n/press /press/ 301\n/en/ /en/index.html 200\n/en /en/ 301\n/en/support/ /en/support/index.html 200\n/en/support /en/support/ 301\n/en/plus/ /en/plus/index.html 200\n/en/plus /en/plus/ 301\n/en/privacy/ /en/privacy/index.html 200\n/en/privacy /en/privacy/ 301\n/en/community/ /en/community/index.html 200\n/en/community /en/community/ 301\n');
+  assert.deepEqual(englishPaths, ['/en/','/en/support/','/en/plus/','/en/privacy/','/en/community/']);
+  const headers = await readFile(join(out,'_headers'),'utf8');
+  for (const url of ['/join', '/family-join', ...[...policyPaths,...englishPaths].flatMap(path =>
+    [path === '/' ? 'https://nekonomado.com/' : path, '/'+policyFile(path)])]) {
+    const block = headers.split('\n'+url+'\n')[1].split(/\n(?=\S)/u)[0];
+    assert.match(block, /^  Cache-Control: public, max-age=0, must-revalidate, no-transform$/mu);
+    assert.doesNotMatch(block, /unsafe-inline|unsafe-eval/u);
+  }
+  const enCss = await readFile(join(out,'assets/en.css'),'utf8');
+  assert.doesNotMatch(enCss, /@import|url\s*\(/iu);
+  for (const route of englishPaths) {
+    const html = await readFile(join(out,policyFile(route)),'utf8');
+    assert.match(html, /<html lang="en-US">/u);
+    assert.ok(html.includes('href="/assets/en.css"'));
+    assert.doesNotMatch(html, /<script|<iframe|<form|US draft|working translation|Neko no Mado/iu);
+    for (const url of [route, '/'+policyFile(route)]) {
+      const rule = headers.split('\n'+url+'\n')[1].split(/\n(?=\S)/u)[0];
+      assert.match(rule, /default-src 'none'.*style-src 'self'/u);
+      assert.equal(rule.includes("img-src 'self'"), route === '/en/');
+    }
+    for (const [, link] of html.matchAll(/href="(\/en\/[^"]*)"/gu)) {
+      const [page, id] = link.split('#');
+      assert.ok(englishPaths.includes(page));
+      if (id) assert.ok((await readFile(join(out,policyFile(page)),'utf8')).includes('id="'+id+'"'));
+    }
+  }
   const aasa=JSON.parse(await readFile(join(out,'.well-known/apple-app-site-association'),'utf8'));
   assert.deepEqual(aasa.applinks.details,[{appIDs:[applicationIdentifier],components:[{'/':'/join'},{'/':'/family-join'}]}]);
   for (const path of ['join','family-join']) {
@@ -209,6 +235,10 @@ test('the generated pages pass the production policy checker before publication'
   });
   const result = await check();
   assert.equal(result.pages.length, policyPaths.length);
+  for (const path of ['/en/', '/en/support/', '/en/privacy/fake/', '/en/privacy/?unexpected=1']) {
+    await assert.rejects(check(html => html.replace('/en/privacy/', path)),
+      /unresolved internal policy link|outside the policy site/u);
+  }
   for (const phrase of [
     '言語とタイムゾーンの使い方', 'この上限の管理にiPhoneのタイムゾーンを送りません',
     '通知は日本語で届く場合があります', '言語を選んでも配信は始まりません',
@@ -247,6 +277,12 @@ test('Japanese and English invitations keep the same destination and private fra
         assert.equal(node('#steps').hidden === true, !userAgent.startsWith('iPhone'));
         assert.equal(node('#in-app-note').hidden === false, userAgent.includes('Instagram'));
         assert.equal(node('#steps .primary').href, 'https://apps.apple.com/jp/app/id6801962436');
+        assert.equal(node('#steps .primary').href.includes(hash), false);
+        if (language.startsWith('en')) {
+          assert.equal(node('#steps .primary').textContent, 'View on the App Store in Japan');
+          assert.match(node('#steps .primary + p').textContent, /original message/u);
+          assert.equal(node('main a[href="/privacy/"]').href, '/en/privacy/#'+(path==='join'?'invites':'notebook'));
+        }
         assert.equal([...nodes.values()].some(el => el.textContent?.includes(hash)), false);
       }
     }

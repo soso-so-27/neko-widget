@@ -12,7 +12,10 @@
   <title>まどへの招待 — ねこのまど</title>
   <link rel="stylesheet" href="assets/site.css">
   <style>
+    html:lang(en) h1 { text-wrap: balance; }
+    html:lang(en) .button.primary { background: #076ca8; color: #fff; border-color: #076ca8; }
     [hidden] { display: none !important; }
+    html:lang(en) .stage { display: none; }
     .stage { background: var(--bg); border-radius: 22px; padding: 28px 16px 18px; text-align: center; margin-bottom: 24px; }
     .stage svg { width: min(180px, 52vw); height: auto; display: block; margin: 0 auto; }
     .stage p { margin: 14px auto 0; color: var(--muted); font-size: 0.92rem; }
@@ -53,7 +56,7 @@
     <p id="desktop-note" hidden>iPhoneでこのリンクを開いてください。</p>
     <div id="steps">
       <a class="button primary" href="https://apps.apple.com/jp/app/id6801962436">App Store で入れる</a>
-      <p class="updated">入れたら、このリンクをもう一度開いてください。</p>
+      <p class="updated">インストール後、元のメッセージに戻って、同じ招待リンクをもう一度開いてください。</p>
       <p class="updated between">入れてあるときは</p>
       <a class="button" id="open-app" href="nekowidget://join">アプリで開く</a>
     </div>
@@ -66,13 +69,13 @@
     (function () {
       if (/^en(?:-|$)/i.test(navigator.language)) {
         document.documentElement.lang = 'en';
-        document.title = 'A window is waiting for you · Whisker Window';
+        document.title = 'You’re invited to a private window · Whisker Window';
         function setText(selector, text) {
           var node = document.querySelector(selector);
           if (node) node.textContent = text;
         }
         setText('.eyebrow', 'Whisker Window');
-        setText('main h1', 'A window is waiting for you');
+        setText('main h1', 'You’re invited to a private window');
         setText('main h1 + p', 'See photos from your family on your Home Screen. Joining is free.');
         document.querySelector('main svg').setAttribute('aria-label', 'Cat photo on the Home Screen');
         setText('main svg text', 'Nowa');
@@ -80,11 +83,12 @@
         setText('#android-note', 'Whisker Window is available on iPhone only.');
         setText('#desktop-note', 'Open this invitation on your iPhone.');
         setText('#steps .primary', 'View on the App Store in Japan');
-        setText('#steps .primary + p', 'Look for ねこのまど. After installing, open this invitation again.');
+        setText('#steps .primary + p', 'Look for ねこのまど in Japan. After installing Whisker Window, return to the original message and tap this invitation again.');
         setText('#steps .between', 'Already installed?');
         setText('#open-app', 'Open in Whisker Window');
         setText('#in-app-note', 'If the app doesn’t open, choose Open in Safari from the browser menu.');
-        setText('main a[href="/privacy/"]', 'How invitation links work (Japanese)');
+        setText('main a[href="/privacy/"]', 'How invitation links work');
+        document.querySelector('main a[href="/privacy/"]').href = '/en/privacy/#invites';
       }
       var hash = window.location.hash;
       if (hash && hash.length > 1) {

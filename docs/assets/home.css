@@ -148,3 +148,4 @@ footer h2{font-size:17px;margin-bottom:6px}
  .story-list span{align-self:end;margin:0}
  .story-list h3{align-self:start;font-size:16px}
 }
+header.wrap{flex-wrap:wrap;gap:6px 10px}header .brand,header nav a{white-space:nowrap}header nav{flex-wrap:wrap}

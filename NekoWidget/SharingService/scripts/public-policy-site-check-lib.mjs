@@ -768,12 +768,20 @@ export async function checkPublicPolicySite({
   const requiredSameOriginUrls = new Set(
     profileDefinition.requiredSharingBetaLink ? [new URL("../", baseUrl).href] : [],
   );
+  // A Japanese page may link only to its matching translation on the official host.
+  // The deployment check verifies the English documents and their slashless routes.
+  function allowedLinks(page) {
+    const links = page.name === "overview" ? overviewLinks :
+      page.name === "guide" ? readingLinks : expectedPageUrls;
+    if (profile !== "public-1.0" || normalizedBase !== "https://nekonomado.com/" ||
+        !["", "privacy/", "support/", "community/"].includes(page.path)) return links;
+    return new Set([...links, new URL("en/" + page.path, baseUrl).href]);
+  }
   const pages = await Promise.all(expectedPages.map((page, index) => fetchPolicyPage({
     page,
     pageUrl: pageUrls[index],
     baseUrl,
-    expectedPageUrls: page.name === "overview" ? overviewLinks :
-      page.name === "guide" ? readingLinks : expectedPageUrls,
+    expectedPageUrls: allowedLinks(page),
     requiredPageUrls: [
       ...corePageUrls,
       ...(page.requiredPageLinks ?? []).map((path) => new URL(path, baseUrl).href),
