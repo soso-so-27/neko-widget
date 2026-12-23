@@ -213,7 +213,7 @@ const PUBLIC_1_0_PAGES = Object.freeze([
 const CURRENT_PUBLIC_PAGES = PUBLIC_1_0_PAGES.map(page => page.name === "privacy"
   ? Object.freeze({
       ...page,
-      visibleRevisionDate: "2026-12-21",
+      visibleRevisionDate: "2026-12-23",
       requiredPhrases: [
         ...page.requiredPhrases, "Meta Platforms, Inc.", "初日とそれ以降に分けて件数を集計します",
         "日本時間の午前0時に戻ります",
@@ -223,6 +223,8 @@ const CURRENT_PUBLIC_PAGES = PUBLIC_1_0_PAGES.map(page => page.name === "privacy
         "受領確認から7日後と送信から30日後のうち、早い方まで",
         "中継用のコピーは削除対象",
         "期限が切れた端末では再取得できません",
+        "購入の自動計測を有効にしています", "他のビジネスからのアクティビティ",
+        "Metaへの送信を止める設定はありません",
       ],
       forbiddenPhrases: [
         ...page.forbiddenPhrases,
