@@ -117,11 +117,13 @@ class UsageReportBoundaryTests(unittest.TestCase):
 
     def test_counts_are_not_kept_in_user_defaults_or_written_per_tap(self) -> None:
         counter = source(COUNTER)
-        defaults_writes = re.findall(r"UserDefaults\.standard\.set\(([^\n]+)\)", counter)
+        defaults_writes = re.findall(r"\bdefaults\.set\(([^\n]+)\)", counter)
         self.assertEqual(set(defaults_writes), {"true, forKey: key", "records, forKey: Self.pendingPhotoSources",
                                                "next.revision.uuidString, forKey: Self.consentKey"})
         self.assertIn('let key = "usageReporting.first." + event.name', counter)
-        self.assertNotIn("UserDefaults.standard.set(ledger", counter)
+        self.assertNotIn("UserDefaults.standard.set(", counter)
+        self.assertNotIn("defaults.dictionaryRepresentation()", counter)
+        self.assertNotIn("defaults.set(ledger", counter)
         self.assertIn(".applicationSupportDirectory", counter)
         self.assertIn("isExcludedFromBackup = true", counter)
         count = block(counter, "    func count(_ event: UsageEvent) {")

@@ -5,7 +5,9 @@ import WidgetKit
 /// Optional daily statistics, main app only. No collection before opt-in.
 /// Save on consent, day change and background, never per tap.
 final class UsageCounter: @unchecked Sendable {
-    static let shared = UsageCounter()
+    static let shared = UsageCounter(defaults: .standard, storageURL: fileURL())
+    private let defaults: UserDefaults
+    private let storageURL: URL?
     private static let consentKey = "usageReporting.consent.v1"
     private let lock = NSLock()
     private var ledger: UsageLedger?
@@ -17,12 +19,13 @@ final class UsageCounter: @unchecked Sendable {
     private var deliveredReach: UsageReachPayload?
     private let calendar = UsageDayKey.calendar()
 
-    private init() {
-        let defaults = UserDefaults.standard
+    init(defaults: UserDefaults, storageURL: URL?) {
+        self.defaults = defaults
+        self.storageURL = storageURL
         // The legacy on value was a default, not an affirmative choice.
         defaults.removeObject(forKey: "usageReporting.enabled")
         let preference = defaults.string(forKey: Self.consentKey)
-        if let preference, let url = Self.fileURL(),
+        if let preference, let url = storageURL,
            let record = UsageConsentRecord.restore(preference: preference, data: try? Data(contentsOf: url)) {
             permission = UsagePermission(revision: record.revision)
             ledger = record.ledger
@@ -48,12 +51,12 @@ final class UsageCounter: @unchecked Sendable {
             guard enabled else { return }
             var records = pendingWindowPhotos()
             records[operation.uuidString] = [source.rawValue, String(Date.now.timeIntervalSince1970)]
-            UserDefaults.standard.set(records, forKey: Self.pendingPhotoSources)
+            defaults.set(records, forKey: Self.pendingPhotoSources)
         }
     }
 
     private func pendingWindowPhotos() -> [String: [String]] {
-        let stored = UserDefaults.standard.dictionary(forKey: Self.pendingPhotoSources) as? [String: [String]] ?? [:]
+        let stored = defaults.dictionary(forKey: Self.pendingPhotoSources) as? [String: [String]] ?? [:]
         let cutoff = Date.now.addingTimeInterval(-ProductionGroupWindowClient.outboxRetention).timeIntervalSince1970
         return stored.filter { $0.value.count == 2 && (Double($0.value[1]) ?? 0) >= cutoff }
     }
@@ -70,7 +73,7 @@ final class UsageCounter: @unchecked Sendable {
             guard enabled else { return }
             var records = pendingWindowPhotos()
             records.removeValue(forKey: operation.uuidString)
-            UserDefaults.standard.set(records, forKey: Self.pendingPhotoSources)
+            defaults.set(records, forKey: Self.pendingPhotoSources)
         }
     }
 
@@ -87,8 +90,8 @@ final class UsageCounter: @unchecked Sendable {
         locked {
             guard enabled else { return }
             let key = "usageReporting.first." + event.name
-            guard !UserDefaults.standard.bool(forKey: key) else { return }
-            UserDefaults.standard.set(true, forKey: key)
+            guard !defaults.bool(forKey: key) else { return }
+            defaults.set(true, forKey: key)
             let today = UsageDayKey.string(for: .now, calendar: calendar)
             ledger?.record(event, day: today, openingApp: event == .firstOpen ? Self.appVersion() : nil)
             noteDayLocked(today)
@@ -103,7 +106,7 @@ final class UsageCounter: @unchecked Sendable {
             let next = UsagePermission(revision: UUID())
             let empty = UsageLedger()
             guard save(UsageConsentRecord(revision: next.revision, ledger: empty)) else { return }
-            UserDefaults.standard.set(next.revision.uuidString, forKey: Self.consentKey)
+            defaults.set(next.revision.uuidString, forKey: Self.consentKey)
             ledger = empty
             permission = next
         } else {
@@ -119,13 +122,14 @@ final class UsageCounter: @unchecked Sendable {
     }
 
     private func clearLocalUsage() {
-        let defaults = UserDefaults.standard
         defaults.removeObject(forKey: Self.consentKey)
         defaults.removeObject(forKey: Self.pendingPhotoSources)
-        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("usageReporting.first.") {
-            defaults.removeObject(forKey: key)
+        // Leave every preference outside this feature alone.
+        for name in UsageEvent.allNames {
+            let key = "usageReporting.first." + name
+            if defaults.object(forKey: key) != nil { defaults.removeObject(forKey: key) }
         }
-        if let url = Self.fileURL() { try? FileManager.default.removeItem(at: url) }
+        if let url = storageURL { try? FileManager.default.removeItem(at: url) }
     }
 
     // MARK: Lifecycle (ProductionAppRootView)
@@ -261,7 +265,7 @@ final class UsageCounter: @unchecked Sendable {
     }
 
     private func save(_ record: UsageConsentRecord) -> Bool {
-        guard let url = Self.fileURL() else { return false }
+        guard let url = storageURL else { return false }
         do {
             var directory = url.deletingLastPathComponent()
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
