@@ -243,6 +243,8 @@ test('the generated pages pass the production policy checker before publication'
     '言語とタイムゾーンの使い方', 'この上限の管理にiPhoneのタイムゾーンを送りません',
     '通知は日本語で届く場合があります', '言語を選んでも配信は始まりません',
     '受領確認から7日後と送信から30日後のうち、早い方まで', '中継用のコピーは削除対象',
+    '購入の自動計測を有効にしています', '他のビジネスからのアクティビティ',
+    'Metaへの送信を止める設定はありません',
   ]) {
     await assert.rejects(check(html => html.replace(phrase, '')), /privacy is missing required policy content/u);
   }
@@ -251,7 +253,7 @@ test('the generated pages pass the production policy checker before publication'
     await assert.rejects(check(html => html.replace('</main>', '<p>' + legacy + '</p></main>')),
       /privacy contains forbidden policy content/u);
   }
-  await assert.rejects(check(html => html.replace('2026年12月21日', '2026年12月17日')),
+  await assert.rejects(check(html => html.replace('2026年12月23日', '2026年12月21日')),
     /privacy is missing the visible policy revision/u);
 });
 
