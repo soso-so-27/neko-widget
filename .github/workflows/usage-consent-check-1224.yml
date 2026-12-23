@@ -1,4 +1,4 @@
-name: Remaining consent checks on Intel
+name: Consent simulator checks on macOS 15 Intel
 on:
   push:
     branches: [diagnostic/usage-consent-1224]
@@ -6,35 +6,9 @@ on:
 permissions:
   contents: read
 jobs:
-  public:
-    runs-on: macos-26-intel
-    timeout-minutes: 48
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-        id: source
-        with:
-          ref: a47a8494756d8817a961217f99b1aec814cae72c
-          persist-credentials: false
-      - name: Verify candidate and Xcode
-        id: version
-        run: |
-          test "$(git rev-parse HEAD)" = "a47a8494756d8817a961217f99b1aec814cae72c"
-          xcodebuild -version
-          xcodebuild -version | grep -F 'Xcode 26.3'
-      - name: Build and inspect synthetic public products
-        timeout-minutes: 35
-        run: bash NekoWidget/ci/run-quick-ios-checks.sh public-build
-      - name: Launch verified public product
-        timeout-minutes: 12
-        run: |
-          cd NekoWidget/ci
-          sed 's/bounded 300 xcrun simctl bootstatus/bounded 600 xcrun simctl bootstatus/' run-quick-launch.sh > consent-launch.sh
-          bash consent-launch.sh
-  settings:
-    runs-on: macos-26-intel
-    timeout-minutes: 48
+  simulator:
+    runs-on: macos-15-intel
+    timeout-minutes: 90
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
@@ -100,38 +74,7 @@ jobs:
             ${{ runner.temp }}/native-ui-standard-0/results.md
           retention-days: 3
           if-no-files-found: warn
-  output:
-    runs-on: macos-26-intel
-    timeout-minutes: 48
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-        id: source
-        with:
-          ref: a47a8494756d8817a961217f99b1aec814cae72c
-          persist-credentials: false
-      - name: Verify candidate and Xcode
-        id: version
-        run: |
-          test "$(git rev-parse HEAD)" = "a47a8494756d8817a961217f99b1aec814cae72c"
-          xcodebuild -version
-          xcodebuild -version | grep -F 'Xcode 26.3'
-      - name: Allow time for the Intel simulator to complete first boot
-        run: |
-          xcrun simctl list runtimes
-          python3 - <<'PY'
-          from pathlib import Path
-          ci = Path("NekoWidget/ci")
-          script = (ci / "run-native-test-layer.sh").read_text()
-          assert script.count("check=True,timeout=120)") == 1
-          script = script.replace("check=True,timeout=120)", "check=True,timeout=600)")
-          old = 'if r.get("isAvailable") and ".iOS-" in r["identifier"]'
-          assert script.count(old) == 1
-          script = script.replace(old, old + ' and r["version"]=="26.2"')
-          (ci / "consent-xctest.sh").write_text(script)
-          PY
       - name: Run app-hosted output and migration tests
-        if: ${{ success() }}
+        if: ${{ !cancelled() && steps.version.outcome == 'success' }}
         timeout-minutes: 42
         run: bash NekoWidget/ci/consent-xctest.sh unit
