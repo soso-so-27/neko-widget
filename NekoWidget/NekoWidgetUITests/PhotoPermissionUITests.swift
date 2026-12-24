@@ -3804,6 +3804,84 @@ final class SoloMemoriesUITests: XCTestCase {
     }
 
     @MainActor
+    func testUsageSharingDefaultsOffAndPersistsWithdrawal() {
+        // Isolated simulator only. The synthetic fixture has no reporting URL.
+        // Use the existing small bilingual fixture with the shipping settings
+        // sheet, keeping the region fixed across the language change.
+        let app = XCUIApplication()
+        app.launchEnvironment["NEKO_UX_RECOVERY_CASE"] = "tool-profiles"
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP",
+                               "--app-store-screenshot-fixture", "--review-public-presentation"]
+        app.launch()
+        defer { app.terminate() }
+
+        @MainActor
+        func showSwitch(english: Bool = false) -> XCUIElement {
+            let tab = app.tabBars.buttons[english ? "Your cat" : "この子"].firstMatch
+            if tab.waitForExistence(timeout: 20) {
+                tab.tap()
+            } else {
+                let tools = app.buttons["main-tab-tools"].firstMatch
+                XCTAssertTrue(tools.waitForExistence(timeout: 15))
+                tools.tap()
+            }
+            let gear = app.buttons["tools-settings-button"]
+            XCTAssertTrue(gear.waitForExistence(timeout: 20))
+            for _ in 0..<8 where !gear.isHittable { app.swipeDown() }
+            gear.tap()
+            XCTAssertTrue(app.navigationBars[english ? "Settings" : "設定"].waitForExistence(timeout: 15))
+            let row = app.buttons["settings-usage-sharing"].firstMatch
+            for _ in 0..<7 where !row.isHittable { app.swipeUp() }
+            XCTAssertTrue(row.isHittable)
+            row.tap()
+            let control = app.switches["usage-sharing-switch"].firstMatch
+            XCTAssertTrue(control.waitForExistence(timeout: 8))
+            XCTAssertTrue(app.navigationBars[english ? "Share Usage Data" : "利用統計の共有"].exists)
+            return control
+        }
+
+        @MainActor
+        func flip(_ control: XCUIElement, to expected: String, screenshot: String) {
+            // SwiftUI can expose the whole row or just the switch. Tap the
+            // switch centre in either case, once, and observe the actual value.
+            let frame = control.frame
+            let x = frame.width > 100 ? min(frame.maxX - 30, app.frame.maxX - 61) : frame.midX
+            print("Usage switch frame", frame, "tap", x, frame.midY)
+            let point = app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: x - app.frame.minX, dy: frame.midY - app.frame.minY))
+            point.tap()
+            let current = app.switches["usage-sharing-switch"].firstMatch
+            var value = current.value as? String
+            for _ in 0..<3 where value != expected {
+                Thread.sleep(forTimeInterval: 0.5)
+                value = current.value as? String
+            }
+            capture(screenshot)
+            print("Usage switch after tap", value ?? "unavailable", "expected", expected)
+            XCTAssertEqual(value, expected)
+        }
+
+        let initial = showSwitch()
+        XCTAssertEqual(initial.value as? String, "0")
+        capture("usage-sharing-ja-off")
+        flip(initial, to: "1", screenshot: "usage-sharing-ja-on")
+        app.terminate()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_JP",
+                               "--app-store-screenshot-fixture", "--review-public-presentation",
+                               "--english-review-capture"]
+        app.launch()
+        let resumed = showSwitch(english: true)
+        capture("usage-sharing-en-on")
+        XCTAssertEqual(resumed.value as? String, "1")
+        flip(resumed, to: "0", screenshot: "usage-sharing-en-off")
+        app.terminate()
+        app.launch()
+        let restored = showSwitch(english: true)
+        capture("usage-sharing-en-restored")
+        XCTAssertEqual(restored.value as? String, "0")
+    }
+
+    @MainActor
     func testManagedPreservationDisabledHidesEntries() {
         let app = launchRecordPortabilityFixture()
         openSettings(in: app)

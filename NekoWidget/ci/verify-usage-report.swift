@@ -10,6 +10,34 @@ private func require(_ condition: @autoclosure () -> Bool, _ message: @autoclosu
 @main
 private struct UsageReportVerifier {
     static func main() throws {
+        // Only a matching preference and local file can restore permission.
+        let permission = UsagePermission(revision: UUID())
+        let persistent = permission.revision.uuidString
+        let fresh = UsageConsentRecord(revision: permission.revision, ledger: UsageLedger())
+        let encoded = try JSONEncoder().encode(fresh)
+        let legacy = try JSONEncoder().encode(UsageLedger())
+        require(UsageConsentRecord.restore(preference: nil, data: encoded) == nil, "no opt-in")
+        require(UsageConsentRecord.restore(preference: persistent, data: nil) == nil, "restored preference alone")
+        require(UsageConsentRecord.restore(preference: persistent, data: legacy) == nil, "legacy counts")
+        require(UsageConsentRecord.restore(preference: persistent, data: Data()) == nil, "corrupt data")
+        require(UsageConsentRecord.restore(preference: persistent, data: encoded)?.ledger == fresh.ledger, "relaunch")
+        let next = UsagePermission(revision: UUID())
+        require(UsageConsentRecord.restore(preference: next.revision.uuidString, data: encoded) == nil, "stale queue")
+        let completed = UUID()
+        require(permission.start(completed) { { fatalError("cancelled a completed request") } }, "starts once")
+        permission.finish(completed)
+        let cancelled = DispatchSemaphore(value: 0)
+        require(permission.start(UUID()) { { cancelled.signal() } }, "pending request")
+        permission.revoke()
+        permission.revoke()
+        require(cancelled.wait(timeout: .now()) == .success, "cancel pending")
+        require(cancelled.wait(timeout: .now()) == .timedOut, "cancel only once")
+        require(!permission.start(UUID()) { fatalError("ran a stale send") }, "withdrawal")
+        let expired = UUID()
+        require(next.start(expired) { { cancelled.signal() } }, "fresh consent")
+        next.finish(expired, cancel: true)
+        require(cancelled.wait(timeout: .now()) == .success, "background timeout")
+
         // Names: exactly the spec's list plus app_opened, one per Plus entry.
         let fixed: Set<String> = [
             "first_open", "trial_ready", "trial_tapped", "trial_verified",

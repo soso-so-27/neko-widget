@@ -2,6 +2,8 @@ name: Usage ingestion check
 on:
   pull_request:
     paths:
+      - 'NekoWidget/NekoWidget/Services/UsageReport.swift'
+      - 'NekoWidget/NekoWidget/Services/UsageCounter.swift'
       - 'UsageService/**'
       - 'NekoWidget/ci/*usage*'
       - '.github/workflows/usage-service.yml'
@@ -27,3 +29,11 @@ jobs:
       - run: npm ci --ignore-scripts --prefix NekoWidget/SharingService
       - run: node --test UsageService/worker.test.mjs
       - run: python3 NekoWidget/ci/test-usage-report-config.py
+      - name: Verify opt-in, withdrawal and daily reporting without a Mac
+        if: github.event_name == 'pull_request'
+        working-directory: NekoWidget
+        run: |
+          swiftc -parse-as-library NekoWidget/Services/UsageReport.swift \
+            Shared/Models/NekoCalendar.swift NekoWidget/Services/ReviewPromptPolicy.swift \
+            ci/verify-usage-report.swift -o "$RUNNER_TEMP/verify-usage-report"
+          "$RUNNER_TEMP/verify-usage-report"

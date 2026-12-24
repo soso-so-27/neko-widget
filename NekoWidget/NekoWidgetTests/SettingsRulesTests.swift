@@ -135,6 +135,61 @@ final class LocalizationFoundationTests: XCTestCase {
 /// Synthetic values only: no network, no purchase, no photos.
 @MainActor
 final class SettingsRulesTests: XCTestCase {
+    func testUsageOptInMigrationWithdrawalAndLocalIsolation() throws {
+        let suite = "test.usage." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let url = folder.appendingPathComponent("days.json")
+        let unrelated = folder.appendingPathComponent("unrelated.txt")
+        try Data("keep".utf8).write(to: unrelated)
+        defaults.set("keep", forKey: "unrelated")
+        let pending = "usageReporting.pendingWindowPhotoSources"
+        let operation = UUID()
+
+        for old in [nil, true, false] as [Bool?] {
+            defaults.set(old, forKey: "usageReporting.enabled")
+            defaults.set(["old": ["camera"]], forKey: pending)
+            var legacy = UsageLedger()
+            legacy.record(.appOpened, day: "2026-12-01")
+            try JSONEncoder().encode(legacy).write(to: url)
+            let counter = UsageCounter(defaults: defaults, storageURL: url)
+            XCTAssertFalse(counter.isEnabled)
+            counter.countFirstTime(.catsFound)
+            counter.rememberWindowPhoto(.camera, operation: operation)
+            XCTAssertNil(defaults.object(forKey: "usageReporting.first.cats_found"))
+            XCTAssertNil(defaults.object(forKey: pending))
+            XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+        }
+
+        let first = UsageCounter(defaults: defaults, storageURL: url)
+        first.setEnabled(true)
+        XCTAssertTrue(first.isEnabled)
+        let saved = try Data(contentsOf: url)
+        XCTAssertTrue(try JSONDecoder().decode(UsageConsentRecord.self, from: saved).ledger.isEmpty)
+        first.countFirstTime(.catsFound)
+        first.rememberWindowPhoto(.camera, operation: operation)
+        let nextLaunch = UsageCounter(defaults: defaults, storageURL: url)
+        XCTAssertTrue(nextLaunch.isEnabled)
+        XCTAssertEqual(nextLaunch.windowPhotoSource(operation: operation), .camera)
+        nextLaunch.setEnabled(false)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+        XCTAssertNil(defaults.object(forKey: pending))
+        XCTAssertNil(defaults.object(forKey: "usageReporting.first.cats_found"))
+        // Even if the previous file resurfaces, it cannot authorize sending.
+        try saved.write(to: url)
+        XCTAssertFalse(UsageCounter(defaults: defaults, storageURL: url).isEnabled)
+        XCTAssertEqual(try Data(contentsOf: unrelated), Data("keep".utf8))
+        XCTAssertEqual(defaults.string(forKey: "unrelated"), "keep")
+        let unavailable = UsageCounter(defaults: defaults, storageURL: nil)
+        unavailable.setEnabled(true)
+        XCTAssertFalse(unavailable.isEnabled)
+    }
+
     func testRecipientLanguageStaysInTheIntendedRequests() throws {
         let endpoint = try XCTUnwrap(URL(string: "https://example.invalid"))
         let data = Data("{}".utf8)

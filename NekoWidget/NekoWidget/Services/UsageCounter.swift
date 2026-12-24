@@ -2,38 +2,42 @@ import Foundation
 import Photos
 import WidgetKit
 
-/// Anonymous daily usage counts (spec 11/7). Main app only.
-///
-/// `count` changes memory only. The file (Application Support, excluded from
-/// backup) is written when the app goes to the background or when the day
-/// changes, never per tap or while scrolling. On becoming active, the earlier
-/// days (up to 7) are sent once each to Info.plist `UsageReportURL`; an empty
-/// or non-https value sends nothing. `setEnabled(false)` stops counting and
-/// deletes what is kept; 設定 has no switch since 11/8 (the policy tells it),
-/// and an earlier 「オフ」 stays off.
+/// Optional daily statistics, main app only. No collection before opt-in.
+/// Save on consent, day change and background, never per tap.
 final class UsageCounter: @unchecked Sendable {
-    static let shared = UsageCounter()
-    /// Settings' toggle. Absent means on (the spec's default).
-    static let enabledKey = "usageReporting.enabled"
-
+    static let shared = UsageCounter(defaults: .standard, storageURL: fileURL())
+    private let defaults: UserDefaults
+    private let storageURL: URL?
+    private static let consentKey = "usageReporting.consent.v1"
     private let lock = NSLock()
     private var ledger: UsageLedger?
-    private var enabled: Bool
+    private var permission: UsagePermission?
+    private var enabled: Bool { permission != nil }
     private var lastDay: String?
     private var sending = false
     private var widgetPlaced = false
     private var deliveredReach: UsageReachPayload?
     private let calendar = UsageDayKey.calendar()
 
-    private init() {
-        enabled = UserDefaults.standard.object(forKey: Self.enabledKey) as? Bool ?? true
+    init(defaults: UserDefaults, storageURL: URL?) {
+        self.defaults = defaults
+        self.storageURL = storageURL
+        // The legacy on value was a default, not an affirmative choice.
+        defaults.removeObject(forKey: "usageReporting.enabled")
+        let preference = defaults.string(forKey: Self.consentKey)
+        if let preference, let url = storageURL,
+           let record = UsageConsentRecord.restore(preference: preference, data: try? Data(contentsOf: url)) {
+            permission = UsagePermission(revision: record.revision)
+            ledger = record.ledger
+        } else {
+            clearLocalUsage()
+        }
     }
 
     func count(_ event: UsageEvent) {
         lock.lock(); defer { lock.unlock() }
         guard enabled else { return }
         let today = UsageDayKey.string(for: .now, calendar: calendar)
-        loadLocked()
         ledger?.record(event, day: today)
         noteDayLocked(today)
     }
@@ -47,25 +51,29 @@ final class UsageCounter: @unchecked Sendable {
             guard enabled else { return }
             var records = pendingWindowPhotos()
             records[operation.uuidString] = [source.rawValue, String(Date.now.timeIntervalSince1970)]
-            UserDefaults.standard.set(records, forKey: Self.pendingPhotoSources)
+            defaults.set(records, forKey: Self.pendingPhotoSources)
         }
     }
 
     private func pendingWindowPhotos() -> [String: [String]] {
-        let stored = UserDefaults.standard.dictionary(forKey: Self.pendingPhotoSources) as? [String: [String]] ?? [:]
+        let stored = defaults.dictionary(forKey: Self.pendingPhotoSources) as? [String: [String]] ?? [:]
         let cutoff = Date.now.addingTimeInterval(-ProductionGroupWindowClient.outboxRetention).timeIntervalSince1970
         return stored.filter { $0.value.count == 2 && (Double($0.value[1]) ?? 0) >= cutoff }
     }
 
     func windowPhotoSource(operation: UUID) -> WindowPhotoSource? {
-        locked { pendingWindowPhotos()[operation.uuidString]?.first.flatMap(WindowPhotoSource.init(rawValue:)) }
+        locked {
+            guard enabled else { return nil }
+            return pendingWindowPhotos()[operation.uuidString]?.first.flatMap(WindowPhotoSource.init(rawValue:))
+        }
     }
 
     func forgetWindowPhoto(operation: UUID) {
         locked {
+            guard enabled else { return }
             var records = pendingWindowPhotos()
             records.removeValue(forKey: operation.uuidString)
-            UserDefaults.standard.set(records, forKey: Self.pendingPhotoSources)
+            defaults.set(records, forKey: Self.pendingPhotoSources)
         }
     }
 
@@ -82,35 +90,57 @@ final class UsageCounter: @unchecked Sendable {
         locked {
             guard enabled else { return }
             let key = "usageReporting.first." + event.name
-            guard !UserDefaults.standard.bool(forKey: key) else { return }
-            UserDefaults.standard.set(true, forKey: key)
+            guard !defaults.bool(forKey: key) else { return }
+            defaults.set(true, forKey: key)
             let today = UsageDayKey.string(for: .now, calendar: calendar)
-            loadLocked()
             ledger?.record(event, day: today, openingApp: event == .firstOpen ? Self.appVersion() : nil)
             noteDayLocked(today)
         }
     }
 
-    /// Settings calls this when the toggle changes. Off deletes the kept days.
+    /// Only the dedicated settings toggle calls this. A failed save stays off.
     func setEnabled(_ value: Bool) {
         lock.lock(); defer { lock.unlock() }
-        enabled = value
-        guard !value else { return }
-        deliveredReach = nil
-        ledger = UsageLedger()
-        UserDefaults.standard.removeObject(forKey: Self.pendingPhotoSources)
-        lastDay = nil
-        if let url = Self.fileURL() { try? FileManager.default.removeItem(at: url) }
+        guard value != enabled else { return }
+        if value {
+            let next = UsagePermission(revision: UUID())
+            let empty = UsageLedger()
+            guard save(UsageConsentRecord(revision: next.revision, ledger: empty)) else { return }
+            defaults.set(next.revision.uuidString, forKey: Self.consentKey)
+            ledger = empty
+            permission = next
+        } else {
+            permission?.revoke()
+            permission = nil
+            ledger = nil
+            deliveredReach = nil
+            lastDay = nil
+            widgetPlaced = false
+            sending = false
+            clearLocalUsage()
+        }
+    }
+
+    private func clearLocalUsage() {
+        defaults.removeObject(forKey: Self.consentKey)
+        defaults.removeObject(forKey: Self.pendingPhotoSources)
+        // Leave every preference outside this feature alone.
+        for name in UsageEvent.allNames {
+            let key = "usageReporting.first." + name
+            if defaults.object(forKey: key) != nil { defaults.removeObject(forKey: key) }
+        }
+        if let url = storageURL { try? FileManager.default.removeItem(at: url) }
     }
 
     // MARK: Lifecycle (ProductionAppRootView)
 
     @MainActor
     func appBecameActive(viewModel: AppViewModel, plus: Bool) async {
-        guard isEnabled else { return }
+        guard let permit = locked({ permission }) else { return }
         // WidgetKit unable to answer keeps the last known value.
         let lastWidget = locked { widgetPlaced }
         let widget = await Self.anyWidgetPlaced() ?? lastWidget
+        guard locked({ permission === permit }) else { return }
         let state = Self.state(viewModel: viewModel, plus: plus, widget: widget)
         // 11/23: clears are made in the Widget, which cannot count; their
         // times are read here, before any day is sent (times only).
@@ -119,9 +149,8 @@ final class UsageCounter: @unchecked Sendable {
         let today = UsageDayKey.string(for: now, calendar: calendar)
         let endpoint = Self.endpoint()
         let jobs: [UsageDayRecord] = locked {
+            guard permission === permit else { return [] }
             widgetPlaced = widget
-            guard enabled else { return [] }
-            loadLocked()
             ledger?.recordCloudyClears(cleared, now: now, calendar: calendar)
             ledger?.markOpened(day: today)
             ledger?.setState(state, day: today)
@@ -135,29 +164,31 @@ final class UsageCounter: @unchecked Sendable {
         guard let endpoint, !jobs.isEmpty else { return }
         // Not tied to the view's task: a short trip to Control Center must not
         // cancel the sends.
-        Task.detached(priority: .utility) { await self.send(jobs, to: endpoint, fallbackState: state) }
+        Task.detached(priority: .utility) { await self.send(jobs, to: endpoint, fallbackState: state, under: permit) }
     }
 
-    private func send(_ jobs: [UsageDayRecord], to endpoint: URL, fallbackState state: UsageState) async {
+    private func send(_ jobs: [UsageDayRecord], to endpoint: URL, fallbackState state: UsageState,
+                      under permit: UsagePermission) async {
         let sender = UsageReportSender(endpoint: endpoint)
         for record in jobs {
+            guard locked({ permission === permit }) else { break }
             let payload = UsageReportPayload(record: record, fallbackState: state,
                                              app: Self.appVersion(), os: Self.osVersion())
             if record.dailyAccepted != true {
-                guard let body = try? payload.body(), await sender.post(body) else { continue }
-                locked { ledger?.acknowledgeDaily(record) }
+                guard let body = try? payload.body(), await sender.post(body, under: permit) else { continue }
+                locked { if permission === permit { ledger?.acknowledgeDaily(record) } }
             }
             // If iOS suspended the first exit early, retry those same reaches
             // with their original batch. A normal report remains independent.
-            if let snapshot = locked({ enabled ? ledger?.snapshot(for: record, app: payload.app, os: payload.os) : nil }) {
-                guard let data = try? snapshot.body(), await sender.post(data) else { continue }
+            if let snapshot = locked({ permission === permit ? ledger?.snapshot(for: record, app: payload.app, os: payload.os) : nil }) {
+                guard let data = try? snapshot.body(), await sender.post(data, under: permit) else { continue }
             }
             // Kept in memory until the next background write; a resend before
             // then carries the same batch, which the server counts once.
-            locked { ledger?.remove(day: record.day, batch: record.batch) }
+            locked { if permission === permit { ledger?.remove(day: record.day, batch: record.batch) } }
         }
         sender.finish()
-        locked { sending = false }
+        locked { if permission === permit { sending = false } }
     }
 
     /// Count an exit even when there is no second launch. Unchanged stages
@@ -165,7 +196,7 @@ final class UsageCounter: @unchecked Sendable {
     @MainActor
     func appEnteredBackground(viewModel: AppViewModel, plus: Bool) -> (@Sendable () async -> Void)? {
         lock.lock(); defer { lock.unlock() }
-        guard enabled, ledger != nil else { return nil }
+        guard let permit = permission, ledger != nil else { return nil }
         let today = UsageDayKey.string(for: .now, calendar: calendar)
         ledger?.setState(Self.state(viewModel: viewModel, plus: plus, widget: widgetPlaced), day: today)
         ledger?.prune(today: today, calendar: calendar)
@@ -175,16 +206,16 @@ final class UsageCounter: @unchecked Sendable {
               let snapshot = ledger?.snapshot(for: record, app: Self.appVersion(), os: Self.osVersion()),
               snapshot != deliveredReach else { return nil }
         return { [weak self] in
-            guard let self, self.isEnabled, !Task.isCancelled, let data = try? snapshot.body() else { return }
+            guard let self, self.locked({ self.permission === permit }), !Task.isCancelled, let data = try? snapshot.body() else { return }
             let sender = UsageReportSender(endpoint: endpoint)
             defer { sender.finish() }
-            if await sender.post(data) {
-                self.locked { if self.enabled { self.deliveredReach = snapshot } }
+            if await sender.post(data, under: permit) {
+                self.locked { if self.permission === permit { self.deliveredReach = snapshot } }
             }
         }
     }
 
-    private var isEnabled: Bool { locked { enabled } }
+    var isEnabled: Bool { locked { enabled } }
 
     /// Synchronous, so it is never held across an await.
     @discardableResult
@@ -228,31 +259,23 @@ final class UsageCounter: @unchecked Sendable {
         lastDay = today
     }
 
-    private func loadLocked() {
-        guard ledger == nil else { return }
-        guard let url = Self.fileURL(), let data = try? Data(contentsOf: url),
-              let stored = try? JSONDecoder().decode(UsageLedger.self, from: data) else {
-            ledger = UsageLedger(); return
-        }
-        ledger = stored
+    private func writeLocked() {
+        guard let permission, let ledger else { return }
+        _ = save(UsageConsentRecord(revision: permission.revision, ledger: ledger))
     }
 
-    private func writeLocked() {
-        guard let ledger, let url = Self.fileURL() else { return }
-        if ledger.isEmpty {
-            try? FileManager.default.removeItem(at: url); return
-        }
+    private func save(_ record: UsageConsentRecord) -> Bool {
+        guard let url = storageURL else { return false }
         do {
             var directory = url.deletingLastPathComponent()
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             var values = URLResourceValues()
             values.isExcludedFromBackup = true
-            try? directory.setResourceValues(values)
-            try JSONEncoder().encode(ledger).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-            var file = url
-            try? file.setResourceValues(values)
+            try directory.setResourceValues(values)
+            try JSONEncoder().encode(record).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            return true
         } catch {
-            // Counts are best effort; the next background write tries again.
+            return false
         }
     }
 
@@ -325,19 +348,39 @@ private final class UsageReportSender: Sendable {
         session = URLSession(configuration: configuration, delegate: UsageReportNoRedirect(), delegateQueue: nil)
     }
 
-    /// True only for 200 or 204.
-    func post(_ body: Data) async -> Bool {
-        let status = await statusCode(body)
+    /// Only automatic statistics use this path. Never start a revoked request.
+    func post(_ body: Data, under permit: UsagePermission) async -> Bool {
+        let id = UUID()
+        let status: Int? = await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                let started = permit.start(id) {
+                    let task = session.dataTask(with: request(body)) { _, response, error in
+                        permit.finish(id)
+                        continuation.resume(returning: error == nil ? (response as? HTTPURLResponse)?.statusCode : nil)
+                    }
+                    task.resume()
+                    return { task.cancel() }
+                }
+                if !started { continuation.resume(returning: nil) }
+            }
+        } onCancel: {
+            permit.finish(id, cancel: true)
+        }
         return status == 200 || status == 204
     }
 
-    func statusCode(_ body: Data) async -> Int? {
+    private func request(_ body: Data) -> URLRequest {
         var request = URLRequest(url: endpoint, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData, timeoutInterval: 15)
         request.httpMethod = "POST"
         request.httpShouldHandleCookies = false
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = body
-        guard let reply = try? await session.data(for: request) else { return nil }
+        return request
+    }
+
+    /// Explicit paper survey only. No automatic retry.
+    func statusCode(_ body: Data) async -> Int? {
+        guard let reply = try? await session.data(for: request(body)) else { return nil }
         return (reply.1 as? HTTPURLResponse)?.statusCode
     }
 

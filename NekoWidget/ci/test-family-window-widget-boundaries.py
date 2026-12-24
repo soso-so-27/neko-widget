@@ -7250,7 +7250,8 @@ class OnePlaceSettingsTests(unittest.TestCase):
         self.assertIn('Label("アカウントとデータを消す"', row)
         # The old rows are gone from 設定 and from 自動保存.
         self.assertNotIn('"settings-group-identity-deletion"', settings)
-        choices = section(settings, "struct AccountDeletionChoicesView: View {", "struct SettingsSheetHost")
+        # Only inspect this struct. Neighbouring settings pages have their own footers.
+        choices = section(settings, "struct AccountDeletionChoicesView: View {", "\n}")
         self.assertIn("GroupIdentityDeletionView(client: client)", choices)
         self.assertIn("ManagedPreservationView(deletesAccount: true)", choices)
         self.assertEqual(choices.count("} footer: {"), 3, "each choice says what it deletes, then the one Plus note")

@@ -1,6 +1,159 @@
 {
   "sourceLanguage": "ja",
   "strings": {
+    "利用統計の共有": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share Usage Data"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "利用統計の共有"
+          }
+        }
+      }
+    },
+    "利用統計を送る": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send usage data"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "利用統計を送る"
+          }
+        }
+      }
+    },
+    "アプリの改善に協力する場合だけオンにしてください。オフでもすべての機能を使えます。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can help improve the app by sharing usage data. All features work with sharing off."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリの改善に協力する場合だけオンにしてください。オフでもすべての機能を使えます。"
+          }
+        }
+      }
+    },
+    "送る内容": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What gets shared"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "送る内容"
+          }
+        }
+      }
+    },
+    "機能ごとの利用回数、Plusや無料体験の利用状況、写真へのアクセス権、ウィジェットや家族の手帳の利用状況、猫やまどのおおよその数、アプリとiOSのバージョンを運営者に送ります。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The app sends the developer daily feature counts, Plus and free trial activity, photo access level, widget and Family Notebook use, approximate numbers of cats and windows, and the app and iOS versions."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "機能ごとの利用回数、Plusや無料体験の利用状況、写真へのアクセス権、ウィジェットや家族の手帳の利用状況、猫やまどのおおよその数、アプリとiOSのバージョンを運営者に送ります。"
+          }
+        }
+      }
+    },
+    "写真、猫の名前、メモの内容は送りません。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usage data never includes photos, cat names, or the contents of notes."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真、猫の名前、メモの内容は送りません。"
+          }
+        }
+      }
+    },
+    "いつでも停止できます": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can stop at any time"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "いつでも停止できます"
+          }
+        }
+      }
+    },
+    "オフにすると集計と送信を停止し、端末に残っている未送信の統計を削除します。すでに届いた統計は取り消せません。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turning this off stops collection and sharing and deletes unsent usage data from this device. Data already received cannot be recalled."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オフにすると集計と送信を停止し、端末に残っている未送信の統計を削除します。すでに届いた統計は取り消せません。"
+          }
+        }
+      }
+    },
+    "設定を保存できなかったため、共有はオフのままです。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your preference couldn’t be saved. Sharing is still off."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定を保存できなかったため、共有はオフのままです。"
+          }
+        }
+      }
+    },
     "選んだ写真を読み込めなかったため、資料を作成できませんでした。写真を確認してからもう一度お試しください。": {
       "extractionState": "manual",
       "localizations": {

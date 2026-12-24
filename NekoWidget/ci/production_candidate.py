@@ -125,9 +125,6 @@ def settings(contract, *, synthetic=False, app_store_submission=False):
         if match:
             result[match[1]] = match[2].strip()
     result.update(values)
-    if synthetic:
-        result["META_APP_ID"] = "1"
-        result["META_CLIENT_TOKEN"] = "synthetic-client-token"
     result["USAGE_REPORT_URL"] = "" if synthetic else module("usage_report_config").PRODUCTION
     require(urlsplit(values["OFFICIAL_WINDOW_FEED_URL"]).path == "/catalog.json",
             "Official feed must use base /catalog.json; the app appends each channel path")
@@ -179,19 +176,10 @@ def verify_public_hosts(app):
                 overlap = window[-1024:]
 
 
-def verify_meta_device_frameworks(app):
-    # meta/facebook-ios-sdk#3997: arm64e in an embedded framework can break App Store updates.
-    for name in ("FBSDKCoreKit", "FBSDKCoreKit_Basics", "FBAEMKit"):
-        binary = app / "Frameworks" / (name + ".framework") / name
-        require(binary.is_file(), "Missing Meta framework executable: " + name)
-        architectures = subprocess.check_output(["lipo", "-archs", binary], text=True).split()
-        require(architectures == ["arm64"], f"{name} must contain only arm64, found {architectures}")
-
-
 def verify_products(app, contract, *, synthetic=False, app_store_submission=False):
     expected = settings(contract, synthetic=synthetic, app_store_submission=app_store_submission)
     if not synthetic:
-        verify_meta_device_frameworks(app)
+        module("check-meta-sdk").check_product(app)
     verify_public_hosts(app)
     config = (ROOT / "Config.xcconfig").read_text(encoding="utf-8")
     identity_keys = dict(zip(TARGETS, ("APP_BUNDLE_IDENTIFIER", "SHARE_EXTENSION_BUNDLE_IDENTIFIER", "WIDGET_BUNDLE_IDENTIFIER")))

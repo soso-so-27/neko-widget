@@ -87,6 +87,35 @@ class ProductionCandidateTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "NSPhotoLibraryUsageDescription"):
             self.verify()
 
+    def test_no_meta_sdk_in_host_or_extensions(self):
+        check = candidate.module("check-meta-sdk")
+        for api in ("AppEvents", "import FacebookCore", "FBSDKCoreKit", "ATTrackingManager"):
+            self.assertRegex(api, check.FORBIDDEN)
+        safe = "binary:\n/usr/lib/libSystem.B.dylib\n"
+        linked = safe + "@rpath/FBSDKCoreKit.framework/FBSDKCoreKit\n"
+        # The offline fixtures have no Mach-O. Exercise the same product checks
+        # with synthetic load commands, including an extension-only dependency.
+        for product in (self.app, *self.app.rglob("*.appex")):
+            path = product / "Info.plist"
+            values = plistlib.loads(path.read_bytes())
+            values["CFBundleExecutable"] = "Synthetic"
+            path.write_bytes(plistlib.dumps(values))
+        with patch.object(check.subprocess, "check_output", return_value=safe):
+            check.check_product(self.app)
+            embedded = self.app / "Frameworks/FBSDKCoreKit.framework"
+            embedded.mkdir(parents=True)
+            with self.assertRaises(ValueError):
+                check.check_product(self.app)
+            embedded.rmdir()
+        for index in range(3):
+            with patch.object(check.subprocess, "check_output", side_effect=[safe] * index + [linked]):
+                with self.assertRaisesRegex(ValueError, "Advertising SDK linked"):
+                    check.check_product(self.app)
+        host = plistlib.loads((self.app / "Info.plist").read_bytes())
+        for key in ("FacebookAppID", "FacebookAutoLogAppEventsEnabled", "NSUserTrackingUsageDescription"):
+            with self.assertRaises(ValueError):
+                check.check_plist({**host, key: True})
+
     def test_complete_three_product_contract(self):
         self.verify()
 

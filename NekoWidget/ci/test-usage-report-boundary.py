@@ -54,7 +54,7 @@ class UsageReportBoundaryTests(unittest.TestCase):
         self.assertNotIn("dailyAccepted", payload)
         counter = source(COUNTER)
         self.assertIn("if record.dailyAccepted != true", counter)
-        self.assertLess(counter.index("await sender.post(body)"), counter.index("ledger?.acknowledgeDaily(record)"))
+        self.assertLess(counter.index("await sender.post(body, under: permit)"), counter.index("ledger?.acknowledgeDaily(record)"))
         ledger = block(report, "struct UsageLedger: Codable, Equatable, Sendable {")
         # 11/23: the くもりのまど mark stays on the iPhone (the payload's fields are pinned above).
         self.assertEqual(stored_properties(ledger), {"days", "cloudyClearedThrough", "firstReaches", "openingBuild"})
@@ -117,10 +117,13 @@ class UsageReportBoundaryTests(unittest.TestCase):
 
     def test_counts_are_not_kept_in_user_defaults_or_written_per_tap(self) -> None:
         counter = source(COUNTER)
-        defaults_writes = re.findall(r"UserDefaults\.standard\.set\(([^\n]+)\)", counter)
-        self.assertEqual(set(defaults_writes), {"true, forKey: key", "records, forKey: Self.pendingPhotoSources"})
+        defaults_writes = re.findall(r"\bdefaults\.set\(([^\n]+)\)", counter)
+        self.assertEqual(set(defaults_writes), {"true, forKey: key", "records, forKey: Self.pendingPhotoSources",
+                                               "next.revision.uuidString, forKey: Self.consentKey"})
         self.assertIn('let key = "usageReporting.first." + event.name', counter)
-        self.assertNotIn("UserDefaults.standard.set(ledger", counter)
+        self.assertNotIn("UserDefaults.standard.set(", counter)
+        self.assertNotIn("defaults.dictionaryRepresentation()", counter)
+        self.assertNotIn("defaults.set(ledger", counter)
         self.assertIn(".applicationSupportDirectory", counter)
         self.assertIn("isExcludedFromBackup = true", counter)
         count = block(counter, "    func count(_ event: UsageEvent) {")
@@ -142,14 +145,30 @@ class UsageReportBoundaryTests(unittest.TestCase):
                 self.assertNotIn("UsageCounter", path.read_text(encoding="utf-8"), str(path))
 
     def test_settings_switch_and_lifecycle(self) -> None:
-        # 11/8: no switch in 設定; the policy tells it. An earlier 「オフ」 stays off.
         settings = source("NekoWidget/Views/SettingsView.swift")
-        for gone in ("usageReportingEnabled", "利用状況を送る", '"settings-usage-reporting"'):
-            self.assertNotIn(gone, settings)
+        for required in ('"settings-usage-sharing"', '"usage-sharing-switch"',
+                         'UsageCounter.shared.isEnabled', 'UsageCounter.shared.setEnabled(requested)'):
+            self.assertIn(required, settings)
         counter = source(COUNTER)
-        disable = block(counter, "    func setEnabled(_ value: Bool) {")
-        self.assertIn("removeItem(at: url)", disable)
-        self.assertIn("enabled = UserDefaults.standard.object(forKey: Self.enabledKey) as? Bool ?? true", counter)
+        self.assertNotIn("?? true", counter)
+        self.assertEqual(counter.count('"usageReporting.enabled"'), 1)
+        self.assertIn('removeObject(forKey: "usageReporting.enabled")', counter)
+        self.assertIn('UsageConsentRecord.restore(preference:', counter)
+        toggle = block(counter, "    func setEnabled(_ value: Bool) {")
+        for required in ('permission?.revoke()', 'permission = nil', 'ledger = nil', 'clearLocalUsage()',
+                         'guard save(UsageConsentRecord(', 'let next = UsagePermission(revision: UUID())'):
+            self.assertIn(required, toggle)
+        cleanup = block(counter, "    private func clearLocalUsage() {")
+        for required in ('removeItem(at: url)', 'Self.pendingPhotoSources', 'Self.consentKey'):
+            self.assertIn(required, cleanup)
+        self.assertIn("permission === permit", block(counter, "    private func send("))
+        self.assertIn("self.permission === permit", block(counter, "    func appEnteredBackground("))
+        self.assertEqual(counter.count("under: permit)"), 4)
+        self.assertEqual(counter.count("sender.statusCode("), 1)
+        self.assertIn("sender.statusCode(data)", block(counter, "    static func submitPaper("))
+        self.assertIn("permit.start(id)", counter)
+        self.assertIn("permit.finish(id, cancel: true)", counter)
+        self.assertIn("return { task.cancel() }", counter)
         app = source("NekoWidget/App/NekoWidgetApp.swift")
         self.assertIn("await UsageCounter.shared.appBecameActive(viewModel: viewModel,", app)
         self.assertIn("UsageCounter.shared.appEnteredBackground(viewModel: viewModel,", app)
