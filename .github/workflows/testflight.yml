@@ -1218,6 +1218,7 @@ jobs:
               requires_safety_analysis: bool = False,
               requires_push: bool = False,
               requires_apple_sign_in: bool = False,
+              requires_age_range: bool = False,
           ) -> None:
               with open(path, "rb") as handle:
                   profile = plistlib.load(handle)
@@ -1249,6 +1250,8 @@ jobs:
                   raise SystemExit(f"{label} profile does not contain Sign in with Apple entitlement.")
               if not requires_apple_sign_in and apple_sign_in:
                   raise SystemExit(f"{label} profile unexpectedly contains Sign in with Apple entitlement.")
+              if requires_age_range and entitlements.get("com.apple.developer.declared-age-range") is not True:
+                  raise SystemExit(f"{label} profile does not contain Declared Age Range entitlement.")
               if entitlements.get("get-task-allow") is not False:
                   raise SystemExit(f"{label} profile is not a distribution profile (get-task-allow).")
               if profile.get("ProvisionsAllDevices") is True or profile.get("ProvisionedDevices"):
@@ -1275,6 +1278,7 @@ jobs:
               requires_safety_analysis=True,
               requires_push=True,
               requires_apple_sign_in=True,
+              requires_age_range=True,
           )
           validate_profile(widget_path, widget_id, "Widget")
           validate_profile(share_path, share_id, "Share Extension", requires_safety_analysis=True)

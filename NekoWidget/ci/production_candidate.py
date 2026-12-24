@@ -281,8 +281,11 @@ def verify_signatures(app):
                     and entitlements.get("com.apple.developer.icloud-services") == ["CloudKit"]
                     and entitlements.get("com.apple.developer.icloud-container-environment") == "Production", "Existing CloudKit access boundary changed")
             require(entitlements.get("com.apple.developer.associated-domains") == ["applinks:nekonomado.com"], "Reviewed invite domain changed")
+            # Without it Apple's age range request fails and the app never checks.
+            require(entitlements.get("com.apple.developer.declared-age-range") is True, "Declared Age Range entitlement missing")
         else:
             require(not entitlements.get("aps-environment") and not entitlements.get("com.apple.developer.applesignin"), "Extension received account/push capabilities")
+            require("com.apple.developer.declared-age-range" not in entitlements, "Extension received the age range capability")
         if target != "NekoWidgetWidgetExtension":
             require(entitlements.get("keychain-access-groups") == [f"{team}.{info['CFBundleIdentifier']}", info["GroupShareKeychainGroup"]]
                     and info["GroupShareKeychainGroup"].startswith(team + "."), "Group Share credential scope differs from signature")
