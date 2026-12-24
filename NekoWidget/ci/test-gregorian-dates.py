@@ -96,6 +96,39 @@ class GregorianDatesTests(unittest.TestCase):
         self.assertIn("ci/verify-usage-report.swift", source("ci/run-cheap-safety-checks.sh"))
         self.assertIn("NekoWidget/Services/ReviewPromptPolicy.swift", source("ci/run-cheap-safety-checks.sh"))
 
+    def test_a_day_the_cloudy_window_was_cleared_counts_and_settings_has_a_rating_row(self) -> None:
+        # 12/25: the tag is tapped in the Widget, which does not open the app,
+        # so those days never reached the 3 the review prompt waits for.
+        policy = source("NekoWidget/Services/ReviewPromptPolicy.swift")
+        self.assertIn("static func usedDays(_ days: [String], clearedAt times: [Date],", policy)
+        self.assertIn("days + times.map { dayKey($0, calendar: calendar) }", policy)
+        tab = source("NekoWidget/Views/MainTabView.swift")
+        ask = tab[tab.index("private func askForReviewAfterPhotoIfDue"):]
+        ask = ask[:ask.index("\n    }\n")]
+        read = ask[ask.index("if Version1.isOn, firstThisSession,"):ask.index("guard Version1.isOn,")]
+        # Read off the main thread, once a launch, and only while it can matter.
+        self.assertIn("Set(usedDays).count < ReviewPromptPolicy.requiredDays", read)
+        self.assertIn("!defaults.bool(forKey: ReviewPromptPolicy.askedAfterPhotoKey)", read)
+        self.assertIn("!defaults.bool(forKey: ReviewPromptPolicy.askedAfterMonthlyBookKey)", read)
+        self.assertIn("await Task.detached(priority: .utility) {\n"
+                      "                CloudyWindowStore.shared.clearedTimes()\n"
+                      "            }.value", read)
+        self.assertIn("usedDays = ReviewPromptPolicy.usedDays(usedDays, clearedAt: cleared)", read)
+        self.assertNotIn("defaults.set(", read)  # nothing is written for it
+        self.assertIn("usedDays: usedDays,", ask)
+        # 設定: Apple's own review form, only where the store page is offered.
+        listing = source("Shared/Sharing/ClientUpgradeRequirement.swift")
+        self.assertIn('return URL(string: page.absoluteString + "?action=write-review")', listing)
+        settings = source("NekoWidget/Views/SettingsView.swift")
+        row = settings[settings.index("if let url = AppStoreListing.reviewURL {"):]
+        row = row[:row.index("} header: {")]
+        self.assertIn('ExternalLinkRow("App Storeで評価する", systemImage: "star")', row)
+        self.assertIn('.accessibilityIdentifier("settings-rate-app")', row)
+        self.assertLess(settings.index('"settings-recommend-app"'), settings.index('"settings-rate-app"'))
+        self.assertEqual(len(re.findall(r"requestReview\(\)", tab)), 1)
+        catalog = source("Shared/Localization/Localizable.xcstrings")
+        self.assertIn('"value": "Rate on the App Store"', catalog)
+
 
 if __name__ == "__main__":
     unittest.main()

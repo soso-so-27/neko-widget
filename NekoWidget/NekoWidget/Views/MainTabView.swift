@@ -2067,9 +2067,21 @@ struct MainTabView: View {
         let defaults = UserDefaults.standard
         let firstThisSession = !Self.reviewPhotoOpenedThisSession
         Self.reviewPhotoOpenedThisSession = true
+        var usedDays = defaults.stringArray(forKey: ReviewPromptPolicy.usedDaysKey) ?? []
+        // 12/25: a day the cloudy window was cleared in the Widget counts too
+        // (that tap does not open the app). Read once a launch at most, and
+        // only while the app's own days are short and nothing was asked yet.
+        if Version1.isOn, firstThisSession, Set(usedDays).count < ReviewPromptPolicy.requiredDays,
+           !defaults.bool(forKey: ReviewPromptPolicy.askedAfterPhotoKey),
+           !defaults.bool(forKey: ReviewPromptPolicy.askedAfterMonthlyBookKey) {
+            let cleared = await Task.detached(priority: .utility) {
+                CloudyWindowStore.shared.clearedTimes()
+            }.value
+            usedDays = ReviewPromptPolicy.usedDays(usedDays, clearedAt: cleared)
+        }
         guard Version1.isOn,
               ReviewPromptPolicy.mayAskAfterPhoto(
-                usedDays: defaults.stringArray(forKey: ReviewPromptPolicy.usedDaysKey) ?? [],
+                usedDays: usedDays,
                 widgetPlaced: true,  // WidgetKit is asked last, only when the rest holds.
                 onboardingDone: !OnboardingPresentationPersistence.requiresPresentation(
                     completedVersion: defaults.integer(forKey: OnboardingPresentationPersistence.completedVersionKey)),
