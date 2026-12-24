@@ -575,7 +575,8 @@ struct AppRootView: View {
             openRestore: ManagedPreservationConfiguration.current.isEnabled
                 ? { showsOnboardingRestore = true } : nil,
             receivedPhotoIDs: viewModel.receivedPhotoIdentifiers,
-            makeAlbumOffer: firstAlbumOffer
+            makeAlbumOffer: firstAlbumOffer,
+            trialOfferIsReady: { await MembershipOfferModel.firstDayTrialIsReady() }
         )
         // A first run saved on the Plus page resumes it over the person's own
         // cat, as everywhere else, never the cat symbol (11/10).
@@ -584,8 +585,9 @@ struct AppRootView: View {
         } : nil)
     }
 
-    /// Do not load the catalog until the person actually chooses the sample.
-    /// The example uses only their selected local photo, never a received copy.
+    /// Do not load the catalog until the person leaves the scan page (12/25:
+    /// everyone whose cat was found then meets the sample once) or chooses it.
+    /// The example uses only their own local photo, never a received copy.
     private var firstAlbumOffer: (() -> MembershipOfferModel)? {
         guard Version1.isOn, PlusOfferAvailability.isConfigured, !membershipAccess.hasPersonalPlus(),
               !UserDefaults.standard.bool(forKey: FirstPlusOfferPolicy.shownKey),

@@ -100,6 +100,11 @@ final class AppStoreScreenshotUITests: XCTestCase {
         }
         capture("02-onboarding-scan")
         guard tap("initial-scan-continue") else { return }
+        // 12/25: with a found cat and a free trial to show, the way out
+        // passes the sample album once.
+        if app.buttons["membership-offer-stays-free"].waitForExistence(timeout: 3) {
+            guard tap("membership-offer-stays-free") else { return }
+        }
         if app.buttons["onboarding-plus-offer-skip"].waitForExistence(timeout: 3) {
             guard tap("onboarding-plus-offer-skip") else { return }
         }

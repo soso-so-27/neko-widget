@@ -349,6 +349,9 @@ struct OnboardingPresentationState: Equatable, Sendable {
 /// How the first run ended does not matter (11/12). It never shares a launch
 /// with the review prompt or the notification request, and waits while any
 /// other screen is presented.
+/// 12/25: someone whose cat was found already meets the offer on the way out
+/// of the scan page (`OnboardingView`), which sets `shownKey`. This later
+/// offer remains for a first run that ended without it.
 enum FirstPlusOfferPolicy {
     /// When the first run ended, by any path (seconds since 1970). Written
     /// once, when the first run ends; never while scrolling.

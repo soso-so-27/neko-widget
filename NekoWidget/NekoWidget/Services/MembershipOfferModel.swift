@@ -519,6 +519,17 @@ final class MembershipOfferModel: ObservableObject {
         return store.canStartNewPurchase ? quote : nil
     }
 
+    /// 12/25: whether the first day's sample album can offer a free trial
+    /// right now. It joins the app's ordinary startup and reads the loaded
+    /// catalog only: it never restores, refreshes a receipt or begins a
+    /// purchase. The sheet and the purchase still check a fresh quote.
+    static func firstDayTrialIsReady() async -> Bool {
+        guard Version1.isOn, PlusOfferAvailability.isConfigured, !Task.isCancelled else { return false }
+        await PlusPurchaseStore.productionShared.start()
+        guard !Task.isCancelled, let quote = await guideQuote() else { return false }
+        return quote.trialPeriod != nil && !quote.isPreview
+    }
+
     static func live(presentsOffer: Bool = true) -> MembershipOfferModel {
         let store = PlusPurchaseStore.productionShared
         let client = MembershipStoreKitClient(purchases: store)

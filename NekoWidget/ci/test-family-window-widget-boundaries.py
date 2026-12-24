@@ -3180,6 +3180,53 @@ try MomentSharingStateStore.verifyPrivateAlias()
         self.assertIn("case .onboarding: nil", model)
         self.assertNotIn("毎日新しくなるのはPlus", model)
 
+    def test_leaving_the_scan_page_passes_the_sample_album_once(self) -> None:
+        """12/25: everyone whose cat was found meets the sample album and the trial."""
+        onboarding = source("NekoWidget/Views/OnboardingView.swift")
+        leaving = section(onboarding, "private func passesAlbumOffer(toApp: Bool) -> Bool {",
+                          "private func albumOfferPage(")
+        # Only with a free trial to show, a found cat and a dated photo of the
+        # person's own; once, and never over another screen of the first run.
+        for part in ("guard canOfferOnLeaving, page == .scanResult, albumOffer == nil, !albumOfferWasShown,",
+                     "scan.displayedCatCount > 0, let makeAlbumOffer,",
+                     "let photo = firstDayBookPhoto else { return false }",
+                     "albumOfferLeadsToApp = toApp"):
+            self.assertIn(part, leaving)
+        self.assertIn("bookPhoto ?? resultPhotos.first { canOpenBook($0) }", onboarding)
+        book = section(onboarding, "private func canOpenBook(_ photo: PhotoPresentation) -> Bool {",
+                       "private var bookPhoto: PhotoPresentation? {")
+        self.assertIn("photo.creationDate != nil", book)
+        self.assertIn("!receivedPhotoIDs.contains(photo.localIdentifier)", book)
+        # Both ways out pass it, and go on to where the person was heading.
+        self.assertIn("if !passesAlbumOffer(toApp: false) { page = .widgetGuide }", onboarding)
+        self.assertIn("if !passesAlbumOffer(toApp: true) { finishWithoutWidgetPhoto() }", onboarding)
+        page = section(onboarding, "private func albumOfferPage(", "/// A message while the search has stopped")
+        self.assertIn("onboardingPhoto: offeredBookPhoto", page)
+        self.assertIn("if albumOfferLeadsToApp {\n                finishWithoutWidgetPhoto()", page)
+        self.assertIn("FirstPlusOfferPolicy.noteShown()", page)
+        # The answer is asked passively, from the catalog the app already loads.
+        ask = section(onboarding, ".task(id: page == .scanResult && makeAlbumOffer != nil) {",
+                      ".onChange(of: page, initial: true)")
+        self.assertIn("guard page == .scanResult, makeAlbumOffer != nil, !canOfferOnLeaving,", ask)
+        model = source("NekoWidget/Services/MembershipOfferModel.swift")
+        ready = section(model, "static func firstDayTrialIsReady() async -> Bool {", "static func live(")
+        self.assertIn("await PlusPurchaseStore.productionShared.start()", ready)
+        self.assertIn("let quote = await guideQuote()", ready)
+        self.assertIn("quote.trialPeriod != nil && !quote.isPreview", ready)
+        for never in ("restore", "purchase(", "refreshProductsForOffer"):
+            self.assertNotIn(never, ready.split("{", 1)[1])
+        app_root = source("NekoWidget/App/AppRootView.swift")
+        self.assertIn("trialOfferIsReady: { await MembershipOfferModel.firstDayTrialIsReady() }", app_root)
+        # Fixtures that only walk past the scan page keep the direct path.
+        fixture = source("NekoWidget/App/AppStoreScreenshotFixture.swift")
+        self.assertIn('guard CommandLine.arguments.contains("--first-day-album-offer") else { return nil }', fixture)
+        # The free way on is said on the screen, under 「今は見送る」.
+        offer = source("NekoWidget/Views/MembershipOfferView.swift")
+        stays = section(offer, "    private var staysFree: some View {", "    private var leadsWithBook: Bool {")
+        self.assertLess(stays.index('Text("今は見送る")'), stays.index("Text(NSLocalizedString(Self.staysFreeLine, comment: \"\"))"))
+        self.assertIn(".accessibilityHint(NSLocalizedString(Self.staysFreeLine, comment: \"\"))", stays)
+        self.assertIn(".accessibilityHidden(true)", stays)
+
     def test_paired_consent_renewal_and_dynamic_build_identity_are_explicit(self) -> None:
 
         presentation = source("NekoWidget/Views/PairingPresentation.swift")
