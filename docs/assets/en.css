@@ -34,6 +34,12 @@ figcaption{text-align:center;font-family:Georgia,serif;font-style:italic;font-si
 .num{display:inline-block;border-bottom:2px solid var(--teal);padding-bottom:3px}
 .duo img{max-height:420px}
 .duo h3{margin-top:28px}
+.closing{display:flex;flex-wrap:wrap;align-items:center;gap:18px 22px;padding:34px 0 56px;border-top:1px solid var(--line)}
+.closing img{width:64px;height:64px;border-radius:15px}
+.closing div{flex:1 1 180px}
+.closing h2{font-size:28px}
+.closing small{margin-top:6px}
+.nb{white-space:nowrap}
 footer{border-top:1px solid var(--line);padding:24px 0 38px}
 footer strong{margin-right:auto;font-size:16px}
 .read{max-width:735px;padding:58px 0 72px}
