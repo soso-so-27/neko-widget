@@ -245,6 +245,10 @@ test('the generated pages pass the production policy checker before publication'
     '受領確認から7日後と送信から30日後のうち、早い方まで', '中継用のコピーは削除対象',
     '購入の自動計測を有効にしています', '他のビジネスからのアクティビティ',
     'Metaへの送信を止める設定はありません',
+    '初めて使うときも、この設定がない版から更新したときも、共有はオフです',
+    '未送信の統計を削除します',
+    'Metaの広告計測用SDKを組み込んでいません',
+    '1.0.6にはこの統計を止める設定はありません',
   ]) {
     await assert.rejects(check(html => html.replace(phrase, '')), /privacy is missing required policy content/u);
   }
@@ -253,7 +257,7 @@ test('the generated pages pass the production policy checker before publication'
     await assert.rejects(check(html => html.replace('</main>', '<p>' + legacy + '</p></main>')),
       /privacy contains forbidden policy content/u);
   }
-  await assert.rejects(check(html => html.replace('2026年12月23日', '2026年12月21日')),
+  await assert.rejects(check(html => html.replace('2026年12月24日', '2026年12月21日')),
     /privacy is missing the visible policy revision/u);
 });
 
