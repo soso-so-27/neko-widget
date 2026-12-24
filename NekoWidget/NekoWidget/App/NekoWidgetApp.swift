@@ -183,6 +183,12 @@ struct NekoWidgetApp: App {
 
 @MainActor
 struct ProductionAppRootView: View {
+    static func isFirstOpen(_ defaults: UserDefaults) -> Bool {
+        defaults.object(forKey: ReviewPromptPolicy.usedDaysKey) == nil
+            && defaults.integer(forKey: OnboardingPresentationPersistence.completedVersionKey) == 0
+            && defaults.integer(forKey: OnboardingPresentationPersistence.resumePageIndexKey) == 0
+    }
+
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var viewModel = AppViewModel()
     @StateObject private var plusPurchases = PlusPurchaseStore.productionShared
@@ -258,9 +264,7 @@ struct ProductionAppRootView: View {
                 // Do this before noteActive writes today's entry. An upgrade
                 // with prior activity or an existing onboarding is not new.
                 let defaults = UserDefaults.standard
-                let firstOpen = defaults.object(forKey: ReviewPromptPolicy.usedDaysKey) == nil
-                    && defaults.integer(forKey: OnboardingPresentationPersistence.completedVersionKey) == 0
-                    && defaults.integer(forKey: OnboardingPresentationPersistence.resumePageIndexKey) == 0
+                let firstOpen = Self.isFirstOpen(defaults)
 #if !DEBUG && !INTERNAL_PRESENTATION
                 AppleInstallAttribution.shared.startIfNeeded(defaults: defaults, firstOpen: firstOpen)
 #endif

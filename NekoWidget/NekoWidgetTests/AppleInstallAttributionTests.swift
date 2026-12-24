@@ -36,6 +36,26 @@ final class AppleInstallAttributionTests: XCTestCase {
     }
 
     @MainActor
+    func testUpgradeMarkersExcludeEarlierInstallsEvenWithoutAnalyticsConsent() async throws {
+        let defaults = try isolatedDefaults()
+        let registration = AppleInstallAttribution()
+        XCTAssertTrue(ProductionAppRootView.isFirstOpen(defaults))
+        for key in [OnboardingPresentationPersistence.completedVersionKey,
+                    OnboardingPresentationPersistence.resumePageIndexKey] {
+            defaults.set(1, forKey: key)
+            XCTAssertFalse(ProductionAppRootView.isFirstOpen(defaults))
+            defaults.removeObject(forKey: key)
+        }
+        ReviewPromptPolicy.noteActive(defaults: defaults)
+        XCTAssertFalse(ProductionAppRootView.isFirstOpen(defaults))
+        let attempt = registration.startIfNeeded(
+            defaults: defaults, firstOpen: ProductionAppRootView.isFirstOpen(defaults)
+        ) { XCTFail("An existing install must not register") }
+        await attempt?.value
+        XCTAssertNil(attempt)
+    }
+
+    @MainActor
     func testExistingInstallDoesNotStartAndNewInstallDoesNotRepeat() async throws {
         let defaults = try isolatedDefaults()
         let registration = AppleInstallAttribution()
