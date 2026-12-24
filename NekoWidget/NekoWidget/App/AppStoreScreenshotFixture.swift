@@ -932,7 +932,12 @@ private struct MainlineAcceptanceFixtureRootView: View {
                               firstRunPhoto == nil else { return }
                         firstRunPhoto = photo
                     },
-                    makeAlbumOffer: { .preview(eligibleForIntroOffer: scenario == "three") }
+                    makeAlbumOffer: { .preview(eligibleForIntroOffer: scenario == "three") },
+                    // 12/25: the app passes the sample album on the way out
+                    // when a free trial can be shown. Journeys that only walk
+                    // past the scan page keep the direct path; the offer's
+                    // own journey turns it on.
+                    trialOfferIsReady: firstDayOfferIsReady
                 )
             }
         }
@@ -962,6 +967,11 @@ private struct MainlineAcceptanceFixtureRootView: View {
             .foregroundStyle(.clear).frame(width: 1, height: 1).clipped()
             .allowsHitTesting(false)
         }
+    }
+
+    private var firstDayOfferIsReady: (() async -> Bool)? {
+        guard CommandLine.arguments.contains("--first-day-album-offer") else { return nil }
+        return { true }
     }
 
     private var photos: [PhotoPresentation] {

@@ -58,7 +58,7 @@ struct MembershipOfferView: View {
     /// 11/12: 「続ける」 read as if the free days stop without Plus.
     static let heading = "うちの子との毎日を、もっと残す"
     /// The first automatic offer's explicit exit. A resumed onboarding
-    /// page already has its own skip button.
+    /// page already has its own skip button. 12/25: shown under 「今は見送る」.
     static let staysFreeLine = "Plusにしなくても、このまま無料で使えます。"
     /// What Plus is, in the LP's words, plus saving (part of the 980 yen since 10/20).
     /// The daily Widget photo is free since 11/11 and a new memo since 11/13,
@@ -223,17 +223,29 @@ struct MembershipOfferView: View {
     }
 
     private var staysFree: some View {
-        Button(action: onClose) {
-            Text("今は見送る")
-                .font(.subheadline)
+        VStack(spacing: 0) {
+            Button(action: onClose) {
+                Text("今は見送る")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(blocksExit)
+            .accessibilityHint(NSLocalizedString(Self.staysFreeLine, comment: ""))
+            .accessibilityIdentifier("membership-offer-stays-free")
+            // 12/25: everyone meets this screen on the first day, so the
+            // free way on is said on it. VoiceOver hears it as the hint above.
+            Text(NSLocalizedString(Self.staysFreeLine, comment: ""))
+                .font(.footnote)
                 .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .contentShape(Rectangle())
+                .multilineTextAlignment(.center)
+                .lineLimit(pinsPurchase ? (isShortScreen ? 1 : 2) : nil)
+                .minimumScaleFactor(pinsPurchase ? 0.8 : 1)
+                .frame(maxWidth: .infinity)
+                .accessibilityHidden(true)
         }
-        .buttonStyle(.plain)
-        .disabled(blocksExit)
-        .accessibilityHint(NSLocalizedString(Self.staysFreeLine, comment: ""))
-        .accessibilityIdentifier("membership-offer-stays-free")
     }
 
     private var leadsWithBook: Bool {

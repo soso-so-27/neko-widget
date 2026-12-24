@@ -44,8 +44,23 @@ struct OnboardingView: View {
     var openRestore: (() -> Void)? = nil
     var receivedPhotoIDs: Set<String> = []
     var makeAlbumOffer: (() -> MembershipOfferModel)? = nil
-    // This is a voluntary detour within scanResult, never a persisted paywall.
+    /// 12/25: leaving the scan page with a found cat passes that offer once,
+    /// if this says a free trial can be shown right now. The app asks the
+    /// catalog it already loads. nil (a fixture that only walks past the scan
+    /// page) keeps the direct path.
+    var trialOfferIsReady: (() async -> Bool)? = nil
+    /// The answer, asked once the scan page is up. A tap before it comes goes
+    /// straight on, and the later first offer still applies.
+    @State private var canOfferOnLeaving = false
+    // It stays within scanResult and is never a persisted paywall.
     @State private var albumOffer: MembershipOfferModel?
+    /// The photo that offer opened with. Held, so the search still running
+    /// behind it cannot change the sample.
+    @State private var albumOfferPhoto: PhotoPresentation?
+    /// Where the person was heading when it opened: the 写真 tab, or the guide.
+    @State private var albumOfferLeadsToApp = false
+    /// Once per first run, also where nothing is persisted (a preview model).
+    @State private var albumOfferWasShown = false
     /// 11/21: a message that is not about the search, closed by the person.
     @State private var dismissedOtherMessage: String?
     @State private var requestPending = false
@@ -106,6 +121,13 @@ struct OnboardingView: View {
         .onChange(of: resultPhotos.map(\.localIdentifier)) { _, visible in
             if let sampleID, !visible.contains(sampleID) { self.sampleID = nil }
         }
+        // Asked when the scan page is up with something to offer.
+        .task(id: page == .scanResult && makeAlbumOffer != nil) {
+            guard page == .scanResult, makeAlbumOffer != nil, !canOfferOnLeaving,
+                  let trialOfferIsReady else { return }
+            let ready = await trialOfferIsReady()
+            if ready, !Task.isCancelled { canOfferOnLeaving = true }
+        }
         .onChange(of: page, initial: true) { _, newPage in
             if newPage != .scanResult { albumOffer = nil }
             if newPage != .photoPermission { requestPending = false }
@@ -155,10 +177,28 @@ struct OnboardingView: View {
         }
     }
 
+    /// A sample album opens only over the person's own dated photo, never a
+    /// received copy.
+    private func canOpenBook(_ photo: PhotoPresentation) -> Bool {
+        (authorizationStatus == .authorized || authorizationStatus == .limited)
+            && photo.creationDate != nil
+            && !receivedPhotoIDs.contains(photo.localIdentifier)
+    }
+
     private var bookPhoto: PhotoPresentation? {
-        guard authorizationStatus == .authorized || authorizationStatus == .limited,
-              let photo = selectedSample, photo.creationDate != nil,
-              !receivedPhotoIDs.contains(photo.localIdentifier) else { return nil }
+        guard let photo = selectedSample, canOpenBook(photo) else { return nil }
+        return photo
+    }
+
+    /// 12/25: someone who chose no photo gets the first found photo that can
+    /// open a sample. Their own choice still comes first.
+    private var firstDayBookPhoto: PhotoPresentation? {
+        bookPhoto ?? resultPhotos.first { canOpenBook($0) }
+    }
+
+    /// The photo the offer opened with, while it can still open a sample.
+    private var offeredBookPhoto: PhotoPresentation? {
+        guard let photo = albumOfferPhoto, canOpenBook(photo) else { return nil }
         return photo
     }
 
@@ -166,22 +206,46 @@ struct OnboardingView: View {
     private var showAlbumOffer: (() -> Void)? {
         guard bookPhoto != nil, let makeAlbumOffer else { return nil }
         return {
-            guard page == .scanResult, albumOffer == nil, bookPhoto != nil else { return }
+            guard page == .scanResult, albumOffer == nil, let photo = bookPhoto else { return }
+            albumOfferPhoto = photo
+            albumOfferLeadsToApp = false
+            albumOfferWasShown = true
             albumOffer = makeAlbumOffer()
         }
     }
 
+    /// 12/25: leaving the scan page with a found cat passes the sample album
+    /// and the trial once, whichever button was pressed (only 4 of 22 first
+    /// days reached it behind a chosen photo). False when there is nothing to
+    /// offer (Plus, already seen, no price or no free trial from StoreKit, no
+    /// dated photo): the caller then goes straight on, as before.
+    private func passesAlbumOffer(toApp: Bool) -> Bool {
+        guard canOfferOnLeaving, page == .scanResult, albumOffer == nil, !albumOfferWasShown,
+              scan.displayedCatCount > 0, let makeAlbumOffer,
+              let photo = firstDayBookPhoto else { return false }
+        albumOfferPhoto = photo
+        albumOfferLeadsToApp = toApp
+        albumOfferWasShown = true
+        albumOffer = makeAlbumOffer()
+        return true
+    }
+
     private func albumOfferPage(_ model: MembershipOfferModel) -> some View {
-        MembershipOfferSheet(model: model, context: .onboarding, onboardingPhoto: bookPhoto) { result in
+        MembershipOfferSheet(model: model, context: .onboarding, onboardingPhoto: offeredBookPhoto) { result in
             guard page == .scanResult, albumOffer != nil else { return }
             albumOffer = nil
             if result == .completed {
                 NotificationCenter.default.post(name: .membershipAccessRefreshRequested, object: nil)
             }
-            page = .widgetGuide
+            // On to where the person was heading before the offer.
+            if albumOfferLeadsToApp {
+                finishWithoutWidgetPhoto()
+            } else {
+                page = .widgetGuide
+            }
             NotificationCenter.default.post(name: .onboardingPlusSheetClosed, object: nil)
         }
-        // If the selection disappears there is no fallback to a different cat.
+        // If that photo can no longer open a sample there is no fallback to a different cat.
         .environment(\.plusOfferPhoto, nil)
         .onAppear {
             guard !model.isPreview else { return }
@@ -244,9 +308,14 @@ struct OnboardingView: View {
                 openPreviewPhoto: openPhoto,
                 openNowaWindow: openNowaWindow,
                 showAlbumOffer: showAlbumOffer,
-                placeWidget: { page = .widgetGuide },
-                // The secondary action goes straight to the 写真 tab.
-                continueToApp: finishWithoutWidgetPhoto
+                // 12/25: both ways out pass the sample album and the trial once.
+                placeWidget: {
+                    if !passesAlbumOffer(toApp: false) { page = .widgetGuide }
+                },
+                // The secondary action goes to the 写真 tab, straight after it.
+                continueToApp: {
+                    if !passesAlbumOffer(toApp: true) { finishWithoutWidgetPhoto() }
+                }
             )
         }
     }

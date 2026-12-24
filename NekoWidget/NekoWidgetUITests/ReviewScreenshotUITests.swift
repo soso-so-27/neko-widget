@@ -582,6 +582,18 @@ final class ReviewScreenshotUITests: XCTestCase {
             capture("widget", scan, scan.buttons["widget-placement-skip"])
             scan.terminate()
 
+            // 12/25: as in the app, the way out passes the sample album and
+            // the trial once, over a found photo nobody chose.
+            let offered = launch(["--app-store-screenshot-fixture", "--seasonal-movie-hidden", "--first-day-album-offer"],
+                                 environment: ["NEKO_MAINLINE_ACCEPTANCE_CASE": "three"], english: english)
+            let leave = offered.buttons["initial-scan-widget-guide"]
+            if leave.waitForExistence(timeout: 20) {
+                settle(1)
+                if leave.isHittable { leave.tap() }
+            }
+            capture("first_day_offer", offered, offered.buttons["membership-offer-stays-free"])
+            offered.terminate()
+
             let app = launch(fixture + ["--group-window-screens-fixture", "--app-store-screenshot-nowa"], english: english)
             _ = tapTab(app, "main-tab-photos", english ? "Photos" : "写真")
             tapIfPresent(app.buttons["photos-section-all"])
@@ -2076,6 +2088,56 @@ final class ReviewScreenshotUITests: XCTestCase {
             return openSample(standard, trial: false)
         }
         standard.terminate()
+
+        // 12/25: as in the app, both ways out of the scan page pass the sample
+        // album and the trial once, over a found photo nobody chose.
+        func leaving() -> XCUIApplication {
+            launch(["--app-store-screenshot-fixture", "--seasonal-movie-hidden", "--first-day-album-offer"],
+                   environment: ["NEKO_MAINLINE_ACCEPTANCE_CASE": "three"])
+        }
+        let toGuide = leaving()
+        shot("28h_first_day_offer", toGuide) {
+            let guide = toGuide.buttons["initial-scan-widget-guide"]
+            guard guide.waitForExistence(timeout: 20) else { return "scan page did not appear" }
+            _ = toGuide.staticTexts["mainline-loaded-4"].waitForExistence(timeout: 15)
+            settle(1)
+            guard !toGuide.buttons["initial-sample-back"].exists else { return "a photo was already chosen" }
+            guide.tap()
+            let purchase = toGuide.buttons["membership-offer-purchase"]
+            let exit = toGuide.buttons["membership-offer-stays-free"]
+            guard toGuide.staticTexts["membership-offer-price"].waitForExistence(timeout: 10),
+                  exit.isHittable, exit.isEnabled, purchase.isHittable else {
+                return "leaving the scan page did not open the first-day offer"
+            }
+            guard purchase.label.contains("14日間無料"),
+                  toGuide.descendants(matching: .any)["initial-book-sample"].firstMatch.exists else {
+                return "missing the trial or the sample over a found photo"
+            }
+            settle(1)
+            return nil
+        }
+        tapIfPresent(toGuide.buttons["membership-offer-stays-free"])
+        XCTAssertTrue(toGuide.buttons["widget-placement-skip"].waitForExistence(timeout: 10),
+                      "declining the first-day offer did not go on to the widget guide")
+        XCTAssertFalse(toGuide.buttons["membership-offer-purchase"].exists)
+        toGuide.terminate()
+
+        let toPhotos = leaving()
+        let photosFirst = toPhotos.buttons["initial-scan-continue"]
+        if photosFirst.waitForExistence(timeout: 20) {
+            _ = toPhotos.staticTexts["mainline-loaded-4"].waitForExistence(timeout: 15)
+            settle(1)
+            photosFirst.tap()
+            let exit = toPhotos.buttons["membership-offer-stays-free"]
+            XCTAssertTrue(exit.waitForExistence(timeout: 10), "「先に写真を見る」 did not pass the first-day offer")
+            tapIfPresent(exit)
+            XCTAssertTrue(toPhotos.staticTexts["mainline-fixture-finished"].waitForExistence(timeout: 10),
+                          "declining the first-day offer did not go on to the photos")
+            XCTAssertFalse(toPhotos.buttons["widget-placement-skip"].exists)
+        } else {
+            XCTFail("scan page did not appear for the first-day offer")
+        }
+        toPhotos.terminate()
 
         let zero = scan("zero")
         shot("28_onboarding_4_scan_zero", zero) {
