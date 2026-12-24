@@ -12,11 +12,16 @@ final class AppleInstallAttributionTests: XCTestCase {
 
     @MainActor
     func testRegistersAnInstallWithNoBehaviorValue() async throws {
+        // Apple requires a physical iOS device for SKAdTestSession.
+        // https://developer.apple.com/documentation/storekittest/testing-and-validating-ad-impression-signatures-and-postbacks-for-skadnetwork
+#if targetEnvironment(simulator)
+        try XCTSkipIf(true, "SKAdNetwork postback registration needs a physical iPhone")
+#endif
         let session = SKAdTestSession()
         let winner = try XCTUnwrap(SKAdTestPostback(
-            version: .version3_0, adNetworkIdentifier: "test000001.skadnetwork",
-            adCampaignIdentifier: 1, appStoreItemIdentifier: 123456789,
-            sourceAppStoreItemIdentifier: 987654321, conversionValue: 0,
+            version: .version3_0, adNetworkIdentifier: "v9wttpbfk9.skadnetwork",
+            adCampaignIdentifier: 1, appStoreItemIdentifier: 6801962436,
+            sourceAppStoreItemIdentifier: 0, conversionValue: 0,
             fidelityType: 1, isRedownload: false, didWin: true,
             postbackURL: "https://example.invalid/postback"
         ))
@@ -30,7 +35,7 @@ final class AppleInstallAttributionTests: XCTestCase {
         let registered = try XCTUnwrap(session.postbacks.first)
         XCTAssertTrue(registered.isRegistered)
         XCTAssertEqual(registered.conversionValue, 0)
-        XCTAssertNil(registration.startIfNeeded(defaults: defaults, firstOpen: false) {
+        XCTAssertNil(registration.startIfNeeded(defaults: defaults, firstOpen: false) { _ in
             XCTFail("Successful registration must not repeat")
         })
     }
@@ -50,7 +55,7 @@ final class AppleInstallAttributionTests: XCTestCase {
         XCTAssertFalse(ProductionAppRootView.isFirstOpen(defaults))
         let attempt = registration.startIfNeeded(
             defaults: defaults, firstOpen: ProductionAppRootView.isFirstOpen(defaults)
-        ) { XCTFail("An existing install must not register") }
+        ) { _ in XCTFail("An existing install must not register") }
         await attempt?.value
         XCTAssertNil(attempt)
     }
@@ -59,13 +64,14 @@ final class AppleInstallAttributionTests: XCTestCase {
     func testExistingInstallDoesNotStartAndNewInstallDoesNotRepeat() async throws {
         let defaults = try isolatedDefaults()
         let registration = AppleInstallAttribution()
-        var calls = 0
-        XCTAssertNil(registration.startIfNeeded(defaults: defaults, firstOpen: false) { calls += 1 })
-        let first = try XCTUnwrap(registration.startIfNeeded(defaults: defaults, firstOpen: true) { calls += 1 })
-        XCTAssertNil(registration.startIfNeeded(defaults: defaults, firstOpen: true) { calls += 1 })
+        var values: [Int] = []
+        let record: @MainActor (Int) async throws -> Void = { values.append($0) }
+        XCTAssertNil(registration.startIfNeeded(defaults: defaults, firstOpen: false, register: record))
+        let first = try XCTUnwrap(registration.startIfNeeded(defaults: defaults, firstOpen: true, register: record))
+        XCTAssertNil(registration.startIfNeeded(defaults: defaults, firstOpen: true, register: record))
         await first.value
-        XCTAssertNil(AppleInstallAttribution().startIfNeeded(defaults: defaults, firstOpen: true) { calls += 1 })
-        XCTAssertEqual(calls, 1)
+        XCTAssertNil(AppleInstallAttribution().startIfNeeded(defaults: defaults, firstOpen: true, register: record))
+        XCTAssertEqual(values, [0])
     }
 
     @MainActor
@@ -75,7 +81,8 @@ final class AppleInstallAttributionTests: XCTestCase {
             let defaults = try isolatedDefaults()
             var calls = 0
             for index in 0..<6 {
-                let attempt = AppleInstallAttribution().startIfNeeded(defaults: defaults, firstOpen: index == 0) {
+                let attempt = AppleInstallAttribution().startIfNeeded(defaults: defaults, firstOpen: index == 0) { value in
+                    XCTAssertEqual(value, 0)
                     calls += 1
                     if !succeeds || calls == 1 { throw Unavailable() }
                 }

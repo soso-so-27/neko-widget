@@ -16,8 +16,8 @@ final class AppleInstallAttribution {
     func startIfNeeded(
         defaults: UserDefaults,
         firstOpen: Bool,
-        register: @escaping @MainActor () async throws -> Void = {
-            try await SKAdNetwork.updatePostbackConversionValue(0)
+        register: @escaping @MainActor (Int) async throws -> Void = { value in
+            try await SKAdNetwork.updatePostbackConversionValue(value)
         }
     ) -> Task<Void, Never>? {
         let attempts = defaults.integer(forKey: Self.attemptsKey)
@@ -29,7 +29,7 @@ final class AppleInstallAttribution {
         return Task { @MainActor in
             defer { inFlight = false }
             do {
-                try await register()
+                try await register(0)
                 // A negative sentinel closes this installation even if onboarding resets.
                 defaults.set(-1, forKey: Self.attemptsKey)
             } catch {
