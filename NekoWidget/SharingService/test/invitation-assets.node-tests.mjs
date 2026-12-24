@@ -257,7 +257,7 @@ test('the generated pages pass the production policy checker before publication'
     await assert.rejects(check(html => html.replace('</main>', '<p>' + legacy + '</p></main>')),
       /privacy contains forbidden policy content/u);
   }
-  await assert.rejects(check(html => html.replace('2026年12月24日', '2026年12月21日')),
+  await assert.rejects(check(html => html.replace('2026年12月25日', '2026年12月21日')),
     /privacy is missing the visible policy revision/u);
 });
 
