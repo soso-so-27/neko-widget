@@ -1,4 +1,4 @@
-name: Isolated loopback consent and library timing probes
+name: Verify 6000-photo settings UI after each scan burst
 on:
   push:
     branches: [diagnostic/usage-consent-1224]
@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   simulator:
-    runs-on: macos-26-intel
+    runs-on: macos-15
     timeout-minutes: 90
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
@@ -23,268 +23,55 @@ jobs:
           test "$(git rev-parse HEAD)" = "292f3d00258d957f03b0329bae0e5782f3ec9554"
           xcodebuild -version
           xcodebuild -version | grep -F 'Xcode 26.3'
-      - name: Prepare synthetic instrumentation for the simulator copy only
+      - name: Select the 6000-photo fixture in the UI test runner only
         working-directory: NekoWidget
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          def inject(path, anchor, add):
-              p=Path('NekoWidget')/path
-              src=p.read_text()
-              assert src.count(anchor)==1, anchor
-              p.write_text(src.replace(anchor,anchor+add))
-          lib='Views/LibraryRootUIFixture.swift'
-          inject('App/NekoWidgetApp.swift', 'LaunchWorkMeter.shared.startIfRequested()', '''
-                  FixtureProbe.mark("start")
-                  FixtureProbe.pulse(180)
-                  if CommandLine.arguments.contains("--probe-on") { UsageCounter.shared.setEnabled(true) }
-                  if CommandLine.arguments.contains("--probe-off") { UsageCounter.shared.setEnabled(false) }
-                  FixtureProbe.mark(UsageCounter.shared.isEnabled ? "on" : "off")''')
-          inject(lib, 'if portabilityFixture && !seededPortabilityMemo {', '''
-                              FixtureProbe.mark("active")
-                              if CommandLine.arguments.contains("--probe-network") {
-                                  guard !FixtureProbe.active else { return }
-                                  FixtureProbe.active = true
-                                  await FixtureProbe.network(driver.viewModel)
-                                  return
-                              }''')
-          inject(lib,'let seed = Self.makeSnapshot()', '''
-                  FixtureProbe.mark("snapshot")''')
-          inject(lib, 'await driver.publishProgress()', '''
-                          FixtureProbe.mark("finished")''')
-          inject(lib, 'progressUpdates += 1', r'''
-                      FixtureProbe.mark("progress-\(progressUpdates)")''')
-          inject('Views/CatHomeView.swift', '.accessibilityIdentifier("tools-settings-button")','''
-                      .onAppear { FixtureProbe.mark("gear") }''')
-          inject('Views/MainTabView.swift', '.onAppear {\n            if Version1.isOn {\n                // The family notebook listens to 「この子のこと」 from the start.', '''
-                          if !FixtureProbe.routed && !CommandLine.arguments.contains("--probe-network") {
-                              FixtureProbe.routed = true
-                              FixtureProbe.mark("tabs")
-                              DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
-                                  FixtureProbe.mark("select-tools")
-                                  let tab = AppTab.tools
-                                  if selectedTab == .windows { rememberMadoVisit() }
-                                  didApplyInitialTab = true
-                                  if lastViewedTab != tab.rawValue { lastViewedTab = tab.rawValue }
-                                  if tab != selectedTab { windowTabVisit = nil }
-                                  selectedTab = tab
-                              }
-                          }''')
-          inject("Services/UsageCounter.swift",'var isEnabled: Bool { locked { enabled } }','''
-              var probeIdle: Bool { locked { !sending } }''')
-          inject("Services/UsageCounter.swift",'static func endpoint() -> URL? {','''
-                  if CommandLine.arguments.contains("--probe-network") {
-                      return URL(string: "http://127.0.0.1:18462/usage")
-                  }''')
-          with open('NekoWidget/'+lib, 'a') as f:
-              f.write(r'''
-          #if DEBUG && targetEnvironment(simulator)
-          @MainActor
-          enum FixtureProbe {
-              static let base = FileManager.default.temporaryDirectory
-              static var log = ""
-              static let start = ProcessInfo.processInfo.systemUptime
-              static var routed = false
-              static var active = false
-              static func mark(_ label: String) {
-                  let ms = Int((ProcessInfo.processInfo.systemUptime - start) * 1000)
-                  log += "\(ms) \(label)\n"
-                  try? Data(log.utf8).write(to: base.appendingPathComponent("probe.txt"), options: .atomic)
-              }
-              static func pulse(_ n: Int) {
-                  guard n > 0 else { return }
-                  DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-                      mark("pulse")
-                      pulse(n - 1)
-                  }
-              }
-              static func waitFor(_ name: String) async -> Bool {
-                  for _ in 0..<120 {
-                      if FileManager.default.fileExists(atPath: base.appendingPathComponent(name).path) { return true }
-                      try? await Task.sleep(nanoseconds: 100_000_000)
-                  }
-                  mark("failed-" + name)
-                  return false
-              }
-              static func network(_ vm: AppViewModel) async {
-                  let defaults = UserDefaults(suiteName: UUID().uuidString)!
-                  let file = base.appendingPathComponent("stats-probe/record.json")
-                  func counter() -> UsageCounter { UsageCounter(defaults: defaults, storageURL: file) }
-                  func seed(_ n: Int) throws {
-                      let old = try JSONDecoder().decode(UsageConsentRecord.self, from: Data(contentsOf: file))
-                      var ledger = UsageLedger()
-                      let cal = UsageDayKey.calendar()
-                      for d in 1...n {
-                          let date = cal.date(byAdding: .day, value: -d, to: Date())!
-                          ledger.markOpened(day: UsageDayKey.string(for: date, calendar: cal))
-                      }
-                      try JSONEncoder().encode(UsageConsentRecord(revision: old.revision, ledger: ledger)).write(to: file)
-                  }
-                  do {
-                      defaults.set(true, forKey: "usageReporting.enabled")
-                      try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-                      try JSONEncoder().encode(UsageConsentRecord(revision: UUID(), ledger: UsageLedger())).write(to: file)
-                      try seed(1)
-                      let fresh = counter()
-                      guard !fresh.isEnabled, !FileManager.default.fileExists(atPath: file.path) else { mark("failed-old"); return }
-                      fresh.countFirstTime(.firstOpen)
-                      await fresh.appBecameActive(viewModel: vm, plus: false)
-                      if let job = fresh.appEnteredBackground(viewModel: vm, plus: false) { await job() }
-                      try await Task.sleep(nanoseconds: 1_500_000_000)
-                      mark("pre-consent-end")
-                      fresh.setEnabled(true)
-                      try seed(1)
-                      let on = counter()
-                      guard on.isEnabled else { mark("failed-on"); return }
-                      mark("positive-control")
-                      await on.appBecameActive(viewModel: vm, plus: false)
-                      guard await waitFor("receipt-1") else { return }
-                      for _ in 0..<120 {
-                          if on.probeIdle { break }
-                          try await Task.sleep(nanoseconds: 100_000_000)
-                      }
-                      guard on.probeIdle else { mark("failed-not-idle"); return }
-                      try seed(2)
-                      let racing = counter()
-                      mark("in-flight")
-                      await racing.appBecameActive(viewModel: vm, plus: false)
-                      guard await waitFor("receipt-2") else { return }
-                      racing.setEnabled(false)
-                      mark("withdrawn")
-                      guard !racing.isEnabled, !FileManager.default.fileExists(atPath: file.path) else { mark("failed-file"); return }
-                      racing.countFirstTime(.firstOpen)
-                      await racing.appBecameActive(viewModel: vm, plus: false)
-                      if let job = racing.appEnteredBackground(viewModel: vm, plus: false) { await job() }
-                      let restored = counter()
-                      guard !restored.isEnabled else { mark("failed-restored"); return }
-                      await restored.appBecameActive(viewModel: vm, plus: false)
-                      try await Task.sleep(nanoseconds: 1_500_000_000)
-                      restored.setEnabled(true)
-                      mark("new-consent")
-                      await restored.appBecameActive(viewModel: vm, plus: false)
-                      try await Task.sleep(nanoseconds: 2_000_000_000)
-                      guard restored.isEnabled, restored.probeIdle else { mark("failed-new"); return }
-                      mark("network-done")
-                  } catch { mark("failed-test") }
-              }
-          }
-          #endif
+          p = Path("NekoWidgetUITests/PhotoPermissionUITests.swift")
+          src = p.read_text()
+          i = src.index('    func testUsageSharingDefaultsOffAndPersistsWithdrawal()')
+          j = src.index('\n    @MainActor\n', i)
+          case = src[i:j]
+          a = case.index('        // Use the existing small bilingual')
+          b = case.index('        defer { app.terminate() }')
+          case = case[:a]+'''        let app = XCUIApplication()
+                  app.launchArguments = ["--personal-archive-ui-fixture", "--photo-window-ui-fixture",
+                                         "--record-portability-ui-fixture",
+                                         "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"]
+                  app.launch()
+          '''+case[b:]
+          a = case.index('        app.launchArguments = ["-AppleLanguages", "(en)"')
+          b = case.index('        app.launch()',a)
+          case = case[:a]+'''        app.launchArguments = app.launchArguments.map { $0 == "(ja)" ? "(en)" : $0 }
+          '''+case[b:]
+          hook = '        func showSwitch(english: Bool = false) -> XCUIElement {'
+          assert case.count(hook)==1
+          case = case.replace(hook,hook+'''
+                      let progress = app.staticTexts["archive-root-fixture-progress"].firstMatch
+                      let completed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "30"), object: progress)
+                      let result = XCTWaiter.wait(for: [completed], timeout: 180)
+                      XCTAssertEqual(result, .completed)
+                      XCTAssertEqual(progress.value as? String, "30")
+                      print("Scan burst at settings entry", english ? "English" : "Japanese", progress.value as? String ?? "unavailable")
           ''')
+          assert 'screenshot-fixture' not in case and case.count('app.launch()')==3 and case.count('capture(')==4
+          p.write_text(src[:i]+case+src[j:])
           PY
-          cat > "$RUNNER_TEMP/probe.py" <<'PY'
-          import http.server, json, os, pathlib, plistlib, re, socket, subprocess, threading, time
-          from pathlib import Path
-          run=Path(os.environ['RUNNER_TEMP'])
-          evidence=run/'consent-evidence'
-          evidence.mkdir(exist_ok=True)
-          dev=os.environ['TEST_DEVICE']
-          def sim(cmd,*args,timeout=90):
-              return subprocess.check_output(['xcrun','simctl',cmd,dev,*map(str,args)],timeout=timeout,text=True).strip()
-          app=run/'UIBuild/Build/Products/Debug-iphonesimulator/NekoWidget.app'
-          info=plistlib.loads((app/'Info.plist').read_bytes())
-          assert not info.get('UsageReportURL','')
-          bid=info['CFBundleIdentifier']
-          if os.environ['GROUP']=='network':
-              sim('install',app,timeout=240)
-          folder=Path(sim('get_app_container',bid,'data'))/'tmp'
-          trace=folder/'probe.txt'
-          def read():
-              return trace.read_text() if trace.exists() else ''
-          posts=[]
-          closed=threading.Event()
-          class Handler(http.server.BaseHTTPRequestHandler):
-              def log_message(self,*a): pass
-              def do_POST(self):
-                  assert self.path=='/usage'
-                  n=int(self.headers['Content-Length'])
-                  assert 0<n<16384 and not self.headers.get('Cookie')
-                  body=json.loads(self.rfile.read(n))
-                  assert set(body)=={'schema','app','os','batch','state','counts','day'}
-                  assert set(body['state'])=={'plus','widget','cats','windows','family','photoAccess'}
-                  stage=next((k for k in ['new-consent','withdrawn','in-flight','positive-control'] if k in read()), 'before')
-                  posts.append(stage)
-                  print('LOOPBACK POST',len(posts),stage,flush=True)
-                  (folder/('receipt-'+str(len(posts)))).touch()
-                  if len(posts)==2:
-                      self.connection.settimeout(10)
-                      try:
-                          if not self.connection.recv(1): closed.set()
-                      except (ConnectionResetError,BrokenPipeError): closed.set()
-                      except TimeoutError: pass
-                      return
-                  self.send_response(204)
-                  self.end_headers()
-          def sample(pid,key):
-              fn=run/('sample-'+key)
-              try:
-                  subprocess.run(['sample',str(pid),'2','-file',str(fn)],capture_output=True,timeout=25)
-                  if not fn.exists(): return
-                  lines=fn.read_text(errors='replace').split('Call graph:',1)[-1].splitlines()
-                  kept=0
-                  for line in lines:
-                      if 'Thread_' in line and kept: break
-                      if not re.search(r'\(in NekoWidget\)|[dD]ateFormatter|NSDate|CFDateFormatter|Locale\.|NSCalendar',line): continue
-                      print('SAMPLE',key,line.strip()[:230],flush=True)
-                      kept+=1
-                      if kept>=30: break
-              except Exception: print('sampling unavailable')
-          def check(key,lang,mode):
-              for name in ['probe.txt','receipt-1','receipt-2']:
-                  (folder/name).unlink(missing_ok=True)
-              t=time.monotonic()
-              out=sim('launch',bid,'--personal-archive-ui-fixture','--photo-window-ui-fixture','--record-portability-ui-fixture','-AppleLanguages','('+lang+')','-AppleLocale','ja_JP','--probe-'+mode)
-              pid=int(out.split(':')[-1].strip())
-              isnet=mode=='network'
-              sampled=False
-              complete=False
-              try:
-                  while time.monotonic()-t<170:
-                      s=read()
-                      if isnet and ('network-done' in s or 'failed-' in s):
-                          complete='network-done' in s
-                          break
-                      if not isnet and 'gear' in s and 'progress-30' in s and 'finished' in s and s.rstrip().endswith('pulse'):
-                          complete=True
-                          break
-                      if not sampled and time.monotonic()-t>27:
-                          sampled=True
-                          sample(pid,key)
-                      time.sleep(.4)
-                  s=read()
-                  markers=[(int(a),b) for a,b in re.findall(r'^(\d+) ([a-z0-9-]+)$',s,re.M)]
-                  beats=[0]+[a for a,b in markers if b=='pulse']
-                  summary=[x for x in markers if x[1]!='pulse' and (not x[1].startswith('progress-') or x[1] in ('progress-1','progress-15','progress-30'))]
-                  print('PROBE',key,complete,round(time.monotonic()-t,1),'markers ms',summary,'max beat gap ms',max([0]+[b-a for a,b in zip(beats,beats[1:])]),flush=True)
-                  if isnet:
-                      print('LOOPBACK result',posts,'held request cancelled:',closed.is_set(),flush=True)
-                      return complete and posts==['positive-control','in-flight'] and closed.is_set()
-                  sim('io','screenshot',evidence/(key+'.png'),timeout=35)
-                  return complete and any(b==mode for a,b in markers)
-              finally:
-                  try: sim('terminate',bid,timeout=30)
-                  except Exception: pass
-          if os.environ['GROUP']=='network':
-              with http.server.ThreadingHTTPServer(('127.0.0.1',18462),Handler) as srv:
-                  threading.Thread(target=srv.serve_forever,daemon=True).start()
-                  ok=check('network','ja','network')
-                  srv.shutdown()
-              assert ok
-          else:
-              results=[]
-              for lang,mode in [('ja','off'),('en','on'),('en','off'),('ja','on')]:
-                  try: results.append(check(lang+'-'+mode,lang,mode))
-                  except Exception as e:
-                      print('PROBE error',lang,mode,type(e).__name__,flush=True)
-                      results.append(False)
-              assert all(results)
-          PY
-      - name: Build instrumented Debug app with production endpoints disabled
+          test "$(git diff --name-only)" = "NekoWidget/NekoWidgetUITests/PhotoPermissionUITests.swift"
+          git diff --exit-code -- NekoWidget Shared
+      - name: Build UI tests before creating a disposable simulator
         id: build
         working-directory: NekoWidget
         timeout-minutes: 46
         run: |
+          out="$RUNNER_TEMP/native-ui-standard-0"
+          mkdir -p "$out"
+          python3 ci/native-ui-inventory.py select 0 "$out/selected.txt" standard testUsageSharingDefaultsOffAndPersistsWithdrawal
+          test "$(cat "$out/selected.txt")" = 'NekoWidgetUITests/SoloMemoriesUITests/testUsageSharingDefaultsOffAndPersistsWithdrawal'
           xcodebuild -project NekoWidget.xcodeproj -scheme NekoWidget -configuration Debug -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/UIBuild" \
+            -testLanguage ja -testRegion JP -only-testing:"$(cat "$out/selected.txt")" \
             CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- AD_HOC_CODE_SIGNING_ALLOWED=YES \
             ONLY_ACTIVE_ARCH=YES ARCHS="$(uname -m)" ENABLE_TESTABILITY=YES \
             SHARING_RELEASE_MODE=production GROUP_WINDOWS_ENABLED=YES \
@@ -294,9 +81,8 @@ jobs:
             SHARING_SHARE_EXTENSION_HANDOFF_ENABLED=NO SHARING_SHARE_EXTENSION_SEND_ENABLED=NO \
             SHARING_REVIEW_PREVIEW_ENABLED=NO SHARING_API_BASE_URL= \
             SHARING_MODERATION_KEY_ID= SHARING_MODERATION_PUBLIC_KEY= \
-            SHARE_EXTENSION_INFOPLIST_FILE=NekoWidgetShareExtension/Info.Disabled.plist build
+            SHARE_EXTENSION_INFOPLIST_FILE=NekoWidgetShareExtension/Info.Disabled.plist build-for-testing
       - name: Boot iOS 26.2 and install generated fixture photos
-        id: boot
         timeout-minutes: 13
         working-directory: NekoWidget
         run: |
@@ -306,18 +92,49 @@ jobs:
           xcrun simctl boot "$device"
           xcrun simctl bootstatus "$device" -b
           xcrun simctl addmedia "$device" ci/fixtures/cats/*.png
-      - name: Verify pre-consent, allowed, cancellation, restart and fresh consent on loopback
-        id: transport
-        timeout-minutes: 9
-        run: GROUP=network python3 -u "$RUNNER_TEMP/probe.py"
-      - name: Time settings access during 30 scan updates across four cases
-        if: ${{ !cancelled() && steps.boot.outcome == 'success' }}
-        timeout-minutes: 21
-        run: GROUP=library python3 -u "$RUNNER_TEMP/probe.py"
+      - name: Check default, opt-in, Japanese to English relaunch, withdrawal and relaunch
+        timeout-minutes: 35
+        working-directory: NekoWidget
+        run: |
+          out="$RUNNER_TEMP/native-ui-standard-0"
+          runs=("$RUNNER_TEMP/UIBuild/Build/Products/"*.xctestrun)
+          [[ ${#runs[@]} == 1 && -f "${runs[0]}" ]]
+          status=0
+          xcodebuild test-without-building -xctestrun "${runs[0]}" \
+            -destination "platform=iOS Simulator,id=$TEST_DEVICE" -resultBundlePath "$out/Tests.xcresult" \
+            -only-testing:"$(cat "$out/selected.txt")" -parallel-testing-enabled NO -testLanguage ja -testRegion JP \
+            2>&1 | tee "$out/xcodebuild.log" || status=$?
+          python3 ci/native-ui-inventory.py report "$out/selected.txt" "$out/xcodebuild.log" "$out/results.md" || status=1
+          exit "$status"
+      - name: Export synthetic settings attachments
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          result="$RUNNER_TEMP/native-ui-standard-0/Tests.xcresult"
+          test -d "$result" || exit 0
+          xcrun xcresulttool export attachments --path "$result" --output-path "$RUNNER_TEMP/captures"
+          python3 - <<'PY'
+          import os, json, shutil, pathlib
+          base = pathlib.Path(os.environ["RUNNER_TEMP"])
+          src = base / "captures"
+          out = base / "consent-evidence"
+          out.mkdir(exist_ok=True)
+          for group in json.loads((src / "manifest.json").read_text()):
+              for a in group.get("attachments", []):
+                  filename = a["exportedFileName"]
+                  file = src / filename
+                  if file.parent != src or file.suffix.lower() not in [".png",".jpg",".jpeg",".heic"]:
+                      continue
+                  for key in ("usage-sharing-ja-off","usage-sharing-ja-on","usage-sharing-en-on","usage-sharing-en-off","usage-sharing-en-restored"):
+                      if key in a.get("suggestedHumanReadableName", "") or key in filename:
+                          shutil.copyfile(file, out / (key + file.suffix))
+          print("Settings screenshots", len(list(out.iterdir())))
+          PY
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         with:
           name: usage-sharing-synthetic
-          path: ${{ runner.temp }}/consent-evidence/
+          path: |
+            ${{ runner.temp }}/consent-evidence/
+            ${{ runner.temp }}/native-ui-standard-0/results.md
           retention-days: 3
           if-no-files-found: warn
