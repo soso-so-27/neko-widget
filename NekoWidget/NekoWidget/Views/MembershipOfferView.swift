@@ -244,6 +244,9 @@ struct MembershipOfferView: View {
                 .lineLimit(pinsPurchase ? (isShortScreen ? 1 : 2) : nil)
                 .minimumScaleFactor(pinsPurchase ? 0.8 : 1)
                 .frame(maxWidth: .infinity)
+                // On a Home-button iPhone the bar ends 2pt above the screen
+                // edge, which suited a 44pt button and crowds a footnote.
+                .padding(.bottom, isShortScreen ? 6 : 0)
                 .accessibilityHidden(true)
         }
     }
