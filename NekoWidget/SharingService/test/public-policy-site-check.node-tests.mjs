@@ -122,7 +122,7 @@ test("requires the published media-staging privacy revision only on the approved
 
   const publicDomain = { ...publicOne, siteBase: "https://nekonomado.com/" };
   assert.equal((await check(publicDomain)).pages.length, 6);
-  for (const omitted of ["Meta Platforms, Inc.", "初日とそれ以降に分けて件数を集計します"]) {
+  for (const omitted of ["Meta Platforms, Inc.", "初日とそれ以降に分けて件数を集計していました"]) {
     const phrases = privacy.requiredPhrases.filter(phrase => phrase !== omitted);
     await assert.rejects(check(publicDomain, new Map([["privacy", pageHtml(publicDomain, privacy, { phrases })]])),
       /privacy is missing required policy content/u);

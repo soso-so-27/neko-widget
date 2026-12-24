@@ -213,9 +213,9 @@ const PUBLIC_1_0_PAGES = Object.freeze([
 const CURRENT_PUBLIC_PAGES = PUBLIC_1_0_PAGES.map(page => page.name === "privacy"
   ? Object.freeze({
       ...page,
-      visibleRevisionDate: "2026-12-23",
+      visibleRevisionDate: "2026-12-24",
       requiredPhrases: [
-        ...page.requiredPhrases, "Meta Platforms, Inc.", "初日とそれ以降に分けて件数を集計します",
+        ...page.requiredPhrases, "Meta Platforms, Inc.", "初日とそれ以降に分けて件数を集計していました",
         "日本時間の午前0時に戻ります",
         "この上限の管理にiPhoneのタイムゾーンを送りません",
         "通知は日本語で届く場合があります",
@@ -225,6 +225,10 @@ const CURRENT_PUBLIC_PAGES = PUBLIC_1_0_PAGES.map(page => page.name === "privacy
         "期限が切れた端末では再取得できません",
         "購入の自動計測を有効にしています", "他のビジネスからのアクティビティ",
         "Metaへの送信を止める設定はありません",
+        "初めて使うときも、この設定がない版から更新したときも、共有はオフです",
+        "未送信の統計を削除します",
+        "Metaの広告計測用SDKを組み込んでいません",
+        "1.0.6にはこの統計を止める設定はありません",
       ],
       forbiddenPhrases: [
         ...page.forbiddenPhrases,

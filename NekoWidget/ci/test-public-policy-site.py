@@ -130,6 +130,32 @@ class PublicPolicySiteTests(unittest.TestCase):
             self.assertIn('name="viewport"', source)
             self.assertIn("ねこのまど", source)
 
+    def test_usage_choice_is_separate_from_earlier_versions(self):
+        for lang, page, current, legacy in [
+            ("ja", SITE / "privacy" / "index.html", (
+                "この設定がない版から更新したときも、共有はオフです", "利用統計を送る",
+                "過去7日分", "未送信の統計を削除します", "すでに届いた統計は取り消せません",
+                "Metaの広告計測用SDKを組み込んでいません",
+            ), ("1.0.6にはこの統計を止める設定はありません", "1.0.4（452）", "この別集計を送りません")),
+            ("en", SITE / "en" / "privacy" / "index.html", (
+                "Sharing is off when you first install the app or update", "Send usage data",
+                "past seven days", "deletes unsent reports", "Reports already received cannot be recalled",
+                "do not include the Meta advertising SDK",
+            ), ("Version 1.0.6 has no in-app switch for this reporting", "build 452", "sends this separate report")),
+        ]:
+            with self.subTest(lang=lang):
+                source = page.read_text(encoding="utf-8")
+                intro, choice = source.split('id="usage-choice"')
+                choice, earlier = choice.split('id="earlier"')
+                self.assertIn('href="#usage-choice"', intro)
+                self.assertIn("1.0.7", choice)
+                for phrase in current:
+                    self.assertIn(phrase, choice)
+                for phrase in legacy:
+                    self.assertIn(phrase, earlier)
+                    self.assertNotIn(phrase, choice)
+                self.assertIn("1.0.6", earlier.split('id="meta-sdk"')[1].split("</h3>")[0])
+
     def test_meta_ad_controls_in_both_languages(self):
         for lang, page, phrases in [
             ("ja", SITE / "privacy" / "index.html", (
@@ -138,7 +164,7 @@ class PublicPolicySiteTests(unittest.TestCase):
                 "すべて止まるわけではありません", "Metaへの送信を止める設定はありません",
             )),
             ("en", SITE / "en" / "privacy" / "index.html", (
-                "December 23, 2026", "Automatic purchase measurement is on", "App Store receipt",
+                "December 24, 2026", "Automatic purchase measurement is on", "App Store receipt",
                 "Activity from other businesses", "Choose not to allow",
                 "does not stop all data sharing", "no in-app switch to stop sending events to Meta",
             )),
@@ -146,7 +172,7 @@ class PublicPolicySiteTests(unittest.TestCase):
             with self.subTest(lang=lang):
                 source = page.read_text(encoding="utf-8")
                 parsed = self.parsed(page)
-                for anchor in ("meta-sdk", "ad-choices"):
+                for anchor in ("usage-choice", "earlier", "meta-sdk", "ad-choices"):
                     self.assertEqual(source.count(f'id="{anchor}"'), 1)
                     self.assertIn(f"#{anchor}", parsed.links)
                 self.assertLess(source.index('href="#ad-choices"'), source.index("<h2"))
@@ -216,7 +242,7 @@ class PublicPolicySiteTests(unittest.TestCase):
         visible_revision = f"最終更新日：{year}年{month}月{day}日"
         for page in PAGES[1:]:
             # 11/19: the privacy page describes the family notebook's representative photo.
-            pinned = {"privacy": "最終更新日：2026年12月23日", "support": "最終更新日：2026年11月22日", "guide": "最終更新日：2026年11月22日"}
+            pinned = {"privacy": "最終更新日：2026年12月24日", "support": "最終更新日：2026年11月22日", "guide": "最終更新日：2026年11月22日"}
             expected = pinned.get(page.parent.name, visible_revision)
             self.assertIn(expected, "".join(self.parsed(page).text), page)
 

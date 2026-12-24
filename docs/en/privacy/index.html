@@ -17,11 +17,12 @@
 </header>
 <main id="main" class="wrap read">
 <h1>Privacy Policy</h1>
-<p class="intro">Whisker Window is the English name of ねこのまど. This policy covers the iPhone app. See the <a href="/privacy/" hreflang="ja">Japanese policy</a> dated December 23, 2026.</p>
+<p class="intro">Whisker Window is the English name of ねこのまど. This policy covers the iPhone app. See the <a href="/privacy/" hreflang="ja">Japanese policy</a> dated December 24, 2026.</p>
 <nav class="toc" aria-label="On this page"><a href="#invites">Shared photos</a><a href="#notebook">Family Notebook</a><a href="#backup">Auto Backup</a><a href="#statistics">Measurement</a><a href="#ad-choices">Meta ad controls</a><a href="#choices">Your choices</a><a href="#contact">Contact</a></nav>
 <h2 id="glance">At a glance</h2>
-<p>Whisker Window looks for cats on your iPhone. Browsing your library does not upload it. Photos can leave your phone when you send them, share a cat’s profile photo as the creator of a Family Notebook, enable Auto Backup, report a photo, or choose to export or share. We do not show ads in the app. We collect usage statistics and measure ad performance with Meta.</p>
-<p><a href="#meta-sdk">Data shared with Meta</a></p>
+<p>Whisker Window looks for cats on your iPhone. Browsing your library does not upload it. Photos can leave your phone when you send them, share a cat’s profile photo as the creator of a Family Notebook, enable Auto Backup, report a photo, or choose to export or share. We do not show ads in the app. If you see <strong>Share Usage Data</strong> in Settings, sharing is off by default and the app does not use the Meta SDK. Version 1.0.6 sends daily statistics automatically and uses the Meta SDK to measure ad performance. We do not use photos or notebook entries to measure ads.</p>
+<p><a href="#usage-choice">Usage data settings</a><br>
+<a href="#meta-sdk">What version 1.0.6 sends to Meta</a></p>
 <h2 id="language">Language and time</h2>
 <p>Nowa’s Window retrieves public pictures without sending a personal identifier for the feed. It sends the device time zone to select the local day. It does not use GPS for this. In 1.0.6, daily Family Notebook entry limits are counted per person and profile photo limits per notebook. They reset at midnight Japan time without sending your time zone for those limits.</p>
 <p>Only when the app is in English does it send an English preference with notification registrations and photo reports. Retries preserve the original report language. Where supported, the service stores language per device or report. Some notifications may arrive in Japanese. Replies to reports display in the language used to read them.</p>
@@ -52,21 +53,37 @@
 <h2 id="abuse">8. Abuse prevention</h2>
 <p>We use IP addresses briefly to limit requests and retain only a hash if kept. Auto Backup holds an encrypted Apple refresh token so we can revoke the sign-in connection.</p>
 <h2 id="statistics">9. Statistics, surveys and advertising measurement</h2>
-<p>Daily feature counts and broad categories cover Plus, widget and notebook use, photo access, app version and ranges for numbers of cats and windows. These counts contain no photos, text, names, location or advertising ID. A daily random number is used instead of a persistent device ID for this reporting. Totals are stored. There is no in-app switch for this reporting.</p>
-<p>Version 1.0.4 (build 452) also supported a separate report of the first time you reached each step, from opening the app and allowing photo access to finding cats, seeing widget instructions, setting up a widget, finishing setup and returning later. The steps also included seeing a Plus offer, becoming eligible for a trial, tapping the subscription button and starting a trial. Version 1.0.6 does not send this separate report. Build 452 recorded progress on the iPhone and counted the first day separately from later days. It could retry for up to seven days. This report excluded purchase details and account information.</p>
+<p>Tap the gear in <strong>Your cat</strong> and look for <strong>Share Usage Data</strong>.</p>
+<ul>
+  <li><a href="#usage-choice">I see this setting (1.0.7)</a></li>
+  <li><a href="#earlier">I don’t see it (1.0.6)</a></li>
+</ul>
+<h3 id="usage-choice">Version 1.0.7 with Share Usage Data</h3>
+<p>Sharing is off when you first install the app or update from a version without this setting. Your choice does not affect features or pricing.</p>
+<p>To help improve Whisker Window, tap the gear in <strong>Your cat</strong>, open <strong>Share Usage Data</strong>, and turn on <strong>Send usage data</strong>. The app counts how often you use features after you opt in. When you open the app on a later day, it sends the developer any unsent daily reports from the past seven days.</p>
+<p>Reports include counts of interactions with Plus offers, purchases and free trials, your Plus status, your photo access setting, widget and Family Notebook use, approximate numbers of cats and windows, and the app and iOS versions. They exclude photos, cat names, the contents of your notes, location, advertising IDs and transaction details. </p>
+<p>We store totals. To avoid counting the same report twice, the app sends a new random number each day and we temporarily store a value derived from it. A separate number used to check your sharing choice stays on your device.</p>
+<p>You can turn sharing off on the same screen at any time. This stops collection and sharing and deletes unsent reports from your device. Turning sharing back on does not restore them. Reports already received cannot be recalled. Your photos, notebook entries, and Plus subscription are unaffected.</p>
+<p>Versions with <strong>Share Usage Data</strong> do not include the Meta advertising SDK. Turning on usage sharing does not send app launches, free trials, or purchases through the Meta SDK.</p>
+<h3 id="earlier">Earlier versions without Share Usage Data</h3>
+<p>Version 1.0.6 automatically sends the developer daily feature counts and broad categories covering Plus, widget and notebook use, photo access, app version and ranges for the numbers of cats and windows. These counts contain no photos, text, names, location or advertising ID. A daily random number is used instead of a persistent device ID. We store totals. Version 1.0.6 has no in-app switch for this reporting.</p>
+<p>Version 1.0.4 (build 452) also supported a separate report of the first time you reached each step, from opening the app and allowing photo access to finding cats, seeing widget instructions, setting up a widget, finishing setup and returning later. The steps also included seeing a Plus offer, becoming eligible for a trial, tapping the subscription button and starting a trial. Neither version 1.0.6 nor version 1.0.7 with Share Usage Data sends this separate report. Build 452 recorded progress on the iPhone and counted the first day separately from later days. It could retry for up to seven days. This report excluded purchase details and account information.</p>
+<h3>Printed photo book survey</h3>
+<p>The survey is separate from usage reporting. Regardless of your sharing setting, we receive a response only if you submit one.</p>
 <p id="paper-book">An optional printed book survey is available for eligible albums only when the device region is Japan in the bilingual app. It records a choice and random deduplication number, without the region, photos, names or account data. If needed, you choose whether to retry. A separate duplicate check value is removed in processing after seven days and 23 hours. Totals cannot be tied back to you for edits or withdrawal. The survey takes no orders or payments.</p>
-<h3 id="meta-sdk">What we share with Meta</h3>
-<p>We use the Meta SDK to measure the effect of advertising such as Instagram ads. Meta Platforms, Inc. receives device model, OS, language, time zone, carrier, screen size and resolution, CPU core count, IP address, app ID and version, an SDK-generated identifier and events such as installs and launches.</p>
+<h3 id="meta-sdk">What version 1.0.6 sends to Meta</h3>
+<p>The following details apply to version 1.0.6. Version 1.0.7 with Share Usage Data does not include the Meta SDK.</p>
+<p>Version 1.0.6 uses the Meta SDK to measure the effect of advertising such as Instagram ads. Meta Platforms, Inc. receives device model, OS, language, time zone, carrier, screen size and resolution, CPU core count, IP address, app ID and version, an SDK-generated identifier and events such as installs and launches.</p>
 <p>Automatic purchase measurement is on. When you start a free trial, subscribe to Plus or restore a purchase, Meta may receive the product, amount, currency, transaction identifiers and dates. Depending on how Apple processes the transaction, this may include a verification result or data from the App Store receipt for this app.</p>
 <p>The app does not send Meta photos, cat names, records, family details, entered text, invitations or IDFA. The app does not request iOS tracking permission. See <a href="https://www.facebook.com/privacy/policy/">Meta’s policy</a>.</p>
 <h3 id="ad-choices">How to limit the use of your activity for ads</h3>
-<p>Meta may also receive activity from other apps and websites that use its tools. Depending on the settings and permissions that apply, Meta may use this information to measure ad performance, select audiences and deliver ads. Whisker Window sets Meta’s tools to limit the use of app events for advertising.</p>
+<p>Meta may also receive activity from other apps and websites that use its tools. Depending on the settings and permissions that apply, Meta may use this information to measure ad performance, select audiences and deliver ads. Version 1.0.6 of Whisker Window sets Meta’s tools to limit the use of app events for advertising.</p>
 <ol>
   <li>In Facebook settings, open Meta Account or Accounts Center.</li>
   <li>Go to <strong>Your information and permissions</strong> and select <strong>Activity from other businesses</strong>.</li>
   <li>Choose not to allow ads based on this activity. Confirm if prompted.</li>
 </ol>
-<p>This setting does not stop all data sharing with Meta or all ad measurement. Whisker Window has no in-app switch to stop sending events to Meta.</p>
+<p>This setting does not stop all data sharing with Meta or all ad measurement. Version 1.0.6 has no in-app switch to stop sending events to Meta.</p>
 <p>Available options vary by account. See <a href="https://www.facebook.com/help/568137493302217/">Meta’s instructions</a> and <a href="https://www.facebook.com/help/1455040619735222/">what this setting controls</a>.</p>
 <h2 id="providers">10. Providers</h2>
 <p><a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a> supports sharing, notebooks, backup, notifications and statistics through Workers, D1 and R2. <a href="https://aws.amazon.com/privacy/">AWS</a> supports backup recovery copies and key management. <a href="https://www.apple.com/legal/privacy/">Apple</a> provides push delivery, subscriptions and Sign in with Apple.</p>
@@ -75,7 +92,7 @@
 <h2 id="exports">12. Exports</h2>
 <p>When you explicitly export a favorite or received photo, your phone makes a JPEG up to 2,048 pixels on the long side and removes location, date, filename and EXIF metadata. The app passes it to the iOS share sheet without keeping its own temporary photo file. You choose the destination. Exporting a photo does not automatically send a copy to our servers. iOS and the receiving service may retain copies. The privacy policy of your chosen destination applies. Book images and PDFs go to your selected destination. Temporary PDFs created on the phone are removed after sharing.</p>
 <h2 id="choices">13. Your choices</h2>
-<p>You can deny or limit Photos access, disable notifications, leave a window or notebook, close a window you created, block a sender, report a photo, stop sharing the date of passing, remove sharing data, export a backup or delete your backup account. See <a href="/en/support/#delete">how to delete data</a> or <a href="#ad-choices">how to limit personalized ads on Meta</a>.</p>
+<p>You can deny or limit Photos access, disable notifications, leave a window or notebook, close a window you created, block a sender, report a photo, stop sharing the date of passing, remove sharing data, export a backup or delete your backup account. You can change your usage data settings at any time in versions with <strong>Share Usage Data</strong>. See <a href="/en/support/#delete">how to delete data</a> or <a href="#ad-choices">how to limit personalized ads on Meta</a>.</p>
 <h2 id="safety">14. Safety</h2>
 <p>When Sensitive Content Warning is on, Apple’s on-device checks run before sending and displaying received photos. Flagged images are withheld. These checks do not run when the setting is off and may miss content. Keep keys and invitations private. See our <a href="/en/community/">community guidelines</a>.</p>
 <h2 id="age">15. Age</h2>
