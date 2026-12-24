@@ -810,42 +810,55 @@ final class WindowDeliveryCaptureUITests: XCTestCase {
             self.add(result)
         }
         photos.launch()
-        // Photos first-run prompts and choosing the source photo precede the measured route.
-        let welcome = photos.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ OR label CONTAINS[c] %@", "新機能", "What's New")).firstMatch
-        if welcome.waitForExistence(timeout: 4) {
-            let action = photos.buttons.matching(NSPredicate(format: "label IN %@", ["続ける", "開始", "使ってみる", "完了", "Continue", "Get Started"])).firstMatch
-            if action.exists && action.isHittable { action.tap() }
-            else {
-                let top = photos.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1))
-                top.press(forDuration: 0.1, thenDragTo: photos.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.94)))
-                if welcome.exists && welcome.isHittable {
-                    photos.swipeUp()
-                    if action.exists && action.isHittable { action.tap() }
+        // The library grid is still in the accessibility tree underneath the
+        // first-run sheet. Photos can present it even after the grid is ready.
+        let welcome = photos.staticTexts.matching(NSPredicate(
+            format: "label CONTAINS %@ OR label CONTAINS[c] %@ OR label CONTAINS[c] %@",
+            "新機能", "What's New", "What’s New"
+        )).firstMatch
+        let share = photos.buttons.matching(NSPredicate(format: "identifier == 'Share' OR label == '共有' OR label == 'Share'")).firstMatch
+        // Repeat selection once, only if the welcome sheet covered the grid.
+        for _ in 0...1 {
+            if welcome.exists {
+                let action = photos.buttons.matching(NSPredicate(
+                    format: "label IN %@", ["続ける", "開始", "使ってみる", "完了", "Continue", "Get Started"]
+                )).firstMatch
+                guard action.waitForExistence(timeout: 5), action.isHittable else {
+                    XCTFail("Photos welcome action unavailable: " + photos.debugDescription); return
+                }
+                action.tap()
+                guard welcome.waitForNonExistence(timeout: 6) else {
+                    XCTFail("Photos welcome still visible: " + photos.debugDescription); return
                 }
             }
+            if !(share.exists && share.isHittable) {
+                for title in ["ライブラリ", "Library"] {
+                    let tab = photos.buttons[title].firstMatch
+                    if tab.exists && tab.isHittable { tab.tap(); break }
+                }
+                let images = photos.images.matching(identifier: "PXGGridLayout-Info")
+                let gridReady = images.firstMatch.waitForExistence(timeout: 12)
+                if welcome.exists { continue }
+                guard gridReady, let latest = images.allElementsBoundByIndex.last else {
+                    XCTFail("No Photos grid images: " + photos.debugDescription); return
+                }
+                // iOS 26 exposes an informational image inside the tappable grid.
+                let frame = latest.frame
+                let center = CGPoint(x: frame.midX, y: frame.midY)
+                guard !frame.isEmpty, photos.frame.contains(center) else {
+                    XCTFail("Photos tile outside the visible grid: \(frame)")
+                    return
+                }
+                if welcome.exists { continue }
+                photos.coordinate(withNormalizedOffset: .zero)
+                    .withOffset(CGVector(dx: center.x - photos.frame.minX, dy: center.y - photos.frame.minY)).tap()
+            }
+            _ = share.waitForExistence(timeout: 10)
+            if !welcome.exists { break }
         }
-        let share = photos.buttons.matching(NSPredicate(format: "identifier == 'Share' OR label == '共有' OR label == 'Share'")).firstMatch
-        if !share.exists {
-            for title in ["ライブラリ", "Library"] {
-                let tab = photos.buttons[title].firstMatch
-                if tab.exists && tab.isHittable { tab.tap(); break }
-            }
-            let images = photos.images.matching(identifier: "PXGGridLayout-Info")
-            guard images.firstMatch.waitForExistence(timeout: 12), let latest = images.allElementsBoundByIndex.last else {
-                XCTFail("No Photos grid images: " + photos.debugDescription); return
-            }
-            // iOS 26 exposes an informational image inside the tappable grid,
-            // just as in test44WindowCardSystemPhoto. Use this tile's center.
-            let frame = latest.frame
-            let center = CGPoint(x: frame.midX, y: frame.midY)
-            guard !frame.isEmpty, photos.frame.contains(center) else {
-                XCTFail("Photos tile outside the visible grid: \(frame)")
-                return
-            }
-            photos.coordinate(withNormalizedOffset: .zero)
-                .withOffset(CGVector(dx: center.x - photos.frame.minX, dy: center.y - photos.frame.minY)).tap()
+        guard !welcome.exists, share.exists, share.isHittable else {
+            XCTFail("No Photos Share action: " + photos.debugDescription); return
         }
-        guard share.waitForExistence(timeout: 10) else { XCTFail("No Photos Share action: " + photos.debugDescription); return }
         share.tap()
         let activities = photos.descendants(matching: .any)
         let roomName = count == 1 ? "実家のまど" : "猫友のまど"
