@@ -258,9 +258,13 @@ struct ProductionAppRootView: View {
                 // Do this before noteActive writes today's entry. An upgrade
                 // with prior activity or an existing onboarding is not new.
                 let defaults = UserDefaults.standard
-                if defaults.object(forKey: ReviewPromptPolicy.usedDaysKey) == nil,
-                   defaults.integer(forKey: OnboardingPresentationPersistence.completedVersionKey) == 0,
-                   defaults.integer(forKey: OnboardingPresentationPersistence.resumePageIndexKey) == 0 {
+                let firstOpen = defaults.object(forKey: ReviewPromptPolicy.usedDaysKey) == nil
+                    && defaults.integer(forKey: OnboardingPresentationPersistence.completedVersionKey) == 0
+                    && defaults.integer(forKey: OnboardingPresentationPersistence.resumePageIndexKey) == 0
+#if !DEBUG && !INTERNAL_PRESENTATION
+                AppleInstallAttribution.shared.startIfNeeded(defaults: defaults, firstOpen: firstOpen)
+#endif
+                if firstOpen {
                     UsageCounter.shared.countFirstTime(.firstOpen)
                 }
                 // One small write at most once a day, for the review prompt's 3 days.
