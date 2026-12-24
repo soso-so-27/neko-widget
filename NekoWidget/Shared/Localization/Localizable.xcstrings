@@ -5441,6 +5441,23 @@
         }
       }
     },
+    "App Storeで評価する": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rate on the App Store"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App Storeで評価する"
+          }
+        }
+      }
+    },
     "Appleでお支払いを確認できていません。「サブスクリプションを管理」からお支払い方法を確認してください。\nApp Store で手続きが終わると、自動で使えるようになります。": {
       "extractionState": "manual",
       "localizations": {

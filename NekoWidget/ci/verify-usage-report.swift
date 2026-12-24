@@ -219,6 +219,15 @@ private struct UsageReportVerifier {
         require(!may(three, photo: true), "asked after a photo once, ever")
         require(!may(three, book: true), "the monthly book already asked")
         require(!may(three, session: true), "once per launch")
+        // 12/25: a day the cloudy window was cleared in the Widget counts too.
+        let withClear = ReviewPromptPolicy.usedDays(["2026-11-01"], clearedAt: [lateUTC, lateUTC],
+                                                    calendar: .nekoGregorian(in: japanese))
+        require(withClear == ["2026-11-01", "2026-11-07", "2026-11-07"], "cleared times become 西暦 days")
+        require(!may(withClear), "one app day and one cleared day are two days")
+        require(may(ReviewPromptPolicy.usedDays(Array(three.prefix(2)), clearedAt: [lateUTC],
+                                                calendar: .nekoGregorian(in: japanese))),
+                "two app days and a cleared day: may ask")
+        require(ReviewPromptPolicy.usedDays(three, clearedAt: []) == three, "no clears change nothing")
 
         print("PASS usage report: names, buckets, local days, 7-day window, batches, payload fields, review prompt")
     }

@@ -530,6 +530,14 @@ struct SettingsView: View {
                     .accessibilityIdentifier("settings-recommend-app")
                     .simultaneousGesture(TapGesture().onEnded { UsageCounter.shared.count(.appRecommended) })  // Usage (11/7): ShareLink reports no completion
                 }
+                // 12/25: the store page's own review form, for someone who
+                // wants to rate. Apple's prompt is still asked once, by itself.
+                if let url = AppStoreListing.reviewURL {
+                    Link(destination: url) {
+                        ExternalLinkRow("App Storeで評価する", systemImage: "star")
+                    }
+                    .accessibilityIdentifier("settings-rate-app")
+                }
             } header: {
                 Text("ねこのまどについて")
             } footer: {

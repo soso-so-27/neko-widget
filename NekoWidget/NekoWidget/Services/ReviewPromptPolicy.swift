@@ -5,6 +5,7 @@ import Foundation
 /// more moment: the first cat photo opened in a launch, once the widget is set
 /// up and the app has been used on 3 different days. Apple's own prompt, no
 /// text of ours; Apple still decides whether it shows. Asked once from here, ever.
+/// 12/25: a day the cloudy window was cleared in the Widget is a used day too.
 enum ReviewPromptPolicy {
     /// Up to `requiredDays` 西暦 days ("2026-11-10") the app became active on.
     static let usedDaysKey = "review.usedDays.v1"
@@ -23,6 +24,15 @@ enum ReviewPromptPolicy {
     static func adding(_ day: String, to days: [String]) -> [String]? {
         guard !days.contains(day), days.count < requiredDays else { return nil }
         return days + [day]
+    }
+
+    /// 12/25: the days the app became active on, with the days a cloudy
+    /// window was cleared in the Widget. That tap does not open the app, so
+    /// someone who meets their cat on the Home Screen every day never reached
+    /// 3 days. The same day counts once (`mayAskAfterPhoto` counts a set).
+    static func usedDays(_ days: [String], clearedAt times: [Date],
+                         calendar: Calendar = .nekoGregorian) -> [String] {
+        days + times.map { dayKey($0, calendar: calendar) }
     }
 
     static func mayAskAfterPhoto(usedDays: [String], widgetPlaced: Bool, onboardingDone: Bool,

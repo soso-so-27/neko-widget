@@ -56,6 +56,15 @@ enum AppStoreListing {
         guard isPublished else { return nil }
         return URL(string: region == "JP" ? "https://apps.apple.com/jp/app/id6801962436" : "https://apps.apple.com/app/id6801962436")
     }
+
+    /// 12/25: the store page's own review form, for 設定's row. Apple's page
+    /// asks; the app adds no words and gives nothing in return.
+    static var reviewURL: URL? { reviewURL(isPublished: isPagePublished) }
+
+    static func reviewURL(isPublished: Bool, region: String? = Locale.current.region?.identifier) -> URL? {
+        guard let page = pageURL(isPublished: isPublished, region: region) else { return nil }
+        return URL(string: page.absoluteString + "?action=write-review")
+    }
     static let recommendMessage = NSLocalizedString("うちの猫の写真が、ホーム画面に。ねこのまど", comment: "")
 }
 

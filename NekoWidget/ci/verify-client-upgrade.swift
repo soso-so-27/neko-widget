@@ -29,7 +29,14 @@ import Foundation
         for region in ["US", "GB", nil] {
             precondition(AppStoreListing.pageURL(isPublished: true, region: region)?.absoluteString == "https://apps.apple.com/app/id6801962436")
             precondition(AppStoreListing.pageURL(isPublished: false, region: region) == nil)
+            precondition(AppStoreListing.reviewURL(isPublished: true, region: region)?.absoluteString
+                         == "https://apps.apple.com/app/id6801962436?action=write-review")
+            precondition(AppStoreListing.reviewURL(isPublished: false, region: region) == nil)
         }
+        precondition(AppStoreListing.reviewURL == nil, "Pre-release must not offer a missing review form")
+        precondition(AppStoreListing.reviewURL(isPublished: true, region: "JP")?.absoluteString
+                     == "https://apps.apple.com/jp/app/id6801962436?action=write-review",
+                     "Submission builds open the Japan store page's review form")
         print("Client upgrade: exact response, local retry stop, regional store link opt-in PASS")
     }
 }
