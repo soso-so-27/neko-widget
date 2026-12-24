@@ -1,0 +1,41 @@
+name: Check Apple install registration in isolation
+on:
+  push:
+    branches: ['diagnostic/107-skan-storekit']
+permissions:
+  contents: read
+jobs:
+  postback:
+    runs-on: macos-15
+    timeout-minutes: 12
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            NekoWidget/NekoWidget/App
+            NekoWidget/NekoWidgetTests
+      - name: Compile the two candidate files and verify an in-memory StoreKitTest postback
+        run: |
+          set -euo pipefail
+          folder="$RUNNER_TEMP/Probe"
+          mkdir -p "$folder/Sources/NekoWidget" "$folder/Tests/NekoWidgetTests"
+          cp NekoWidget/NekoWidget/App/AppleInstallAttribution.swift "$folder/Sources/NekoWidget/"
+          cp NekoWidget/NekoWidgetTests/AppleInstallAttributionTests.swift "$folder/Tests/NekoWidgetTests/"
+          cd "$folder"
+          cat > Package.swift <<'SWIFT'
+          // swift-tools-version: 5.9
+          import PackageDescription
+          let package = Package(
+              name: "NekoWidget", platforms: [.iOS(.v17)],
+              products: [.library(name: "NekoWidget", targets: ["NekoWidget"])],
+              targets: [.target(name: "NekoWidget"), .testTarget(name: "NekoWidgetTests", dependencies: ["NekoWidget"])]
+          )
+          SWIFT
+          runtime=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; r=[i for i in json.load(sys.stdin)["runtimes"] if i["isAvailable"] and ".iOS-" in i["identifier"]]; print(max(r,key=lambda i:tuple(map(int,i["version"].split("."))))["identifier"])')
+          device=$(xcrun simctl create InstallTest com.apple.CoreSimulator.SimDeviceType.iPhone-16 "$runtime")
+          xcrun simctl boot "$device"
+          xcodebuild -scheme NekoWidget -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO test | tee "$RUNNER_TEMP/probe.log"
+          grep -E 'Executed 3 tests, with 0 failures|Executed 3 tests, with 0 failures \(0 unexpected\)' "$RUNNER_TEMP/probe.log"
