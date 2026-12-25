@@ -51,7 +51,7 @@ test('packs both exact invitation paths from docs with hash-scoped active conten
     assert.match(html, /<meta name="referrer" content="no-referrer">/u);
     assert.match(html, /App Store で入れる/u);
     assert.match(html, /window.location.hash/u);
-    assert.match(html, /https:\/\/apps\.apple\.com\/jp\/app\/id6801962436/u);
+    assert.match(html, /class="button primary" href="https:\/\/apps\.apple\.com\/app\/id6801962436"/u);
     // 11/24: no Smart App Banner; its 「開く」 would open the app without the fragment.
     assert.doesNotMatch(html, /apple-itunes-app/u);
     assert.doesNotMatch(html, /<ol\b|招待の鍵は/u);
@@ -318,10 +318,11 @@ test('Japanese and English invitations keep the same destination and private fra
         assert.equal(node('#open-app').href, 'nekowidget://' + path + hash);
         assert.equal(node('#steps').hidden === true, !userAgent.startsWith('iPhone'));
         assert.equal(node('#in-app-note').hidden === false, userAgent.includes('Instagram'));
-        assert.equal(node('#steps .primary').href, 'https://apps.apple.com/jp/app/id6801962436');
+        assert.equal(node('#steps .primary').href, 'https://apps.apple.com/app/id6801962436');
         assert.equal(node('#steps .primary').href.includes(hash), false);
         if (language.startsWith('en')) {
-          assert.equal(node('#steps .primary').textContent, 'View on the App Store in Japan');
+          assert.equal(node('#steps .primary').textContent, 'Get it on the App Store');
+          assert.match(node('#steps .primary + p').textContent, /^Available in the United States and Japan\./u);
           assert.match(node('#steps .primary + p').textContent, /original message/u);
           assert.equal(node('main a[href="/privacy/"]').href, '/en/privacy/#'+(path==='join'?'invites':'notebook'));
         }
