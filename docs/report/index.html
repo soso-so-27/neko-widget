@@ -21,11 +21,13 @@ body:has(#preview:not([hidden])) #page{background:#f8f9f9}
 body{font-kerning:normal;-webkit-font-smoothing:antialiased}
 button,input,textarea,a,select{font:inherit;color:inherit;letter-spacing:inherit;max-width:100%;min-width:0}
 input,textarea,button{appearance:none;-webkit-appearance:none;background:transparent;padding:0;border:0;border-radius:0}
-button,a,select,summary,.when{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:#e9e9e955}
+button,a,select,summary,.when{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+:where(button,a,summary):active{opacity:.7}
 button,a,summary{min-height:44px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;line-height:1.5}
 button:disabled{opacity:.56;cursor:wait}
 button,a{transition:opacity .15s,background-color .15s}
 :focus-visible{outline:2px solid #596877;outline-offset:3px}
+:root.by-pointer :focus-visible{outline:none}
 textarea:focus,input:focus{outline:0}
 svg{display:block}
 .icon{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round;flex:none}
@@ -399,6 +401,10 @@ dialog p{margin:0 0 14px;font-size:15px;line-height:1.95}
 </dialog>
 <script>'use strict'
 const $=id=>document.getElementById(id);
+ // WebKit may apply :focus-visible to a dialog's first button even after a tap.
+ // Keep the focus target and restore keyboard cues before the next key action.
+ document.addEventListener('pointerdown',()=>document.documentElement.classList.add('by-pointer'),true);
+ document.addEventListener('keydown',()=>document.documentElement.classList.remove('by-pointer'),true);
 const today = () => {
   const d = new Date();
   return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
