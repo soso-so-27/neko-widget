@@ -74,7 +74,7 @@ test('packs both exact invitation paths from docs with hash-scoped active conten
   const photoStory = await readFile(join(out, 'guide/choosing-photos/index.html'), 'utf8');
   assert.ok(photoStory.includes('href="https://play.nekonomado.com/#shoot"'));
   const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/gu)].map(m => m[1]);
-  assert.deepEqual(urls.sort(), [...policyPaths, ...articles, '/press/'].map(p => 'https://nekonomado.com' + p).sort());
+  assert.deepEqual(urls.sort(), [...policyPaths, ...articles, '/press/', ...englishPaths].map(p => 'https://nekonomado.com' + p).sort());
   const press = await readFile(join(out, 'press/index.html'), 'utf8');
   assert.ok(press.includes('rel="canonical" href="https://nekonomado.com/press/"'));
   assert.ok((await readFile(join(out, 'index.html'), 'utf8')).includes('href="press/"'));
