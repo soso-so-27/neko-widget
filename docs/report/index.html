@@ -33,18 +33,20 @@ svg{display:block}
 header,.wordmark,nav,.pair,.identity,.when,.pic,.return,.delivery,.modes,footer{display:flex;align-items:center}
 header,.pair,.identity,.return{justify-content:space-between}
 header{height:76px;max-width:1060px;margin:auto;padding:0 clamp(18px,4.6vw,52px);font-size:14px;letter-spacing:.045em}
-.wordmark{gap:6px;line-height:1.35;font-size:12px;letter-spacing:.11em;font-weight:500}
-.wordmark svg{width:36px;transform:rotate(-5deg)}
+.wordmark{gap:6px;color:#202126;font:700 18px/1.48 "Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic",Meiryo,sans-serif;letter-spacing:.02em;white-space:nowrap}
+.wordmark img{width:30px;height:30px;border-radius:23%;box-shadow:0 1px 6px #201d1920}
+header{flex-wrap:wrap;gap:2px 8px;min-height:68px;height:auto;padding-block:10px}
 nav{gap:clamp(16px,4vw,29px);color:#50565b}
 nav button{padding:0 4px}
 .outline,.row-select{position:relative;padding:0 19px;white-space:nowrap}
 .outline::before,.row-select::before{content:"";border:1px solid var(--line);position:absolute;inset:2px 0;border-radius:99px}
 main,footer{width:min(calc(100% - 2 * var(--side)),558px);margin-inline:auto}
-.intro{text-align:center;padding:clamp(24px,4.6vh,52px) 0 25px}
-.intro p{margin:14px auto 12px;font-size:14px;color:var(--secondary);letter-spacing:.04em;line-height:1.8}
+.intro{text-align:center;padding:clamp(24px,4vh,37px) 0 30px}
 #title{font-size:23px;font-weight:500;letter-spacing:.12em;text-indent:.12em}
 h1,h2{font-weight:500;letter-spacing:.085em;line-height:1.65;font-size:21px}
-.letter{width:144px;margin:18px auto 0;color:#303336}
+.entryBody{--cat-size:66px}
+.nowa{display:block;width:var(--cat-size);height:auto;position:absolute;bottom:100%;right:13px;transform:translateY(3.05%);user-select:none;pointer-events:none}
+.entryBody #storyCount{right:calc(var(--cat-size) + 25px)}
 .identity{display:grid;grid-template-columns:minmax(0,1fr) minmax(160px,1fr);align-items:start;gap:14px}
 .who,.writing,.dateField,.entryBody{position:relative;min-width:0}
 .fieldName,.lineEntry label{display:block;color:var(--ink);font-size:16px;line-height:1.65;font-weight:550;letter-spacing:.035em}
@@ -62,7 +64,7 @@ h1,h2{font-weight:500;letter-spacing:.085em;line-height:1.65;font-size:21px}
 #name[aria-invalid=true],textarea[aria-invalid=true],.when:has(:invalid){border-color:var(--error);box-shadow:none}
 .when input{position:absolute;inset:0;font-size:16px;width:100%;height:100%;opacity:0;cursor:pointer}
 .when input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;cursor:pointer}
-.entryBody{margin-top:22px}
+.entryBody{margin-top:29px}
 textarea{resize:none;overflow:hidden;scroll-margin:42px 0 24px}
 #story{line-height:1.85;min-height:104px}
 .pic{margin-top:5px}
@@ -135,7 +137,6 @@ summary::after{content:"";flex:none;width:16px;height:16px;background:linear-gra
 .simple{display:flex;color:var(--secondary);margin:12px auto;font-size:14px;letter-spacing:.025em}
 footer{flex-direction:column;gap:20px;padding-bottom:max(32px,env(safe-area-inset-bottom));margin-top:6px}
 footer a{font-size:13px;letter-spacing:.04em;color:#51565c;gap:7px}
-footer img{border-radius:6px}
 #preview{padding:14px 0 0;max-width:460px;margin:auto}
 #preview #result,#proof canvas{border-radius:10px}
 #helpDelivery:empty{display:none}
@@ -177,11 +178,11 @@ select{border:1px solid #d7dadc;background:white;border-radius:10px;min-height:5
  .choices button[aria-pressed=true]:hover{color:var(--ink)}
 }
 @media(max-width:500px){
- header{height:68px}.intro{padding:8px 0 21px}.letter{width:115px;margin-top:10px}
- .intro p{font-size:13px;margin:8px auto 0}
+ .intro{padding:12px 0 24px}
+ .entryBody{--cat-size:58px}
  .identity{gap:12px}
  .when{padding-inline:8px;gap:6px}
- .entryBody{margin-top:16px}
+ .entryBody{margin-top:22px}
  .log{margin-top:9px}
  #story{min-height:96px;line-height:1.75;padding-block:7px}
  .lineEntry{margin-top:13px}
@@ -193,8 +194,10 @@ select{border:1px solid #d7dadc;background:white;border-radius:10px;min-height:5
  .pic{gap:12px}
  .delivery>*{padding-inline:17px;font-size:14px}.return{margin-bottom:20px}
 }
+@media(max-width:375px){.wordmark{font-size:16px;gap:5px}.wordmark img{width:28px;height:28px}header nav{gap:10px;font-size:13px}nav .outline{padding-inline:14px}}
+@media(max-width:310px){.entryBody #storyCount{right:0}.entryBody:has(#storyCount:not([hidden])) .nowa{visibility:hidden}}
 @media(max-width:360px){
- :root{--side:18px}.letter{width:104px}.intro{padding:18px 0}.entryBody .count{font-size:11px}
+ :root{--side:18px}.entryBody{--cat-size:52px}.intro{padding:10px 0 20px}.entryBody .count{font-size:11px}
  .when{font-size:13px;gap:4px;padding-inline:4px}.identity{gap:10px;grid-template-columns:minmax(0,1fr) 148px}
  .who .count{position:static;display:block;margin-top:4px}
  .lineEntry label,.fieldName{font-size:15px}
@@ -206,7 +209,7 @@ select{border:1px solid #d7dadc;background:white;border-radius:10px;min-height:5
  #consult .count{font-size:11px}
 }
 @media(max-width:310px){.identity{grid-template-columns:1fr}.when{justify-content:flex-start;padding-inline:12px}}
-@media (max-height:510px){.action{padding-block:6px}.main{min-height:44px}.intro{padding:10px 0 24px}.letter{width:82px;margin-top:10px}}
+@media (max-height:510px){.action{padding-block:6px}.main{min-height:44px}.intro{padding:10px 0 24px}}
 @media print{body{height:auto;display:block;overflow:visible}#page{overflow:visible}header,footer,.action,.return,.modes,.addPhoto,.delivery,.sub,.simple,#status{display:none}#result{box-shadow:none}}
 /* Optional recovery and ownership of records */
 .draftLine{margin:1px 0 0;color:#5a6367;font-size:13px;line-height:1.65}
@@ -261,39 +264,13 @@ select{border:1px solid #d7dadc;background:white;border-radius:10px;min-height:5
 </svg>
 <div id="page">
 <header>
- <div class="wordmark">
- <svg viewBox="0 0 43 43" width="38" height="38" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
- <path d="M7 25C4 17 6 8 9 4.8c1.5-1.6 5 5.9 6.4 7.2a23 23 0 0 1 11-.4C29 9 31 5 33.7 4.4c1.8-.5 3.3 8 3.3 13l-.1 2.6c1.8 4.3.6 9.4-3.1 12.4-5.6 4.7-16.8 5.6-23.1 1.1C6.8 31 6 27.6 7 25Z"/>
- <path d="m2 24 7.5 1.3m-5.7 4.2 5.7-1M41 23l-7 2m6.6 3.1-6.5-.4M18.9 26c1.4.8 2.5.4 3.1-.7 1.1 1.3 2.1 1.2 3.4.2M21.2 23.6l.9.9 1-.9Z"/>
- <path d="M15 19.2v2m13-2.5v2" stroke-width="2.8"/>
- </svg><span>ねこの<br>まど</span>
- </div>
+ <div class="wordmark"><img src="/app/images/app-icon-180.png" width="30" height="30" alt="">ねこのまど</div>
  <nav><button id="examples">記入例</button><button class="outline" id="guide">使い方</button></nav>
 </header>
 <main>
 <section id="edit" aria-labelledby="title">
  <div class="intro">
   <h1 id="title">猫の連絡帳</h1>
-  <svg class="letter" viewBox="0 0 188 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
- <g transform="rotate(-3 95 74)">
-  <path d="M111 53C127 50 147 64 158 55c11-9 4-30-1-38-4-7 2-12 7-5 10 15 16 43-2 52-11 5-24 1-34-1" fill="white"/>
-  <path d="M158 19l9-4m-6 12 10-4m-8 12 10-3M164 43l9-1" />
-  <path d="M63 56C72 38 101 29 120 32c15 2 26 12 26 28l-2 10-92 1" fill="white"/>
-  <path d="M104 32q-1 8 3 12l3-12m6 0q-.5 7 3 9l2-8" stroke-width="1.4"/>
-  <path d="M39 55c-1-9-.5-21 2-32 1-4 3-5 5-3l13 12q9-2 18 1c6-6 11-12 14-12 2 2 4 13 3 27 2 6-.5 14-6 17-12 8-36 7-46-3Z" fill="white"/>
-  <path d="M44.5 33l1.1-7 6 6m31 1 6-6 .5 9M64 32l1 6m6-6-.6 5m-12-4 1 4"/>
-  <path d="M53 48q.8 1.5.2 3m25-3q.7 1.6 0 3" stroke-width="3.3"/>
-  <path d="M63 52.5q2-1.1 4.4 0l-2 2.4Z" fill="currentColor"/>
-  <path d="M61.2 55.8q2.6 1.9 4.1-1.2 1.8 3.1 4.4.8M46.5 51 31 47m15.5 8.2-16 1.5m54-5.2L100 48m-15 7 15 2.5" stroke-width="1.43"/>
-  <path d="M31 62c36 .7 75-.4 117 .1q1.5 17 .9 46.9c-33-.4-78-.2-117.5.7-.8-13-.9-31.6-.4-47.7Z" fill="white"/>
-  <path d="M32 63q23 12 54 31 4 2 8-.5L147 63M33 108q12-7 36.8-23M148 108q-12-8-36-24"/>
-  <path d="M47 60c-5-1-10 4-9 10 .7 5 7 7 11 5 5-2 8-7 8-11m22-3c-5 5-2 15 5 15s10-7 9-14" fill="white"/>
-  <path d="m43 74 1-4m4 5 .3-4m34 4-.4-4m5 4 .4-4M123 61c2-4 4-5 8-5" stroke-width="1.45"/>
- </g>
- <path d="M19 22 10 19m16-5-4-7m-4 26-7 1" stroke-width="1.8"/>
-</svg>
-
-  <p>ひとことでも、写真だけでも。</p>
  </div>
  <div class="note">
  <div class="identity">
@@ -302,7 +279,7 @@ select{border:1px solid #d7dadc;background:white;border-radius:10px;min-height:5
  </div>
  <div class="entryBody">
   <label for="story" class="fieldName">今日の様子</label>
-  <div class="writing"><textarea id="story" rows="3" data-limit="200" placeholder="例　初めてひざで寝てくれました"></textarea></div>
+  <div class="writing"><img class="nowa" src="/app/images/store/nowa_peek_wink.png" width="700" height="460" alt="" aria-hidden="true" draggable="false"><textarea id="story" rows="3" data-limit="200" placeholder="例　初めてひざで寝てくれました"></textarea></div>
   <div class="pic">
    <button id="pick" aria-label="写真を選ぶ"><img id="thumb" hidden alt="選んだ写真"><span id="pickText"><svg class="icon" aria-hidden="true"><use href="#landscape"/></svg>写真を添える</span><span id="replace" hidden>写真を変更</span></button>
    <input id="file" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif" hidden>
@@ -342,7 +319,7 @@ select{border:1px solid #d7dadc;background:white;border-radius:10px;min-height:5
  <button class="simple" id="newPage">別の猫の分を書く</button>
 </section>
 </main>
-<footer><button id="clear" class="simple">入力を消す</button><a href="https://apps.apple.com/jp/app/id6801962436" target="_blank" rel="noopener noreferrer"><img src="/app/images/app-icon-180.png" alt="" width="23" height="23">iPhoneアプリ「ねこのまど」<span aria-hidden="true">↗</span></a></footer>
+<footer><button id="clear" class="simple">入力を消す</button><a href="https://apps.apple.com/jp/app/id6801962436" target="_blank" rel="noopener noreferrer">iPhoneアプリ「ねこのまど」<span aria-hidden="true">↗</span></a></footer>
 </div>
 <div id="action" class="action"><p role="alert" id="error"></p><button id="next" class="main"><span id="nextLabel">仕上がりを見る</span><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button></div>
 <div id="tools" hidden> <p role="status" id="status"></p>
@@ -358,15 +335,17 @@ select{border:1px solid #d7dadc;background:white;border-radius:10px;min-height:5
 </dialog>
 <dialog id="help" aria-labelledby="guideTitle">
  <div class="pair"><h2 id="guideTitle">使い方</h2><button class="x" aria-label="使い方を閉じる" id="closeHelp"><svg class="icon" aria-hidden="true"><use href="#closeIcon"/></svg></button></div>
- <h3>今日、見られたことだけ</h3>
- <p>トライアル中の猫の様子を保護主さんに伝えるための連絡帳です。書きたいところだけ入力してください。空欄は仕上がりに表示されません。</p>
- <p>ごはんやトイレは「選ぶ」からも記録できます。ひとこと書き足したり、自由に書くだけでも大丈夫です。「確認できず」を選ぶと、見ていないことも伝えられます。器やトイレを共用している場合は「どの子か不明」と、実際に見た状態を組み合わせてください。</p>
- <h3>写真を添えて、１枚の画像に</h3>
- <p>「写真を添える」で選んだ写真と文章が、１枚の画像にまとまります。仕上がりを確認してから、共有または保存してください。「本文をコピー」で文章を別に送ることもできます。本文がないときは画像だけを共有できます。別の猫の記録は「別の猫の分を書く」から始めてください。</p>
+ <p>報告する内容や頻度は、保護主さんの案内に沿ってください。</p>
+ <h3>記入する</h3>
+ <p>ごはんやトイレは、選択肢から選んだり、直接書き込んだりできます。空欄は仕上がりに表示されません。</p>
+ <p>見ていないときは「確認できず」、同じ器やトイレを使う猫を見分けられないときは「どの子か不明」を選べます。</p>
+ <h3>仕上がりを確認して送る</h3>
+ <p>写真を添えると、文章と一緒に１枚の画像にまとまります。画像を保存するか、共有先を選んで送ります。文章はコピーしてLINEやメールに貼り付けられます。</p>
+ <p>別の猫の記録は「別の猫の分を書く」から始めてください。</p>
  <h3>写真と入力した内容について</h3>
  <p>写真と文章はこの端末で処理します。初期設定では下書きを保存しません。「写真と入力をこのタブに一時保存」をオンにすると、写真の縮小版と入力した内容をこのタブ内に保存し、再読み込み時に復元します。タブの復元などで残る場合があります。共有端末では使用を控えてください。</p>
  <p>チェックを外すと下書きが消え、編集中の内容は残ります。「入力を消す」や別の猫への切り替えでは、下書きと入力の両方を消します。</p>
- <p>連絡の頻度や必要な項目は、保護主さんの案内に沿ってください。体調に不安があるときは、報告を待たず動物病院に相談してください。</p>
+ <p>体調に不安があるときは、報告を待たず動物病院に相談してください。</p>
 </dialog>
 <dialog id="sample" aria-labelledby="sampleTitle">
  <div class="pair"><h2 id="sampleTitle">記入例</h2><button class="x" id="close" aria-label="記入例を閉じる"><svg class="icon" aria-hidden="true"><use href="#closeIcon"/></svg></button></div>
@@ -748,22 +727,9 @@ function toJPEG(pic,d,example=false,onPainted){
  const title=d.name||'猫の連絡帳';
  g.font='400 14px '+sans;const dw=Math.ceil(g.measureText(date).width)+3;
  g.font='500 22px '+sans;
- const inset=typeof Path2D==='function'?35:0;
- const split=g.measureText(title).width+inset+dw+14>w;
- if(inset){
-  const top=y;
-  ops.push(()=>{
-   g.save();g.translate(p-1,top+7);g.scale(.65,.65);
-   g.strokeStyle=ink;g.lineJoin=g.lineCap='round';
-   for(const part of document.querySelectorAll('.wordmark path')){
-    g.lineWidth=Number(part.getAttribute('stroke-width')||2.05);
-    g.stroke(new Path2D(part.getAttribute('d')));
-   }
-   g.restore();
-  });
- }
+ const split=g.measureText(title).width+dw+14>w;
  if(!split)text(date,W-p-dw,y+9,dw,14,400,muted);
- y=text(title,p+inset,y,(split?w:w-dw-10)-inset,22,500);
+ y=text(title,p,y,split?w:w-dw-10,22,500);
  if(split)y=text(date,p,y,w,14,400,muted);
  if(d.period)y=text(d.period,p,y,w,15,400,muted);
  y+=14;
@@ -868,7 +834,7 @@ function review(){
  if(loading){$('error').textContent='写真を開いています。少しお待ちください。';return}
  if(!$('day').checkValidity()||!d.day){$('error').textContent='日付を確認してください。';$('day').focus();return}
  if(dayOpened!==today()){dayOpened=today();$('error').textContent='日付が変わりました。報告の日付を確認して、もう一度押してください。';$('day').focus();return}
- if(!hasBody(d)&&!photo){$('error').textContent=d.period?'時間帯のほかに、様子や記録、写真を一つ添えてください。':'今日の様子を書くか、写真を添えてください。ごはんやトイレの記録だけでも作れます。';$('story').focus();return}
+ if(!hasBody(d)&&!photo){$('error').textContent=d.period?'時間帯のほかに、様子や記録を入力するか写真を添えてください。':'様子や記録を入力するか、写真を添えてください。';$('story').focus();return}
  clearOutput();
  $('message').textContent=hasBody(d)?body(d):'';
  $('reference').open=false;refreshWarnings();markPreview();$('tools').hidden=false;
