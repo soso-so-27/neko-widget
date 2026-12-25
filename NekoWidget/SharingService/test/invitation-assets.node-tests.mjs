@@ -74,7 +74,7 @@ test('packs both exact invitation paths from docs with hash-scoped active conten
   const photoStory = await readFile(join(out, 'guide/choosing-photos/index.html'), 'utf8');
   assert.ok(photoStory.includes('href="https://play.nekonomado.com/#shoot"'));
   const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/gu)].map(m => m[1]);
-  assert.deepEqual(urls.sort(), [...policyPaths, ...articles, '/press/', ...englishPaths].map(p => 'https://nekonomado.com' + p).sort());
+  assert.deepEqual(urls.sort(), [...policyPaths, ...articles, '/press/', '/tools/', ...englishPaths].map(p => 'https://nekonomado.com' + p).sort());
   const press = await readFile(join(out, 'press/index.html'), 'utf8');
   assert.ok(press.includes('rel="canonical" href="https://nekonomado.com/press/"'));
   assert.ok((await readFile(join(out, 'index.html'), 'utf8')).includes('href="press/"'));
@@ -187,6 +187,28 @@ test('packages exactly the landing page resources, and requires its private expo
   }
   assert.deepEqual((await readdir(join(out, 'play/white'))), ['index.html']);
 
+  const tools = await readFile(join(out, 'tools/index.html'), 'utf8');
+  assert.deepEqual(await readdir(join(out, 'tools')), ['index.html']);
+  assert.ok(routes.includes('/tools/ /tools/index.html 200\n/tools /tools/ 301\n'));
+  assert.equal((tools.match(/type="file"/g) || []).length, 1);
+  assert.doesNotMatch(tools, /<form\b|<iframe\b|<script\s|fetch\(|localStorage|sessionStorage|indexedDB|sendBeacon|document\.cookie/iu);
+  for (const url of ['/tools/', '/tools/index.html']) {
+    const block = rules.split('\n'+url+'\n')[1].split(/\n(?=\S)/)[0];
+    assert.match(block, /connect-src 'none'; img-src data: blob:/);
+    assert.doesNotMatch(block, /unsafe-inline|unsafe-eval/);
+    for (const tag of ['style','script']) {
+      const body = tools.split('<'+tag+'>')[1].split('</'+tag+'>')[0];
+      assert.ok(block.includes(tag+"-src 'sha256-"+createHash('sha256').update(body).digest('base64')+"'"));
+    }
+  }
+  // 12/25: the tools go out first without the hand-off to the app.
+  assert.doesNotMatch(tools, /noindex|keepRecord|web-record|nekomado\b|\/\* RECORD_/u);
+  assert.ok(tools.includes('<link rel="canonical" href="https://nekonomado.com/tools/">'));
+  assert.ok(tools.includes('href="https://apps.apple.com/jp/app/apple-store/id6801962436?pt=129316169&amp;ct=web_tools&amp;mt=8"'));
+  for (const name of ['迷子ポスター', '通院メモ', 'お留守番メモ', '防災持ち物リスト', 'プロフィールカード', '猫の連絡帳']) {
+    assert.ok(tools.split('<script>')[0].includes('<b>' + name + '</b>'));
+  }
+  new Function(tools.split('<script>')[1].split('</script>')[0]);
   const report = await readFile(join(out, 'report/index.html'), 'utf8');
   assert.deepEqual(await readdir(join(out, 'report')), ['index.html']);
   assert.ok(routes.includes('/report/ /report/index.html 200\n/report /report/ 301\n'));
