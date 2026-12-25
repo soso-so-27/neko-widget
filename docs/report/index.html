@@ -709,52 +709,144 @@ $('file').onchange=async()=>{
  finally{if(url)URL.revokeObjectURL(url);if(id===sourceVersion){loading=false;$('photoStatus').classList.remove('loading');sync()}if(fromPreview)$('addPhoto').disabled=false}
 }
 function toJPEG(pic,d,example=false,onPainted){
- const cv=document.createElement('canvas'),g=cv.getContext('2d'),W=420,p=24,w=W-2*p;
- const ink='#303438',muted='#61676b',line='#e3e6e8',ops=[];
+ const cv=document.createElement('canvas'),g=cv.getContext('2d'),W=420,p=22,w=W-2*p;
+ const ink='#222b30',muted='#505b60',line='#dae0df',ops=[];
  const sans='"Hiragino Sans","Noto Sans JP","Yu Gothic",Meiryo,sans-serif';
- function text(s,x,y,width,size,bold=400,color=ink,leading=1.8){
-   const font=bold+' '+size+'px '+sans;g.font=font;
+ // Only a fixed field heading can be bold. Names, chosen answers and notes share one regular face.
+ const regular='400 ',heading='700 ';
+ function wrap(s,width,canSplit=true){
+   const pieces=lines(g,s,width);
+   // Preserve all hard breaks. A sentence can start a fresh line at no cost in height.
+   if(canSplit&&pieces.length>=3&&!s.includes('\n')){
+    const sentences=s.match(/[^。！？]*[。！？]+|[^。！？]+$/gu)||[];
+    if(sentences.length>1&&!sentences.some(t=>/^[」』）】]/.test(t))){
+     const rows=sentences.flatMap(t=>wrap(t,width,false));
+     if(rows.length===pieces.length&&rows.join('')===s)return rows;
+    }
+   }
+   if(pieces.length===2&&!s.includes('\n')){
+    // Preserve punctuation when a single sentence or clause fits on each line.
+    for(const match of s.matchAll(/[、。]/g)){
+     const a=s.slice(0,match.index+1),b=s.slice(match.index+1);
+     if(b&&g.measureText(a).width<=width-1&&g.measureText(b).width<=width-1&&g.measureText(a).width>width*.35&&g.measureText(b).width>width*.35){
+      pieces[0]=a;pieces[1]=b;break
+     }
+    }
+    if(/で$/.test(pieces[0])&&/^しょう/.test(pieces[1])&&g.measureText('で'+pieces[1]).width<=width-1){
+      pieces[0]=pieces[0].slice(0,-1);pieces[1]='で'+pieces[1];
+    }
+   }
+   return pieces;
+ }
+ function typeset(s,x,y,width,size,face,color,leading){
+   const font=face+size+'px '+sans;g.font=font;
    let at=y;
-   for(const row of lines(g,s,width)){
+   for(const row of wrap(s,width)){
     const h=Math.ceil(size*leading),base=at+h/2+size*.36;
     ops.push(()=>{g.font=font;g.fillStyle=color;g.fillText(row,x,base)});
     at+=h;
    }
    return at;
  }
+ function text(s,x,y,width,size,color=ink,leading=1.55){return typeset(s,x,y,width,size,regular,color,leading)}
+ function label(key,x,y,width){return typeset(key,x,y,width,18,heading,ink,1.45)}
  function rule(y,h=.7,c=line){ops.push(()=>{g.fillStyle=c;g.fillRect(p,y,w,h)})}
- let y=17;
- const date=(example?'記入例　':'')+shortDate(d.day);
- const title=d.name||'猫の連絡帳';
- g.font='400 14px '+sans;const dw=Math.ceil(g.measureText(date).width)+3;
- g.font='500 22px '+sans;
- const split=g.measureText(title).width+dw+14>w;
- if(!split)text(date,W-p-dw,y+9,dw,14,400,muted);
- y=text(title,p,y,split?w:w-dw-10,22,500);
- if(split)y=text(date,p,y,w,14,400,muted);
- if(d.period)y=text(d.period,p,y,w,15,400,muted);
- y+=14;
- if(d.ask){y=text('ご相談',p,y,w,16,600);y=text(d.ask,p,y+2,w,18)+18}
- const med=d.facts.find(row=>row[0]==='お薬');
- if(med){y=text('お薬',p,y,w,16,600);y=text(med[1],p,y+2,w,18)+17}
- const remaining=d.facts.filter(row=>row[0]!=='お薬');
- const detailed=!!(med||d.ask||d.story.length>85||remaining.length>=4);
- const scale=Math.min(w/pic.naturalWidth,(detailed?295:496)/pic.naturalHeight),pw=scale*pic.naturalWidth,ph=scale*pic.naturalHeight,py=y;
- ops.push(()=>{
-   g.save();
-   if(g.roundRect){g.beginPath();g.roundRect((W-pw)/2,py,pw,ph,6);g.clip()}
-   g.drawImage(pic,(W-pw)/2,py,pw,ph);g.restore();
- });y+=ph+15;
- if(d.story)y=text(d.story,p,y,w,18.5,400,ink,1.9)+15;
- if(remaining.length){rule(y);y+=14}
- for(const [key,v,choice,extra] of remaining){
-  const start=y;
-  text(key,p,y+1,78,15,500,muted);
-  g.font='400 17px '+sans;
-  const body=choice&&extra&&g.measureText(v).width>w-86?choice+'\n'+extra:v;
-  y=text(body,p+85,y,w-85,17);
-  y=Math.max(start+29,y)+9;
+
+ const pencil='#f7e0ac';
+ function len(t,s){g.font=regular+s+'px '+sans;return Math.ceil(g.measureText(t).width)}
+ function photo(x,top,width,height){
+  const scale=Math.min(width/pic.naturalWidth,height/pic.naturalHeight);
+  const pw=scale*pic.naturalWidth,ph=scale*pic.naturalHeight;
+  ops.push(()=>g.drawImage(pic,x+(width-pw)/2,top,pw,ph));
+  return ph;
  }
+ const name=d.name||'猫の連絡帳', date=(example?'記入例　':'')+shortDate(d.day);
+ const notes=d.facts.find(r=>r[0]==='その他'),med=d.facts.find(r=>r[0]==='お薬');
+ const rows=d.facts.filter(r=>r!==notes&&r!==med);
+ const aspect=pic.naturalWidth/pic.naturalHeight;
+ const many=!!(d.ask||med||notes||rows.length>=4||letters(d.story||'').length>65||rows.some(row=>row[4]||letters(row[3]||row[1]).length>18));
+ let y=15;
+ function identity(x,top,m){
+   const dw=len(date,17)+3;
+   const split=len(name,32)+dw+16>m;
+   if(!split)text(date,x+m-dw,top+10,dw,17,muted,1.45);
+   let end=text(name,x,top,split?m:m-dw-12,32,ink,1.4);
+   if(split)end=text(date,x,end+2,m,17,muted,1.5);
+   return end;
+ }
+ function question(){
+  if(!d.ask)return;
+  const baseline=y+28;
+  ops.push(()=>{g.fillStyle=pencil;g.fillRect(p-1,baseline,38,8)});
+  const fits=!d.ask.includes('\n')&&len(d.ask,21)+59<w;
+  if(fits){
+    label('相談',p,y+10,54);
+    y=text(d.ask,p+56,y+7,w-56,21,ink,1.5)+6;
+  }else{
+    y=label('相談',p,y+10,w);
+    y=text(d.ask,p,y+7,w,21,ink,1.55)+6;
+  }
+  y+=14;
+ }
+ function caption(){
+  if(!d.story)return;
+  y=text(d.story,p,y,w,20,ink,1.6)+20;
+ }
+ function full(){
+  y+=photo(p,y,w,many?295:475)+(d.story?12:19);
+  caption();
+ }
+ function photoBesideName(){
+   if(!many||aspect<0.60||aspect>2.1)return false;
+   const tw0=Math.max(len(name,32),len(date,17))+6;
+   const pw=Math.min(w-16-tw0,Math.round(aspect*172),205),tw=w-pw-16,ph=pw/aspect;
+   if(pw<118||ph<99)return false;
+   const x=p,base=y+(ph-77)/2;
+   photo(W-p-pw,y,pw,ph);
+   text(name,x,base,tw,32,ink,1.4);
+   text(date,x,base+48,tw,17,muted,1.45);
+   y+=ph+16;
+   return true;
+ }
+ if(photoBesideName()){question();caption()}
+ else{y=identity(p,y,w)+14;question();full()}
+
+ // Only selected observations get short labels. Keep every typed note verbatim.
+ const compact={
+  'ごはん':['どの子が食べたか不明',{'食べるのを見た':'食べている子がいた','少し食べた':'少し食べた子がいた','器の中身が減った':'器の中身が減った'}],
+  'おしっこ':['どの子の尿か不明',{'出たのを確認':'トイレに跡あり'}],
+  'うんち':['どの子の便か不明',{'出たのを確認':'トイレに便あり','やわらかめ':'やわらかめの便あり','硬め':'硬めの便あり'}]
+ };
+ let count=0;
+ function record(key,main,detail='',free=''){
+  const x=p+109,space=w-109;
+  if(count++===0){rule(y,1.25,'#a9b3b1');y+=15}
+  else{y+=12;rule(y,.9);y+=12}
+  const stacked=len(main,20)>space-2||main.includes('\n')||len(free,20)>space-2||free.includes('\n');
+  const start=stacked?p:x, room=stacked?w:space;
+  const after=label(key,p,y+2,stacked?w:102);
+  y=text(main,start,stacked?after+4:y,room,20,ink,1.55);
+  if(detail)y=text(detail,start,y,room,20,ink,1.55);
+  if(free)y=text(free,start,y+2,room,20,ink,1.55);
+ }
+ if(d.period)record('見た時間帯',d.period);
+ if(med)record('お薬',med[1]);
+ for(const [key,v,choice,extra,uncertain] of rows){
+  if(uncertain){
+   const i=fields.findIndex(f=>f.label===key),field=fields[i];
+   // Only abbreviate the exact generated sentence for this active selection.
+   if(!field?.unknown||[combined(i),extra].filter(Boolean).join(' ')!==v){
+    record(key,v);continue
+   }
+   const opt=field.options[field.selected]||'';
+   const pair=compact[key],short=pair?.[1][opt];
+   if(pair&&(!opt||short))record(key,short||pair[0],short?pair[0]:'',extra);
+   else record(key,v);
+  }else if(choice)record(key,choice,'',extra);
+  else record(key,v);
+ }
+ if(notes)record('追記',notes[1]);
+ if(count)y+=12;
  const H=Math.ceil(y+10);
  if(H>5300)throw Error('long');
  const density=Math.min(5,Math.sqrt(11000000/(W*H)),8000/H);
