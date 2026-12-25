@@ -1,0 +1,1083 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://nekonomado.com/report/">
+<meta name="description" content="保護猫を迎えたご家族へ。写真と日々の様子を１枚の画像や文章にまとめて、保護主さんに送れます。">
+<title>猫の連絡帳 ｜ ねこのまど</title>
+<style>.symbols{position:absolute}
+:root{--ink:#2e3235;--secondary:#636a70;--hint:#6b7379;--line:#e6e8e9;--soft:#f6f7f7;--error:#a33826;--side:clamp(20px,6vw,42px);font:16px/1.95 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",Meiryo,sans-serif;color:var(--ink);background:white;font-synthesis:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;clip-path:inset(100%);overflow:hidden;white-space:nowrap}
+body,h1,h2,h3,p{margin:0}
+body{display:grid;grid-template-rows:minmax(0,1fr) auto;height:100vh;height:100dvh;overflow:hidden}
+#page{min-width:0;overflow-y:auto;overscroll-behavior-y:contain;scroll-padding-block:18px 24px}
+body:has(dialog[open]) #page{overflow:hidden}
+body:has(#preview:not([hidden])) #page{background:#f8f9f9}
+body{font-kerning:normal;-webkit-font-smoothing:antialiased}
+button,input,textarea,a,select{font:inherit;color:inherit;letter-spacing:inherit;max-width:100%;min-width:0}
+input,textarea,button{appearance:none;-webkit-appearance:none;background:transparent;padding:0;border:0;border-radius:0}
+button,a,select,summary,.when{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:#e9e9e955}
+button,a,summary{min-height:44px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;line-height:1.5}
+button:disabled{opacity:.56;cursor:wait}
+button,a{transition:opacity .15s,background-color .15s}
+:focus-visible{outline:2px solid #596877;outline-offset:3px}
+textarea:focus,input:focus{outline:0}
+::placeholder{color:var(--hint);opacity:1}
+svg{display:block}
+.icon{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round;flex:none}
+header,.wordmark,nav,.pair,.identity,.when,.pic,.return,.delivery,.modes,footer{display:flex;align-items:center}
+header,.pair,.identity,.return{justify-content:space-between}
+header{height:76px;max-width:1060px;margin:auto;padding:0 clamp(18px,4.6vw,52px);font-size:14px;letter-spacing:.045em}
+.wordmark{gap:6px;line-height:1.35;font-size:12px;letter-spacing:.11em;font-weight:500}
+.wordmark svg{width:36px;transform:rotate(-5deg)}
+nav{gap:clamp(16px,4vw,29px);color:#50565b}
+nav button{padding:0 4px}
+.outline,.row-select{position:relative;padding:0 19px;white-space:nowrap}
+.outline::before,.row-select::before{content:"";border:1px solid var(--line);position:absolute;inset:2px 0;border-radius:99px}
+main,footer{width:min(calc(100% - 2 * var(--side)),558px);margin-inline:auto}
+.intro{text-align:center;padding:clamp(24px,4.6vh,52px) 0 25px}
+.intro p{margin:14px auto 12px;font-size:14px;color:var(--secondary);letter-spacing:.04em;line-height:1.8}
+#title{font-size:23px;font-weight:500;letter-spacing:.12em;text-indent:.12em}
+h1,h2{font-weight:500;letter-spacing:.085em;line-height:1.65;font-size:21px}
+.letter{width:144px;margin:18px auto 0;color:#303336}
+.identity{display:grid;grid-template-columns:minmax(0,1fr) minmax(160px,1fr);align-items:start;gap:14px}
+.who,.writing,.dateField,.entryBody{position:relative;min-width:0}
+.fieldName,.lineEntry label{display:block;color:var(--ink);font-size:16px;line-height:1.65;font-weight:550;letter-spacing:.035em}
+.fieldName{margin-bottom:8px}
+#name,textarea,.when{
+ display:block;width:100%;border:1px solid #d7dcde;background:#fafbfb;
+ border-radius:10px;min-height:48px;padding:9px 13px;
+ font-size:16px;line-height:1.75;letter-spacing:.015em;
+ transition:background-color .15s,border-color .15s,box-shadow .15s
+}
+#name,.when{height:48px}
+.when{display:flex;position:relative;align-items:center;gap:8px;font-size:14px;letter-spacing:0;white-space:nowrap;justify-content:center}
+.when .icon{width:18px;height:18px;color:#555c61}
+#name:focus,textarea:focus,.when:focus-within{background:#fff;border-color:#49535b;box-shadow:0 0 0 1px #49535b}
+#name[aria-invalid=true],textarea[aria-invalid=true],.when:has(:invalid){border-color:var(--error);box-shadow:none}
+.when input{position:absolute;inset:0;font-size:16px;width:100%;height:100%;opacity:0;cursor:pointer}
+.when input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;cursor:pointer}
+.entryBody{margin-top:22px}
+textarea{resize:none;overflow:hidden;scroll-margin:42px 0 24px}
+#story{line-height:1.85;min-height:104px}
+.pic{margin-top:5px}
+.pic{gap:6px 15px;min-height:44px;display:flex;flex-wrap:wrap;color:var(--secondary);font-size:14px;letter-spacing:.02em}
+#pick,#pickText{display:flex;align-items:center;gap:8px}
+#pick{justify-content:flex-start;gap:13px}
+#pickText .icon{width:21px;height:21px}
+#pickText{color:#51585d;font-weight:500}
+#unpick{gap:3px;font-size:13px}
+#unpick .icon{width:16px;height:16px}
+#pick:active{opacity:.65}
+#thumb{width:59px;height:59px;object-fit:cover;border-radius:9px;margin:5px 0}
+#unpick{min-width:44px}
+.count{position:absolute;color:var(--secondary);font-size:12px;top:-30px;right:0;letter-spacing:0;font-variant-numeric:tabular-nums;font-weight:400;line-height:1.4;pointer-events:none}
+.who .count,.entryBody .count{top:6px}
+.who .count{font-size:11px}
+.over,#error,.notice,[aria-invalid=true]{color:var(--error)}
+.notice,.sub,#status,#error,.safety{font-size:13px;line-height:1.8;color:var(--secondary);letter-spacing:.02em;margin:12px 0 0;overflow-wrap:anywhere}
+#error,.notice{color:var(--error)}
+:empty:is(.notice,#error,#status,#moreCount){display:none}
+.entry,.lineEntry{position:relative}
+.lineEntry{margin-top:16px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 6px}
+.lineEntry label{padding-block:3px}
+.lineEntry textarea::placeholder{font-size:15px}
+.log{margin-top:14px}
+#rows>.entry:first-child .lineEntry{margin-top:0}
+.lineEntry>.writing{grid-column:1/-1;min-width:0}
+.lineEntry .sub{grid-column:1/-1}
+.row-select:active{opacity:.6}
+.row-select{-webkit-tap-highlight-color:transparent;font-size:13px;gap:8px;padding:0 14px;color:#51585c;grid-row:1;grid-column:2;letter-spacing:.02em}
+.row-select:before{inset:5px 0}
+.row-select:after{content:"";border:solid currentColor;border-width:0 1.25px 1.25px 0;width:6px;height:6px;transform:translateY(-2px) rotate(45deg)}
+.row-select[aria-expanded=true]:after{transform:translateY(2px) rotate(-135deg)}
+.row-select[aria-expanded=true]{border-radius:99px}
+.entry .count{right:86px;top:-34px}
+#more .count,#consult .count{right:0;top:-29px}
+.answer{font-size:15px;gap:9px;justify-content:flex-start;margin:0 0 6px;min-height:44px;color:var(--ink);letter-spacing:.02em}
+.answer span{font-weight:500}
+.answer::before{content:"";width:6px;height:12px;transform:rotate(45deg) translateY(-2px);border-right:1.5px solid;border-bottom:1.5px solid;margin:0 4px 4px 3px}
+.answer::after{content:"×";background:var(--soft);color:var(--secondary);border-radius:50%;line-height:22px;width:22px;height:22px;font-size:16px}
+dialog.panel{max-height:88vh;max-height:88dvh;width:min(93vw,390px);padding:0 24px 19px;text-align:left}
+.panel .pair{padding:15px 0 10px}
+.dismiss{min-width:48px;font-size:14px;color:var(--secondary)}
+.choices{display:grid}
+.choices button{width:100%;justify-content:space-between;font-size:16px;text-align:left;line-height:1.55;border-top:1px solid var(--line);padding:12px 4px;min-height:55px}
+.choices button[aria-pressed=true]{font-weight:600}
+.choices button[aria-pressed=true]:after{content:"";width:7px;height:13px;border:solid currentColor;border-width:0 1.8px 1.8px 0;transform:rotate(45deg);margin-right:9px}
+.choices button:active{background:var(--soft)}
+summary{list-style:none;gap:10px;width:100%;min-height:62px;justify-content:space-between;letter-spacing:.02em;font-size:14px;color:#535b61}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";flex:none;width:16px;height:16px;background:linear-gradient(currentColor,currentColor) center / 14px 1.3px no-repeat,linear-gradient(currentColor,currentColor) center/1.3px 14px no-repeat;margin-right:3px}
+[open]>summary::after{background-size:14px 1.3px,0 0}
+#moreCount{margin-left:auto;font-size:12px}
+#more .lineEntry:first-of-type{margin-top:0}
+#consult{margin-top:13px}
+.safety{margin:24px auto 15px;font-size:12.5px}
+.safety.alert{border-left:2px solid var(--error);padding-left:13px;color:var(--error);font-size:15px;margin-top:14px}
+.action{text-align:center;background:white;padding:13px var(--side) max(14px,env(safe-area-inset-bottom));border-top:1px solid #eef0f1}
+.typing body{height:var(--visible,100dvh)}
+.typing .action{padding:5px 15px}
+.typing .action .main{min-height:43px;font-size:14px;padding:8px 20px}
+.action #error{background:white;margin:0 auto 12px}
+.main,.backup{background:var(--ink);color:white;gap:11px;min-height:50px;letter-spacing:.05em;font-size:15px;padding:13px 28px;font-weight:500;border-radius:100px}
+.main .icon{width:19px;height:19px}
+#next{min-width:202px;padding:12px 25px}
+#next:active{transform:translateY(1px)}
+.action #error{max-width:540px;text-align:left}
+.action:has(#error:not(:empty)) #next{padding:9px 20px;min-height:40px}
+.backup{background:white;border:1px solid var(--line);color:var(--ink)}
+.simple{display:flex;color:var(--secondary);margin:12px auto;font-size:14px;letter-spacing:.025em}
+footer{flex-direction:column;gap:20px;padding-bottom:max(32px,env(safe-area-inset-bottom));margin-top:6px}
+footer a{font-size:13px;letter-spacing:.04em;color:#51565c;gap:7px}
+footer img{border-radius:6px}
+#preview{padding:14px 0 0;max-width:460px;margin:auto}
+#preview #result,#proof canvas{border-radius:10px}
+#helpDelivery:empty{display:none}
+.return{position:relative;justify-content:center;min-height:50px;margin:0 auto 18px}
+.return button{position:absolute;left:0;color:var(--secondary);font-size:14px;gap:5px}
+.return .icon{transform:rotate(180deg);width:18px}
+.modes{justify-content:center;margin-bottom:24px;border-bottom:1px solid var(--line)}
+.modes button{flex:1;min-height:50px;color:var(--secondary);font-size:15px;letter-spacing:.04em}
+.modes button[aria-pressed=true]{color:var(--ink);position:relative;font-weight:600}
+.modes button[aria-pressed=true]::after{content:"";position:absolute;bottom:-1px;left:0;right:0;height:2px;background:currentColor}
+#message,#sampleMessage{white-space:pre-wrap;text-wrap:pretty;overflow-wrap:anywhere;letter-spacing:.025em;line-height:2.05}
+#message{background:white;border-radius:13px;padding:23px 21px;border:1px solid var(--line);font-size:16px}
+#sampleMessage{margin-top:22px}
+#proof canvas,#result,#sampleImg{display:block;width:100%;height:auto;box-shadow:0 0 0 1px var(--line),0 5px 16px #1a202608;border-radius:3px}
+#sampleImg{margin:20px 0 0}
+.addPhoto{gap:7px;font-size:14px;margin:14px 0 0;color:#4c565c}
+#preview .sub{text-align:center}
+#asText .sub{text-align:left}
+.delivery{justify-content:center;gap:10px;margin-top:24px;flex-wrap:wrap}
+.delivery>*{padding-inline:20px}
+#status{font-size:15px}
+#newPage{margin-top:26px}
+body:has(#preview:not([hidden])) #clear{display:none}
+body:has(dialog[open]){overflow:hidden}
+dialog{color:var(--ink);width:min(490px,93vw);max-height:88vh;max-height:88dvh;padding:0 clamp(20px,5.5vw,35px) 30px;border:none;border-radius:20px;overscroll-behavior:contain}
+dialog::backdrop{background:#25293150}
+dialog .pair{position:sticky;top:0;background:white;padding:12px 0 6px;z-index:1}
+dialog .x{min-width:44px;margin-right:-10px}
+dialog .x .icon{width:24px;height:24px}
+dialog h2{font-size:18px}
+dialog h3{margin:18px 0 8px;font-size:16px;font-weight:600}
+dialog p{margin:0 0 14px;font-size:15px;line-height:1.95}
+select{border:1px solid #d7dadc;background:white;border-radius:10px;min-height:50px;width:100%;margin:9px 0 0;padding:0 10px;font-size:16px}
+@media(hover:hover){
+ button:not(.main):hover,a:not(.main):hover,summary:hover{color:#14191c}
+ .row-select:hover::before,.outline:hover::before{border-color:#888f93}
+ .choices button:hover{background:#f8f9f9}
+ .main:hover{background:#151a1e}
+ .choices button[aria-pressed=true]:hover{color:var(--ink)}
+}
+@media(max-width:500px){
+ header{height:68px}.intro{padding:8px 0 21px}.letter{width:115px;margin-top:10px}
+ .intro p{font-size:13px;margin:8px auto 0}
+ .identity{gap:12px}
+ .when{padding-inline:8px;gap:6px}
+ .entryBody{margin-top:16px}
+ .log{margin-top:9px}
+ #story{min-height:96px;line-height:1.75;padding-block:7px}
+ .lineEntry{margin-top:13px}
+ .pic{margin-top:3px}
+ #title{font-size:21px}
+ dialog.panel{position:fixed;margin:auto auto 0;width:100%;max-width:100%;border-radius:22px 22px 0 0;padding:0 24px max(18px,env(safe-area-inset-bottom))}
+ .panel .pair{padding-top:18px}
+ .panel .pair{border-bottom:1px solid var(--line)}.choices button:first-child{border:0}
+ .pic{gap:12px}
+ .delivery>*{padding-inline:17px;font-size:14px}.return{margin-bottom:20px}
+}
+@media(max-width:360px){
+ :root{--side:18px}.letter{width:104px}.intro{padding:18px 0}.entryBody .count{font-size:11px}
+ .when{font-size:13px;gap:4px;padding-inline:4px}.identity{gap:10px;grid-template-columns:minmax(0,1fr) 148px}
+ .who .count{position:static;display:block;margin-top:4px}
+ .lineEntry label,.fieldName{font-size:15px}
+ .pic{gap:5px}
+ #pick{gap:7px;font-size:13px}#thumb{width:48px;height:48px}
+ .choices button{padding-inline:11px}
+ .delivery>*{padding-inline:12px}
+ .return button{font-size:13px;gap:2px}.return h2{font-size:17px}
+ #consult .count{font-size:11px}
+}
+@media(max-width:310px){.identity{grid-template-columns:1fr}.when{justify-content:flex-start;padding-inline:12px}}
+@media (max-height:510px){.action{padding-block:6px}.main{min-height:44px}.intro{padding:10px 0 24px}.letter{width:82px;margin-top:10px}}
+@media print{body{height:auto;display:block;overflow:visible}#page{overflow:visible}header,footer,.action,.return,.modes,.addPhoto,.delivery,.sub,.simple,#status{display:none}#result{box-shadow:none}}
+/* Optional recovery and ownership of records */
+.draftLine{margin:1px 0 0;color:#5a6367;font-size:13px;line-height:1.65}
+.draftLine label{min-height:42px;display:inline-flex;align-items:center;gap:9px;cursor:pointer}
+.draftLine input{appearance:auto;-webkit-appearance:checkbox;accent-color:var(--ink);height:17px;width:17px;flex:none;margin:0}
+.draftLine input:focus-visible{outline:2px solid #54646c;outline-offset:3px}
+#draftStatus:not(:empty){margin:0 0 9px}
+#draftStatus.bad{color:var(--error)}
+#rename{width:min(390px,93vw);padding:25px}
+#rename h2{margin-bottom:14px}
+#rename p{overflow-wrap:anywhere}
+#rename button{display:flex;width:100%;margin:12px auto 0;padding-inline:7px;font-size:15px}
+#rename .simple{margin-top:6px}
+.choices .independent{border-top:1px solid #bfc6c7;margin-top:6px}
+.choices button:disabled{cursor:default;opacity:.46}
+.choiceNote{font-size:13px;margin:6px 0 5px;color:var(--secondary);line-height:1.65}
+.answer{display:flex;margin-block:0 4px;max-width:100%}
+#urgentInline:not(.alert),#warning:not(.alert){margin:9px 0;line-height:1.7;font-size:13px;color:#5c6468}
+#urgentInline{scroll-margin:8px 0}
+#warning{margin:0 auto 14px;white-space:pre-line}
+#preview .modes{margin-bottom:15px}
+#tools{background:white;border-top:1px solid var(--line);padding:10px 11px max(10px,env(safe-area-inset-bottom));text-align:center}
+#tools .delivery{margin:auto;gap:8px}
+#tools .delivery>*{padding:10px 16px;min-height:46px;font-size:14px;letter-spacing:.01em}
+#tools #status:not(:empty){max-width:490px;margin:0 auto 7px;font-size:13px;line-height:1.6}
+#tools .sub{margin:5px auto 0;line-height:1.55;font-size:12px}
+#tools .sub:empty{display:none}
+#tools .delivery .main{order:-1}
+#tools #copy.backup{border:0;text-decoration:underline;text-underline-offset:4px;padding-inline:5px}
+#tools #status,#tools .sub{overflow-wrap:anywhere}
+@media(max-width:430px){#tools .delivery>*{font-size:13px;padding-inline:12px}#tools .delivery{gap:6px}}
+@media(max-width:360px){#tools{padding-inline:6px}#tools .delivery>*{font-size:12.5px;padding-inline:8px}#tools .delivery{gap:4px}}
+@media print{#tools,.draftLine{display:none}}
+
+#reference{margin-top:13px;border-top:1px solid var(--line)}
+#reference summary{min-height:47px;font-size:13px;letter-spacing:0;color:var(--secondary)}
+#reference .safety{margin-top:0}
+#rename button{overflow-wrap:anywhere}
+#tools #copy.backup{border:1px solid var(--line);text-decoration:none;padding-inline:14px}
+#tools:has(#download:not([hidden])) #copy.backup{border:0;text-decoration:underline;padding-inline:5px}
+#tools:has(#download:not([hidden])) #copy{order:2}
+#tools #share,#tools #download,#tools #copy{-webkit-tap-highlight-color:transparent}
+@media(max-width:360px){#tools #copy.backup{padding-inline:10px}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+ <symbol id="landscape" viewBox="0 0 24 24"><rect x="2.7" y="3.7" width="18.6" height="16.6" rx="3.3"/><circle cx="8.4" cy="9" r="1.8"/><path d="m3.5 17 4.1-3.8q1-.9 2 0l4.5 4.4m-2.3-2.3 4.6-4.7q1.1-1.1 2.2.1l2.6 2.7"/></symbol>
+ <symbol id="dateIcon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3.2 10h17.6M7.5 3v4m9-4v4M8 14h2m3 0h2m-7 3h2"/></symbol>
+ <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h15M13 5.8 19.5 12 13 18.2"/></symbol>
+ <symbol id="closeIcon" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+</svg>
+<div id="page">
+<header>
+ <div class="wordmark">
+ <svg viewBox="0 0 43 43" width="38" height="38" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+ <path d="M7 25C4 17 6 8 9 4.8c1.5-1.6 5 5.9 6.4 7.2a23 23 0 0 1 11-.4C29 9 31 5 33.7 4.4c1.8-.5 3.3 8 3.3 13l-.1 2.6c1.8 4.3.6 9.4-3.1 12.4-5.6 4.7-16.8 5.6-23.1 1.1C6.8 31 6 27.6 7 25Z"/>
+ <path d="m2 24 7.5 1.3m-5.7 4.2 5.7-1M41 23l-7 2m6.6 3.1-6.5-.4M18.9 26c1.4.8 2.5.4 3.1-.7 1.1 1.3 2.1 1.2 3.4.2M21.2 23.6l.9.9 1-.9Z"/>
+ <path d="M15 19.2v2m13-2.5v2" stroke-width="2.8"/>
+ </svg><span>ねこの<br>まど</span>
+ </div>
+ <nav><button id="examples">記入例</button><button class="outline" id="guide">使い方</button></nav>
+</header>
+<main>
+<section id="edit" aria-labelledby="title">
+ <div class="intro">
+  <h1 id="title">猫の連絡帳</h1>
+  <svg class="letter" viewBox="0 0 188 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+ <g transform="rotate(-3 95 74)">
+  <path d="M111 53C127 50 147 64 158 55c11-9 4-30-1-38-4-7 2-12 7-5 10 15 16 43-2 52-11 5-24 1-34-1" fill="white"/>
+  <path d="M158 19l9-4m-6 12 10-4m-8 12 10-3M164 43l9-1" />
+  <path d="M63 56C72 38 101 29 120 32c15 2 26 12 26 28l-2 10-92 1" fill="white"/>
+  <path d="M104 32q-1 8 3 12l3-12m6 0q-.5 7 3 9l2-8" stroke-width="1.4"/>
+  <path d="M39 55c-1-9-.5-21 2-32 1-4 3-5 5-3l13 12q9-2 18 1c6-6 11-12 14-12 2 2 4 13 3 27 2 6-.5 14-6 17-12 8-36 7-46-3Z" fill="white"/>
+  <path d="M44.5 33l1.1-7 6 6m31 1 6-6 .5 9M64 32l1 6m6-6-.6 5m-12-4 1 4"/>
+  <path d="M53 48q.8 1.5.2 3m25-3q.7 1.6 0 3" stroke-width="3.3"/>
+  <path d="M63 52.5q2-1.1 4.4 0l-2 2.4Z" fill="currentColor"/>
+  <path d="M61.2 55.8q2.6 1.9 4.1-1.2 1.8 3.1 4.4.8M46.5 51 31 47m15.5 8.2-16 1.5m54-5.2L100 48m-15 7 15 2.5" stroke-width="1.43"/>
+  <path d="M31 62c36 .7 75-.4 117 .1q1.5 17 .9 46.9c-33-.4-78-.2-117.5.7-.8-13-.9-31.6-.4-47.7Z" fill="white"/>
+  <path d="M32 63q23 12 54 31 4 2 8-.5L147 63M33 108q12-7 36.8-23M148 108q-12-8-36-24"/>
+  <path d="M47 60c-5-1-10 4-9 10 .7 5 7 7 11 5 5-2 8-7 8-11m22-3c-5 5-2 15 5 15s10-7 9-14" fill="white"/>
+  <path d="m43 74 1-4m4 5 .3-4m34 4-.4-4m5 4 .4-4M123 61c2-4 4-5 8-5" stroke-width="1.45"/>
+ </g>
+ <path d="M19 22 10 19m16-5-4-7m-4 26-7 1" stroke-width="1.8"/>
+</svg>
+
+  <p>ひとことでも、写真だけでも。</p>
+ </div>
+ <div class="note">
+ <div class="identity">
+  <div class="who"><label class="fieldName" for="name">猫の名前</label><input type="text" id="name" placeholder="例　むぎ" data-limit="24" autocomplete="off" enterkeyhint="next"></div>
+  <div class="dateField"><label class="fieldName" for="day">日付</label><div class="when"><svg class="icon" aria-hidden="true"><use href="#dateIcon"/></svg><span id="dateText" aria-hidden="true"></span><input id="day" type="date" required></div></div>
+ </div>
+ <div class="entryBody">
+  <label for="story" class="fieldName">今日の様子</label>
+  <div class="writing"><textarea id="story" rows="3" data-limit="200" placeholder="例　初めてひざで寝てくれました"></textarea></div>
+  <div class="pic">
+   <button id="pick" aria-label="写真を選ぶ"><img id="thumb" hidden alt="選んだ写真"><span id="pickText"><svg class="icon" aria-hidden="true"><use href="#landscape"/></svg>写真を添える</span><span id="replace" hidden>写真を変更</span></button>
+   <input id="file" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif" hidden>
+   <button id="unpick" aria-label="写真を外す" hidden><svg class="icon" aria-hidden="true"><use href="#closeIcon"/></svg>外す</button>
+  </div>
+  <p class="notice" id="photoStatus" role="status"></p>
+ </div>
+ </div>
+ <div class="draftLine">
+  <label><input type="checkbox" id="keep" autocomplete="off">写真と入力をこのタブに一時保存</label>
+  <p id="draftStatus" role="status"></p>
+ </div>
+ <div class="log">
+  <div id="rows"></div>
+  <details id="more"><summary><span>お水・お薬・時間帯・その他</span><span id="moreCount"></span></summary>
+   <div class="lineEntry"><label for="water">お水</label><div class="writing"><textarea id="water" rows="1" data-limit="80" placeholder="例　朝、お皿から飲んでいました"></textarea></div></div>
+   <div class="lineEntry"><label for="medicine">お薬</label><div class="writing"><textarea id="medicine" rows="1" data-limit="80" placeholder="例　夜の薬を19時に飲みました"></textarea></div></div>
+   <div class="lineEntry"><label for="period">時間帯</label><div class="writing"><textarea id="period" rows="1" data-limit="40" placeholder="例　帰宅後の19時から22時まで"></textarea></div></div>
+   <div class="lineEntry"><label for="other">その他</label><div class="writing"><textarea id="other" rows="1" data-limit="80" placeholder="例　先住猫とはまだ別の部屋です"></textarea></div></div>
+  </details>
+ </div>
+ <div id="consult" class="lineEntry">
+  <label for="concern">保護主さんへの相談</label>
+  <div class="writing"><textarea id="concern" rows="2" data-limit="120" placeholder="例　好きなおもちゃはありますか？"></textarea></div>
+  <p class="sub" id="askNote" hidden>相談は連絡帳の最初に載ります。</p>
+ </div>
+ <p class="safety" id="urgent" hidden>何度もいきんで尿が出ない、またはごく少量しか出ない場合は、返信を待たず、すぐに動物病院を受診してください。</p>
+
+</section>
+<section id="preview" hidden aria-labelledby="resultTitle">
+ <div class="return"><button id="back"><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg>書き直す</button><h2 id="resultTitle">仕上がり</h2></div>
+ <div class="modes" id="modes"><button id="showImage" aria-pressed="false">写真と文章</button><button id="showText" aria-pressed="true">文章のみ</button></div>
+ <p id="warning" class="safety" role="note" hidden></p>
+ <div id="asText"><div id="message"></div><button id="addPhoto" class="addPhoto"><svg class="icon" aria-hidden="true"><use href="#landscape"/></svg>写真を添えて１枚の画像にする</button><p class="sub" id="textHint">コピーした文章をLINEやメールに貼り付けられます。</p></div>
+ <div id="asImage" hidden><div id="proof" role="img" aria-label="写真と文章の仕上がり"></div><img id="result" alt="写真と入力した内容をまとめた１枚の画像"><p class="sub" id="imgHint" role="status">写真の写り込みと送り先をご確認ください。</p></div>
+ <details id="reference"><summary>おしっこで気になる様子があるとき</summary><p class="safety" id="referenceNote"></p></details>
+ <button class="simple" id="newPage">別の猫の分を書く</button>
+</section>
+</main>
+<footer><button id="clear" class="simple">入力を消す</button><a href="https://apps.apple.com/jp/app/id6801962436" target="_blank" rel="noopener noreferrer"><img src="/app/images/app-icon-180.png" alt="" width="23" height="23">iPhoneアプリ「ねこのまど」<span aria-hidden="true">↗</span></a></footer>
+</div>
+<div id="action" class="action"><p role="alert" id="error"></p><button id="next" class="main"><span id="nextLabel">仕上がりを見る</span><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button></div>
+<div id="tools" hidden> <p role="status" id="status"></p>
+ <div class="delivery"><button id="share" class="main" hidden>画像を共有</button><button id="copy" class="main">文章をコピー</button><a id="download" class="main" hidden download="neko.jpg">画像を保存</a></div>
+ <p class="sub" id="helpDelivery"></p>
+</div>
+<dialog id="rename" aria-labelledby="renameTitle" aria-describedby="renameText">
+ <h2 id="renameTitle">別の猫の記録ですか？</h2>
+ <p id="renameText"></p>
+ <button class="main" id="different">別の猫として新しく書く</button>
+ <button class="backup" id="same">名前だけ直して記録を残す</button>
+ <button class="simple" id="undoName" autofocus>元の名前に戻す</button>
+</dialog>
+<dialog id="help" aria-labelledby="guideTitle">
+ <div class="pair"><h2 id="guideTitle">使い方</h2><button class="x" aria-label="使い方を閉じる" id="closeHelp"><svg class="icon" aria-hidden="true"><use href="#closeIcon"/></svg></button></div>
+ <h3>今日、見られたことだけ</h3>
+ <p>トライアル中の猫の様子を保護主さんに伝えるための連絡帳です。書きたいところだけ入力してください。空欄は仕上がりに表示されません。</p>
+ <p>ごはんやトイレは「選ぶ」からも記録できます。ひとこと書き足したり、自由に書くだけでも大丈夫です。「確認できず」を選ぶと、見ていないことも伝えられます。器やトイレを共用している場合は「どの子か不明」と、実際に見た状態を組み合わせてください。</p>
+ <h3>写真を添えて、１枚の画像に</h3>
+ <p>「写真を添える」で選んだ写真と文章が、１枚の画像にまとまります。仕上がりを確認してから、共有または保存してください。「本文をコピー」で文章を別に送ることもできます。本文がないときは画像だけを共有できます。別の猫の記録は「別の猫の分を書く」から始めてください。</p>
+ <h3>写真と入力した内容について</h3>
+ <p>写真と文章はこの端末で処理します。初期設定では下書きを保存しません。「写真と入力をこのタブに一時保存」をオンにすると、写真の縮小版と入力した内容をこのタブ内に保存し、再読み込み時に復元します。タブの復元などで残る場合があります。共有端末では使用を控えてください。</p>
+ <p>チェックを外すと下書きが消え、編集中の内容は残ります。「入力を消す」や別の猫への切り替えでは、下書きと入力の両方を消します。</p>
+ <p>連絡の頻度や必要な項目は、保護主さんの案内に沿ってください。体調に不安があるときは、報告を待たず動物病院に相談してください。</p>
+</dialog>
+<dialog id="sample" aria-labelledby="sampleTitle">
+ <div class="pair"><h2 id="sampleTitle">記入例</h2><button class="x" id="close" aria-label="記入例を閉じる"><svg class="icon" aria-hidden="true"><use href="#closeIcon"/></svg></button></div>
+ <select aria-label="場面を選ぶ" id="case"><option>お迎え直後、姿が見えない</option><option>先住猫とトイレが一緒</option><option>夜だけ様子を見られた</option><option>初めて隣で眠った日</option></select>
+ <div id="sampleMessage"></div><img id="sampleImg" alt="記入例の画像" hidden>
+ <p class="sub">架空の記入例です。入力中の連絡帳には入りません。</p>
+</dialog>
+<script>'use strict'
+const $=id=>document.getElementById(id);
+const today = () => {
+  const d = new Date();
+  return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+};
+function shortDate(date) {
+  if(!date) return '';
+  const [y,m,d] = date.split('-').map(Number);
+  return y + '年' + m + '月' + d + '日';
+}
+
+const segmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter('ja',{granularity:'grapheme'}):null;
+const letters=s=>segmenter?Array.from(segmenter.segment(s),part=>part.segment):Array.from(s);
+const words=typeof Intl.Segmenter==='function'?new Intl.Segmenter('ja',{granularity:'word'}):null;
+function lines(ctx,text,width){
+ const result=[];
+ // Keep manual breaks. Use a phrase boundary if a short ending would sit alone.
+ for(const paragraph of text.split(/\r?\n/)){
+  const chars=letters(paragraph),ends=new Set();
+  if(words)for(const part of words.segment(paragraph))ends.add(part.index);
+  let start=0,offset=0;
+  while(start<chars.length){
+   let end=start+1;
+   while(end<chars.length&&ctx.measureText(chars.slice(start,end+1).join('')).width<=width-1)end++;
+   if(end<chars.length){
+    const limit=end;
+    const tail=chars.length-end;
+    let high=Infinity;
+    for(let edge=limit;edge>start;edge--){
+     const next=chars[edge],last=chars[edge-1];
+     if(/^[、。！？…」』）.,!?】]/.test(next)||/[「『（【]/.test(last))continue;
+     const atWord=ends.has(offset+chars.slice(start,edge).join('').length);
+     const pause=/[、。，！？.!? ]/.test(last);
+     const score=(limit-edge)+(pause?-3:0)+(!atWord&&words?4:0)
+       +(tail<=3&&chars.length-edge<5?12:0)
+       +(/^[はのにをでがとっゃゅょ]/.test(next)?4:0);
+     if(score<high){end=edge;high=score}
+     if(edge-start<Math.ceil(.45*(limit-start)))break;
+    }
+   }
+   const row=chars.slice(start,end).join('');
+   result.push(row);offset+=row.length;start=end;
+  }
+  if(!chars.length)result.push('');
+ }
+ return result;
+}
+
+const picture = async src=>{
+  const pic=new Image();
+  pic.src=src;
+  await pic.decode();
+  if(!pic.naturalWidth||!pic.naturalHeight)throw Error('image');
+  return pic;
+};
+
+async function photoSource(file){
+  const bytes=new Uint8Array(await file.slice(0,16).arrayBuffer());
+  const prefix=String.fromCharCode(...bytes);
+  let kind='';
+  if(bytes[0]===255 && bytes[1]===216 && bytes[2]===255)kind='jpeg';
+  else if(prefix.startsWith('\x89PNG\r\n\x1a\n'))kind='png';
+  else if(prefix.startsWith('RIFF') && prefix.slice(8,12)==='WEBP')kind='webp';
+  else if(prefix.slice(4,8)==='ftyp'){
+    const brand=prefix.slice(8,12);
+    if(['heic','heix','hevc','hevx'].includes(brand))kind='heic';
+    else if(['mif1','msf1'].includes(brand))kind='heif';
+    else if(['avif','avis'].includes(brand))kind='avif';
+  }
+  if(!kind)throw Error('format');
+  return URL.createObjectURL(file.slice(0,file.size,'image/'+kind));
+}
+
+const fields=[
+ {label:'ごはん',options:['食べるのを見た','少し食べた','器の中身が減った','手つかずだった','どの子が食べたか不明','確認できず']},
+ {label:'おしっこ',options:['出たのを確認','トイレに跡がない','どの子の尿か不明','確認できず','いきんでも出ない','いきんで少量だけ']},
+ {label:'うんち',options:['出たのを確認','やわらかめ','硬め','トイレに便がない','どの子の便か不明','確認できず']}
+];
+// The observation and the identity of the cat are separate answers.
+const common=[{index:4,with:[0,1,2]},{index:2,with:[0]},{index:4,with:[0,1,2]}];
+function combined(i){
+ const f=fields[i],id=f.selected;
+ if(!f.unknown)return '';
+ if(id===undefined)return messages[f.label][f.options[common[i].index]];
+ if(i===0){
+  const seen=['食べているところを見ました。','ごはんを少し食べた子がいました。','器のごはんが減っていました。'][id];
+  return seen+'どの子が食べたかは分かりません。';
+ }
+ if(i===1)return 'トイレにおしっこの跡がありました。どの子のものかは分かりません。';
+ return ['トイレに便がありました。','トイレにやわらかい便がありました。','トイレに硬めの便がありました。'][id]+'どの子の便かは分かりません。';
+}
+const value=id=>$(id).value.trim();
+let addOnPreview=false;
+let dayOpened=today(),photo=null,temp=null,sourceVersion=0,outputVersion=0,mode='text',loading=false,returnY=0;
+$('day').value=dayOpened;
+function button(label){
+ const e=document.createElement('button');e.type='button';e.textContent=label;return e
+}
+const paper=$('page');
+function pageTop(offset=0){paper.scrollTop=offset;window.scrollTo(0,0)}
+const hints=['例　夜は半分くらい食べました','例　帰宅後に１回見ました','例　少しやわらかめでした'];
+function displayDate(){
+ const d=value('day').split('-').map(Number);
+ $('dateText').textContent=d.length===3?d[0]+'年'+d[1]+'月'+d[2]+'日':'日付を選ぶ';
+}
+$('day').addEventListener('change',displayDate);
+$('name').addEventListener('keydown',e=>{
+ if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();$('story').focus()}
+});
+$('guide').onclick=()=>$('help').showModal();
+$('closeHelp').onclick=()=>$('help').close();
+const extras=[['water','お水'],['medicine','お薬'],['other','その他']];
+function closeChoices(){
+ document.querySelectorAll('dialog.panel[open]').forEach(panel=>panel.close());
+}
+function closeOutside(dialog){
+ dialog.addEventListener('click',e=>{
+  if(e.target!==dialog)return;
+  const b=dialog.getBoundingClientRect();
+  if(e.clientY<b.top||e.clientY>b.bottom||e.clientX<b.left||e.clientX>b.right)dialog.close();
+ });
+}
+closeOutside($('help'));closeOutside($('sample'));
+function buildRows(){
+ fields.forEach((field,i)=>{
+  const entry=document.createElement('div');entry.className='entry';
+  const row=document.createElement('div');row.className='lineEntry';
+  const label=document.createElement('label');label.htmlFor='extra'+i;label.textContent=field.label;
+  const writing=document.createElement('div');writing.className='writing';
+  const note=document.createElement('textarea');note.id='extra'+i;note.autocomplete='off';note.rows=1;note.dataset.limit='80';note.placeholder=hints[i];
+  const chosen=button('');chosen.className='answer';chosen.id='chosen'+i;chosen.hidden=true;
+  const picked=document.createElement('span');picked.id='picked'+i;chosen.append(picked);
+  const unknown=button('');unknown.id='unknown'+i;unknown.className='answer';unknown.hidden=true;
+  const marker=document.createElement('span');marker.textContent=field.options[common[i].index];
+  unknown.append(marker);unknown.setAttribute('aria-label',marker.textContent+'の選択を外す');
+  writing.append(unknown,chosen,note);
+  const trigger=button('選ぶ');trigger.className='row-select';trigger.id='toggle'+i;trigger.setAttribute('aria-controls','field'+i);trigger.setAttribute('aria-expanded','false');
+  row.append(label,trigger,writing);
+  const panel=document.createElement('dialog');panel.id='field'+i;panel.className='panel';
+  trigger.setAttribute('aria-haspopup','dialog');
+  const heading=document.createElement('div');heading.className='pair';
+  const title=document.createElement('h2');title.id='title'+i;title.textContent=field.label;
+  panel.setAttribute('aria-labelledby',title.id);
+  const cancel=button('閉じる');cancel.className='dismiss';
+  cancel.onclick=()=>panel.close();heading.append(title,cancel);
+  closeOutside(panel);
+  panel.addEventListener('close',()=>{
+    if(!panel.open)trigger.setAttribute('aria-expanded','false');
+  });
+  const choices=document.createElement('div');choices.className='choices';choices.setAttribute('role','group');choices.setAttribute('aria-label',field.label);
+  function choose(next){
+    if(next===common[i].index){field.unknown=!field.unknown;next=field.selected}
+    else field.selected=next;
+    rememberOwner();closeChoices();sync();refreshCount(note);trigger.focus({preventScroll:true});
+    if(i===1&&isUrgent()||i===0&&next===3)entry.scrollIntoView({block:'nearest'});
+    else if(next!==undefined&&note.getBoundingClientRect().bottom>paper.getBoundingClientRect().bottom)
+      note.scrollIntoView({block:'nearest'});
+  }
+  chosen.onclick=()=>choose(undefined);
+  unknown.onclick=()=>choose(common[i].index);
+  field.options.forEach((word,j)=>{
+   const opt=button(word);opt.setAttribute('aria-pressed','false');
+   opt.onclick=()=>choose(field.selected===j?undefined:j);
+   if(j===common[i].index)opt.className='independent';
+   choices.append(opt)
+  });
+  const noteHint=document.createElement('p');noteHint.id='hint'+i;noteHint.className='choiceNote';
+  panel.append(heading,noteHint,choices);
+  entry.append(row,panel);
+  if(i===1||i===0){
+   const warn=document.createElement('p');warn.id=i?'urgentInline':'foodWarn';warn.className='safety alert';warn.hidden=true;
+   warn.textContent=i?$('urgent').textContent:'食べない状態が続くときや体調が心配なときは、返信を待たず早めに動物病院に相談してください。';
+   entry.append(warn)
+  }
+  $('rows').append(entry);
+  trigger.onclick=()=>{
+   if(panel.open)return;
+   trigger.setAttribute('aria-expanded','true');
+   panel.showModal();
+   const active=choices.querySelector('button[aria-pressed="true"]');
+   if(active)active.focus({preventScroll:true});
+  };
+ })
+}
+// The common notice remains visible even when free text has no matching phrase.
+function isUrgent(){
+ const s=[value('extra1'),value('story'),value('concern'),value('other')].join('\n');
+ return [4,5].includes(fields[1].selected)||/^(?:出ない|出ていない|出ません|出ていません|少量だけ)[。！!\s]*$/u.test(value('extra1'))||/(?:いきん|力ん|おしっこ|排尿|オシッコ|尿)[^\n。]{0,24}(?:出な|出て(?:い)?な|出て(?:い)?ません|出ません|出ず|少量|ほんの少し|数滴)/u.test(s)
+}
+function refreshWarnings(){
+ const highlight=isUrgent();
+ const food=fields[0].selected===3||/手つかず|ごはんを食べない|食べていません/.test([value('extra0'),value('story'),value('concern')].join(' '));
+ $('urgentInline').hidden=false;
+ $('urgentInline').classList.toggle('alert',highlight);
+ $('foodWarn').hidden=!food;
+ const advise=highlight;
+ $('warning').textContent=[advise?$('urgent').textContent:'',food?$('foodWarn').textContent:''].filter(Boolean).join('\n');
+ $('warning').hidden=!advise&&!food;
+ $('reference').hidden=advise;$('referenceNote').textContent=$('urgent').textContent;
+ $('warning').classList.toggle('alert',highlight||food);
+}
+const tracked=[];
+function grow(t){
+ if(t.tagName!=='TEXTAREA'||!t.offsetWidth)return;
+ t.style.height='auto';
+ t.style.height=t.scrollHeight+(t.offsetHeight-t.clientHeight)+1+'px';
+}
+function refreshCount(t){
+ const max=Number(t.dataset.limit),used=letters(t.value).length,over=used>max;
+ const counter=$(t.id+'Count');
+ counter.textContent=over?(used-max)+'字超過':used+' / '+max+'字';
+ counter.classList.toggle('over',over);
+ counter.hidden=!over&&(document.activeElement!==t||t.id==='name')&&used<max*.8;
+ t.setAttribute('aria-invalid',String(over));grow(t)
+}
+function initWriting(){
+ for(const t of document.querySelectorAll('[data-limit]')){
+  tracked.push(t);
+  const counter=document.createElement('span');
+  counter.id=t.id+'Count';counter.className='count';counter.hidden=true;
+  t.setAttribute('aria-describedby',counter.id);
+  if(t.id==='story')document.querySelector('.entryBody').append(counter);
+  else t.after(counter);
+  t.addEventListener('focus',()=>refreshCount(t));
+  t.addEventListener('blur',()=>refreshCount(t));
+  t.addEventListener('input',()=>refreshCount(t));
+ }
+ $('more').addEventListener('toggle',()=>tracked.forEach(grow));
+ window.addEventListener('resize',()=>tracked.forEach(grow));
+ // Leave the visible part of the page for the text while the on-screen keyboard is up.
+ if(window.visualViewport){
+  const updateKeyboard=()=>{
+   const root=document.documentElement;
+   const keyboard=innerHeight-visualViewport.height>140&&Math.abs(visualViewport.scale-1)<0.01;
+   root.classList.toggle('typing',keyboard);
+   root.style.setProperty('--visible',Math.ceil(visualViewport.height)+'px');
+   if(keyboard)requestAnimationFrame(()=>{
+    const target=document.activeElement;
+    if(!tracked.includes(target)||target.offsetHeight>paper.clientHeight-36)return;
+    const b=target.getBoundingClientRect(),area=paper.getBoundingClientRect();
+    if(b.bottom>area.bottom-12)paper.scrollTop+=b.bottom-area.bottom+20;
+    else if(b.top<area.top+10)paper.scrollTop+=b.top-area.top-20;
+   });
+  };
+  visualViewport.addEventListener('resize',updateKeyboard);
+ }
+ tracked.forEach(refreshCount);
+}
+function sync(){
+ $('error').textContent='';
+ fields.forEach((f,i)=>{
+  const word=f.options[f.selected],chosen=$('chosen'+i),trigger=$('toggle'+i);
+  const active=word!==undefined||f.unknown;
+  $('unknown'+i).hidden=!f.unknown;
+  chosen.hidden=word===undefined;$('picked'+i).textContent=word||'';
+  chosen.setAttribute('aria-label',f.label+'の選択「'+(word||'')+'」を外す');
+  trigger.setAttribute('aria-label',f.label+(active?'の選択を変更':'を選ぶ'));
+  trigger.textContent=active?'変更':'選ぶ';
+  $('extra'+i).placeholder=active?'補足があれば書き足す':hints[i];
+  const opts=$('field'+i).querySelectorAll('.choices button');
+  const u=common[i];
+  opts.forEach((b,j)=>{
+   const separate=j===u.index;
+   b.setAttribute('aria-pressed',String(separate?!!f.unknown:j===f.selected));
+   b.disabled=separate?f.selected!==undefined&&!u.with.includes(f.selected):!!f.unknown&&!u.with.includes(j);
+  });
+  $('hint'+i).textContent=f.unknown?'どの子か不明のまま、見た状態も選べます。グレーの項目を選ぶには、不明を外してください。':
+   f.selected!==undefined&&!u.with.includes(f.selected)?'選んだ項目をもう一度押すと、選択を外せます。':'「'+f.options[u.index]+'」は、見た状態と一緒に選べます。';
+ });
+ refreshWarnings();
+ const more=[...$('more').querySelectorAll('textarea')];
+ const count=more.filter(t=>t.value.trim()).length;
+ const over=more.some(t=>t.getAttribute('aria-invalid')==='true');
+ $('moreCount').textContent=over?'字数超過':count?count+'件':'';
+ $('moreCount').classList.toggle('over',over);
+ $('askNote').hidden=!value('concern');
+ displayDate();
+ $('replace').hidden=!photo;
+ const current=collect();
+ const hasText=hasBody(current);
+ $('nextLabel').textContent=photo&&hasText?'写真と文章を確認する':'仕上がりを見る';
+ $('next').disabled=loading;
+ $('unpick').disabled=loading;
+ syncDraft();
+}
+function collect(){
+ const facts=[];
+ fields.forEach((f,i)=>{
+  const item=f.options[f.selected]||'',extra=value('extra'+i);
+  if(f.unknown){facts.push([f.label,[combined(i),extra].filter(Boolean).join(' '),'',extra,true]);return}
+  if(item||extra)facts.push([f.label,item&&extra?item+'。'+extra:item||extra,item,extra])
+ });
+ for(const [id,label] of extras)if(value(id))facts.push([label,value(id)]);
+ return {name:value('name'),day:value('day'),period:value('period'),story:value('story'),ask:value('concern'),facts};
+}
+const messages={
+ 'ごはん':{
+ '食べるのを見た':'ごはんを食べているところを見ました。','少し食べた':'ごはんは少し食べました。','器の中身が減った':'器のごはんが減っていました。','手つかずだった':'ごはんは手つかずでした。','どの子が食べたか不明':'どの子が食べたかは分かりません。','確認できず':'ごはんを食べたかは確認できませんでした。'},
+ 'おしっこ':{
+ '出たのを確認':'おしっこは出ていました。','トイレに跡がない':'トイレにおしっこの跡はありませんでした。','どの子の尿か不明':'どの子のおしっこかは分かりませんでした。','確認できず':'おしっこは確認できませんでした。','いきんでも出ない':'おしっこをしようといきんでも、出ていません。','いきんで少量だけ':'おしっこは、いきんで少しだけ出ています。'},
+ 'うんち':{
+ '出たのを確認':'うんちは出ていました。','やわらかめ':'うんちはやわらかめでした。','硬め':'うんちは硬めでした。','トイレに便がない':'トイレにうんちはありませんでした。','どの子の便か不明':'どの子のうんちかは分かりませんでした。','確認できず':'うんちは確認できませんでした。'}
+};
+function readable([k,v,choice,extra,uncertain]){
+ if(uncertain)return v;
+ const phrase=messages[k]?.[choice===undefined?v:choice];
+ return phrase?phrase+(extra?' '+extra:''):k==='その他'?v:k+'　'+v
+}
+function body(d){
+ const heading=[d.name?d.name+'の近況です。':'',[shortDate(d.day),d.period].filter(Boolean).join('　')].filter(Boolean).join('\n');
+ return [d.ask?'【ご相談】\n'+d.ask:'',heading,d.facts.filter(r=>r[0]==='お薬').map(readable).join('\n'),d.story,d.facts.filter(r=>r[0]!=='お薬').map(readable).join('\n')].filter(Boolean).join('\n\n');
+}
+let encoding=false;
+function releaseProof(){
+ const cv=$('proof').querySelector('canvas');
+ if(cv){cv.remove();cv.width=cv.height=1}
+}
+function clearOutput(){
+ encoding=false;releaseProof();
+ ++outputVersion;
+ if(temp)URL.revokeObjectURL(temp.url);
+ temp=null;$('result').removeAttribute('src');$('download').removeAttribute('href');
+ $('message').textContent='';$('status').textContent='';$('share').hidden=true;
+}
+function clearPhoto(){
+ sourceVersion++;if(photo) URL.revokeObjectURL(photo.src);
+ photo=null;loading=false;$('file').value='';$('thumb').removeAttribute('src');$('thumb').hidden=$('unpick').hidden=true;
+ $('pickText').hidden=false;$('pick').setAttribute('aria-label','写真を選ぶ');$('photoStatus').textContent='';
+}
+$('pick').onclick=()=>{addOnPreview=false;$('file').click()};
+$('addPhoto').onclick=()=>{addOnPreview=true;$('file').click()};
+$('unpick').onclick=()=>{clearPhoto();sync()};
+$('file').onchange=async()=>{
+ const file=$('file').files[0];if(!file)return;
+ const fromPreview=addOnPreview&&!$('preview').hidden;
+ const priorOutput=outputVersion;
+ addOnPreview=false;const id=++sourceVersion;loading=true;sync();$('file').value='';
+ if(fromPreview){$('status').classList.remove('ok');$('status').textContent='写真を開いています…';$('addPhoto').disabled=true}
+ let url='';$('photoStatus').textContent='写真を開いています…';
+ try{
+  url=await photoSource(file);
+  if(id!==sourceVersion)return;
+  const pic=await picture(url);
+  if(id!==sourceVersion||fromPreview&&($('preview').hidden||priorOutput!==outputVersion))return;
+  if(photo)URL.revokeObjectURL(photo.src);
+  photo=pic;rememberOwner();$('thumb').src=url;$('thumb').hidden=$('unpick').hidden=false;
+  $('pickText').hidden=true;$('pick').setAttribute('aria-label','写真を選び直す');$('photoStatus').textContent='';url='';
+  if(fromPreview){
+    $('modes').hidden=false;changeMode('image');pageTop();$('back').focus({preventScroll:true})
+  }
+ }catch{if(id===sourceVersion)$(fromPreview?'status':'photoStatus').textContent=photo?'新しい写真を開けなかったため、元の写真を残しました。':'この写真を開けませんでした。別の写真を選ぶか、LINEやメールで直接添えてください。'}
+ finally{if(url)URL.revokeObjectURL(url);if(id===sourceVersion){loading=false;sync()}if(fromPreview)$('addPhoto').disabled=false}
+}
+function toJPEG(pic,d,example=false,onPainted){
+ const cv=document.createElement('canvas'),g=cv.getContext('2d'),W=420,p=24,w=W-2*p;
+ const ink='#303438',muted='#61676b',line='#e3e6e8',ops=[];
+ const sans='"Hiragino Sans","Noto Sans JP","Yu Gothic",Meiryo,sans-serif';
+ function text(s,x,y,width,size,bold=400,color=ink,leading=1.8){
+   const font=bold+' '+size+'px '+sans;g.font=font;
+   let at=y;
+   for(const row of lines(g,s,width)){
+    const h=Math.ceil(size*leading),base=at+h/2+size*.36;
+    ops.push(()=>{g.font=font;g.fillStyle=color;g.fillText(row,x,base)});
+    at+=h;
+   }
+   return at;
+ }
+ function rule(y,h=.7,c=line){ops.push(()=>{g.fillStyle=c;g.fillRect(p,y,w,h)})}
+ let y=17;
+ const date=(example?'記入例　':'')+shortDate(d.day);
+ const title=d.name||'猫の連絡帳';
+ g.font='400 14px '+sans;const dw=Math.ceil(g.measureText(date).width)+3;
+ g.font='500 22px '+sans;
+ const inset=typeof Path2D==='function'?35:0;
+ const split=g.measureText(title).width+inset+dw+14>w;
+ if(inset){
+  const top=y;
+  ops.push(()=>{
+   g.save();g.translate(p-1,top+7);g.scale(.65,.65);
+   g.strokeStyle=ink;g.lineJoin=g.lineCap='round';
+   for(const part of document.querySelectorAll('.wordmark path')){
+    g.lineWidth=Number(part.getAttribute('stroke-width')||2.05);
+    g.stroke(new Path2D(part.getAttribute('d')));
+   }
+   g.restore();
+  });
+ }
+ if(!split)text(date,W-p-dw,y+9,dw,14,400,muted);
+ y=text(title,p+inset,y,(split?w:w-dw-10)-inset,22,500);
+ if(split)y=text(date,p,y,w,14,400,muted);
+ if(d.period)y=text(d.period,p,y,w,15,400,muted);
+ y+=14;
+ if(d.ask){y=text('ご相談',p,y,w,16,600);y=text(d.ask,p,y+2,w,18)+18}
+ const med=d.facts.find(row=>row[0]==='お薬');
+ if(med){y=text('お薬',p,y,w,16,600);y=text(med[1],p,y+2,w,18)+17}
+ const remaining=d.facts.filter(row=>row[0]!=='お薬');
+ const detailed=!!(med||d.ask||d.story.length>85||remaining.length>=4);
+ const scale=Math.min(w/pic.naturalWidth,(detailed?295:496)/pic.naturalHeight),pw=scale*pic.naturalWidth,ph=scale*pic.naturalHeight,py=y;
+ ops.push(()=>{
+   g.save();
+   if(g.roundRect){g.beginPath();g.roundRect((W-pw)/2,py,pw,ph,6);g.clip()}
+   g.drawImage(pic,(W-pw)/2,py,pw,ph);g.restore();
+ });y+=ph+15;
+ if(d.story)y=text(d.story,p,y,w,18.5,400,ink,1.9)+15;
+ if(remaining.length){rule(y);y+=14}
+ for(const [key,v,choice,extra] of remaining){
+  const start=y;
+  text(key,p,y+1,78,15,500,muted);
+  g.font='400 17px '+sans;
+  const body=choice&&extra&&g.measureText(v).width>w-86?choice+'\n'+extra:v;
+  y=text(body,p+85,y,w-85,17);
+  y=Math.max(start+29,y)+9;
+ }
+ const H=Math.ceil(y+10);
+ if(H>5300)throw Error('long');
+ const density=Math.min(5,Math.sqrt(11000000/(W*H)),8000/H);
+ cv.width=Math.floor(W*density);cv.height=Math.ceil(H*density);
+ g.scale(cv.width/W,cv.width/W);g.fillStyle='#fff';g.fillRect(0,0,W,H+1);g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+ for(const draw of ops)draw();
+ // Display the actual print layout while the browser encodes the full JPEG.
+ if(onPainted)onPainted(cv);
+ return new Promise((ok,fail)=>cv.toBlob(b=>{
+   if(!onPainted)cv.width=cv.height=1;
+   if(b)ok(b);else fail(Error('file'));
+ },'image/jpeg',.95));
+}
+function hasBody(d){return !!(d.story||d.ask||d.facts.length)}
+function sharing(){return mode==='image'?temp?{files:[temp.file]}:null:hasBody(collect())?{text:$('message').textContent}:null}
+function showActions(){
+ const img=mode==='image',info=hasBody(collect());
+ $('modes').hidden=!photo||!info;
+ $('addPhoto').hidden=!!photo;
+ $('resultTitle').textContent=photo?'仕上がり':'文章のみ';
+ $('asText').hidden=img;$('asImage').hidden=!img;
+ $('showText').setAttribute('aria-pressed',String(!img));$('showImage').setAttribute('aria-pressed',String(img));
+ $('copy').hidden=!info;$('copy').className=img?'backup':'main';
+ $('copy').textContent=img?'本文をコピー':'文章をコピー';
+ $('download').hidden=!img||!temp;
+ const data=sharing();
+ try{$('share').hidden=!data||!navigator.share||!(navigator.canShare?navigator.canShare(data):!img)}catch{$('share').hidden=true}
+ $('share').textContent=img?'画像を共有':'文章を共有';
+ if(!img&&!$('share').hidden)$('copy').className='backup';
+ $('download').className=$('share').hidden?'main':'backup';
+ $('textHint').textContent=photo?'写真は含まれません。文章だけをコピーできます。':'コピーした文章をLINEやメールに貼り付けられます。';
+ $('helpDelivery').textContent=img&&temp?($('share').hidden?'保存した画像をLINEやメールに添えてください。':'共有先は次の画面で選べます。'):'';
+
+ $('imgHint').textContent=encoding?'保存用の画像を準備しています…':'写真の写り込みと送り先をご確認ください。';
+ $('showImage').textContent=info?'写真と文章':'写真';
+}
+async function changeMode(target){
+ mode=photo?(hasBody(collect())?target:'image'):'text';$('status').textContent='';
+ showActions();
+ if(mode==='text'||temp||encoding)return;
+ encoding=true;
+ const id=outputVersion;
+ $('result').hidden=true;$('imgHint').hidden=false;showActions();
+ let url='';
+ try{
+  const d=collect();
+  const blob=await toJPEG(photo,d,false,cv=>$('proof').replaceChildren(cv));
+  if(id!==outputVersion)return;
+  const name='neko-'+d.day+'.jpg';
+  url=URL.createObjectURL(blob);
+  $('result').src=url;
+  await $('result').decode();
+  if(id!==outputVersion)return;
+  temp={file:new File([blob],name,{type:'image/jpeg'}),url};url='';
+  $('result').hidden=false;
+  $('download').href=temp.url;$('download').download=name;
+ }catch(e){
+  if(id!==outputVersion)return;
+  mode=hasBody(collect())?'text':'image';
+  if(mode==='image'){$('status').textContent='画像を作れませんでした。書き直すから写真を選び直してください。';$('imgHint').hidden=true;return}
+  $('status').textContent=e.message==='long'?'改行が多いため、画像に収まりません。改行を減らすか、文章と元の写真を別々に送ってください。':'画像を作れませんでした。写真は含まれていません。元の写真をLINEなどで添えてください。';
+ }finally{
+  if(url)URL.revokeObjectURL(url);
+  if(id===outputVersion){encoding=false;releaseProof();showActions()}
+ }
+}
+function review(){
+ if(restoring||guardName())return;
+ const d=collect();
+ closeChoices();
+ tracked.forEach(refreshCount);
+ const invalid=tracked.find(t=>t.getAttribute('aria-invalid')==='true');
+ if(invalid){
+  if(invalid.closest('#more'))$('more').open=true;
+  invalid.focus();invalid.scrollIntoView({block:'center'});
+  $('error').textContent='入力を残しています。赤字の欄を'+invalid.dataset.limit+'字以内にしてください。';return
+ }
+ if(loading){$('error').textContent='写真を開いています。少しお待ちください。';return}
+ if(!$('day').checkValidity()||!d.day){$('error').textContent='日付を確認してください。';$('day').focus();return}
+ if(dayOpened!==today()){dayOpened=today();$('error').textContent='日付が変わりました。報告の日付を確認して、もう一度押してください。';$('day').focus();return}
+ if(!hasBody(d)&&!photo){$('error').textContent=d.period?'時間帯のほかに、様子や記録、写真を一つ添えてください。':'今日の様子を書くか、写真を添えてください。ごはんやトイレの記録だけでも作れます。';$('story').focus();return}
+ clearOutput();
+ $('message').textContent=hasBody(d)?body(d):'';
+ $('reference').open=false;refreshWarnings();markPreview();$('tools').hidden=false;
+ returnY=paper.scrollTop;$('action').hidden=$('edit').hidden=true;$('preview').hidden=false;changeMode(photo?'image':'text');
+ pageTop();$('back').focus({preventScroll:true});
+}
+function returnToEdit(){
+ if(loading){clearPhoto();$('addPhoto').disabled=false}
+ $('preview').hidden=$('tools').hidden=true;$('action').hidden=$('edit').hidden=false;clearOutput();sync();tracked.forEach(refreshCount);pageTop(returnY);
+}
+$('next').onclick=review;$('back').onclick=editAgain;
+$('showText').onclick=()=>changeMode('text');$('showImage').onclick=()=>changeMode('image');
+$('copy').onclick=async()=>{
+ if(!hasBody(collect())||$('preview').hidden)return;
+ const current=outputVersion;
+ try{await navigator.clipboard.writeText($('message').textContent);if(current===outputVersion)$('status').textContent='コピーしました。LINEやメールに貼り付けられます。'}
+ catch{if(current!==outputVersion)return;if(mode==='image'){await changeMode('text');pageTop()}const r=document.createRange();r.selectNodeContents($('message'));const s=window.getSelection();s.removeAllRanges();s.addRange(r);$('status').textContent='文章を選択しました。端末の「コピー」を押してください。'}
+};
+$('share').onclick=async()=>{
+ const data=sharing(),id=outputVersion;if(!data||$('preview').hidden||$('share').hidden)return;
+ $('share').disabled=true;
+ try{await navigator.share(data)}
+ catch(e){if(id===outputVersion&&e.name!=='AbortError')$('status').textContent=mode==='image'?'画像を保存してから添付してください。':'文章をコピーして貼り付けてください。'}
+ finally{$('share').disabled=false}
+};
+// Session storage is off by default. A draft contains no upload identifiers or URLs.
+const DRAFT_KEY='neko-journal-v3:'+location.pathname;
+let owner='',saving=false,restoring=false,saved=false,photoMemo=null,photoData='',draftMessage='';
+function anyDetails(){
+ return !!(photo||tracked.some(t=>t.id!=='name'&&t.value.trim())||fields.some(f=>f.unknown||f.selected!==undefined));
+}
+function rememberOwner(){
+ if(!anyDetails())owner='';
+ else if(!owner&&value('name'))owner=value('name');
+}
+function beforeLeave(e){
+ if(!restoring&&!saved&&(anyDetails()||value('name')||loading)){
+  e.preventDefault();e.returnValue=true
+ }
+}
+function draftInfo(s,bad=false){
+ $('draftStatus').textContent=s;$('draftStatus').classList.toggle('bad',bad);
+}
+function eraseDraft(){
+ try{sessionStorage.removeItem(DRAFT_KEY);return true}
+ catch{return false}
+}
+function resetDraft(){
+ const requested=$('keep').checked;
+ $('keep').checked=false;photoMemo=null;photoData='';draftMessage='';saved=false;
+ if(requested&&!eraseDraft())draftMessage='下書きを消せませんでした。共有端末の場合はタブを閉じてください。';
+}
+function photoForDraft(){
+ if(!photo){photoMemo=null;photoData='';return ''}
+ if(photo===photoMemo)return photoData;
+ if(photo.src.startsWith('data:image/jpeg;base64,'))return photo.src;
+ const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+ try{
+  for(const edge of [2048,1440,960]){
+   const mult=Math.min(1,edge/Math.max(photo.naturalWidth,photo.naturalHeight));
+   canvas.width=Math.max(1,Math.round(photo.naturalWidth*mult));canvas.height=Math.max(1,Math.round(photo.naturalHeight*mult));
+   ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+   ctx.drawImage(photo,0,0,canvas.width,canvas.height);
+   const jpeg=canvas.toDataURL('image/jpeg',.92);
+   if(jpeg.startsWith('data:image/jpeg;base64,')&&jpeg.length<=1800000){
+    photoMemo=photo;photoData=jpeg;return jpeg
+   }
+  }
+  throw Error('size')
+ }finally{canvas.width=canvas.height=1}
+}
+function syncDraft(){
+ if(restoring||saving)return;
+ saved=false;
+ window.removeEventListener('beforeunload',beforeLeave);
+ if(!$('keep').checked){
+  draftInfo(draftMessage||(anyDetails()||value('name')?'オフのまま再読み込みすると、入力は消えます。':''),!!draftMessage);
+ }else if(loading||$('rename').open||(owner&&value('name')!==owner&&anyDetails())){
+  draftInfo('変更が確定したら下書きを更新します。');
+ }else{
+  saving=true;
+  try{
+   const d={date:value('day'),owner,fields:fields.map(f=>[f.selected??null,!!f.unknown]),
+    notes:Object.fromEntries(tracked.map(t=>[t.id,t.value])),more:$('more').open,image:photoForDraft()};
+   sessionStorage.setItem(DRAFT_KEY,JSON.stringify(d));
+   saved=true;draftInfo(photo?'このタブに保存済みです。写真は縮小して保存します。':'このタブに保存済みです。チェックを外すと下書きを消せます。')
+  }catch{
+   const removed=eraseDraft();
+   draftInfo(removed?'一時保存できません。入力は残っています。再読み込みせずに仕上がりを保存してください。':'このブラウザでは下書きを更新できません。再読み込みしないでください。',true)
+  }finally{saving=false}
+ }
+ if(!saved&&(anyDetails()||value('name')||loading))window.addEventListener('beforeunload',beforeLeave)
+}
+$('keep').onchange=()=>{
+ draftMessage='';
+ if(!$('keep').checked){
+  photoMemo=null;photoData='';
+  if(!eraseDraft())draftMessage='下書きの消去を確認できません。タブを閉じる前にご確認ください。';
+ }
+ syncDraft()
+};
+async function loadDraft(){
+ $('keep').checked=false;
+ let raw;
+ try{raw=sessionStorage.getItem(DRAFT_KEY)}catch{}
+ if(!raw){sync();return}
+ restoring=true;
+ $('edit').inert=true;$('next').disabled=true;
+ try{
+  const d=JSON.parse(raw);
+  if(!d||typeof d.date!=='string'||typeof d.owner!=='string'||!d.notes||!Array.isArray(d.fields)||d.fields.length!==fields.length||
+    tracked.some(t=>typeof d.notes[t.id]!=='string')||
+    !fields.every((f,i)=>{const row=d.fields[i];return Array.isArray(row)&&typeof row[1]==='boolean'&&(row[0]===null||(Number.isInteger(row[0])&&!!f.options[row[0]]&&row[0]!==common[i].index&&(!row[1]||common[i].with.includes(row[0]))))}))throw Error('invalid');
+  let pic=null;
+  if(d.image){
+   if(typeof d.image!=='string'||d.image.length>1800000||!d.image.startsWith('data:image/jpeg;base64,'))throw Error('image');
+   pic=await picture(d.image)
+  }
+  tracked.forEach(t=>{t.value=d.notes[t.id]});
+  fields.forEach((f,i)=>{f.selected=d.fields[i][0]??undefined;f.unknown=d.fields[i][1]});
+  $('day').value=d.date;$('more').open=!!d.more;
+  owner=d.owner;
+  if(pic){photo=pic;$('thumb').src=pic.src;$('thumb').hidden=$('unpick').hidden=false;
+   $('pickText').hidden=true;$('pick').setAttribute('aria-label','写真を選び直す')}
+  $('keep').checked=true;
+ }catch{eraseDraft();draftMessage='下書きを開けませんでした。元の写真は端末に残っています。'}
+ finally{
+  $('edit').inert=false;restoring=false;
+  tracked.forEach(refreshCount);sync();
+  if(saved)draftInfo('下書きを復元しました。猫の名前と日付をご確認ください。')
+ }
+}
+function guardName(){
+ if($('rename').open)return true;
+ if(!anyDetails()){owner='';return false}
+ const next=value('name');
+ if(!owner){owner=next;return false}
+ if(owner===next)return false;
+ const contents=[photo?'写真':'',value('medicine')?'お薬':'',value('concern')?'相談':''].filter(Boolean);
+ $('renameText').textContent='「'+owner+'」の記録'+(contents.length?'（'+contents.join('・')+'）':'')+'があります。別の猫の分を書くと、前の記録と下書きは消えます。';
+ $('different').textContent=next?'「'+next+'」の分を新しく書く':'別の猫として新しく書く';
+ $('rename').showModal();return true
+}
+$('name').addEventListener('change',()=>{guardName();syncDraft()});
+$('name').addEventListener('focus',()=>{if(!owner&&anyDetails())owner=value('name')});
+function cancelRename(){
+ $('name').value=owner;$('rename').close();refreshCount($('name'));sync()
+}
+$('undoName').onclick=cancelRename;
+$('rename').oncancel=e=>{e.preventDefault();cancelRename()};
+$('same').onclick=()=>{owner=value('name');$('rename').close();sync();$('story').focus()};
+$('different').onclick=()=>{const next=value('name');$('rename').close();freshPage(next);$('story').focus()};
+let canNavigate=false;
+function markEditor(){
+ try{history.replaceState({journal:'edit'},'');canNavigate=true}catch{canNavigate=false}
+}
+function markPreview(){
+ if(canNavigate)try{history.pushState({journal:'preview'},'')}catch{canNavigate=false}
+}
+window.addEventListener('popstate',()=>{
+ if($('rename').open)cancelRename();
+ if(!$('preview').hidden)returnToEdit();
+ if(history.state?.journal!=='edit')markEditor();
+});
+function editAgain(){
+ if(canNavigate&&history.state?.journal==='preview')history.back();
+ else returnToEdit()
+}
+function freshPage(nextName=''){
+ resetDraft();clearPhoto();clearOutput();
+ tracked.forEach(t=>{t.value=''});
+ $('name').value=nextName;owner='';
+ closeChoices();fields.forEach(f=>{f.selected=undefined;f.unknown=false});
+ $('day').value=dayOpened=today();$('more').open=$('addPhoto').disabled=false;
+ $('action').hidden=$('edit').hidden=false;$('preview').hidden=$('tools').hidden=true;
+ tracked.forEach(refreshCount);sync();pageTop();
+}
+function reset(){
+ const fromPreview=!$('preview').hidden;
+ if(!confirm(fromPreview?'今の記録と下書きを消して、別の猫の分を書きますか？ 元の写真は残ります。':'入力内容と下書きを消しますか？ 元の写真は残ります。'))return;
+ freshPage();
+ if(fromPreview&&canNavigate&&history.state?.journal==='preview')history.back()
+}
+$('clear').onclick=reset;$('newPage').onclick=reset;
+$('edit').addEventListener('input',e=>{
+ if(e.target.id==='keep')return;
+ if(e.target.id!=='name')rememberOwner();
+ sync()
+});
+const samples=[
+ {story:'夜は棚の下にいました。今朝のぞいたら、置いておいたごはんが少し減っていました。',facts:[['おしっこ','確認できず']],ask:'そちらでは、どんな場所に器を置いていましたか？'},
+ {story:'先住猫が横を通っても、今日は窓辺で寝たままでした。',facts:[['ごはん','食べるのを見た'],['おしっこ','どの子の尿か不明'],['うんち','どの子の便か不明']]},
+ {story:'いつもは帰るとすぐに隠れますが、今日は廊下まで出てきました。',period:'帰宅後の19時〜21時',facts:[['ごはん','少し食べた'],['おしっこ','夜に１回は見ました。日中は留守でした。']]},
+ {story:'パソコンの横で、初めて寝てくれました。気づいたら、舌がちょっと出てました。',facts:[['ごはん','食べるのを見た'],['おしっこ','出たのを確認'],['うんち','確認できず']]}
+];
+let demoUrl=null,demoID=0;
+function dropDemo(){demoID++;$('sampleImg').hidden=true;$('sampleImg').removeAttribute('src');if(demoUrl)URL.revokeObjectURL(demoUrl);demoUrl=null}
+async function sample(){
+ dropDemo();const id=demoID,i=$('case').selectedIndex;
+ const d={...samples[i],name:'あめ',day:today()};
+ $('sampleMessage').textContent=body(d);$('sampleMessage').hidden=false;
+ if(i!==3)return;
+ try{
+ const pic=await picture('/app/images/store/IMG_7855.webp'),blob=await toJPEG(pic,d,true);
+ if(id!==demoID||!$('sample').open)return;
+ demoUrl=URL.createObjectURL(blob);$('sampleImg').src=demoUrl;$('sampleImg').hidden=false;$('sampleMessage').hidden=true;
+ }catch{}
+}
+$('examples').onclick=()=>{$('sample').showModal();sample()};
+$('close').onclick=()=>$('sample').close();$('case').onchange=sample;$('sample').onclose=dropDemo;
+buildRows();initWriting();markEditor();loadDraft();
+</script></body></html>
