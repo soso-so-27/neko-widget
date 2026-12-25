@@ -40,7 +40,8 @@ test('packs both exact invitation paths from docs with hash-scoped active conten
     }
     for (const [, link] of html.matchAll(/href="(\/en\/[^"]*)"/gu)) {
       const [page, id] = link.split('#');
-      assert.ok(englishPaths.includes(page));
+      // The English cat tools are an interactive page, packaged apart from the static English pages.
+      assert.ok(englishPaths.includes(page) || page === '/en/tools/');
       if (id) assert.ok((await readFile(join(out,policyFile(page)),'utf8')).includes('id="'+id+'"'));
     }
   }
@@ -74,7 +75,7 @@ test('packs both exact invitation paths from docs with hash-scoped active conten
   const photoStory = await readFile(join(out, 'guide/choosing-photos/index.html'), 'utf8');
   assert.ok(photoStory.includes('href="https://play.nekonomado.com/#shoot"'));
   const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/gu)].map(m => m[1]);
-  assert.deepEqual(urls.sort(), [...policyPaths, ...articles, '/press/', '/tools/', ...englishPaths].map(p => 'https://nekonomado.com' + p).sort());
+  assert.deepEqual(urls.sort(), [...policyPaths, ...articles, '/press/', '/tools/', '/en/tools/', ...englishPaths].map(p => 'https://nekonomado.com' + p).sort());
   const press = await readFile(join(out, 'press/index.html'), 'utf8');
   assert.ok(press.includes('rel="canonical" href="https://nekonomado.com/press/"'));
   assert.ok((await readFile(join(out, 'index.html'), 'utf8')).includes('href="press/"'));
@@ -209,6 +210,29 @@ test('packages exactly the landing page resources, and requires its private expo
     assert.ok(tools.split('<script>')[0].includes('<b>' + name + '</b>'));
   }
   new Function(tools.split('<script>')[1].split('</script>')[0]);
+  // 12/26: one language per address. The English page shares the Japanese page's styles and script.
+  const toolsEn = await readFile(join(out, 'en/tools/index.html'), 'utf8');
+  assert.ok(routes.includes('/en/tools/ /en/tools/index.html 200\n/en/tools /en/tools/ 301\n'));
+  assert.match(tools, /^<!doctype html>\n<html lang="ja">/u);
+  assert.match(toolsEn, /^<!doctype html>\n<html lang="en">/u);
+  assert.ok(toolsEn.includes('<link rel="canonical" href="https://nekonomado.com/en/tools/">'));
+  for (const page of [tools, toolsEn]) {
+    assert.ok(page.includes('<link rel="alternate" hreflang="ja" href="https://nekonomado.com/tools/">'));
+    assert.ok(page.includes('<link rel="alternate" hreflang="en" href="https://nekonomado.com/en/tools/">'));
+    assert.doesNotMatch(page, /navigator\.language|noindex|\/\* TOOLS_/u);
+  }
+  for (const tag of ['style', 'script']) {
+    assert.equal(toolsEn.split('<' + tag + '>')[1].split('</' + tag + '>')[0], tools.split('<' + tag + '>')[1].split('</' + tag + '>')[0]);
+  }
+  const ids = page => [...page.split('<body>')[1].split('<script>')[0].matchAll(/ id="([^"]+)"/gu)].map(m => m[1]).sort();
+  assert.deepEqual(ids(toolsEn), ids(tools).filter(id => !['app', 'appNote', 'store'].includes(id)));
+  const enWords = toolsEn.split('<body>')[1].split('<script>')[0].replace('日本語', '');
+  assert.doesNotMatch(enWords, /[\u3040-\u30ff\u4e00-\u9fff]|apps\.apple\.com/u);
+  assert.equal((toolsEn.match(/type="file"/g) || []).length, 1);
+  for (const url of ['/en/tools/', '/en/tools/index.html']) {
+    const block = rules.split('\n'+url+'\n')[1].split(/\n(?=\S)/)[0];
+    assert.match(block, /connect-src 'none'; img-src data: blob:/);
+  }
   const report = await readFile(join(out, 'report/index.html'), 'utf8');
   assert.deepEqual(await readdir(join(out, 'report')), ['index.html']);
   assert.ok(routes.includes('/report/ /report/index.html 200\n/report /report/ 301\n'));
