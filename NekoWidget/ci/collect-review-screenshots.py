@@ -273,8 +273,8 @@ def expected_screens(review_set: str, only: str = "", source: str | None = None)
     names = tuple(name for name in expected if name in selected)
     if "testLocalizedJourney" in methods:
         names += tuple("locale_" + lang + "_" + screen for lang in ("en", "ja") for screen in
-                       ("onboarding", "sample", "widget", "first_day_offer", "photos", "window", "shelf", "cat", "settings",
-                        "notebook", "plus"))
+                       ("onboarding", "sample", "widget", "first_day_offer", "age_notice", "photos", "window", "shelf", "cat",
+                        "settings", "notebook", "plus"))
     if "testLocalizedRecipientLanguage" in methods:
         names += tuple(f"locale_{language}_{region}_recipient_{page}"
                        for language in ("ja", "en") for region in ("jp", "us") for page in ("push", "email", "reports"))

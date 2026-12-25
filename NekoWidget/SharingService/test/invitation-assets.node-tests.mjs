@@ -88,6 +88,8 @@ test('packs both exact invitation paths from docs with hash-scoped active conten
   const home = await readFile(join(out, 'index.html'), 'utf8');
   await access(join(out, 'assets/home.css'));
   assert.match(home, /href="assets\/home\.css"/);
+  assert.ok(home.includes('href="#tools"'));
+  assert.match(home, /<section id="tools"[^>]*>[\s\S]*?href="report\/"/u);
   assert.doesNotMatch(home, /<script|<iframe|<form|noindex/iu);
   for (const target of ['https://nekonomado.com/', '/index.html']) {
     const rules = h.split('\n' + target + '\n')[1].split(/\n(?=\S)/)[0];
@@ -184,6 +186,40 @@ test('packages exactly the landing page resources, and requires its private expo
     else assert.ok(page.includes('href="/play/white/"'));
   }
   assert.deepEqual((await readdir(join(out, 'play/white'))), ['index.html']);
+
+  const report = await readFile(join(out, 'report/index.html'), 'utf8');
+  assert.deepEqual(await readdir(join(out, 'report')), ['index.html']);
+  assert.ok(routes.includes('/report/ /report/index.html 200\n/report /report/ 301\n'));
+  assert.ok(report.includes('href="https://nekonomado.com/report/"'));
+  assert.ok(report.includes('name="robots" content="noindex"'));
+  for (const label of ['ねこのまど', '猫の連絡帳']) {
+    assert.ok(report.includes('href="/" target="_blank" rel="noopener noreferrer" aria-label="' + label));
+  }
+  assert.ok(report.includes('href="https://apps.apple.com/jp/app/id6801962436"'));
+  assert.ok(report.includes('navigator.share(data)'));
+  assert.ok(report.includes('navigator.clipboard.writeText('));
+  assert.equal((report.match(/type="file"/g) || []).length, 1);
+  assert.doesNotMatch(report, /<form\b|<iframe\b|<script\s|fetch\(|localStorage|indexedDB|sendBeacon|document\.cookie|@.*\.com/iu);
+  assert.doesNotMatch(report, /id="keep"|sessionStorage\s*(?:\.setItem|\[)/);
+  assert.ok(report.includes('sessionStorage.getItem(DRAFT_KEY)'));
+  assert.ok(report.includes('aria-controls="photoView"'));
+  assert.doesNotMatch(report, /動物病院|受診してください|返信を待たず/);
+  assert.doesNotMatch(report.match(/<button id="pick"[\s\S]*?<\/button>/)[0], /<img/);
+  assert.ok(report.includes('sessionStorage.removeItem(DRAFT_KEY)'));
+  assert.equal((report.match(/data:image\/\w+;base64,[a-zA-Z0-9+/=]+/g) || []).length, 3);
+  assert.ok(report.includes('data:image/png;base64,' + Buffer.from('images/store/nowa_peek_wink.png').toString('base64')));
+  assert.doesNotMatch(report, /ひとことでも、写真だけでも/);
+  assert.ok(report.includes('data:image/webp;base64,' + Buffer.from('images/store/IMG_7855.webp').toString('base64')));
+  assert.ok(report.includes('data:image/png;base64,' + (await readFile(new URL('images/app-icon-180.png', source))).toString('base64')));
+  for (const url of ['/report/', '/report/index.html']) {
+    const block = rules.split('\n'+url+'\n')[1].split(/\n(?=\S)/)[0];
+    assert.match(block, /default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; connect-src 'none'; img-src data: blob:;/);
+    assert.doesNotMatch(block,/unsafe-inline|unsafe-eval/);
+    for (const tag of ['style','script']) {
+      const content = report.split('<'+tag+'>')[1].split('</'+tag+'>')[0];
+      assert.ok(block.includes(tag+"-src 'sha256-"+createHash('sha256').update(content).digest('base64')+"'"));
+    }
+  }
 
   assert.deepEqual((await readdir(join(out, 'press/images'))).sort(), pressNames);
   const press = await readFile(join(out, 'press/index.html'), 'utf8');

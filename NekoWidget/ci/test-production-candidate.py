@@ -141,7 +141,8 @@ class ProductionCandidateTests(unittest.TestCase):
                                "com.apple.developer.icloud-container-identifiers": [info["PersonalArchiveContainerIdentifier"]],
                                "com.apple.developer.icloud-services": ["CloudKit"],
                                "com.apple.developer.icloud-container-environment": "Production",
-                               "com.apple.developer.associated-domains": ["applinks:nekonomado.com"]})
+                               "com.apple.developer.associated-domains": ["applinks:nekonomado.com"],
+                               "com.apple.developer.declared-age-range": True})
             allowed = copy.deepcopy(values)
             if "keychain-access-groups" in allowed:
                 allowed["keychain-access-groups"] = [team + ".*", "com.apple.token"]
@@ -185,7 +186,10 @@ class ProductionCandidateTests(unittest.TestCase):
                            ("com.apple.developer.icloud-services", ["CloudDocuments"]),
                            ("com.apple.developer.icloud-container-environment", ["Development"]),
                            ("com.apple.developer.sensitivecontentanalysis.client", "*"),
-                           ("com.apple.security.application-groups", "*")):
+                           ("com.apple.security.application-groups", "*"),
+                           # A profile made before the capability was turned on.
+                           ("com.apple.developer.declared-age-range", None),
+                           ("com.apple.developer.declared-age-range", False)):
             with self.subTest(key=key, value=value):
                 signed, profiles = self.signature_fixture()
                 permitted = profiles[str(self.app / "embedded.mobileprovision")]["Entitlements"]

@@ -5458,6 +5458,74 @@
         }
       }
     },
+    "ねこのまどは13歳以上の方向けです": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Whisker Window is for ages 13 and up"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ねこのまどは13歳以上の方向けです"
+          }
+        }
+      }
+    },
+    "このiPhoneのApple Accountの年齢の区分が13歳未満のため、お使いいただけません。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Apple Account on this iPhone is in an age range under 13, so the app isn’t available."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このiPhoneのApple Accountの年齢の区分が13歳未満のため、お使いいただけません。"
+          }
+        }
+      }
+    },
+    "年齢の区分が変わったときは、下のボタンでもう一度確認できます。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If the age range has changed, tap the button below to check again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "年齢の区分が変わったときは、下のボタンでもう一度確認できます。"
+          }
+        }
+      }
+    },
+    "もう一度確認する": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check Again"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "もう一度確認する"
+          }
+        }
+      }
+    },
     "Appleでお支払いを確認できていません。「サブスクリプションを管理」からお支払い方法を確認してください。\nApp Store で手続きが終わると、自動で使えるようになります。": {
       "extractionState": "manual",
       "localizations": {

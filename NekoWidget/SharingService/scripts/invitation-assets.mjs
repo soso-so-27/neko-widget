@@ -147,7 +147,33 @@ async function readPlayPages(storeDirectory) {
   return pages;
 }
 
-async function writePlayPages(output, pages) {
+// This standalone tool is the only public report page that accepts a local file.
+// Storage is only for reading or removing existing tab drafts. No network calls or analytics.
+async function readReportPage(assets) {
+  const route = '/report/';
+  const file = policyFile(route);
+  let html = (await readFile(join(repository, 'docs', file), 'utf8')).replace(/\r\n/g, '\n');
+  if (/<(?:form|iframe|object|embed|script\s|style\s)|<[^>]*\son\w+\s*=|\b(?:fetch|XMLHttpRequest|sendBeacon|localStorage|indexedDB|WebSocket|document\.cookie|EventSource)\b|https?:\/\/(?!nekonomado\.com\/report\/"|apps\.apple\.com\/jp\/app\/id6801962436"|www\.w3\.org\/2000\/svg")/i.test(html)
+      || [...html.matchAll(/<input\b[^>]*type="file"/ig)].length !== 1) {
+    throw Error('Unexpected report content');
+  }
+  // Inline only these already-published exports. The example works offline once loaded.
+  for (const [path, type] of [['images/app-icon-180.png','png'], ['images/store/nowa_peek_wink.png','png'], ['images/store/IMG_7855.webp','webp']]) {
+    const mark = '/app/' + path;
+    if (html.split(mark).length !== 2) throw Error('Missing report image ' + path);
+    html = html.replace(mark, 'data:image/' + type + ';base64,' + assets.get(path).toString('base64'));
+  }
+  const hash = tag => {
+    const block = html.split('<' + tag + '>');
+    if (block.length !== 2 || block[1].split('</' + tag + '>').length !== 2) throw Error('Unexpected report ' + tag);
+    return "'sha256-" + createHash('sha256').update(block[1].split('</' + tag + '>')[0]).digest('base64') + "'";
+  };
+  const policy = "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; connect-src 'none'; img-src data: blob:; style-src "
+    + hash('style') + '; script-src ' + hash('script');
+  return {route, file, html, policy};
+}
+
+async function writeInteractivePages(output, pages) {
   for (const {route, file, html, policy} of pages) {
     await mkdir(dirname(join(output, file)), {recursive:true});
     await writeFile(join(output, file), html);
@@ -180,8 +206,9 @@ export async function prepareInvitationAssets(output, storeDirectory = join(repo
   const press = await Promise.all(pressImages.map(async name =>
     [name, await readFile(join(storeDirectory, 'press', name))]));
   const play = await readPlayPages(storeDirectory);
+  const report = await readReportPage(new Map(assets));
   await preparePublicDocuments(output);
-  await writePlayPages(output, play);
+  await writeInteractivePages(output, [...play, report]);
   const pressDir = join(output, 'press/images');
   await mkdir(pressDir);
   for (const [name, content] of press) await writeFile(join(pressDir, name), content);
