@@ -195,7 +195,11 @@ test('packages exactly the landing page resources, and requires its private expo
   assert.ok(report.includes('navigator.clipboard.writeText('));
   assert.equal((report.match(/type="file"/g) || []).length, 1);
   assert.doesNotMatch(report, /<form\b|<iframe\b|<script\s|fetch\(|localStorage|indexedDB|sendBeacon|document\.cookie|@.*\.com/iu);
-  assert.match(report, /<input type="checkbox" id="keep" autocomplete="off">/);
+  assert.doesNotMatch(report, /id="keep"|sessionStorage\s*(?:\.setItem|\[)/);
+  assert.ok(report.includes('sessionStorage.getItem(DRAFT_KEY)'));
+  assert.ok(report.includes('aria-controls="photoView"'));
+  assert.doesNotMatch(report, /動物病院|受診してください|返信を待たず/);
+  assert.doesNotMatch(report.match(/<button id="pick"[\s\S]*?<\/button>/)[0], /<img/);
   assert.ok(report.includes('sessionStorage.removeItem(DRAFT_KEY)'));
   assert.equal((report.match(/data:image\/\w+;base64,[a-zA-Z0-9+/=]+/g) || []).length, 3);
   assert.ok(report.includes('data:image/png;base64,' + Buffer.from('images/store/nowa_peek_wink.png').toString('base64')));
