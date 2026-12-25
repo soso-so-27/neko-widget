@@ -153,9 +153,9 @@ footer a{font-size:13px;letter-spacing:.04em;color:#51565c;gap:7px}
 .modes button[aria-pressed=true]::after{content:"";position:absolute;bottom:-1px;left:0;right:0;height:2px;background:currentColor}
 #message,#sampleMessage{white-space:pre-wrap;text-wrap:pretty;overflow-wrap:anywhere;letter-spacing:.025em;line-height:2.05}
 #message{background:white;border-radius:13px;padding:23px 21px;border:1px solid var(--line);font-size:16px}
-#sampleMessage{margin-top:22px}
+#sampleMessage{padding:14px 16px;background:var(--soft);border-radius:10px;font-size:15px;line-height:1.8}
 #proof canvas,#result,#sampleImg{display:block;width:100%;height:auto;box-shadow:0 0 0 1px var(--line),0 5px 16px #1a202608;border-radius:3px}
-#sampleImg{margin:20px 0 0}
+#sampleImg{margin:2px 0 0}
 .addPhoto{gap:7px;font-size:14px;margin:14px 0 0;color:#4c565c}
 #preview .sub{text-align:center}
 #imgHint:empty{display:none}
@@ -175,7 +175,32 @@ dialog .x .icon{width:24px;height:24px}
 dialog h2{font-size:18px}
 dialog h3{margin:18px 0 8px;font-size:16px;font-weight:600}
 dialog p{margin:0 0 14px;font-size:15px;line-height:1.95}
-select{border:1px solid #d7dadc;background:white;border-radius:10px;min-height:50px;width:100%;margin:9px 0 0;padding:0 10px;font-size:16px}
+#help,#sample{padding-bottom:18px;scroll-padding-top:65px}
+#steps{margin:18px 0 19px;padding-left:23px}
+#steps li::marker{font-size:15px;font-weight:600}
+#steps li{padding-left:4px}
+#steps h3{margin:0;line-height:1.6}
+#steps p,#help details p{line-height:1.75;margin:4px 0 17px;color:#484f54;text-wrap:pretty}
+#help details,#exampleResult{border-top:1px solid var(--line)}
+#help summary,#exampleResult summary{min-height:48px;color:var(--ink);font-size:15px}
+#help .pair{border-bottom:1px solid var(--line)}
+#seeSamples{gap:5px;font-size:14px;margin:0 12px 0 auto;color:#50565b}
+#sample{height:590px;scroll-padding-top:112px}
+.sampleHead{position:sticky;top:0;background:white;z-index:2}
+@media(max-height:440px){.sampleHead{position:static}#sample{scroll-padding-top:65px}}
+#seeSamples .icon{width:17px}
+#case{margin-bottom:6px}
+#case button{font-size:14px;min-height:46px;letter-spacing:0}
+#case :focus-visible{outline-offset:-3px}
+#entries{margin:0 0 5px}
+#entries>div{display:grid;grid-template-columns:5em minmax(0,1fr);gap:5px 12px;padding:10px 0;line-height:1.7}
+#entries>div+div{border-top:1px solid #eff0f0}
+#entries dt{font-size:14px;line-height:1.8;color:var(--secondary);padding-top:1px}
+#entries dd{margin:0;overflow-wrap:anywhere;text-wrap:pretty}
+#entries .wide{grid-template-columns:1fr}
+#entries img{display:block;width:69px;height:auto;border-radius:5px;margin:9px 0 2px}
+#exampleResult[open]{padding-bottom:8px;min-height:calc(100% - 110px)}
+@media(max-width:360px){#entries>div{gap:5px 8px;grid-template-columns:4.6em minmax(0,1fr)}#case button{font-size:13px}}
 @media(hover:hover){
  button:not(.main):hover,a:not(.main):hover,summary:hover{color:#14191c}
  .row-select:hover::before,.outline:hover::before{border-color:#888f93}
@@ -343,25 +368,34 @@ select{border:1px solid #d7dadc;background:white;border-radius:10px;min-height:5
  <button class="simple" id="cancelDay" autofocus>キャンセル</button>
 </dialog>
 <dialog id="help" aria-labelledby="guideTitle">
- <div class="pair"><h2 id="guideTitle">使い方</h2><button class="x" aria-label="使い方を閉じる" id="closeHelp"><svg class="icon" aria-hidden="true"><use href="#closeIcon"/></svg></button></div>
- <p>報告する内容や頻度は、保護主さんの案内に沿ってください。</p>
- <h3>記入する</h3>
-  <p>1匹ずつ、必要なところだけ書いてください。空欄は仕上がりに載りません。</p>
-  <p>ごはんやトイレは、直接書くか「選ぶ」から入力できます。選んだ言葉はそのまま書き直せます。</p>
-  <p>ほかの猫と器やトイレが一緒で、この子の様子が分からないときは「確認できず」を選べます。</p>
-  <h3>写真と文章を送る</h3>
-  <p>写真を添えると、文章と一緒に1枚の画像になります。iPhoneでは「画像を共有・保存」を押し、送り先か「画像を保存」を選びます。共有できないときは仕上がりの画像を長押ししてください。</p>
-  <p>文章だけを送りたいときは、コピーしてLINEやメールに貼り付けられます。</p>
-  <h3>次の猫の分を書く</h3>
-  <p>仕上がりから「戻る」で入力画面に戻り、下の「新しく書く」を押します。日付以外の内容は次の猫に引き継ぎません。</p>
- <h3>写真と入力した内容について</h3>
- <p>写真と文章はこの端末で処理します。下書きは自動保存されません。ページを再読み込みすると入力内容が消えます。</p>
+ <div class="pair"><h2 id="guideTitle">使い方</h2><button id="seeSamples">記入例を見る<svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button><button class="x" aria-label="使い方を閉じる" id="closeHelp"><svg class="icon" aria-hidden="true"><use href="#closeIcon"/></svg></button></div>
+ <ol id="steps">
+  <li><h3>近況を書く</h3>
+   <p>1匹ずつ、今日の様子や保護主さんに頼まれたことを書きます。ごはんやトイレは「選ぶ」からも入力できます。</p></li>
+  <li><h3>「仕上がりを見る」を押す</h3>
+   <p>写真を添えると、文章と一緒に1枚の画像になります。空欄は載りません。</p></li>
+  <li><h3>保護主さんに送る</h3>
+   <p><span id="sendImageTip"></span>文章だけなら、コピーしてLINEやメールに貼り付けます。</p></li>
+ </ol>
+ <details><summary>もう1匹の分を書くには？</summary>
+  <p>1匹目の分を送ってから「戻る」を押し、入力画面の下の「新しく書く」を選びます。1匹目の入力は消えます。</p>
+ </details>
+ <details><summary>写真や文章は保存されますか？</summary>
+  <p>この端末で処理し、サイトには送信しません。下書きは自動保存されないため、再読み込みすると消えます。</p>
+ </details>
 </dialog>
 <dialog id="sample" aria-labelledby="sampleTitle">
- <div class="pair"><h2 id="sampleTitle">記入例</h2><button class="x" id="close" aria-label="記入例を閉じる"><svg class="icon" aria-hidden="true"><use href="#closeIcon"/></svg></button></div>
- <select aria-label="場面を選ぶ" id="case"><option>お迎え直後、姿が見えない</option><option>先住猫とトイレが一緒</option><option>夜だけ様子を見られた</option><option>初めて隣で眠った日</option></select>
- <div id="sampleMessage"></div><img id="sampleImg" alt="記入例の画像" hidden>
- <p class="sub">架空の記入例です。入力中の連絡帳には入りません。</p>
+ <div class="sampleHead">
+  <div class="pair"><h2 id="sampleTitle">記入例</h2><button class="x" id="close" aria-label="記入例を閉じる"><svg class="icon" aria-hidden="true"><use href="#closeIcon"/></svg></button></div>
+ <div class="modes" id="case" role="group" aria-label="場面を選ぶ">
+  <button aria-pressed="true">ふだんの様子</button><button aria-pressed="false">お迎え初日</button><button aria-pressed="false">相談したい</button>
+ </div>
+ </div>
+ <dl id="entries" aria-live="polite" aria-atomic="true"></dl>
+ <details id="exampleResult">
+  <summary id="resultLabel">送る画像の例</summary>
+  <div id="sampleMessage"></div><img id="sampleImg" alt="あめの写真と記入例をまとめた画像" hidden>
+ </details>
 </dialog>
 <script>'use strict'
 const $=id=>document.getElementById(id);
@@ -476,7 +510,16 @@ $('day').addEventListener('change',displayDate);
 $('name').addEventListener('keydown',e=>{
  if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();$('story').focus()}
 });
-$('guide').onclick=()=>$('help').showModal();
+$('guide').onclick=()=>{
+ const help=$('help');
+ help.querySelectorAll('details').forEach(e=>e.open=false);
+ let canShareImage=false;
+ try{canShareImage=!!(navigator.share&&navigator.canShare?.({files:[new File([''],'neko.jpg',{type:'image/jpeg'})]}))}catch{}
+ $('sendImageTip').textContent=canShareImage
+   ? (appleTouch?'「画像を共有・保存」':'「画像を共有」')+'で送り先を選びます。'
+   : appleTouch?'画像を長押しして保存し、添付します。':'画像をダウンロードして添付します。';
+ $('guide').focus({preventScroll:true});help.showModal();help.scrollTop=0;
+};
 $('closeHelp').onclick=()=>$('help').close();
 const extras=[['water','お水'],['medicine','お薬'],['other','その他']];
 function closeChoices(){
@@ -1116,25 +1159,69 @@ $('edit').addEventListener('input',e=>{
  sync()
 });
 const samples=[
- {story:'夜は棚の下にいました。今朝のぞいたら、置いておいたごはんが少し減っていました。',facts:[['おしっこ','確認できず','確認できず']],ask:'そちらでは、どんな場所に器を置いていましたか？'},
- {story:'先住猫が横を通っても、今日は窓辺で寝たままでした。',facts:[['ごはん','少し食べた','少し食べた'],['おしっこ','確認できず','確認できず'],['うんち','先住猫と同じトイレなので、あめの分かは分かりません。']]},
- {story:'いつもは帰るとすぐに隠れますが、今日は廊下まで出てきました。',period:'帰宅後の19時〜21時',facts:[['ごはん','少し食べた','少し食べた'],['おしっこ','夜に1回は見ました。日中は留守でした。']]},
- {story:'パソコンの横で、初めて寝てくれました。気づいたら、舌がちょっと出てました。',facts:[['ごはん','食べた','食べた'],['おしっこ','出た','出た'],['うんち','確認できず','確認できず']]}
+ {photo:true,story:'今日は初めて、私の隣でお昼寝しました。よく見たら、舌がちょっと出てました。',facts:[['ごはん','食べた','食べた'],['おしっこ','出た','出た'],['うんち','朝に1回、やわらかめ']]},
+ {story:'家に着いてすぐ、ソファの下に入りました。夜になって、顔だけ出してくれました。',facts:[['ごはん','寝る前に、お皿の半分ほど食べました。'],['おしっこ','出た','出た'],['うんち','確認できず','確認できず']]},
+ {story:'私がそばにいるとお皿をじっと見ています。部屋を出ると食べ始めます。',facts:[['ごはん','朝は半分、夜は全部食べました。']],ask:'そちらでは、ごはんのお皿をどこに置いていましたか？'}
 ];
-let demoUrl=null,demoID=0;
-function dropDemo(){demoID++;$('sampleImg').hidden=true;$('sampleImg').removeAttribute('src');if(demoUrl)URL.revokeObjectURL(demoUrl);demoUrl=null}
-async function sample(){
- dropDemo();const id=demoID,i=$('case').selectedIndex;
- const d={...samples[i],name:'あめ',day:today()};
- $('sampleMessage').textContent=body(d);$('sampleMessage').hidden=false;
- if(i!==3)return;
- try{
- const pic=await picture('/app/images/store/IMG_7855.webp'),blob=await toJPEG(pic,d,true);
- if(id!==demoID||!$('sample').open)return;
- demoUrl=URL.createObjectURL(blob);$('sampleImg').src=demoUrl;$('sampleImg').hidden=false;$('sampleMessage').hidden=true;
- }catch{}
+const scenes=Array.from($('case').querySelectorAll('button'));
+let demoUrl=null,demoID=0,demoData;
+function dropDemo(){
+ demoID++;$('sampleImg').hidden=true;$('sampleImg').removeAttribute('src');
+ if(demoUrl)URL.revokeObjectURL(demoUrl);
+ demoUrl=null;
 }
-$('examples').onclick=()=>{$('sample').showModal();sample()};
-$('close').onclick=()=>$('sample').close();$('case').onchange=sample;$('sample').onclose=dropDemo;
+function sample(i){
+ dropDemo();$('exampleResult').open=false;
+ scenes.forEach((b,n)=>b.setAttribute('aria-pressed',String(n===i)));
+ const d={...samples[i],name:'あめ',day:today()};
+ demoData=d;
+ const list=$('entries');
+ list.replaceChildren();
+ function entry(label,value,wide=false){
+  const row=document.createElement('div'),key=document.createElement('dt'),text=document.createElement('dd');
+  if(wide)row.className='wide';
+  key.textContent=label;text.textContent=value;
+  row.append(key,text);list.append(row);return text;
+ }
+ entry('猫の名前',d.name);
+ const story=entry('今日の様子',d.story,true);
+ for(const [label,value] of d.facts)entry(label,value);
+ if(d.ask)entry('保護主さんへの相談',d.ask,true);
+ $('resultLabel').textContent=d.photo?'送る画像の例':'送る文章の例';
+ $('sampleMessage').textContent=body(d);$('sampleMessage').hidden=!!d.photo;
+ if(d.photo){
+  const thumb=new Image();
+  thumb.alt='毛布の上で眠るあめ';thumb.src='/app/images/store/IMG_7855.webp';
+  story.append(thumb);
+ }
+ $('sample').scrollTop=0;
+}
+$('exampleResult').ontoggle=async()=>{
+ if(!$('exampleResult').open||!$('sample').open)return;
+ const reveal=()=>$('resultLabel').scrollIntoView({block:'start'});
+ const thumb=$('entries').querySelector('img');
+ if(!thumb||demoUrl){reveal();return}
+ const id=++demoID;
+ try{
+  await thumb.decode();
+  if(id!==demoID)return;
+  const blob=await toJPEG(thumb,demoData,true);
+  if(id!==demoID||!$('sample').open)return;
+  demoUrl=URL.createObjectURL(blob);$('sampleImg').src=demoUrl;
+  await $('sampleImg').decode();
+  if(id!==demoID||!$('sample').open)return;
+  $('sampleImg').hidden=false;$('sampleMessage').hidden=true;
+ }catch{if(id===demoID){$('resultLabel').textContent='送る文章の例';$('sampleMessage').hidden=false}}
+ if(id===demoID&&$('exampleResult').open)reveal();
+};
+scenes.forEach((b,i)=>b.onclick=()=>sample(i));
+function openSamples(){
+ $('examples').focus({preventScroll:true});
+ sample(0);$('sample').showModal();$('sample').scrollTop=0;
+}
+$('examples').onclick=openSamples;
+$('seeSamples').onclick=()=>{$('help').close();openSamples()};
+$('close').onclick=()=>$('sample').close();
+$('sample').onclose=()=>{if(!$('sample').open)dropDemo()};
 buildRows();initWriting();markEditor();loadDraft();
 </script></body></html>
