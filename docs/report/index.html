@@ -100,7 +100,6 @@ textarea{resize:none;overflow:hidden;scroll-margin:42px 0 24px}
 .log{margin-top:14px}
 #rows>.entry:first-child .lineEntry{margin-top:0}
 .lineEntry>.writing{grid-column:1/-1;min-width:0}
-.lineEntry .sub{grid-column:1/-1}
 .entry .writing{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;min-height:50px;background:#fafbfb;border:1px solid #d7dcde;border-radius:10px}
 .entry .writing:focus-within{background:white;border-color:#49535b;box-shadow:0 0 0 1px #49535b}
 .entry .writing:has([aria-invalid=true]){border-color:var(--error);box-shadow:none}
@@ -143,9 +142,8 @@ summary::after{content:"";flex:none;width:16px;height:16px;background:linear-gra
 .simple{display:flex;color:var(--secondary);margin:12px auto;font-size:14px;letter-spacing:.025em}
 footer{flex-direction:column;gap:20px;padding-bottom:max(32px,env(safe-area-inset-bottom));margin-top:6px}
 footer a{font-size:13px;letter-spacing:.04em;color:#51565c;gap:7px}
-#preview{padding:14px 0 0;max-width:460px;margin:auto}
+#preview{padding: max(6px,env(safe-area-inset-top)) 0 22px;max-width:460px;margin:auto}
 #preview #result,#proof canvas{border-radius:10px}
-#helpDelivery:empty{display:none}
 .return{position:relative;justify-content:center;min-height:50px;margin:0 auto 18px}
 .return button{position:absolute;left:0;color:var(--secondary);font-size:14px;gap:5px}
 .return .icon{transform:rotate(180deg);width:18px}
@@ -160,18 +158,14 @@ footer a{font-size:13px;letter-spacing:.04em;color:#51565c;gap:7px}
 #sampleImg{margin:20px 0 0}
 .addPhoto{gap:7px;font-size:14px;margin:14px 0 0;color:#4c565c}
 #preview .sub{text-align:center}
-#asText .sub{text-align:left}
+#imgHint:empty{display:none}
 .delivery{justify-content:center;gap:10px;margin-top:24px;flex-wrap:wrap}
 .delivery>*{padding-inline:20px}
 #status{font-size:15px}
-#newPage{margin:22px auto 0;color:var(--ink);border-top:1px solid #e1e4e5;width:100%;min-height:62px;gap:10px;font-size:15px}
-#newPage .icon{width:16px;height:16px}
-#newPage:active{opacity:.65}
 #result{-webkit-touch-callout:default;user-select:auto;-webkit-user-select:auto}
 #share .icon{width:18px;height:18px;stroke-width:1.7}
 #download{font-size:14px}
 #tools .delivery{max-width:470px}
-#helpDelivery{color:#535c60}
 body:has(dialog[open]){overflow:hidden}
 dialog{color:var(--ink);width:min(490px,93vw);max-height:88vh;max-height:88dvh;padding:0 clamp(20px,5.5vw,35px) 30px;border:none;border-radius:20px;overscroll-behavior:contain}
 dialog::backdrop{background:#25293150}
@@ -248,10 +242,8 @@ select{border:1px solid #d7dadc;background:white;border-radius:10px;min-height:5
 #saveFile{text-align:center}
 #saveFile summary{font-size:13px;min-height:44px;justify-content:center}
 #saveFile summary::after{width:14px;height:14px;margin:0}
-#preview{padding-top:6px}
 #preview .return{margin-bottom:5px}
 #preview .modes{margin-bottom:16px}
-#newPage{margin-top:16px}
 #tools .sub{font-size:13px}
 @media(max-width:360px){#tools .sub{font-size:12px}}
 #saveFile a{color:var(--secondary);font-size:13px;text-decoration:underline;text-underline-offset:3px}
@@ -313,25 +305,23 @@ select{border:1px solid #d7dadc;background:white;border-radius:10px;min-height:5
  <div id="consult" class="lineEntry">
   <label for="concern">保護主さんへの相談</label>
   <div class="writing"><textarea id="concern" rows="2" data-limit="120"></textarea></div>
-  <p class="sub" id="askNote" hidden>相談は連絡帳の最初に載ります。</p>
  </div>
- <button id="clear" class="simple">入力を消す</button>
+ <button id="clear" class="simple" hidden>新しく書く</button>
 
 </section>
 <section id="preview" hidden aria-labelledby="resultTitle">
- <div class="return"><button id="back"><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg>書き直す</button><h2 id="resultTitle">仕上がり</h2></div>
+ <div class="return"><button id="back"><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg>戻る</button><h2 id="resultTitle">仕上がり</h2></div>
  <div class="modes" id="modes"><button id="showImage" aria-pressed="false">写真と文章</button><button id="showText" aria-pressed="true">文章のみ</button></div>
- <div id="asText"><div id="message"></div><button id="addPhoto" class="addPhoto"><svg class="icon" aria-hidden="true"><use href="#landscape"/></svg>写真を添えて１枚の画像にする</button><p class="sub" id="textHint">コピーした文章をLINEやメールに貼り付けられます。</p></div>
- <div id="asImage" hidden><div id="proof" role="img" aria-label="写真と文章の仕上がり"></div><img id="result" alt="写真と入力した内容をまとめた１枚の画像"><p class="sub" id="imgHint" role="status">写真の写り込みと送り先をご確認ください。</p></div>
+ <div id="asText"><div id="message"></div><button id="addPhoto" class="addPhoto"><svg class="icon" aria-hidden="true"><use href="#landscape"/></svg>写真を添えて１枚の画像にする</button></div>
+ <div id="asImage" hidden><div id="proof" role="img" aria-label="写真と文章の仕上がり"></div><img id="result" alt="写真と入力した内容をまとめた１枚の画像"><p class="sub" id="imgHint" role="status"></p></div>
   <details id="saveFile" hidden><summary>画像を保存できないとき</summary><a id="fileLink" hidden download>ファイルをダウンロード</a></details>
-  <button class="simple" id="newPage"><svg class="icon" aria-hidden="true" viewBox="0 0 20 20"><path d="M10 2v16M2 10h16"/></svg>別の猫の連絡帳を作る</button>
 </section>
 </main>
 <footer><a href="https://apps.apple.com/jp/app/id6801962436" target="_blank" rel="noopener noreferrer">iPhoneアプリ「ねこのまど」<span aria-hidden="true">↗</span></a></footer>
 </div>
 <div id="action" class="action"><p role="alert" id="error"></p><button id="next" class="main"><span>仕上がりを見る</span><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button></div>
 <div id="tools" hidden> <p role="status" id="status"></p>
- <div class="delivery"><button id="share" class="main" hidden><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 6l4-4 4 4M12 2v13M6.5 10H4v11h16V10h-2.5"/></svg><span id="shareText"></span></button><a id="download" class="main" hidden download="neko.jpg">画像をダウンロード</a><button id="copy" class="main">文章をコピー</button></div>
+ <div class="delivery"><button id="share" class="main" hidden><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 6l4-4 4 4M12 2v13M6.5 10H4v11h16V10h-2.5"/></svg><span id="shareText"></span></button><a id="download" class="main" hidden download="neko.jpg">画像をダウンロード</a><button id="copy" aria-live="polite" class="main">文章をコピー</button></div>
  <p class="sub" id="helpDelivery"></p>
 </div>
 <dialog id="photoView" aria-label="選んだ写真">
@@ -346,7 +336,7 @@ select{border:1px solid #d7dadc;background:white;border-radius:10px;min-height:5
  <button class="simple" id="undoName" autofocus>元の名前に戻す</button>
 </dialog>
 <dialog id="newDay" aria-labelledby="newDayTitle" aria-describedby="newDayInfo">
- <h2 id="newDayTitle">いつの分を書きますか？</h2>
+ <h2 id="newDayTitle">新しく書きますか？</h2>
  <p id="newDayInfo"></p>
  <button class="main" id="keepDay"></button>
  <button class="backup" id="useToday">今日の分を書く</button>
@@ -363,7 +353,7 @@ select{border:1px solid #d7dadc;background:white;border-radius:10px;min-height:5
   <p>写真を添えると、文章と一緒に1枚の画像になります。iPhoneでは「画像を共有・保存」を押し、送り先か「画像を保存」を選びます。共有できないときは仕上がりの画像を長押ししてください。</p>
   <p>文章だけを送りたいときは、コピーしてLINEやメールに貼り付けられます。</p>
   <h3>次の猫の分を書く</h3>
-  <p>今の分を送るか保存してから、仕上がりの下にある「別の猫の連絡帳を作る」を押してください。写真や文章は次の猫に引き継ぎません。</p>
+  <p>仕上がりから「戻る」で入力画面に戻り、下の「新しく書く」を押します。日付以外の内容は次の猫に引き継ぎません。</p>
  <h3>写真と入力した内容について</h3>
  <p>写真と文章はこの端末で処理します。下書きは自動保存されません。ページを再読み込みすると入力内容が消えます。</p>
 </dialog>
@@ -619,7 +609,7 @@ function sync(){
  const over=more.some(t=>t.getAttribute('aria-invalid')==='true');
  $('moreCount').textContent=over?'字数超過':count?count+'件':'';
  $('moreCount').classList.toggle('over',over);
- $('askNote').hidden=!value('concern');
+ $('clear').hidden=!(anyDetails()||value('name')||hasOldDraft||value('day')!==today());
  displayDate();
  $('inspect').hidden=$('unpick').hidden=$('replace').hidden=!photo;
  $('inspect').disabled=loading;
@@ -887,11 +877,8 @@ function showActions(){
   $('saveFile').open=!appleTouch;
   $('saveFile').querySelector('summary').hidden=!appleTouch;
   $('copy').className=canSend||!$('download').hidden?'backup':'main';
-  $('textHint').textContent=photo?'写真は含まれません。':'コピーした文章をLINEやメールに貼り付けられます。';
-  $('helpDelivery').textContent=iosFallback?'写真に残すには、上の画像を長押ししてください。':
-    ready&&appleTouch?'「写真」に残すときは、次の画面で「画像を保存」':
-    ready&&canSend?'送り先は次の画面で選べます。':'';
-  $('imgHint').textContent=encoding?'画像を準備しています…':'写真の写り込みと送り先をご確認ください。';
+  $('helpDelivery').textContent=iosFallback?'画像を長押しして保存できます。':'';
+  $('imgHint').textContent=encoding?'画像を準備しています…':'';
  $('showImage').textContent=info?'写真と文章':'写真';
 }
 // Keep the report day and distinguish exports without putting names or notes in filenames.
@@ -926,7 +913,7 @@ async function changeMode(target){
  }catch(e){
   if(id!==outputVersion)return;
   mode=hasBody(collect())?'text':'image';
-  if(mode==='image'){$('status').textContent='画像を作れませんでした。書き直すから写真を選び直してください。';$('imgHint').hidden=true;return}
+  if(mode==='image'){$('status').textContent='画像を作れませんでした。入力画面に戻って写真を選び直してください。';$('imgHint').hidden=true;return}
   $('status').textContent=e.message==='long'?'改行が多いため、画像に収まりません。改行を減らすか、文章と元の写真を別々に送ってください。':'画像を作れませんでした。写真は含まれていません。元の写真をLINEなどで添えてください。';
  }finally{
   if(url)URL.revokeObjectURL(url);
@@ -951,19 +938,33 @@ function review(){
  clearOutput();
  $('message').textContent=hasBody(d)?body(d):'';
  markPreview();$('tools').hidden=false;
+ paper.querySelector('header').hidden=paper.querySelector('footer').hidden=true;
  returnY=paper.scrollTop;$('action').hidden=$('edit').hidden=true;$('preview').hidden=false;changeMode(photo?'image':'text');
  pageTop();$('back').focus({preventScroll:true});
 }
 function returnToEdit(){
  if(loading){clearPhoto();$('addPhoto').disabled=false}
+ paper.querySelector('header').hidden=paper.querySelector('footer').hidden=false;
  $('preview').hidden=$('tools').hidden=true;$('action').hidden=$('edit').hidden=false;clearOutput();sync();tracked.forEach(refreshCount);pageTop(returnY);
 }
 $('next').onclick=review;$('back').onclick=editAgain;
 $('showText').onclick=()=>changeMode('text');$('showImage').onclick=()=>changeMode('image');
+let copyNotice;
 $('copy').onclick=async()=>{
  if(!hasBody(collect())||$('preview').hidden)return;
  const current=outputVersion;
- try{await navigator.clipboard.writeText($('message').textContent);if(current===outputVersion)$('status').textContent='コピーしました。LINEやメールに貼り付けられます。'}
+ try{
+  await navigator.clipboard.writeText($('message').textContent);
+  if(current!==outputVersion)return;
+  $('status').textContent='';
+  const original=$('copy').textContent;
+  if(original==='コピー済み')return;
+  $('copy').textContent='コピー済み';
+  clearTimeout(copyNotice);
+  copyNotice=setTimeout(()=>{
+   if(current===outputVersion&&$('copy').textContent==='コピー済み')$('copy').textContent=original
+  },1500)
+ }
  catch{if(current!==outputVersion)return;if(mode==='image'){await changeMode('text');pageTop()}const r=document.createRange();r.selectNodeContents($('message'));const s=window.getSelection();s.removeAllRanges();s.addRange(r);$('status').textContent='文章を選択しました。端末の「コピー」を押してください。'}
 };
 $('share').onclick=async()=>{
@@ -1094,28 +1095,22 @@ function freshPage(nextName='',date=today()){
  tracked.forEach(refreshCount);sync();pageTop();return true
 }
 function startAnotherDay(date){
- if($('newDay').open)$('newDay').close();
- const fromPreview=!$('preview').hidden;
- if(freshPage('',date)&&fromPreview&&canNavigate&&history.state?.journal==='preview')history.back()
+ $('newDay').close();
+ freshPage('',date);
 }
 $('keepDay').onclick=()=>startAnotherDay(value('day'));
 $('useToday').onclick=()=>startAnotherDay(today());
 $('cancelDay').onclick=()=>$('newDay').close();
-function reset(){
- const fromPreview=!$('preview').hidden;
+$('clear').onclick=()=>{
+ if($('edit').hidden||restoring||$('rename').open)return;
  const target=hasOldDraft?'入力内容と以前の下書き':'入力内容';
- if(fromPreview){
-  const sameDate=value('day')===today();
-  $('newDayTitle').textContent='別の猫の連絡帳を作りますか？';
-  $('newDayInfo').textContent='次に進むと今の'+target+'が消えます。必要な場合は先に保存するか、送ってください。';
-  $('keepDay').textContent=sameDate?'次の猫の分を書く':shortDate(value('day'))+'のまま書く';
-  $('useToday').hidden=sameDate;
-  $('newDay').showModal();
-  return
- }
- if(confirm(target+'を消しますか？ 元の写真は残ります。'))startAnotherDay(today())
-}
-$('clear').onclick=reset;$('newPage').onclick=reset;
+ const keepDate=value('day')&&$('day').checkValidity()&&value('day')!==today();
+ $('newDayInfo').textContent='今の'+target+'が消えます。元の写真は残ります。';
+ $('keepDay').hidden=!keepDate;
+ if(keepDate)$('keepDay').textContent=shortDate(value('day'))+'のまま書く';
+ $('useToday').textContent=keepDate?'今日の分を書く':'入力を消して新しく書く';
+ $('newDay').showModal();
+};
 $('edit').addEventListener('input',e=>{
  if(e.target.id!=='name')rememberOwner();
  sync()
