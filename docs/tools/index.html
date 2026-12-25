@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <link rel="canonical" href="https://nekonomado.com/tools/">
+<link rel="alternate" hreflang="ja" href="https://nekonomado.com/tools/">
+<link rel="alternate" hreflang="en" href="https://nekonomado.com/en/tools/">
+<link rel="alternate" hreflang="x-default" href="https://nekonomado.com/en/tools/">
 <meta name="description" content="猫の迷子ポスター、通院メモ、お留守番メモ、防災持ち物リスト、プロフィールカードを、写真と入力だけで1枚の画像にできます。登録は不要で、入力した内容と写真はサーバーに送りません。">
 <title>猫の迷子ポスター・通院メモ・お留守番メモを作る｜猫と暮らす道具｜ねこのまど</title>
 <style>
@@ -52,6 +55,7 @@ body:has(#output:not([hidden])){background:var(--paper)}
 @media print{header,#output>:not(img),#bar,#app,dialog{display:none!important}main{width:100%}#output img{margin:auto;border:0;border-radius:0;box-shadow:none;width:auto;max-width:100%;max-height:276mm}body:has(#output:not([hidden])){background:white}}
 #app{font-size:14px;color:var(--dim);text-align:center;margin:0 0 36px}#app a{display:flex;color:#2b3033;text-decoration:underline;text-underline-offset:4px}
 main:has(#entry:not([hidden])) #app{display:none}
+#lang{text-align:center;font-size:13px;margin:-22px 0 30px}#lang a{color:var(--dim);text-decoration:underline;text-underline-offset:4px}
 </style></head>
 <body>
 <header><a id="brand" href="/" rel="noopener noreferrer" target="_blank"><img src="/app/images/app-icon-180.png" width="30" height="30" alt=""><span id="brandName">ねこのまど</span></a><button id="back" hidden></button></header>
@@ -64,7 +68,8 @@ main:has(#entry:not([hidden])) #app{display:none}
 <a href="#profile"><div><b>プロフィールカード</b><small>名前と写真に、うちでの様子をひとこと。</small></div></a>
 <a href="/report/"><div><b>猫の連絡帳</b><small>保護主さんに、写真と近況を一枚で。</small></div></a>
 </div>
-<p id="privacy">入力した内容と写真はサーバーに送りません。</p></section>
+<p id="privacy">入力した内容と写真はサーバーに送りません。</p>
+<p id="lang"><a href="/en/tools/" lang="en" hreflang="en">English</a></p></section>
 <section id="entry" hidden><h1 id="subject"></h1><small id="caption"></small>
 <div id="inputs"></div>
 <div id="upload">
@@ -85,13 +90,13 @@ main:has(#entry:not([hidden])) #app{display:none}
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
-const english=(navigator.language||'ja').toLowerCase().startsWith('en');
+// One language per address, so search engines and people see the same page: /tools/ is Japanese, /en/tools/ is English.
+const english=document.documentElement.lang.startsWith('en');
 const t=(ja,en)=>english?en:ja;
-document.documentElement.lang=t('ja','en');
 const tools={
- lost:[t('迷子ポスター','Missing cat poster'),t('目印と最後に見た場所を、印刷やSNS用に。','Include markings and the last sighting for print or social media.'),['location','when','features','collar','advice','contact']],
+ lost:[t('迷子ポスター','Lost cat poster'),t('目印と最後に見た場所を、印刷やSNS用に。','Include markings and the last sighting for print or social media.'),['location','when','features','collar','advice','contact']],
  vet:[t('通院メモ','Vet visit notes'),t('診察室で見せたい写真と、聞きたいことを一緒に。','Keep a photo and questions ready for your visit.'),['symptoms','onset','changes','medicine','question']],
- care:[t('お留守番メモ','Cat care instructions'),t('ごはんの量も、置いてある場所も、頼む人に一枚で。','Leave food, supplies and care instructions on one page.'),['period','food','water','litter','medicine','other','contact']],
+ care:[t('お留守番メモ','Cat sitter instructions'),t('ごはんの量も、置いてある場所も、頼む人に一枚で。','Leave food, supplies and care instructions on one page.'),['period','food','water','litter','medicine','other','contact']],
  kit:[t('防災持ち物リスト','Emergency packing list'),t('持っていくものと置き場所を、家族で確認。','List supplies and their locations for your household.'),['carrier','supplies','toilet','medicine','papers','other']],
  profile:[t('プロフィールカード','Cat profile'),t('名前と写真に、うちでの様子をひとこと。','Add a glimpse of home life to a favorite photo.'),['about','features','story','likes','other']]
 };
@@ -113,9 +118,7 @@ say('prepare','仕上がりを見る　→','Preview →');say('editAgain','入�
 say('share','画像を共有・保存','Share or save');say('copy','本文をコピー','Copy text');say('print','印刷','Print');
 say('fileSave','画像を保存','Save image');
 say('remove','外す','Remove');
-// The app is sold in Japan only for now: show its store link to Japanese readers.
-if(english){$('brandName').textContent='Whisker Window';$('app').hidden=true}
-const hubTitle=t(document.title,'Cat tools | Whisker Window');
+const hubTitle=document.title;
 let kind='',image=null,result=null,busy=false,changes=0;
 function link(k,title,desc){
  const a=document.createElement('a'),box=document.createElement('div'),b=document.createElement('b'),s=document.createElement('small');
