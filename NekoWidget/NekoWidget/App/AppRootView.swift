@@ -86,6 +86,7 @@ struct AppRootView: View {
     @State private var joinedFamilyFromLink = false
     @State private var showsFamilyNotebook = false
     private let familyNotebookOpenInbox = FamilyNotebookOpenInbox.shared
+    @State private var webRecord: WebRecordRequest?
     @State private var onboardingInvitation: GroupInvitationLink?
     @State private var firstRunPhoto: PhotoPresentation?
     /// 11/22 (A7): 自動保存 over the first run's page one, for a new iPhone.
@@ -120,6 +121,10 @@ struct AppRootView: View {
             completedVersion: onboardingCompletedVersion))
         .onReceive(NotificationCenter.default.publisher(for: .cloudyWindowConfigurationChanged)) { _ in
             Task { await viewModel.refreshCloudyWindow() }
+        }
+        .sheet(item: $webRecord) { request in
+            WebRecordsView(request: request)
+                .environment(\.toolProfileActions, catProfilesActions)
         }
         .sheet(item: $familyLink, onDismiss: {
             if joinedFamilyFromLink {
@@ -400,6 +405,12 @@ struct AppRootView: View {
     }
 
     private func handleNonPhotoURL(_ incoming: URL) {
+        if incoming.isFileURL {
+            if incoming.pathExtension.lowercased() == "nekomado", webRecord == nil {
+                webRecord = WebRecordRequest(file: incoming)
+            }
+            return
+        }
         // 「アプリで開く」 on the invitation page: the same invitation (11/6).
         let url = InvitationAppLink.universal(from: incoming) ?? incoming
         if FamilyNotebookServiceFactory.productionRequested, (try? FamilyNotebookInvitationCapability(url: url)) != nil {

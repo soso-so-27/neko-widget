@@ -275,6 +275,7 @@ dialog p{margin:0 0 14px;font-size:15px;line-height:1.95}
 #tools .sub{font-size:13px}
 @media(max-width:360px){#tools .sub{font-size:12px}}
 #saveFile a{color:var(--secondary);font-size:13px;text-decoration:underline;text-underline-offset:3px}
+/* RECORD_CSS */
 </style>
 </head>
 <body>
@@ -343,6 +344,7 @@ dialog p{margin:0 0 14px;font-size:15px;line-height:1.95}
  <div id="asText"><div id="message"></div><button id="addPhoto" class="addPhoto"><svg class="icon" aria-hidden="true"><use href="#landscape"/></svg>写真を添えて１枚の画像にする</button></div>
  <div id="asImage" hidden><div id="proof" role="img" aria-label="写真と文章の仕上がり"></div><img id="result" alt="写真と入力した内容をまとめた１枚の画像"><p class="sub" id="imgHint" role="status"></p></div>
   <details id="saveFile" hidden><summary>画像を保存できないとき</summary><a id="fileLink" hidden download>ファイルをダウンロード</a></details>
+ <button id="keepRecord" hidden>この子の記録に残す</button>
 </section>
 </main>
 <footer><a href="https://apps.apple.com/jp/app/id6801962436" target="_blank" rel="noopener noreferrer">iPhoneアプリ「ねこのまど」<span aria-hidden="true">↗</span></a></footer>
@@ -908,6 +910,7 @@ const appleTouch=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platfo
 let shareFailed=false;
 function showActions(){
  const img=mode==='image',info=hasBody(collect());
+  $('keepRecord').disabled=loading||encoding;
  $('modes').hidden=!photo||!info;
  $('addPhoto').hidden=!!photo;
  $('resultTitle').textContent=photo?'仕上がり':'文章のみ';
@@ -1231,4 +1234,12 @@ $('seeSamples').onclick=()=>{$('help').close();openSamples()};
 $('close').onclick=()=>$('sample').close();
 $('sample').onclose=()=>{if(!$('sample').open)dropDemo()};
 buildRows();initWriting();markEditor();loadDraft();
+/* RECORD_JS */
+if(typeof installTransfer==='function')installTransfer($('keepRecord'),()=>{
+ if($('preview').hidden||loading||encoding)return null;
+ const d=collect();
+ return {kind:'report',name:d.name,day:d.day,image:mode==='image'?photo:null,
+  fields:{story:d.story,period:d.period,question:d.ask,food:value('extra0'),urine:value('extra1'),
+   stool:value('extra2'),water:value('water'),medicine:value('medicine'),other:value('other')}};
+},false);
 </script></body></html>
