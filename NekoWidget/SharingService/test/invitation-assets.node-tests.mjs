@@ -187,6 +187,27 @@ test('packages exactly the landing page resources, and requires its private expo
   }
   assert.deepEqual((await readdir(join(out, 'play/white'))), ['index.html']);
 
+  const tools = await readFile(join(out, 'tools/index.html'), 'utf8');
+  assert.deepEqual(await readdir(join(out, 'tools')), ['index.html']);
+  assert.ok(routes.includes('/tools/ /tools/index.html 200\n/tools /tools/ 301\n'));
+  assert.equal((tools.match(/type="file"/g) || []).length, 1);
+  assert.doesNotMatch(tools, /<form\b|<iframe\b|<script\s|fetch\(|localStorage|sessionStorage|indexedDB|sendBeacon|document\.cookie/iu);
+  for (const url of ['/tools/', '/tools/index.html']) {
+    const block = rules.split('\n'+url+'\n')[1].split(/\n(?=\S)/)[0];
+    assert.match(block, /connect-src 'none'; img-src data: blob:/);
+    assert.doesNotMatch(block, /unsafe-inline|unsafe-eval/);
+    for (const tag of ['style','script']) {
+      const body = tools.split('<'+tag+'>')[1].split('</'+tag+'>')[0];
+      assert.ok(block.includes(tag+"-src 'sha256-"+createHash('sha256').update(body).digest('base64')+"'"));
+    }
+  }
+  for (const path of ['tools','report']) {
+    const markup = await readFile(join(out, path, 'index.html'), 'utf8');
+    assert.ok(markup.includes('jp.nekowidget.web-record'));
+    assert.ok(markup.includes('id="keepRecord"'));
+    assert.doesNotMatch(markup, /\/\* RECORD_/u);
+    new Function(markup.split('<script>')[1].split('</script>')[0]);
+  }
   const report = await readFile(join(out, 'report/index.html'), 'utf8');
   assert.deepEqual(await readdir(join(out, 'report')), ['index.html']);
   assert.ok(routes.includes('/report/ /report/index.html 200\n/report /report/ 301\n'));
