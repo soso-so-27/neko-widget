@@ -148,7 +148,7 @@ async function readPlayPages(storeDirectory) {
 }
 
 // This standalone tool is the only public report page that accepts a local file.
-// Only the optional, tab-scoped draft uses storage. No network calls or analytics.
+// Storage is only for reading or removing existing tab drafts. No network calls or analytics.
 async function readReportPage(assets) {
   const route = '/report/';
   const file = policyFile(route);

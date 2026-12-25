@@ -67,22 +67,31 @@ h1,h2{font-weight:500;letter-spacing:.085em;line-height:1.65;font-size:21px}
 .entryBody{margin-top:29px}
 textarea{resize:none;overflow:hidden;scroll-margin:42px 0 24px}
 #story{line-height:1.85;min-height:104px}
-.pic{margin-top:5px}
-.pic{gap:6px 15px;min-height:44px;display:flex;flex-wrap:wrap;color:var(--secondary);font-size:14px;letter-spacing:.02em}
-#pick,#pickText{display:flex;align-items:center;gap:8px}
-#pick{justify-content:flex-start;gap:13px}
-#pickText .icon{width:21px;height:21px}
-#pickText{color:#51585d;font-weight:500}
-#unpick{gap:3px;font-size:13px}
-#unpick .icon{width:16px;height:16px}
-#pick:active{opacity:.65}
-#thumb{width:59px;height:59px;object-fit:cover;border-radius:9px;margin:5px 0}
-#unpick{min-width:44px}
+.pic{flex-direction:column;margin-top:12px;scroll-margin-block:10px}
+#inspect{position:relative;max-width:100%;min-width:44px;border-radius:10px;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#thumb{display:block;max-width:100%;width:auto;height:auto;max-height:clamp(156px,24vh,268px);max-height:clamp(156px,24svh,268px);border-radius:10px}
+#inspect .icon{position:absolute;right:7px;bottom:7px;color:white;background:#11182099;border-radius:50%;width:27px;height:27px;padding:5px;stroke-width:2;pointer-events:none}
+.photoActions{display:flex;justify-content:center;align-items:center;width:100%;gap:16px}
+.photoActions button{font-weight:500;font-size:15px;min-height:48px;padding:0 13px}
+#inspect[hidden]+.photoActions #pick{width:100%;border:1px solid #b8bfc2;border-radius:11px;min-height:54px;font-size:16px;letter-spacing:.03em}
+#pickText{display:flex;align-items:center;gap:9px}
+#pickText .icon{width:24px;height:24px}
+#unpick{color:#525c61;position:relative}
+#unpick:before{content:"";position:absolute;left:-8px;top:50%;height:14px;border-left:1px solid #d8dcde;transform:translateY(-50%)}
+.photoActions button:active{background:var(--soft);border-radius:10px}
+@media(hover:hover){.photoActions button:hover{text-decoration:underline;text-underline-offset:4px}}
+#photoStatus.loading{color:var(--secondary)}
+#photoView{width:100%;height:100%;max-width:100%;max-height:100%;border-radius:0;background:#101112;color:white;overflow:hidden;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+#photoView[open]{display:grid;grid-template-rows:auto minmax(0,1fr);gap:8px}
+#photoView::backdrop{background:#101112}
+#photoView img{height:100%;width:100%;object-fit:contain;min-height:0}
+#closePhoto{justify-self:end;min-height:46px;padding:0 12px;gap:6px;font-size:15px}
+#closePhoto:focus-visible{outline-color:white}
 .count{position:absolute;color:var(--secondary);font-size:12px;top:-30px;right:0;letter-spacing:0;font-variant-numeric:tabular-nums;font-weight:400;line-height:1.4;pointer-events:none}
 .who .count,.entryBody .count{top:6px}
 .who .count{font-size:11px}
 .over,#error,.notice,[aria-invalid=true]{color:var(--error)}
-.notice,.sub,#status,#error,.safety{font-size:13px;line-height:1.8;color:var(--secondary);letter-spacing:.02em;margin:12px 0 0;overflow-wrap:anywhere}
+.notice,.sub,#status,#error{font-size:13px;line-height:1.8;color:var(--secondary);letter-spacing:.02em;margin:12px 0 0;overflow-wrap:anywhere}
 #error,.notice{color:var(--error)}
 :empty:is(.notice,#error,#status,#moreCount){display:none}
 .entry,.lineEntry{position:relative}
@@ -120,8 +129,6 @@ summary::after{content:"";flex:none;width:16px;height:16px;background:linear-gra
 #moreCount{margin-left:auto;font-size:12px}
 #more .lineEntry:first-of-type{margin-top:0}
 #consult{margin-top:13px}
-.safety{margin:24px auto 15px;font-size:12.5px}
-.safety.alert{border-left:2px solid var(--error);padding-left:13px;color:var(--error);font-size:15px;margin-top:14px}
 .action{text-align:center;background:white;padding:13px var(--side) max(14px,env(safe-area-inset-bottom));border-top:1px solid #eef0f1}
 .typing body{height:var(--visible,100dvh)}
 .typing .action{padding:5px 15px}
@@ -159,7 +166,6 @@ footer a{font-size:13px;letter-spacing:.04em;color:#51565c;gap:7px}
 .delivery>*{padding-inline:20px}
 #status{font-size:15px}
 #newPage{margin-top:26px}
-body:has(#preview:not([hidden])) #clear{display:none}
 body:has(dialog[open]){overflow:hidden}
 dialog{color:var(--ink);width:min(490px,93vw);max-height:88vh;max-height:88dvh;padding:0 clamp(20px,5.5vw,35px) 30px;border:none;border-radius:20px;overscroll-behavior:contain}
 dialog::backdrop{background:#25293150}
@@ -186,12 +192,10 @@ select{border:1px solid #d7dadc;background:white;border-radius:10px;min-height:5
  .log{margin-top:9px}
  #story{min-height:96px;line-height:1.75;padding-block:7px}
  .lineEntry{margin-top:13px}
- .pic{margin-top:3px}
  #title{font-size:21px}
  dialog.panel{position:fixed;margin:auto auto 0;width:100%;max-width:100%;border-radius:22px 22px 0 0;padding:0 24px max(18px,env(safe-area-inset-bottom))}
  .panel .pair{padding-top:18px}
  .panel .pair{border-bottom:1px solid var(--line)}.choices button:first-child{border:0}
- .pic{gap:12px}
  .delivery>*{padding-inline:17px;font-size:14px}.return{margin-bottom:20px}
 }
 @media(max-width:375px){.wordmark{font-size:16px;gap:5px}.wordmark img{width:28px;height:28px}header nav{gap:10px;font-size:13px}nav .outline{padding-inline:14px}}
@@ -201,8 +205,6 @@ select{border:1px solid #d7dadc;background:white;border-radius:10px;min-height:5
  .when{font-size:13px;gap:4px;padding-inline:4px}.identity{gap:10px;grid-template-columns:minmax(0,1fr) 148px}
  .who .count{position:static;display:block;margin-top:4px}
  .lineEntry label,.fieldName{font-size:15px}
- .pic{gap:5px}
- #pick{gap:7px;font-size:13px}#thumb{width:48px;height:48px}
  .choices button{padding-inline:11px}
  .delivery>*{padding-inline:12px}
  .return button{font-size:13px;gap:2px}.return h2{font-size:17px}
@@ -211,13 +213,9 @@ select{border:1px solid #d7dadc;background:white;border-radius:10px;min-height:5
 @media(max-width:310px){.identity{grid-template-columns:1fr}.when{justify-content:flex-start;padding-inline:12px}}
 @media (max-height:510px){.action{padding-block:6px}.main{min-height:44px}.intro{padding:10px 0 24px}}
 @media print{body{height:auto;display:block;overflow:visible}#page{overflow:visible}header,footer,.action,.return,.modes,.addPhoto,.delivery,.sub,.simple,#status{display:none}#result{box-shadow:none}}
-/* Optional recovery and ownership of records */
-.draftLine{margin:1px 0 0;color:#5a6367;font-size:13px;line-height:1.65}
-.draftLine label{min-height:42px;display:inline-flex;align-items:center;gap:9px;cursor:pointer}
-.draftLine input{appearance:auto;-webkit-appearance:checkbox;accent-color:var(--ink);height:17px;width:17px;flex:none;margin:0}
-.draftLine input:focus-visible{outline:2px solid #54646c;outline-offset:3px}
-#draftStatus:not(:empty){margin:0 0 9px}
-#draftStatus.bad{color:var(--error)}
+#clear{margin:14px 0 0 auto}
+#oldDraft{font-size:14px;line-height:1.7;margin-top:14px;color:var(--secondary)}
+#forgetDraft{font-size:14px;text-decoration:underline;text-underline-offset:3px}
 #rename{width:min(390px,93vw);padding:25px}
 #rename h2{margin-bottom:14px}
 #rename p{overflow-wrap:anywhere}
@@ -227,9 +225,6 @@ select{border:1px solid #d7dadc;background:white;border-radius:10px;min-height:5
 .choices button:disabled{cursor:default;opacity:.46}
 .choiceNote{font-size:13px;margin:6px 0 5px;color:var(--secondary);line-height:1.65}
 .answer{display:flex;margin-block:0 4px;max-width:100%}
-#urgentInline:not(.alert),#warning:not(.alert){margin:9px 0;line-height:1.7;font-size:13px;color:#5c6468}
-#urgentInline{scroll-margin:8px 0}
-#warning{margin:0 auto 14px;white-space:pre-line}
 #preview .modes{margin-bottom:15px}
 #tools{background:white;border-top:1px solid var(--line);padding:10px 11px max(10px,env(safe-area-inset-bottom));text-align:center}
 #tools .delivery{margin:auto;gap:8px}
@@ -242,11 +237,8 @@ select{border:1px solid #d7dadc;background:white;border-radius:10px;min-height:5
 #tools #status,#tools .sub{overflow-wrap:anywhere}
 @media(max-width:430px){#tools .delivery>*{font-size:13px;padding-inline:12px}#tools .delivery{gap:6px}}
 @media(max-width:360px){#tools{padding-inline:6px}#tools .delivery>*{font-size:12.5px;padding-inline:8px}#tools .delivery{gap:4px}}
-@media print{#tools,.draftLine{display:none}}
+@media print{#tools,#oldDraft{display:none}}
 
-#reference{margin-top:13px;border-top:1px solid var(--line)}
-#reference summary{min-height:47px;font-size:13px;letter-spacing:0;color:var(--secondary)}
-#reference .safety{margin-top:0}
 #rename button{overflow-wrap:anywhere}
 #tools #copy.backup{border:1px solid var(--line);text-decoration:none;padding-inline:14px}
 #tools:has(#download:not([hidden])) #copy.backup{border:0;text-decoration:underline;padding-inline:5px}
@@ -271,6 +263,10 @@ select{border:1px solid #d7dadc;background:white;border-radius:10px;min-height:5
 <section id="edit" aria-labelledby="title">
  <div class="intro">
   <h1 id="title">猫の連絡帳</h1>
+  <div id="oldDraft" hidden>
+   <p id="restoreInfo" role="status"></p>
+   <button id="forgetDraft">保存済みの下書きだけ消す</button>
+  </div>
  </div>
  <div class="note">
  <div class="identity">
@@ -280,17 +276,19 @@ select{border:1px solid #d7dadc;background:white;border-radius:10px;min-height:5
  <div class="entryBody">
   <label for="story" class="fieldName">今日の様子</label>
   <div class="writing"><img class="nowa" src="/app/images/store/nowa_peek_wink.png" width="700" height="460" alt="" aria-hidden="true" draggable="false"><textarea id="story" rows="3" data-limit="200" placeholder="例　初めてひざで寝てくれました"></textarea></div>
-  <div class="pic">
-   <button id="pick" aria-label="写真を選ぶ"><img id="thumb" hidden alt="選んだ写真"><span id="pickText"><svg class="icon" aria-hidden="true"><use href="#landscape"/></svg>写真を添える</span><span id="replace" hidden>写真を変更</span></button>
+  <div class="pic" role="group" aria-label="写真">
+   <button id="inspect" hidden aria-label="選んだ写真を拡大" aria-haspopup="dialog" aria-controls="photoView">
+    <img id="thumb" alt="">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/></svg>
+   </button>
+   <div class="photoActions">
+    <button id="pick"><span id="pickText"><svg class="icon" aria-hidden="true"><use href="#landscape"/></svg>写真を選ぶ</span><span id="replace" hidden>選び直す</span></button>
+    <button id="unpick" aria-label="写真を外す" hidden>外す</button>
+   </div>
    <input id="file" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif" hidden>
-   <button id="unpick" aria-label="写真を外す" hidden><svg class="icon" aria-hidden="true"><use href="#closeIcon"/></svg>外す</button>
   </div>
   <p class="notice" id="photoStatus" role="status"></p>
  </div>
- </div>
- <div class="draftLine">
-  <label><input type="checkbox" id="keep" autocomplete="off">写真と入力をこのタブに一時保存</label>
-  <p id="draftStatus" role="status"></p>
  </div>
  <div class="log">
   <div id="rows"></div>
@@ -306,26 +304,28 @@ select{border:1px solid #d7dadc;background:white;border-radius:10px;min-height:5
   <div class="writing"><textarea id="concern" rows="2" data-limit="120" placeholder="例　好きなおもちゃはありますか？"></textarea></div>
   <p class="sub" id="askNote" hidden>相談は連絡帳の最初に載ります。</p>
  </div>
- <p class="safety" id="urgent" hidden>何度もいきんで尿が出ない、またはごく少量しか出ない場合は、返信を待たず、すぐに動物病院を受診してください。</p>
+ <button id="clear" class="simple">入力を消す</button>
 
 </section>
 <section id="preview" hidden aria-labelledby="resultTitle">
  <div class="return"><button id="back"><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg>書き直す</button><h2 id="resultTitle">仕上がり</h2></div>
  <div class="modes" id="modes"><button id="showImage" aria-pressed="false">写真と文章</button><button id="showText" aria-pressed="true">文章のみ</button></div>
- <p id="warning" class="safety" role="note" hidden></p>
  <div id="asText"><div id="message"></div><button id="addPhoto" class="addPhoto"><svg class="icon" aria-hidden="true"><use href="#landscape"/></svg>写真を添えて１枚の画像にする</button><p class="sub" id="textHint">コピーした文章をLINEやメールに貼り付けられます。</p></div>
  <div id="asImage" hidden><div id="proof" role="img" aria-label="写真と文章の仕上がり"></div><img id="result" alt="写真と入力した内容をまとめた１枚の画像"><p class="sub" id="imgHint" role="status">写真の写り込みと送り先をご確認ください。</p></div>
- <details id="reference"><summary>おしっこで気になる様子があるとき</summary><p class="safety" id="referenceNote"></p></details>
  <button class="simple" id="newPage">別の猫の分を書く</button>
 </section>
 </main>
-<footer><button id="clear" class="simple">入力を消す</button><a href="https://apps.apple.com/jp/app/id6801962436" target="_blank" rel="noopener noreferrer">iPhoneアプリ「ねこのまど」<span aria-hidden="true">↗</span></a></footer>
+<footer><a href="https://apps.apple.com/jp/app/id6801962436" target="_blank" rel="noopener noreferrer">iPhoneアプリ「ねこのまど」<span aria-hidden="true">↗</span></a></footer>
 </div>
-<div id="action" class="action"><p role="alert" id="error"></p><button id="next" class="main"><span id="nextLabel">仕上がりを見る</span><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button></div>
+<div id="action" class="action"><p role="alert" id="error"></p><button id="next" class="main"><span>仕上がりを見る</span><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button></div>
 <div id="tools" hidden> <p role="status" id="status"></p>
  <div class="delivery"><button id="share" class="main" hidden>画像を共有</button><button id="copy" class="main">文章をコピー</button><a id="download" class="main" hidden download="neko.jpg">画像を保存</a></div>
  <p class="sub" id="helpDelivery"></p>
 </div>
+<dialog id="photoView" aria-label="選んだ写真">
+ <button id="closePhoto" autofocus><svg class="icon" aria-hidden="true"><use href="#closeIcon"/></svg>閉じる</button>
+ <img id="fullPhoto" alt="連絡帳に添える写真">
+</dialog>
 <dialog id="rename" aria-labelledby="renameTitle" aria-describedby="renameText">
  <h2 id="renameTitle">別の猫の記録ですか？</h2>
  <p id="renameText"></p>
@@ -343,9 +343,7 @@ select{border:1px solid #d7dadc;background:white;border-radius:10px;min-height:5
  <p>写真を添えると、文章と一緒に１枚の画像にまとまります。画像を保存するか、共有先を選んで送ります。文章はコピーしてLINEやメールに貼り付けられます。</p>
  <p>別の猫の記録は「別の猫の分を書く」から始めてください。</p>
  <h3>写真と入力した内容について</h3>
- <p>写真と文章はこの端末で処理します。初期設定では下書きを保存しません。「写真と入力をこのタブに一時保存」をオンにすると、写真の縮小版と入力した内容をこのタブ内に保存し、再読み込み時に復元します。タブの復元などで残る場合があります。共有端末では使用を控えてください。</p>
- <p>チェックを外すと下書きが消え、編集中の内容は残ります。「入力を消す」や別の猫への切り替えでは、下書きと入力の両方を消します。</p>
- <p>体調に不安があるときは、報告を待たず動物病院に相談してください。</p>
+ <p>写真と文章はこの端末で処理します。下書きは自動保存されません。ページを再読み込みすると入力内容が消えます。</p>
 </dialog>
 <dialog id="sample" aria-labelledby="sampleTitle">
  <div class="pair"><h2 id="sampleTitle">記入例</h2><button class="x" id="close" aria-label="記入例を閉じる"><svg class="icon" aria-hidden="true"><use href="#closeIcon"/></svg></button></div>
@@ -508,8 +506,7 @@ function buildRows(){
     if(next===common[i].index){field.unknown=!field.unknown;next=field.selected}
     else field.selected=next;
     rememberOwner();closeChoices();sync();refreshCount(note);trigger.focus({preventScroll:true});
-    if(i===1&&isUrgent()||i===0&&next===3)entry.scrollIntoView({block:'nearest'});
-    else if(next!==undefined&&note.getBoundingClientRect().bottom>paper.getBoundingClientRect().bottom)
+    if(next!==undefined&&note.getBoundingClientRect().bottom>paper.getBoundingClientRect().bottom)
       note.scrollIntoView({block:'nearest'});
   }
   chosen.onclick=()=>choose(undefined);
@@ -523,11 +520,6 @@ function buildRows(){
   const noteHint=document.createElement('p');noteHint.id='hint'+i;noteHint.className='choiceNote';
   panel.append(heading,noteHint,choices);
   entry.append(row,panel);
-  if(i===1||i===0){
-   const warn=document.createElement('p');warn.id=i?'urgentInline':'foodWarn';warn.className='safety alert';warn.hidden=true;
-   warn.textContent=i?$('urgent').textContent:'食べない状態が続くときや体調が心配なときは、返信を待たず早めに動物病院に相談してください。';
-   entry.append(warn)
-  }
   $('rows').append(entry);
   trigger.onclick=()=>{
    if(panel.open)return;
@@ -537,23 +529,6 @@ function buildRows(){
    if(active)active.focus({preventScroll:true});
   };
  })
-}
-// The common notice remains visible even when free text has no matching phrase.
-function isUrgent(){
- const s=[value('extra1'),value('story'),value('concern'),value('other')].join('\n');
- return [4,5].includes(fields[1].selected)||/^(?:出ない|出ていない|出ません|出ていません|少量だけ)[。！!\s]*$/u.test(value('extra1'))||/(?:いきん|力ん|おしっこ|排尿|オシッコ|尿)[^\n。]{0,24}(?:出な|出て(?:い)?な|出て(?:い)?ません|出ません|出ず|少量|ほんの少し|数滴)/u.test(s)
-}
-function refreshWarnings(){
- const highlight=isUrgent();
- const food=fields[0].selected===3||/手つかず|ごはんを食べない|食べていません/.test([value('extra0'),value('story'),value('concern')].join(' '));
- $('urgentInline').hidden=false;
- $('urgentInline').classList.toggle('alert',highlight);
- $('foodWarn').hidden=!food;
- const advise=highlight;
- $('warning').textContent=[advise?$('urgent').textContent:'',food?$('foodWarn').textContent:''].filter(Boolean).join('\n');
- $('warning').hidden=!advise&&!food;
- $('reference').hidden=advise;$('referenceNote').textContent=$('urgent').textContent;
- $('warning').classList.toggle('alert',highlight||food);
 }
 const tracked=[];
 function grow(t){
@@ -623,7 +598,6 @@ function sync(){
   $('hint'+i).textContent=f.unknown?'どの子か不明のまま、見た状態も選べます。グレーの項目を選ぶには、不明を外してください。':
    f.selected!==undefined&&!u.with.includes(f.selected)?'選んだ項目をもう一度押すと、選択を外せます。':'「'+f.options[u.index]+'」は、見た状態と一緒に選べます。';
  });
- refreshWarnings();
  const more=[...$('more').querySelectorAll('textarea')];
  const count=more.filter(t=>t.value.trim()).length;
  const over=more.some(t=>t.getAttribute('aria-invalid')==='true');
@@ -631,13 +605,13 @@ function sync(){
  $('moreCount').classList.toggle('over',over);
  $('askNote').hidden=!value('concern');
  displayDate();
- $('replace').hidden=!photo;
- const current=collect();
- const hasText=hasBody(current);
- $('nextLabel').textContent=photo&&hasText?'写真と文章を確認する':'仕上がりを見る';
+ $('inspect').hidden=$('unpick').hidden=$('replace').hidden=!photo;
+ $('inspect').disabled=loading;
+ $('pickText').hidden=!!photo;
+ $('pick').setAttribute('aria-label',photo?'写真を選び直す':'写真を選ぶ');
  $('next').disabled=loading;
  $('unpick').disabled=loading;
- syncDraft();
+ syncLeaveGuard();
 }
 function collect(){
  const facts=[];
@@ -678,34 +652,61 @@ function clearOutput(){
  temp=null;$('result').removeAttribute('src');$('download').removeAttribute('href');
  $('message').textContent='';$('status').textContent='';$('share').hidden=true;
 }
-function clearPhoto(){
- sourceVersion++;if(photo) URL.revokeObjectURL(photo.src);
- photo=null;loading=false;$('file').value='';$('thumb').removeAttribute('src');$('thumb').hidden=$('unpick').hidden=true;
- $('pickText').hidden=false;$('pick').setAttribute('aria-label','写真を選ぶ');$('photoStatus').textContent='';
+function setPhoto(pic){
+ photo=pic;
+ pic.id='thumb';pic.alt='';
+ $('thumb').replaceWith(pic);
 }
+function clearPhoto(){
+ sourceVersion++;
+ if($('photoView').open)$('photoView').close();
+ $('fullPhoto').removeAttribute('src');
+ if(photo)URL.revokeObjectURL(photo.src);
+ photo=null;loading=false;$('file').value='';$('thumb').removeAttribute('src');
+ $('photoStatus').textContent='';
+}
+$('inspect').onclick=()=>{
+ if(!photo||loading)return;
+ $('fullPhoto').src=photo.src;
+ $('photoView').showModal();
+};
+$('closePhoto').onclick=()=>$('photoView').close();
+$('photoView').onclose=()=>{
+ $('fullPhoto').removeAttribute('src');
+ if(!$('inspect').hidden)$('inspect').focus({preventScroll:true});
+};
 $('pick').onclick=()=>{addOnPreview=false;$('file').click()};
 $('addPhoto').onclick=()=>{addOnPreview=true;$('file').click()};
-$('unpick').onclick=()=>{clearPhoto();sync()};
+$('unpick').onclick=()=>{
+ clearPhoto();rememberOwner();sync();$('pick').focus({preventScroll:true})
+};
 $('file').onchange=async()=>{
  const file=$('file').files[0];if(!file)return;
  const fromPreview=addOnPreview&&!$('preview').hidden;
  const priorOutput=outputVersion;
  addOnPreview=false;const id=++sourceVersion;loading=true;sync();$('file').value='';
  if(fromPreview){$('status').classList.remove('ok');$('status').textContent='写真を開いています…';$('addPhoto').disabled=true}
- let url='';$('photoStatus').textContent='写真を開いています…';
+ let url='';$('photoStatus').classList.add('loading');$('photoStatus').textContent='写真を開いています…';
  try{
   url=await photoSource(file);
   if(id!==sourceVersion)return;
   const pic=await picture(url);
   if(id!==sourceVersion||fromPreview&&($('preview').hidden||priorOutput!==outputVersion))return;
   if(photo)URL.revokeObjectURL(photo.src);
-  photo=pic;rememberOwner();$('thumb').src=url;$('thumb').hidden=$('unpick').hidden=false;
-  $('pickText').hidden=true;$('pick').setAttribute('aria-label','写真を選び直す');$('photoStatus').textContent='';url='';
+  setPhoto(pic);rememberOwner();$('photoStatus').textContent='';url='';
+  if(!fromPreview){
+   // Keep the new controls in view without moving someone who has already scrolled away.
+   const area=$('inspect').parentElement, r=area.getBoundingClientRect(), viewport=paper.getBoundingClientRect();
+   const inView=r.bottom>viewport.top&&r.top<viewport.bottom;
+   sync();
+   if(inView&&area.getBoundingClientRect().bottom>viewport.bottom)
+     area.scrollIntoView({block:'nearest'});
+  }
   if(fromPreview){
     $('modes').hidden=false;changeMode('image');pageTop();$('back').focus({preventScroll:true})
   }
  }catch{if(id===sourceVersion)$(fromPreview?'status':'photoStatus').textContent=photo?'新しい写真を開けなかったため、元の写真を残しました。':'この写真を開けませんでした。別の写真を選ぶか、LINEやメールで直接添えてください。'}
- finally{if(url)URL.revokeObjectURL(url);if(id===sourceVersion){loading=false;sync()}if(fromPreview)$('addPhoto').disabled=false}
+ finally{if(url)URL.revokeObjectURL(url);if(id===sourceVersion){loading=false;$('photoStatus').classList.remove('loading');sync()}if(fromPreview)$('addPhoto').disabled=false}
 }
 function toJPEG(pic,d,example=false,onPainted){
  const cv=document.createElement('canvas'),g=cv.getContext('2d'),W=420,p=24,w=W-2*p;
@@ -837,7 +838,7 @@ function review(){
  if(!hasBody(d)&&!photo){$('error').textContent=d.period?'時間帯のほかに、様子や記録を入力するか写真を添えてください。':'様子や記録を入力するか、写真を添えてください。';$('story').focus();return}
  clearOutput();
  $('message').textContent=hasBody(d)?body(d):'';
- $('reference').open=false;refreshWarnings();markPreview();$('tools').hidden=false;
+ markPreview();$('tools').hidden=false;
  returnY=paper.scrollTop;$('action').hidden=$('edit').hidden=true;$('preview').hidden=false;changeMode(photo?'image':'text');
  pageTop();$('back').focus({preventScroll:true});
 }
@@ -860,9 +861,9 @@ $('share').onclick=async()=>{
  catch(e){if(id===outputVersion&&e.name!=='AbortError')$('status').textContent=mode==='image'?'画像を保存してから添付してください。':'文章をコピーして貼り付けてください。'}
  finally{$('share').disabled=false}
 };
-// Session storage is off by default. A draft contains no upload identifiers or URLs.
+// Only read an existing draft from the previous version in this tab. Never create a new one.
 const DRAFT_KEY='neko-journal-v3:'+location.pathname;
-let owner='',saving=false,restoring=false,saved=false,photoMemo=null,photoData='',draftMessage='';
+let owner='',restoring=false,hasOldDraft=false;
 function anyDetails(){
  return !!(photo||tracked.some(t=>t.id!=='name'&&t.value.trim())||fields.some(f=>f.unknown||f.selected!==undefined));
 }
@@ -871,76 +872,31 @@ function rememberOwner(){
  else if(!owner&&value('name'))owner=value('name');
 }
 function beforeLeave(e){
- if(!restoring&&!saved&&(anyDetails()||value('name')||loading)){
-  e.preventDefault();e.returnValue=true
- }
+ e.preventDefault();e.returnValue=true
 }
-function draftInfo(s,bad=false){
- $('draftStatus').textContent=s;$('draftStatus').classList.toggle('bad',bad);
+function syncLeaveGuard(){
+ if(!restoring&&(anyDetails()||value('name')||loading))window.addEventListener('beforeunload',beforeLeave);
+ else window.removeEventListener('beforeunload',beforeLeave);
 }
-function eraseDraft(){
- try{sessionStorage.removeItem(DRAFT_KEY);return true}
- catch{return false}
-}
-function resetDraft(){
- const requested=$('keep').checked;
- $('keep').checked=false;photoMemo=null;photoData='';draftMessage='';saved=false;
- if(requested&&!eraseDraft())draftMessage='下書きを消せませんでした。共有端末の場合はタブを閉じてください。';
-}
-function photoForDraft(){
- if(!photo){photoMemo=null;photoData='';return ''}
- if(photo===photoMemo)return photoData;
- if(photo.src.startsWith('data:image/jpeg;base64,'))return photo.src;
- const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+function forgetOldDraft(){
+ if(!hasOldDraft)return true;
  try{
-  for(const edge of [2048,1440,960]){
-   const mult=Math.min(1,edge/Math.max(photo.naturalWidth,photo.naturalHeight));
-   canvas.width=Math.max(1,Math.round(photo.naturalWidth*mult));canvas.height=Math.max(1,Math.round(photo.naturalHeight*mult));
-   ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
-   ctx.drawImage(photo,0,0,canvas.width,canvas.height);
-   const jpeg=canvas.toDataURL('image/jpeg',.92);
-   if(jpeg.startsWith('data:image/jpeg;base64,')&&jpeg.length<=1800000){
-    photoMemo=photo;photoData=jpeg;return jpeg
-   }
-  }
-  throw Error('size')
- }finally{canvas.width=canvas.height=1}
-}
-function syncDraft(){
- if(restoring||saving)return;
- saved=false;
- window.removeEventListener('beforeunload',beforeLeave);
- if(!$('keep').checked){
-  draftInfo(draftMessage||(anyDetails()||value('name')?'オフのまま再読み込みすると、入力は消えます。':''),!!draftMessage);
- }else if(loading||$('rename').open||(owner&&value('name')!==owner&&anyDetails())){
-  draftInfo('変更が確定したら下書きを更新します。');
- }else{
-  saving=true;
-  try{
-   const d={date:value('day'),owner,fields:fields.map(f=>[f.selected??null,!!f.unknown]),
-    notes:Object.fromEntries(tracked.map(t=>[t.id,t.value])),more:$('more').open,image:photoForDraft()};
-   sessionStorage.setItem(DRAFT_KEY,JSON.stringify(d));
-   saved=true;draftInfo(photo?'このタブに保存済みです。写真は縮小して保存します。':'このタブに保存済みです。チェックを外すと下書きを消せます。')
-  }catch{
-   const removed=eraseDraft();
-   draftInfo(removed?'一時保存できません。入力は残っています。再読み込みせずに仕上がりを保存してください。':'このブラウザでは下書きを更新できません。再読み込みしないでください。',true)
-  }finally{saving=false}
+  sessionStorage.removeItem(DRAFT_KEY);
+  hasOldDraft=false;$('oldDraft').hidden=true;
+  return true
+ }catch{
+  $('restoreInfo').textContent='以前の下書きを消せませんでした。';
+  return false
  }
- if(!saved&&(anyDetails()||value('name')||loading))window.addEventListener('beforeunload',beforeLeave)
 }
-$('keep').onchange=()=>{
- draftMessage='';
- if(!$('keep').checked){
-  photoMemo=null;photoData='';
-  if(!eraseDraft())draftMessage='下書きの消去を確認できません。タブを閉じる前にご確認ください。';
- }
- syncDraft()
+$('forgetDraft').onclick=()=>{
+ if(confirm('保存済みの下書きだけを消しますか？ 今の入力は残ります。')&&forgetOldDraft())$('name').focus()
 };
 async function loadDraft(){
- $('keep').checked=false;
  let raw;
  try{raw=sessionStorage.getItem(DRAFT_KEY)}catch{}
  if(!raw){sync();return}
+ hasOldDraft=true;
  restoring=true;
  $('edit').inert=true;$('next').disabled=true;
  try{
@@ -957,14 +913,13 @@ async function loadDraft(){
   fields.forEach((f,i)=>{f.selected=d.fields[i][0]??undefined;f.unknown=d.fields[i][1]});
   $('day').value=d.date;$('more').open=!!d.more;
   owner=d.owner;
-  if(pic){photo=pic;$('thumb').src=pic.src;$('thumb').hidden=$('unpick').hidden=false;
-   $('pickText').hidden=true;$('pick').setAttribute('aria-label','写真を選び直す')}
-  $('keep').checked=true;
- }catch{eraseDraft();draftMessage='下書きを開けませんでした。元の写真は端末に残っています。'}
+  if(pic)setPhoto(pic);
+  $('restoreInfo').textContent='以前の下書きを開きました。ここでの変更は保存されません。';
+ }catch{$('restoreInfo').textContent='以前の下書きを開けませんでした。'}
  finally{
+  $('oldDraft').hidden=false;
   $('edit').inert=false;restoring=false;
-  tracked.forEach(refreshCount);sync();
-  if(saved)draftInfo('下書きを復元しました。猫の名前と日付をご確認ください。')
+  tracked.forEach(refreshCount);sync()
  }
 }
 function guardName(){
@@ -974,11 +929,11 @@ function guardName(){
  if(!owner){owner=next;return false}
  if(owner===next)return false;
  const contents=[photo?'写真':'',value('medicine')?'お薬':'',value('concern')?'相談':''].filter(Boolean);
- $('renameText').textContent='「'+owner+'」の記録'+(contents.length?'（'+contents.join('・')+'）':'')+'があります。別の猫の分を書くと、前の記録と下書きは消えます。';
+ $('renameText').textContent='「'+owner+'」の記録'+(contents.length?'（'+contents.join('・')+'）':'')+'があります。別の猫の分を書くと、今の入力'+(hasOldDraft?'と以前の下書き':'')+'が消えます。';
  $('different').textContent=next?'「'+next+'」の分を新しく書く':'別の猫として新しく書く';
  $('rename').showModal();return true
 }
-$('name').addEventListener('change',()=>{guardName();syncDraft()});
+$('name').addEventListener('change',()=>{guardName();syncLeaveGuard()});
 $('name').addEventListener('focus',()=>{if(!owner&&anyDetails())owner=value('name')});
 function cancelRename(){
  $('name').value=owner;$('rename').close();refreshCount($('name'));sync()
@@ -1004,7 +959,8 @@ function editAgain(){
  else returnToEdit()
 }
 function freshPage(nextName=''){
- resetDraft();clearPhoto();clearOutput();
+ if(!forgetOldDraft()){pageTop();return}
+ clearPhoto();clearOutput();
  tracked.forEach(t=>{t.value=''});
  $('name').value=nextName;owner='';
  closeChoices();fields.forEach(f=>{f.selected=undefined;f.unknown=false});
@@ -1014,13 +970,13 @@ function freshPage(nextName=''){
 }
 function reset(){
  const fromPreview=!$('preview').hidden;
- if(!confirm(fromPreview?'今の記録と下書きを消して、別の猫の分を書きますか？ 元の写真は残ります。':'入力内容と下書きを消しますか？ 元の写真は残ります。'))return;
+ const target=hasOldDraft?'入力内容と以前の下書き':'入力内容';
+ if(!confirm(target+(fromPreview?'を消して、別の猫の分を書きますか？':'を消しますか？')+' 元の写真は残ります。'))return;
  freshPage();
  if(fromPreview&&canNavigate&&history.state?.journal==='preview')history.back()
 }
 $('clear').onclick=reset;$('newPage').onclick=reset;
 $('edit').addEventListener('input',e=>{
- if(e.target.id==='keep')return;
  if(e.target.id!=='name')rememberOwner();
  sync()
 });
