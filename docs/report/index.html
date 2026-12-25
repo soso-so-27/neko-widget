@@ -216,12 +216,16 @@ select{border:1px solid #d7dadc;background:white;border-radius:10px;min-height:5
 #clear{margin:14px 0 0 auto}
 #oldDraft{font-size:14px;line-height:1.7;margin-top:14px;color:var(--secondary)}
 #forgetDraft{font-size:14px;text-decoration:underline;text-underline-offset:3px}
-#rename{width:min(390px,93vw);padding:25px}
-#rename h2{margin-bottom:14px}
-#rename p{overflow-wrap:anywhere}
-#rename button{display:flex;width:100%;margin:12px auto 0;padding-inline:7px;font-size:15px}
-#rename .simple{margin-top:6px}
-.choices .independent{border-top:1px solid #bfc6c7;margin-top:6px}
+:is(#rename,#newDay){width:min(390px,93vw);padding:25px}
+:is(#rename,#newDay) h2{margin-bottom:14px}
+:is(#rename,#newDay) p{overflow-wrap:anywhere}
+:is(#rename,#newDay) button{display:flex;width:100%;margin:12px auto 0;padding-inline:7px;font-size:15px}
+:is(#rename,#newDay) .simple{margin-top:6px}
+.choices .independent{justify-content:flex-start;gap:10px;border:0;min-height:50px}
+.choices .independent:before{content:"";display:grid;place-items:center;width:18px;height:18px;border:1px solid #8a9396;border-radius:5px;flex:none}
+.choices .independent[aria-pressed=true]:before{content:"✓";font-size:14px;line-height:1;color:white;background:var(--ink);border-color:var(--ink)}
+.choices .independent[aria-pressed=true]:after{display:none}
+.panel .dismiss{min-width:44px}
 .choices button:disabled{cursor:default;opacity:.46}
 .choiceNote{font-size:13px;margin:6px 0 5px;color:var(--secondary);line-height:1.65}
 .answer{display:flex;margin-block:0 4px;max-width:100%}
@@ -239,7 +243,7 @@ select{border:1px solid #d7dadc;background:white;border-radius:10px;min-height:5
 @media(max-width:360px){#tools{padding-inline:6px}#tools .delivery>*{font-size:12.5px;padding-inline:8px}#tools .delivery{gap:4px}}
 @media print{#tools,#oldDraft{display:none}}
 
-#rename button{overflow-wrap:anywhere}
+:is(#rename,#newDay) button{overflow-wrap:anywhere}
 #tools #copy.backup{border:1px solid var(--line);text-decoration:none;padding-inline:14px}
 #tools:has(#download:not([hidden])) #copy.backup{border:0;text-decoration:underline;padding-inline:5px}
 #tools:has(#download:not([hidden])) #copy{order:2}
@@ -332,6 +336,13 @@ select{border:1px solid #d7dadc;background:white;border-radius:10px;min-height:5
  <button class="main" id="different">別の猫として新しく書く</button>
  <button class="backup" id="same">名前だけ直して記録を残す</button>
  <button class="simple" id="undoName" autofocus>元の名前に戻す</button>
+</dialog>
+<dialog id="newDay" aria-labelledby="newDayTitle" aria-describedby="newDayInfo">
+ <h2 id="newDayTitle">いつの分を書きますか？</h2>
+ <p id="newDayInfo"></p>
+ <button class="main" id="keepDay"></button>
+ <button class="backup" id="useToday">今日の分を書く</button>
+ <button class="simple" id="cancelDay" autofocus>キャンセル</button>
 </dialog>
 <dialog id="help" aria-labelledby="guideTitle">
  <div class="pair"><h2 id="guideTitle">使い方</h2><button class="x" aria-label="使い方を閉じる" id="closeHelp"><svg class="icon" aria-hidden="true"><use href="#closeIcon"/></svg></button></div>
@@ -502,20 +513,29 @@ function buildRows(){
     if(!panel.open)trigger.setAttribute('aria-expanded','false');
   });
   const choices=document.createElement('div');choices.className='choices';choices.setAttribute('role','group');choices.setAttribute('aria-label',field.label);
-  function choose(next){
+  function choose(next,stayOpen=false){
     if(next===common[i].index){field.unknown=!field.unknown;next=field.selected}
     else field.selected=next;
-    rememberOwner();closeChoices();sync();refreshCount(note);trigger.focus({preventScroll:true});
+    rememberOwner();sync();refreshCount(note);
+    if(stayOpen&&field.selected===undefined){
+      cancel.textContent=field.unknown?'完了':'閉じる';
+      return
+    }
+    closeChoices();trigger.focus({preventScroll:true});
     if(next!==undefined&&note.getBoundingClientRect().bottom>paper.getBoundingClientRect().bottom)
       note.scrollIntoView({block:'nearest'});
   }
   chosen.onclick=()=>choose(undefined);
   unknown.onclick=()=>choose(common[i].index);
   field.options.forEach((word,j)=>{
+   const independent=j===common[i].index;
    const opt=button(word);opt.setAttribute('aria-pressed','false');
-   opt.onclick=()=>choose(field.selected===j?undefined:j);
-   if(j===common[i].index)opt.className='independent';
-   choices.append(opt)
+   opt.dataset.option=String(j);
+   opt.onclick=()=>choose(field.selected===j?undefined:j,independent);
+   if(independent){
+    opt.className='independent';opt.setAttribute('aria-label',word);opt.setAttribute('aria-describedby','hint'+i);
+    choices.prepend(opt);
+   }else choices.append(opt);
   });
   const noteHint=document.createElement('p');noteHint.id='hint'+i;noteHint.className='choiceNote';
   panel.append(heading,noteHint,choices);
@@ -524,7 +544,9 @@ function buildRows(){
   trigger.onclick=()=>{
    if(panel.open)return;
    trigger.setAttribute('aria-expanded','true');
+   cancel.textContent=field.unknown?'完了':'閉じる';
    panel.showModal();
+   panel.scrollTop=0;
    const active=choices.querySelector('button[aria-pressed="true"]');
    if(active)active.focus({preventScroll:true});
   };
@@ -590,13 +612,18 @@ function sync(){
   $('extra'+i).placeholder=active?'補足があれば書き足す':hints[i];
   const opts=$('field'+i).querySelectorAll('.choices button');
   const u=common[i];
-  opts.forEach((b,j)=>{
+  opts.forEach(b=>{
+   const j=Number(b.dataset.option);
    const separate=j===u.index;
    b.setAttribute('aria-pressed',String(separate?!!f.unknown:j===f.selected));
    b.disabled=separate?f.selected!==undefined&&!u.with.includes(f.selected):!!f.unknown&&!u.with.includes(j);
   });
-  $('hint'+i).textContent=f.unknown?'どの子か不明のまま、見た状態も選べます。グレーの項目を選ぶには、不明を外してください。':
-   f.selected!==undefined&&!u.with.includes(f.selected)?'選んだ項目をもう一度押すと、選択を外せます。':'「'+f.options[u.index]+'」は、見た状態と一緒に選べます。';
+  const hint=$('hint'+i);
+  if(f.selected===undefined){
+   hint.textContent=f.unknown?'見た状態も選べます。不明だけなら「完了」を押してください。':'どの子か不明なときは、先にチェックしてください。';
+  }else{
+   hint.textContent=u.with.includes(f.selected)?'チェックを切り替えても、選んだ状態は残ります。':'選んだ項目をもう一度押すと、選択を外せます。';
+  }
  });
  const more=[...$('more').querySelectorAll('textarea')];
  const count=more.filter(t=>t.value.trim()).length;
@@ -638,7 +665,7 @@ function readable([k,v,choice,extra,uncertain]){
 }
 function body(d){
  const heading=[d.name?d.name+'の近況です。':'',[shortDate(d.day),d.period].filter(Boolean).join('　')].filter(Boolean).join('\n');
- return [d.ask?'【ご相談】\n'+d.ask:'',heading,d.facts.filter(r=>r[0]==='お薬').map(readable).join('\n'),d.story,d.facts.filter(r=>r[0]!=='お薬').map(readable).join('\n')].filter(Boolean).join('\n\n');
+ return [heading,d.ask?'【ご相談】\n'+d.ask:'',d.facts.filter(r=>r[0]==='お薬').map(readable).join('\n'),d.story,d.facts.filter(r=>r[0]!=='お薬').map(readable).join('\n')].filter(Boolean).join('\n\n');
 }
 let encoding=false;
 function releaseProof(){
@@ -794,7 +821,6 @@ function toJPEG(pic,d,example=false,onPainted){
  }
  function full(){
   y+=photo(p,y,w,many?295:475)+(d.story?12:19);
-  caption();
  }
  function photoBesideName(){
    if(!many||aspect<0.60||aspect>2.1)return false;
@@ -808,8 +834,10 @@ function toJPEG(pic,d,example=false,onPainted){
    y+=ph+16;
    return true;
  }
- if(photoBesideName()){question();caption()}
- else{y=identity(p,y,w)+14;question();full()}
+ const beside=photoBesideName();
+ if(!beside)y=identity(p,y,w)+14;
+ question();
+ if(!beside)full();
 
  // Only selected observations get short labels. Keep every typed note verbatim.
  const compact={
@@ -829,8 +857,17 @@ function toJPEG(pic,d,example=false,onPainted){
   if(detail)y=text(detail,start,y,room,20,ink,1.55);
   if(free)y=text(free,start,y+2,room,20,ink,1.55);
  }
- if(d.period)record('見た時間帯',d.period);
- if(med)record('お薬',med[1]);
+ // Keep medication above the free-form story, as in the text version.
+ if(med){
+  if(d.period)record('見た時間帯',d.period);
+  record('お薬',med[1]);
+  if(d.story){
+   y+=14;rule(y,.9);y+=16;
+   count=0;
+  }
+ }
+ caption();
+ if(!med&&d.period)record('見た時間帯',d.period);
  for(const [key,v,choice,extra,uncertain] of rows){
   if(uncertain){
    const i=fields.findIndex(f=>f.label===key),field=fields[i];
@@ -883,6 +920,15 @@ function showActions(){
  $('imgHint').textContent=encoding?'保存用の画像を準備しています…':'写真の写り込みと送り先をご確認ください。';
  $('showImage').textContent=info?'写真と文章':'写真';
 }
+// Keep the report day and distinguish exports without putting names or notes in filenames.
+let lastImageTime = -1;
+function imageFilename(day){
+ const stamp=Math.max(Date.now(),lastImageTime+1);
+ lastImageTime=stamp;
+ const time=new Date(stamp);
+ const clock=[time.getHours(),time.getMinutes(),time.getSeconds()].map(n=>String(n).padStart(2,'0')).join('');
+ return 'neko-'+day+'-'+clock+'-'+String(time.getMilliseconds()).padStart(3,'0')+'.jpg';
+}
 async function changeMode(target){
  mode=photo?(hasBody(collect())?target:'image'):'text';$('status').textContent='';
  showActions();
@@ -895,7 +941,7 @@ async function changeMode(target){
   const d=collect();
   const blob=await toJPEG(photo,d,false,cv=>$('proof').replaceChildren(cv));
   if(id!==outputVersion)return;
-  const name='neko-'+d.day+'.jpg';
+  const name=imageFilename(d.day);
   url=URL.createObjectURL(blob);
   $('result').src=url;
   await $('result').decode();
@@ -1022,7 +1068,9 @@ function guardName(){
  if(owner===next)return false;
  const contents=[photo?'写真':'',value('medicine')?'お薬':'',value('concern')?'相談':''].filter(Boolean);
  $('renameText').textContent='「'+owner+'」の記録'+(contents.length?'（'+contents.join('・')+'）':'')+'があります。別の猫の分を書くと、今の入力'+(hasOldDraft?'と以前の下書き':'')+'が消えます。';
- $('different').textContent=next?'「'+next+'」の分を新しく書く':'別の猫として新しく書く';
+ const day=value('day');
+ const other=next?'「'+next+'」の分':'別の猫の分';
+ $('different').textContent=day&&day!==today()?other+'を同じ日付で書く':other+'を新しく書く';
  $('rename').showModal();return true
 }
 $('name').addEventListener('change',()=>{guardName();syncLeaveGuard()});
@@ -1033,7 +1081,7 @@ function cancelRename(){
 $('undoName').onclick=cancelRename;
 $('rename').oncancel=e=>{e.preventDefault();cancelRename()};
 $('same').onclick=()=>{owner=value('name');$('rename').close();sync();$('story').focus()};
-$('different').onclick=()=>{const next=value('name');$('rename').close();freshPage(next);$('story').focus()};
+$('different').onclick=()=>{const next=value('name');$('rename').close();freshPage(next,value('day')||today());$('story').focus()};
 let canNavigate=false;
 function markEditor(){
  try{history.replaceState({journal:'edit'},'');canNavigate=true}catch{canNavigate=false}
@@ -1042,6 +1090,7 @@ function markPreview(){
  if(canNavigate)try{history.pushState({journal:'preview'},'')}catch{canNavigate=false}
 }
 window.addEventListener('popstate',()=>{
+ if($('newDay').open)$('newDay').close();
  if($('rename').open)cancelRename();
  if(!$('preview').hidden)returnToEdit();
  if(history.state?.journal!=='edit')markEditor();
@@ -1050,22 +1099,34 @@ function editAgain(){
  if(canNavigate&&history.state?.journal==='preview')history.back();
  else returnToEdit()
 }
-function freshPage(nextName=''){
- if(!forgetOldDraft()){pageTop();return}
+function freshPage(nextName='',date=today()){
+ if(!forgetOldDraft()){pageTop();return false}
  clearPhoto();clearOutput();
  tracked.forEach(t=>{t.value=''});
  $('name').value=nextName;owner='';
  closeChoices();fields.forEach(f=>{f.selected=undefined;f.unknown=false});
- $('day').value=dayOpened=today();$('more').open=$('addPhoto').disabled=false;
+ dayOpened=today();$('day').value=date;$('more').open=$('addPhoto').disabled=false;
  $('action').hidden=$('edit').hidden=false;$('preview').hidden=$('tools').hidden=true;
- tracked.forEach(refreshCount);sync();pageTop();
+ tracked.forEach(refreshCount);sync();pageTop();return true
 }
+function startAnotherDay(date){
+ if($('newDay').open)$('newDay').close();
+ const fromPreview=!$('preview').hidden;
+ if(freshPage('',date)&&fromPreview&&canNavigate&&history.state?.journal==='preview')history.back()
+}
+$('keepDay').onclick=()=>startAnotherDay(value('day'));
+$('useToday').onclick=()=>startAnotherDay(today());
+$('cancelDay').onclick=()=>$('newDay').close();
 function reset(){
  const fromPreview=!$('preview').hidden;
  const target=hasOldDraft?'入力内容と以前の下書き':'入力内容';
- if(!confirm(target+(fromPreview?'を消して、別の猫の分を書きますか？':'を消しますか？')+' 元の写真は残ります。'))return;
- freshPage();
- if(fromPreview&&canNavigate&&history.state?.journal==='preview')history.back()
+ if(fromPreview&&value('day')&&value('day')!==today()){
+  $('newDayInfo').textContent='日付を選ぶと、今の'+target+'を消します。元の写真は残ります。';
+  $('keepDay').textContent=shortDate(value('day'))+'のまま書く';
+  $('newDay').showModal();
+  return
+ }
+ if(confirm(target+(fromPreview?'を消して、別の猫の分を書きますか？':'を消しますか？')+' 元の写真は残ります。'))startAnotherDay(today())
 }
 $('clear').onclick=reset;$('newPage').onclick=reset;
 $('edit').addEventListener('input',e=>{
