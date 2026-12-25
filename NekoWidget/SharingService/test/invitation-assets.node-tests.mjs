@@ -88,6 +88,8 @@ test('packs both exact invitation paths from docs with hash-scoped active conten
   const home = await readFile(join(out, 'index.html'), 'utf8');
   await access(join(out, 'assets/home.css'));
   assert.match(home, /href="assets\/home\.css"/);
+  assert.ok(home.includes('href="#tools"'));
+  assert.match(home, /<section id="tools"[^>]*>[\s\S]*?href="report\/"/u);
   assert.doesNotMatch(home, /<script|<iframe|<form|noindex/iu);
   for (const target of ['https://nekonomado.com/', '/index.html']) {
     const rules = h.split('\n' + target + '\n')[1].split(/\n(?=\S)/)[0];
@@ -190,6 +192,9 @@ test('packages exactly the landing page resources, and requires its private expo
   assert.ok(routes.includes('/report/ /report/index.html 200\n/report /report/ 301\n'));
   assert.ok(report.includes('href="https://nekonomado.com/report/"'));
   assert.ok(report.includes('name="robots" content="noindex"'));
+  for (const label of ['ねこのまど', '猫の連絡帳']) {
+    assert.ok(report.includes('href="/" target="_blank" rel="noopener noreferrer" aria-label="' + label));
+  }
   assert.ok(report.includes('href="https://apps.apple.com/jp/app/id6801962436"'));
   assert.ok(report.includes('navigator.share(data)'));
   assert.ok(report.includes('navigator.clipboard.writeText('));
