@@ -197,7 +197,9 @@ test('packages exactly the landing page resources, and requires its private expo
   assert.doesNotMatch(report, /<form\b|<iframe\b|<script\s|fetch\(|localStorage|indexedDB|sendBeacon|document\.cookie|@.*\.com/iu);
   assert.match(report, /<input type="checkbox" id="keep" autocomplete="off">/);
   assert.ok(report.includes('sessionStorage.removeItem(DRAFT_KEY)'));
-  assert.equal((report.match(/data:image\/\w+;base64,[a-zA-Z0-9+/=]+/g) || []).length, 2);
+  assert.equal((report.match(/data:image\/\w+;base64,[a-zA-Z0-9+/=]+/g) || []).length, 3);
+  assert.ok(report.includes('data:image/png;base64,' + Buffer.from('images/store/nowa_peek_wink.png').toString('base64')));
+  assert.doesNotMatch(report, /ひとことでも、写真だけでも/);
   assert.ok(report.includes('data:image/webp;base64,' + Buffer.from('images/store/IMG_7855.webp').toString('base64')));
   assert.ok(report.includes('data:image/png;base64,' + (await readFile(new URL('images/app-icon-180.png', source))).toString('base64')));
   for (const url of ['/report/', '/report/index.html']) {

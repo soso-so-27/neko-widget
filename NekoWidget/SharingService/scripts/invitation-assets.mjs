@@ -158,7 +158,7 @@ async function readReportPage(assets) {
     throw Error('Unexpected report content');
   }
   // Inline only these already-published exports. The example works offline once loaded.
-  for (const [path, type] of [['images/app-icon-180.png','png'], ['images/store/IMG_7855.webp','webp']]) {
+  for (const [path, type] of [['images/app-icon-180.png','png'], ['images/store/nowa_peek_wink.png','png'], ['images/store/IMG_7855.webp','webp']]) {
     const mark = '/app/' + path;
     if (html.split(mark).length !== 2) throw Error('Missing report image ' + path);
     html = html.replace(mark, 'data:image/' + type + ';base64,' + assets.get(path).toString('base64'));
