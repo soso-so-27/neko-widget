@@ -8,7 +8,7 @@ export const applicationIdentifier = 'FF96XYPPH2.jp.nekowidget.app';
 export const invitationPaths = ['/join', '/family-join'];
 export const policyPaths = ['/', '/privacy/', '/support/', '/community/', '/guide/', '/tokushoho/'];
 // These pages live on the official static host only. Keep legacy GitHub redirects unchanged.
-export const readingPaths = ['/guide/first-week/', '/guide/vet-visit/', '/guide/first-apps/', '/guide/choosing-photos/', '/guide/cat-care-note/', '/guide/adoption-update/', '/guide/cat-id-photos/', '/guide/two-cats/', '/guide/family-meals/', '/guide/cat-documents/'];
+export const readingPaths = ['/guide/first-week/', '/guide/vet-visit/', '/guide/first-apps/', '/guide/choosing-photos/', '/guide/cat-care-note/', '/guide/adoption-update/', '/guide/cat-id-photos/', '/guide/two-cats/', '/guide/family-meals/', '/guide/cat-documents/', '/guide/photo-widget/'];
 export const englishPaths = ['/en/', '/en/support/', '/en/plus/', '/en/privacy/', '/en/community/'];
 const pressPath = '/press/';
 // Like LP photos, only the explicitly listed exports from outside Git belong in the full package.

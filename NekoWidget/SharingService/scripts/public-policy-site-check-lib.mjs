@@ -763,7 +763,8 @@ export async function checkPublicPolicySite({
         new URL("guide/vet-visit/", baseUrl).href, new URL("guide/first-apps/", baseUrl).href,
         new URL("guide/choosing-photos/", baseUrl).href, new URL("guide/cat-care-note/", baseUrl).href,
         new URL("guide/adoption-update/", baseUrl).href, new URL("guide/cat-id-photos/", baseUrl).href, new URL("guide/two-cats/", baseUrl).href,
-        new URL("guide/family-meals/", baseUrl).href, new URL("guide/cat-documents/", baseUrl).href])
+        new URL("guide/family-meals/", baseUrl).href, new URL("guide/cat-documents/", baseUrl).href,
+        new URL("guide/photo-widget/", baseUrl).href])
     : expectedPageUrls;
   // Only the official overview links to the press kit and standalone notebook.
   const overviewLinks = profile === "public-1.0" && normalizedBase === "https://nekonomado.com/"
