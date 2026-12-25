@@ -14,6 +14,13 @@ xcrun --sdk macosx swiftc -parse-as-library Shared/Sharing/ClientUpgradeRequirem
   ci/verify-client-upgrade.swift -o "$RUNNER_TEMP/client-upgrade-tests"
 "$RUNNER_TEMP/client-upgrade-tests"
 
+# Which shared age ranges cover the app (under 13 only), with no framework,
+# account, or stored data.
+xcrun --sdk macosx swiftc -parse-as-library NekoWidget/Services/AgeAssurance.swift \
+  ci/verify-age-assurance.swift -o "$RUNNER_TEMP/age-assurance-tests"
+"$RUNNER_TEMP/age-assurance-tests"
+python3 ci/test-age-assurance.py
+
 # Shared composer and isolated credential/transport contracts. Synthetic only;
 # this does not claim a signed iPhone extension's entitlements were exercised.
 xcrun --sdk macosx swiftc -D INTERNAL_PRESENTATION -parse-as-library -target "$(uname -m)-apple-macos14.0" \
