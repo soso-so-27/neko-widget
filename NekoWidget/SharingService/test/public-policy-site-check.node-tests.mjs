@@ -138,7 +138,7 @@ test("only the official overview can link to press and report, while both overvi
     const html = pageHtml(profile, page, { links: [...profileUrls(profile), ...links] });
     return check(profile, new Map([[name, html]]));
   };
-  await linked(site, "overview", ["guide/first-week/", "guide/vet-visit/", "guide/first-apps/", "guide/choosing-photos/", "guide/cat-care-note/", "guide/adoption-update/", "guide/cat-id-photos/", "guide/two-cats/", "guide/family-meals/", "guide/cat-documents/", "press/", "report/"]);
+  await linked(site, "overview", ["guide/first-week/", "guide/vet-visit/", "guide/first-apps/", "guide/choosing-photos/", "guide/cat-care-note/", "guide/adoption-update/", "guide/cat-id-photos/", "guide/two-cats/", "guide/family-meals/", "guide/cat-documents/", "guide/photo-widget/", "press/", "report/"]);
   await linked(site, "guide", ["first-week/", "vet-visit/", "first-apps/", "choosing-photos/"]);
   for (const [profile, name, path] of [
     [site, "overview", "guide/other/"],
