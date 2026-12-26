@@ -838,6 +838,10 @@ final class GroupWindowScreenModel: ObservableObject {
         if let room, GroupWindowPresentation.isPaused(room) {
             return GroupWindowPresentation.message(for: GroupSubscriptionError.windowPaused)
         }
+        // 12/26: a first window before its first photo.
+        if let room, room.state == .active, room.awaitsFirstPhoto, !room.deliveryOpenToMe {
+            return GroupWindowPresentation.firstPhotoNote(room)
+        }
         if room?.state == .rotationRequired { return GroupWindowPresentation.message(for: GroupClientError.rotationPending) }
         return NSLocalizedString("このまどには、いま写真を届けられません。", comment: "")
     }
@@ -1640,6 +1644,7 @@ private struct GroupSharePreviewTile: View {
 enum GroupWindowPhotoSelection {
     static func acceptsPhoto(_ room: GroupWindow) -> Bool {
         room.state == .active && !GroupWindowPresentation.isPaused(room) && !room.hasUnknownDelivery
+            && room.deliveryOpenToMe
     }
 
     static func canDeliver(_ room: GroupWindow) -> Bool {
@@ -1839,6 +1844,16 @@ struct GroupWindowScreen: View {
                 // The list's copy draws this before the relay answers (11/7).
                 if let window = model.shownWindow, GroupWindowPresentation.isPaused(window) {
                     pausedCard(window)
+                }
+                // 12/26: a first window before its first photo: what can be
+                // delivered now, in one sentence.
+                if let window = model.shownWindow, window.state == .active, window.awaitsFirstPhoto {
+                    Label(GroupWindowPresentation.firstPhotoNote(window), systemImage: "photo")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 16)
+                        .accessibilityIdentifier("group-window-first-photo-note")
                 }
                 // Someone left and the key is being renewed on the creator's
                 // iPhone: say why sending waits, here and not only in メンバー.
@@ -2777,21 +2792,17 @@ struct GroupLibraryDeliverySheet: View {
                             NavigationLink {
                                 GroupWindowCreateScreen(client: client)
                             } label: {
-                                HStack(spacing: 8) {
-                                    Text("まどを作る")
-                                    FamilyNotebookPlusMark()
-                                }
+                                // 12/26: no Plus mark: a first window needs none.
+                                Text("まどを作る")
                                 .font(.headline)
                                 .frame(maxWidth: .infinity, minHeight: 44)
                             }
                             .buttonStyle(.borderedProminent)
                             .buttonBorderShape(.capsule)
-                            .accessibilityLabel(FamilyNotebookPlusMark.isShown(for: access)
-                                ? NSLocalizedString("まどを作る、Plus", comment: "") : NSLocalizedString("まどを作る", comment: ""))
                             .accessibilityIdentifier("group-library-delivery-create")
                             VStack(spacing: 6) {
                                 if FamilyNotebookPlusMark.isShown(for: access) {
-                                    Text("Plusが必要なのは、まどを作る人だけです。")
+                                    Text("最初の1枚まで、申し込みなしで届けられます。")
                                         .fontWeight(.semibold)
                                 }
                                 Text("招待リンクからの参加は無料です。")
@@ -3890,6 +3901,13 @@ struct GroupWindowCreateScreen: View {
         return .live()
     }
 
+    /// 12/26: a person's first window is asked of the relay without Plus (it
+    /// allows one, up to the first photo). The relay decides: where it still
+    /// needs Plus, it says so and the offer follows, as after any refusal.
+    private var asksRelayWithoutPlus: Bool {
+        !GroupWindowListNavigation.shared.lastListed.contains { $0.myRole == .owner }
+    }
+
     private var validNames: Bool {
         (try? GroupWire.name(trimmed)) != nil && (try? GroupWire.name(trimmedOwner)) != nil
     }
@@ -3953,13 +3971,13 @@ struct GroupWindowCreateScreen: View {
             // The button sits right under the name, not at the bottom of an empty screen.
             Section {
                 let decision = membershipAccess.decision(for: .createOwnWindow)
-                if decision == .allowed || decision == .membershipRequired || model.isWorking {
+                if decision == .allowed || decision == .membershipRequired || asksRelayWithoutPlus || model.isWorking {
                     Button {
                         UsageCounter.shared.count(.madoCreateSubmitted)
                         typing = nil
                         retriedAfterPurchase = false
                         offeredBeforeCreation = false
-                        if decision == .allowed { create() }
+                        if decision == .allowed || asksRelayWithoutPlus { create() }
                         else {
                             offeredBeforeCreation = true
                             model.needsPlus = true
@@ -3976,7 +3994,12 @@ struct GroupWindowCreateScreen: View {
                     MembershipAccessNotice(decision: decision)
                 }
             } footer: {
-                GroupWindowStandardsAgreement(action: NSLocalizedString("作る", comment: ""))
+                VStack(alignment: .leading, spacing: 6) {
+                    if asksRelayWithoutPlus, membershipAccess.decision(for: .createOwnWindow) == .membershipRequired {
+                        Text("最初の1枚まで、申し込みなしで届けられます。")
+                    }
+                    GroupWindowStandardsAgreement(action: NSLocalizedString("作る", comment: ""))
+                }
             }
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets())
@@ -4200,8 +4223,8 @@ struct WindowEntryCard<Destination: View>: View {
                     let layout = typeSize.isAccessibilitySize
                         ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 6))
                     layout {
+                        // 12/26: no Plus mark: a first window needs none.
                         Text("まどを作る").fixedSize(horizontal: false, vertical: true)
-                        FamilyNotebookPlusMark()
                     }
                     .multilineTextAlignment(.center)
                     .font(.headline)
@@ -4209,7 +4232,6 @@ struct WindowEntryCard<Destination: View>: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .buttonBorderShape(typeSize.isAccessibilitySize ? .roundedRectangle(radius: 16) : .capsule)
-                .accessibilityLabel(FamilyNotebookPlusMark.isShown(for: access) ? NSLocalizedString("まどを作る、Plus", comment: "") : NSLocalizedString("まどを作る", comment: ""))
                 .accessibilityIdentifier("group-window-empty-create")
             }
             .padding(16)
@@ -4997,14 +5019,10 @@ struct GroupWindowListSection: View {
                             NavigationLink {
                                 GroupWindowCreateScreen(client: model.client)
                             } label: {
-                                HStack(spacing: 8) {
-                                    Label("まどを作る", systemImage: "plus")
-                                    FamilyNotebookPlusMark()
-                                }
-                                .frame(minHeight: 44)
+                                // 12/26: no Plus mark: a first window needs none.
+                                Label("まどを作る", systemImage: "plus")
+                                    .frame(minHeight: 44)
                             }
-                            .accessibilityLabel(FamilyNotebookPlusMark.isShown(for: membershipAccess)
-                                ? NSLocalizedString("まどを作る、Plus", comment: "") : NSLocalizedString("まどを作る", comment: ""))
                             .accessibilityIdentifier("group-window-empty-create")
                         }
                     }
@@ -6188,6 +6206,7 @@ actor GroupWindowScreenFixture: GroupWindowMediaClient {
     private var hearts: [String: [GroupHeart]] = [:]
     private var sent: [GroupPhoto] = []
     private var seededSharePreview = false
+    private var refusedCreation = false
     static let captionExamples: [String?] = [nil, "きょうものんびり", String(repeating: "猫", count: 100), "朝のまど\nお昼寝\nまたあした"]
 
 
@@ -6342,7 +6361,15 @@ actor GroupWindowScreenFixture: GroupWindowMediaClient {
         try await members.createWindow(name: name, operationID: operationID)
     }
     func createWindow(name: String, ownerDisplayName: String, operationID: UUID) async throws -> GroupWindow {
-        try await members.createWindow(name: name, ownerDisplayName: ownerDisplayName, operationID: operationID)
+        // 12/26: this fixture's relay needs Plus for a window, once, so the
+        // offer after a relay's refusal stays under test (a real relay may
+        // allow a person's first window without Plus).
+        if CommandLine.arguments.contains("--empty-window-fixture"),
+           !CommandLine.arguments.contains("--window-entry-member"), !refusedCreation {
+            refusedCreation = true
+            throw GroupSubscriptionError.ownerPlusRequired
+        }
+        return try await members.createWindow(name: name, ownerDisplayName: ownerDisplayName, operationID: operationID)
     }
     func reusableInvitation(windowID: String) async throws -> GroupInvitation? {
         try await members.reusableInvitation(windowID: windowID)
