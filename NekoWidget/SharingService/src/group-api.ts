@@ -48,6 +48,7 @@ export async function groupAPI(request:Request,env:Env):Promise<Response> {
       ['group_mutations.actor_device_id',409,'idempotency_conflict'],['group_one_pending_request',409,'request_not_pending'],
       ['group_join_requests.invitation_id',409,'request_not_pending'],
       ['group_owner_plus_required',403,'owner_plus_required'],['group_window_paused',403,'window_paused'],
+      ['group_first_photo_needs_member',403,'first_photo_needs_member'],
       ['group_billing_connection_invalid',401,'invalid_billing_authentication'],
       ['group_billing_connection_recovery_denied',409,'billing_connection_conflict'],
       ['group_billing_connections.',409,'billing_connection_conflict'],['billing_request_nonces.',401,'replayed_billing_request'],
