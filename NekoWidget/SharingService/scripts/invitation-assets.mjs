@@ -162,7 +162,7 @@ async function readToolPage(assets, route) {
       html = html.replace(marker, () => parts[1].split('</' + tag + '>')[0]);
     }
   }
-  if (/<(?:form|iframe|object|embed|script\s|style\s)|<[^>]*\son\w+\s*=|\b(?:fetch|XMLHttpRequest|sendBeacon|localStorage|indexedDB|WebSocket|document\.cookie|EventSource)\b|https?:\/\/(?!nekonomado\.com\/(?:report|tools|en\/tools)\/"|apps\.apple\.com\/jp\/app\/id6801962436"|apps\.apple\.com\/jp\/app\/apple-store\/id6801962436\?pt=129316169&amp;ct=web_tools&amp;mt=8"|www\.w3\.org\/2000\/svg")/i.test(html)
+  if (/<(?:form|iframe|object|embed|script\s|style\s)|<[^>]*\son\w+\s*=|\b(?:fetch|XMLHttpRequest|sendBeacon|localStorage|indexedDB|WebSocket|document\.cookie|EventSource)\b|https?:\/\/(?!nekonomado\.com\/(?:report|tools|en\/tools)\/"|apps\.apple\.com\/jp\/app\/id6801962436"|apps\.apple\.com\/jp\/app\/apple-store\/id6801962436\?pt=129316169&amp;ct=web_tools&amp;mt=8"|apps\.apple\.com\/app\/apple-store\/id6801962436\?pt=129316169&amp;ct=web_tools_en&amp;mt=8"|www\.w3\.org\/2000\/svg")/i.test(html)
       || [...html.matchAll(/<input\b[^>]*type="file"/ig)].length !== 1) {
     throw Error('Unexpected report content');
   }

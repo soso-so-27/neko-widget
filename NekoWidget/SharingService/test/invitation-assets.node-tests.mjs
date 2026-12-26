@@ -225,9 +225,11 @@ test('packages exactly the landing page resources, and requires its private expo
     assert.equal(toolsEn.split('<' + tag + '>')[1].split('</' + tag + '>')[0], tools.split('<' + tag + '>')[1].split('</' + tag + '>')[0]);
   }
   const ids = page => [...page.split('<body>')[1].split('<script>')[0].matchAll(/ id="([^"]+)"/gu)].map(m => m[1]).sort();
-  assert.deepEqual(ids(toolsEn), ids(tools).filter(id => !['app', 'appNote', 'store'].includes(id)));
+  assert.deepEqual(ids(toolsEn), ids(tools));
   const enWords = toolsEn.split('<body>')[1].split('<script>')[0].replace('日本語', '');
-  assert.doesNotMatch(enWords, /[\u3040-\u30ff\u4e00-\u9fff]|apps\.apple\.com/u);
+  assert.doesNotMatch(enWords, /[\u3040-\u30ff\u4e00-\u9fff]|apps\.apple\.com\/jp\//u);
+  // The U.S. release: the English page links to the store without a country, with its own campaign name.
+  assert.ok(toolsEn.includes('href="https://apps.apple.com/app/apple-store/id6801962436?pt=129316169&amp;ct=web_tools_en&amp;mt=8"'));
   assert.equal((toolsEn.match(/type="file"/g) || []).length, 1);
   for (const url of ['/en/tools/', '/en/tools/index.html']) {
     const block = rules.split('\n'+url+'\n')[1].split(/\n(?=\S)/)[0];
