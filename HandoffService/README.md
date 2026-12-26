@@ -54,3 +54,26 @@ node --test HandoffService/worker.test.mjs
 ```
 
 追加の部品は要らない。Apple の鍵と保存先は、検査の中で作った代わりを使う。本物の Apple と Cloudflare ではまだ動かしていない。
+
+## つながっているところ
+
+| 場所 | 役目 | 入るまでの状態 |
+|---|---|---|
+| `docs/tools/keep.json` | Web に、預かり口の住所（`api`）と Services ID（`client`）を教える | 空。「アプリに残す」のボタンも、送るページ（`/tools/keep/`）も梱包に入らない |
+| `NekoWidget/Config.xcconfig` の `WEB_HANDOFF_ORIGIN` | アプリに、預かり口の住所を教える | 空。アプリは入口を出さず、通信もしない |
+| `wrangler.staging.json` | 預かり口そのもの | `HANDOFF_ENABLED` が `NO`。配置もしていない |
+
+## 動かす前にやること（どれも持ち主の確認のあと）
+
+1. Apple Developer：Web 用の Services ID を作り、アプリの App ID（`jp.nekowidget.app`）を主にして結び付ける。戻り先に `https://nekonomado.com/tools/keep/` と `https://nekonomado.com/en/tools/keep/` を登録する。
+2. Cloudflare：預かり用の KV を作る。`HANDOFF_KEY` を秘密として入れる。`nekonomado.com` の下の名前（例 `handoff.nekonomado.com`）で配る。回数の上限の番号が、ほかの Worker と重ならないことを確かめる。
+3. 実機で確かめる（下の一覧）。試しの間は、Web とアプリのどちらも公開物には入れない。
+4. 文を出す：プライバシーポリシー（日英）に、預かるもの（本人が選んだ1件の入力内容と写真）、目的（アプリへ渡す）、期間（最長 30 日、受け取ったら削除）、消し方（アプリの「受け取らずに消す」）、預け先（Cloudflare）を足す。App Store のプライバシーの申告も見直す。
+5. `docs/tools/keep.json` と `WEB_HANDOFF_ORIGIN` を入れて、Web とアプリを出す。Web の「サーバーに送りません」の文は、梱包のときに「『アプリに残す』を選んだときだけ」に置き換わる。
+
+## 実機で確かめること
+
+- Web とアプリで、同じ Apple Account なら同じ人として扱われること（Services ID を App ID に結び付けた場合の Apple の利用者識別子）。違ったら、この方式は成り立たない。
+- iPhone の Safari で：「アプリに残す」→ 別のタブ → Apple の画面 → 戻って「あずけました」まで。元のタブが裏に回っても中身を渡せること。
+- Instagram などのアプリ内ブラウザで開いた場合。通らなければ、Safari で開く案内を足す。
+- アプリで：受け取り、受け取ったあと預かり口から消えていること、「受け取らずに消す」、別の Apple Account では何も出ないこと、サインインの取り消し。

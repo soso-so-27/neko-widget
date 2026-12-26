@@ -41,6 +41,8 @@ const $=id=>document.getElementById(id),root=document.documentElement;
 const english=root.lang.startsWith('en'),t=(ja,en)=>english?en:ja;
 const api=root.dataset.api||'',client=root.dataset.client||'';
 const arrived=new URLSearchParams(location.hash.slice(1));
+// Apple's page, opened from here next, gets no handle on the tool page.
+try{window.opener=null}catch{}
 // Clean the address at once: the ticket and Apple's answer stay out of the history.
 history.replaceState(null,'',location.pathname);
 const memory={
