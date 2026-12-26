@@ -39,6 +39,9 @@ export interface Env extends GroupReportMailEnv {
   GROUP_APNS_RUNTIME_ENABLED?: string;
   GROUP_NOTIFICATION_COALESCING_ENABLED?: string;
   GROUP_WINDOW_MANAGEMENT_RUNTIME_ENABLED?: string;
+  /// A first window without Plus, and its owner's first photo (migration
+  /// 0101). Anything but YES keeps creation and delivery as they were.
+  GROUP_FIRST_PHOTO_RUNTIME_ENABLED?: string;
   /// Exact, independent server-side switch for accepting new moderation
   /// report reservations, ciphertext uploads and commits. Report cleanup,
   /// retention and deletion remain available when this is disabled.

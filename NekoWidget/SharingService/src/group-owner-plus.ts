@@ -8,10 +8,17 @@ export interface GroupDeliveryPolicy {
   deliveryStatus:'active'|'paused';
   deliveryReason:'owner_plus'|'owner_plus_required';
   ownerParticipantId:string;
+  /// Only while the first-photo gate is ON, the owner has no Plus and their
+  /// first photo is unused. Older clients ignore it and see a paused window.
+  firstPhoto?:'available';
 }
 // Apple introductory-offer transactions qualify through the same verified
 // subscription authority. No local day counter, room-age trial or extra grace.
 // An absent/misconfigured upper gate is NOT paid access.
+// 12/26: with GROUP_FIRST_PHOTO_RUNTIME_ENABLED, a person's one window can be
+// made without Plus and its owner's first photo is delivered once someone
+// else has joined (migration 0101). That is a count of one, not a period.
+export function groupFirstPhotoEnabled(env:Env):boolean { return env.GROUP_FIRST_PHOTO_RUNTIME_ENABLED==='YES'; }
 function storeEnvironment(env:Env):'Production'|'Sandbox'|null {
   if(!billingEffectiveEntitlementRuntimeEnabled(env))return null;
   if(billingStoreEnvironmentAccepted(env,'Production'))return 'Production';
@@ -25,13 +32,21 @@ function storePolicy(env:Env) {
 }
 export function groupCreationPolicyStatements(env:Env,windowId:string,personId:string,operationId:string):D1PreparedStatement[] {
   const policy=storePolicy(env);
-  return [env.DB.prepare(`INSERT INTO group_creation_environment_checks
+  const table=groupFirstPhotoEnabled(env)?'group_creation_first_window_checks':'group_creation_environment_checks';
+  return [env.DB.prepare(`INSERT INTO ${table}
       (id,space_id,owner_person_id,store_environment,accept_sandbox_in_production) VALUES (?,?,?,?,?)`)
       .bind(operationId,windowId,personId,policy.environment,policy.acceptSandbox),
-    env.DB.prepare('DELETE FROM group_creation_environment_checks WHERE id=?').bind(operationId)];
+    env.DB.prepare(`DELETE FROM ${table} WHERE id=?`).bind(operationId)];
 }
-export function groupDeliveryPolicyStatements(env:Env,windowId:string):D1PreparedStatement[] {
+/// `commit` names the photo being delivered and who delivers it. With the
+/// first-photo gate ON, that check also records the owner's first photo.
+export function groupDeliveryPolicyStatements(env:Env,windowId:string,
+  commit?:{personId:string;momentId:string;now:number}):D1PreparedStatement[] {
   const id=crypto.randomUUID(),policy=storePolicy(env);
+  if(commit && groupFirstPhotoEnabled(env)) return [env.DB.prepare(`INSERT INTO group_delivery_first_photo_checks
+      (id,space_id,actor_person_id,moment_id,checked_at,store_environment,accept_sandbox_in_production) VALUES (?,?,?,?,?,?,?)`)
+      .bind(id,windowId,commit.personId,commit.momentId,commit.now,policy.environment,policy.acceptSandbox),
+    env.DB.prepare('DELETE FROM group_delivery_first_photo_checks WHERE id=?').bind(id)];
   return [env.DB.prepare(`INSERT INTO group_delivery_environment_checks
       (id,space_id,store_environment,accept_sandbox_in_production) VALUES (?,?,?,?)`)
       .bind(id,windowId,policy.environment,policy.acceptSandbox),
@@ -39,16 +54,18 @@ export function groupDeliveryPolicyStatements(env:Env,windowId:string):D1Prepare
 }
 export async function groupDeliveryPolicies(env:Env,windowIds:readonly string[]):Promise<Map<string,GroupDeliveryPolicy>> {
   if(windowIds.length===0)return new Map();
-  const policy=storePolicy(env);
+  const policy=storePolicy(env),first=groupFirstPhotoEnabled(env);
   const rows=await env.DB.prepare(`SELECT w.space_id,w.owner_participant_id,
+      ${first?'(CASE WHEN EXISTS (SELECT 1 FROM group_first_photo_uses u WHERE u.person_id=w.owner_person_id) THEN 0 ELSE 1 END)':'0'} AS first_unused,
       (CASE WHEN EXISTS (
         SELECT 1 FROM group_verified_plus_people p WHERE p.person_id=w.owner_person_id
           AND (p.environment=? OR (?=1 AND p.environment='Sandbox')))
         THEN 'owner_plus' ELSE 'owner_plus_required' END) AS reason
       FROM group_window_owner_policy w WHERE w.space_id IN (${windowIds.map(()=>'?').join(',')})`)
-    .bind(policy.environment,policy.acceptSandbox,...windowIds).all<{space_id:string;owner_participant_id:string;reason:GroupDeliveryPolicy['deliveryReason']}>();
+    .bind(policy.environment,policy.acceptSandbox,...windowIds).all<{space_id:string;owner_participant_id:string;first_unused:number;reason:GroupDeliveryPolicy['deliveryReason']}>();
   return new Map(rows.results.map(r=>[r.space_id,{deliveryStatus:r.reason==='owner_plus_required'?'paused':'active',
-    deliveryReason:r.reason,ownerParticipantId:r.owner_participant_id}]));
+    deliveryReason:r.reason,ownerParticipantId:r.owner_participant_id,
+    ...(r.reason==='owner_plus_required' && r.first_unused===1?{firstPhoto:'available' as const}:{})}]));
 }
 
 export async function connectGroupBilling(request:Request,env:Env,actor:GroupActor,bytes:Uint8Array,body:JsonRecord):Promise<Response> {

@@ -60,6 +60,8 @@ export async function createGroupWindow(env:Env,actor:GroupActor,body:JsonRecord
   const response={operationId,windowId:r.windowId,participantId:member.participantId,revision:1,keyEpoch:1,serverNow:actor.now};
   // The first window already needs verified Plus, including Apple's active
   // introductory offer. Owned five and total ten are independent limits.
+  // With the first-photo gate ON, a person's one window needs no Plus while
+  // their first photo is unused (group-owner-plus.ts, migration 0101).
   const ownedLimit=5;
   const participation=await participationStatements(env,body.participationProofs,roster);
   await env.DB.batch([...groupAuthorizationStatements(env,actor),
