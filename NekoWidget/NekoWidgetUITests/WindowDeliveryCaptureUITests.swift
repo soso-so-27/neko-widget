@@ -1014,8 +1014,11 @@ final class GroupPhotoEntryUITests: XCTestCase {
                 let deny = alert.buttons.matching(NSPredicate(format: "label IN %@", ["Don’t Allow", "Don't Allow", "許可しない"])).firstMatch
                 if deny.exists { deny.tap() }
             }
-            let tab = app.tabBars.buttons["まど"]
-            (tab.exists ? tab : app.buttons["main-tab-windows"]).tap()
+            // The tab is named in the app's language; the sample window's name is not.
+            let named = app.tabBars.buttons[language == "(en)" ? "Window" : "まど"].firstMatch
+            let tab = named.waitForExistence(timeout: 8) ? named : app.buttons["main-tab-windows"].firstMatch
+            XCTAssertTrue(tab.waitForExistence(timeout: 12), "\(language) \(delivery): no window tab. " + app.debugDescription)
+            tab.tap()
             let card = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "実家のまど")).firstMatch
             let members = app.buttons["group-window-open-members"]
             if !members.waitForExistence(timeout: 3) {
