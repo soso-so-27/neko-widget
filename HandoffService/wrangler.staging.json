@@ -1,0 +1,45 @@
+{
+  "name": "neko-handoff-staging",
+  "account_id": "829a34ef925a39d81b0e9e08800d7c7f",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-08-17",
+  "workers_dev": true,
+  "preview_urls": false,
+  "logpush": false,
+  "observability": {
+    "enabled": false
+  },
+  "limits": {
+    "cpu_ms": 50
+  },
+  "vars": {
+    "HANDOFF_ENABLED": "NO",
+    "WEB_CLIENT_ID": "",
+    "APP_BUNDLE_ID": "jp.nekowidget.app",
+    "WEB_ORIGIN": "https://nekonomado.com"
+  },
+  "kv_namespaces": [
+    {
+      "binding": "DRAFTS",
+      "id": "00000000000000000000000000000000"
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "LIMIT_ALL",
+      "namespace_id": "11020741",
+      "simple": {
+        "limit": 600,
+        "period": 60
+      }
+    },
+    {
+      "name": "LIMIT_OWNER",
+      "namespace_id": "11020742",
+      "simple": {
+        "limit": 60,
+        "period": 60
+      }
+    }
+  ]
+}
