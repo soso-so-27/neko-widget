@@ -31,6 +31,48 @@ final class GroupTodayRowTests: XCTestCase {
         XCTAssertFalse(GroupWindowPhotoSelection.canDeliver(legacy))
     }
 
+    /// 12/26: a first window made without Plus. Until its owner's first
+    /// photo it invites and shows as an open window; only the owner delivers,
+    /// once someone else is in it. After that photo it is a stopped window.
+    func testFirstWindowDeliversOnlyItsOwnersFirstPhotoOnceSomeoneJoined() {
+        func first(me: String, _ ids: [String], available: Bool? = true) -> GroupWindow {
+            let members = ids.enumerated().map { index, id in
+                GroupMember(id: id, personID: id, displayName: id, role: index == 0 ? .owner : .member, state: .active, devices: [])
+            }
+            return GroupWindow(id: "window", name: "家族", revision: 1, keyEpoch: 1, myParticipantID: me,
+                               myRole: me == ids[0] ? .owner : .member, state: .active, members: members,
+                               deliveryStatus: .paused, deliveryReason: .ownerPlusRequired, ownerParticipantID: ids[0],
+                               firstPhotoAvailable: available)
+        }
+        let alone = first(me: "owner", ["owner"])
+        XCTAssertTrue(alone.awaitsFirstPhoto)
+        XCTAssertFalse(GroupWindowPresentation.isPaused(alone))
+        XCTAssertTrue(GroupWindowPresentation.offersSeatsRow(alone, photoCount: 0))
+        XCTAssertFalse(GroupWindowPhotoSelection.canDeliver(alone))
+        XCTAssertEqual(GroupWindowPresentation.firstPhotoNote(alone),
+                       GroupWindowPresentation.message(for: GroupSubscriptionError.firstPhotoNeedsMember))
+
+        let joined = first(me: "owner", ["owner", "family"])
+        XCTAssertFalse(GroupWindowPresentation.isPaused(joined))
+        XCTAssertTrue(GroupWindowPhotoSelection.canDeliver(joined))
+        XCTAssertEqual(GroupWindowPresentation.firstPhotoNote(joined),
+                       NSLocalizedString("最初の1枚まで、申し込みなしで届けられます。", comment: ""))
+
+        let invited = first(me: "family", ["owner", "family"])
+        XCTAssertFalse(GroupWindowPresentation.isPaused(invited))
+        XCTAssertFalse(GroupWindowPhotoSelection.canDeliver(invited))
+        XCTAssertEqual(GroupWindowPresentation.firstPhotoNote(invited),
+                       String(format: NSLocalizedString("いま届けられるのは、%@の最初の1枚だけです。", comment: ""),
+                              GroupWindowPresentation.pausedOwnerPhrase(invited)))
+
+        // After the first photo the relay no longer says it is available.
+        let used = first(me: "owner", ["owner", "family"], available: nil)
+        XCTAssertFalse(used.awaitsFirstPhoto)
+        XCTAssertTrue(GroupWindowPresentation.isPaused(used))
+        XCTAssertFalse(GroupWindowPresentation.offersSeatsRow(used, photoCount: 1))
+        XCTAssertFalse(GroupWindowPhotoSelection.canDeliver(used))
+    }
+
     func testCardKeepsTheLastSelectedRecipient() {
         var recipients = WindowCardRecipients(target: "second")
         recipients.toggle("second")

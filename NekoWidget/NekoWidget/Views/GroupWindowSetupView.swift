@@ -39,6 +39,8 @@ enum GroupWindowPresentation {
                 return NSLocalizedString("まどを作るには、Plusが必要です。", comment: "")
             case .windowPaused:
                 return NSLocalizedString("このまどは止まっています。作った人がPlusを続けると、また写真を届けられます。", comment: "")
+            case .firstPhotoNeedsMember:
+                return NSLocalizedString("だれかが入ると、最初の1枚を届けられます。", comment: "")
             }
         }
         if let error = error as? GroupInvitationError {
@@ -141,8 +143,20 @@ enum GroupWindowPresentation {
         return name.map { String(format: NSLocalizedString("作った%@", comment: ""), GroupDisplayName.withSan($0)) } ?? NSLocalizedString("まどを作った人", comment: "")
     }
 
+    /// 12/26: a first window before its owner's first photo is not stopped:
+    /// it invites and shows as an open window does.
     static func isPaused(_ window: GroupWindow) -> Bool {
-        window.deliveryStatus == .paused
+        window.isDeliveryStopped
+    }
+
+    /// 12/26: a first window before its owner's first photo, in one sentence:
+    /// what can be delivered now.
+    static func firstPhotoNote(_ window: GroupWindow) -> String {
+        if !window.canManage {
+            return String(format: NSLocalizedString("いま届けられるのは、%@の最初の1枚だけです。", comment: ""), pausedOwnerPhrase(window))
+        }
+        return window.memberCount > 1 ? NSLocalizedString("最初の1枚まで、申し込みなしで届けられます。", comment: "")
+            : GroupWindowPresentation.message(for: GroupSubscriptionError.firstPhotoNeedsMember)
     }
 
     static func isMyWindow(_ window: GroupWindow) -> Bool {
