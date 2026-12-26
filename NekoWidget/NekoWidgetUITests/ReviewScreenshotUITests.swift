@@ -2066,7 +2066,7 @@ final class ReviewScreenshotUITests: XCTestCase {
             guard page.exists, page.label.contains(trial ? "8月4日" : "12月18日"), price.label.contains("980"),
                   price.label.contains("自動更新") else { return "missing personal sample or renewal terms" }
             if trial {
-                guard purchase.label.contains("14日間無料") else { return "eligible trial missing" }
+                guard purchase.label.contains("7日間無料") else { return "eligible trial missing" }
             } else {
                 guard !purchase.label.contains("無料"), !price.label.contains("その後") else {
                     return "ineligible offer advertised a free trial"
@@ -2116,7 +2116,7 @@ final class ReviewScreenshotUITests: XCTestCase {
                   exit.isHittable, exit.isEnabled, purchase.isHittable else {
                 return "leaving the scan page did not open the first-day offer"
             }
-            guard purchase.label.contains("14日間無料"),
+            guard purchase.label.contains("7日間無料"),
                   toGuide.descendants(matching: .any)["initial-book-sample"].firstMatch.exists else {
                 return "missing the trial or the sample over a found photo"
             }
@@ -3135,7 +3135,7 @@ final class ReviewScreenshotUITests: XCTestCase {
 
     /// 11/25: the App Store's in-app purchase review screenshot: the Plus
     /// sheet from 設定 as a release build shows it (no seasonal movie row),
-    /// with the sample ¥980 and 14-day trial (no charge, no account).
+    /// with the sample ¥980 and 7-day trial (no charge, no account).
     @MainActor
     func test25PlusPurchaseReview() {
         let app = launch(["--membership-offer-ui-fixture", "--seasonal-movie-hidden"])

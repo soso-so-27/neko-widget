@@ -922,7 +922,7 @@ class PlusPurchaseFoundationTests(unittest.TestCase):
                      "membership-offer-privacy"):
             self.assertIn(f'.accessibilityIdentifier("{link}")', view)
         ui = source("NekoWidgetUITests/PhotoPermissionUITests.swift")
-        self.assertIn('"14日間無料で試す"', ui)
+        self.assertIn('"7日間無料で試す"', ui)
         self.assertIn('"その後 月額¥980（自動更新）"', ui)
         self.assertIn('XCTAssertEqual(purchase.label, "Plusを始める")', ui)
         self.assertIn('"月額¥980（自動更新）"', ui)

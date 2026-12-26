@@ -168,13 +168,13 @@ struct MembershipOfferPresentation: Equatable {
     /// "月額¥980" — the billed amount, always shown.
     let priceText: String
     let renewalText: String
-    /// "14日間無料" only when StoreKit reports introductory-offer eligibility.
+    /// "7日間無料" only when StoreKit reports introductory-offer eligibility.
     let trialText: String?
     let purchaseTitle: String
     /// "その後 月額¥980（自動更新）" under the trial button; `nil` without a trial.
     let afterTrialText: String?
     let isPreview: Bool
-    /// StoreKit's trial length as given (NSLocalizedString("14日間", comment: "")); `nil` without a trial.
+    /// StoreKit's trial length, weeks said in days (NSLocalizedString("7日間", comment: "")); `nil` without a trial.
     var trialPeriod: String? = nil
 
     /// The button without a trial: the price is said once, under it (11/10).
@@ -785,9 +785,9 @@ final class MembershipOfferModel: ObservableObject {
             load: {
                 MembershipOfferPresentation.monthly(
                     displayPrice: ProcessInfo.processInfo.environment["NEKO_REVIEW_DISPLAY_PRICE"] ?? "¥980",
-                    trialPeriod: eligibleForIntroOffer ? NSLocalizedString("14日間", comment: "") : nil,
+                    trialPeriod: eligibleForIntroOffer ? NSLocalizedString("7日間", comment: "") : nil,
                     isPreview: true, trialEnd: eligibleForIntroOffer && NekoDisplayLocale.usesEnglish
-                        ? Calendar.nekoGregorian.date(byAdding: .day, value: 14, to: .now) : nil
+                        ? Calendar.nekoGregorian.date(byAdding: .day, value: 7, to: .now) : nil
                 )
             },
             purchase: { _ in purchaseResult },
@@ -825,7 +825,7 @@ final class MembershipOfferModel: ObservableObject {
             load: {
                 reads += 1
                 return reads == 1 ? nil
-                    : MembershipOfferPresentation.monthly(displayPrice: "¥980", trialPeriod: NSLocalizedString("14日間", comment: ""), isPreview: true)
+                    : MembershipOfferPresentation.monthly(displayPrice: "¥980", trialPeriod: NSLocalizedString("7日間", comment: ""), isPreview: true)
             },
             purchase: { _ in .completed },
             restore: { .nothingToRestore })
@@ -1009,12 +1009,26 @@ private final class MembershipStoreKitClient {
     }
 
     private static func periodText(_ period: Product.SubscriptionPeriod, count: Int) -> String? {
-        let (value, overflow) = period.value.multipliedReportingOverflow(by: count)
-        guard !overflow, value > 0 else { return nil }
+        let (total, overflow) = period.value.multipliedReportingOverflow(by: count)
+        guard !overflow, total > 0 else { return nil }
+        // 12/26: weeks are said in days. The App Store gives a one-week
+        // trial in days and Xcode's test store in weeks; the store page and
+        // the site count days, so the button counts days either way.
+        let shownUnit: Product.SubscriptionPeriod.Unit
+        let value: Int
+        if period.unit == .week {
+            let (days, tooLong) = total.multipliedReportingOverflow(by: 7)
+            guard !tooLong else { return nil }
+            shownUnit = .day
+            value = days
+        } else {
+            shownUnit = period.unit
+            value = total
+        }
         if NekoDisplayLocale.usesEnglish {
             var components = DateComponents()
             let unit: NSCalendar.Unit
-            switch period.unit {
+            switch shownUnit {
             case .day: components.day = value; unit = .day
             case .week: components.weekOfMonth = value; unit = .weekOfMonth
             case .month: components.month = value; unit = .month
@@ -1029,7 +1043,7 @@ private final class MembershipStoreKitClient {
             formatter.unitsStyle = .full
             return formatter.string(from: components)
         }
-        switch period.unit {
+        switch shownUnit {
         case .day: return String(format: NSLocalizedString("%@日間", comment: ""), "\(value)")
         case .week: return String(format: NSLocalizedString("%@週間", comment: ""), "\(value)")
         case .month: return String(format: NSLocalizedString("%@か月間", comment: ""), "\(value)")
