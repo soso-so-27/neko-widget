@@ -29,12 +29,15 @@
 - Apple の利用者識別子そのものは保存しない。名前もメールも求めない（サインインで範囲を要求しない）。
 - 中身の形は #1382 の `jp.nekowidget.web-record` 版 1 をそのまま使う。アプリは受け取った中身を自分でも検査する。
 - 設定がそろうまで動かない（503）。
+- 入力するページ（`/tools/…`）は、これまでどおりサーバーとつながらない（`connect-src 'none'`）。送るのは別の1ページ（`/tools/keep/`、`/en/tools/keep/`）だけで、行き先は預かり口だけ。入力するページは、同じブラウザで開いたそのページに、仕上がりを開いている間だけ中身を渡す。
+- `docs/tools/keep.json` に預かり口の住所と Services ID を入れるまで、ボタンも送るページも公開物に含めない。入れると、「サーバーに送りません」の文は梱包のときに置き換わる（残っていたら梱包が止まる）。
 
 ## 変わること
 
 - Web の「入力した内容と写真はサーバーに送りません」は、「『アプリに残す』を押したときだけ預けます」に変わる（日英）。
 - プライバシーポリシー（日英）に、預かるもの・期間・消し方を足す。App Store のプライバシーの申告も見直す。
-- Apple Developer で、Web 用の Services ID と戻り先（nekonomado.com）を登録する。
+- Apple Developer で、Web 用の Services ID と戻り先（`https://nekonomado.com/tools/keep/` と `https://nekonomado.com/en/tools/keep/`）を登録する。
+- 預かり口は `nekonomado.com` の下の名前（例 `handoff.nekonomado.com`）で配る。梱包はそれ以外の住所を受け付けない。
 
 ## 段階
 
@@ -47,4 +50,5 @@
 
 - 本物の Apple のサインインと Cloudflare での動作（検査は代わりの鍵と保存先）。
 - Instagram などのアプリ内ブラウザでのサインイン。通らなければ「Safari で開く」を案内する。
+- iPhone の Safari で、別のタブを開いたあとも元のページが中身を渡せること（手元の確認はパソコンの Chromium）。
 - Web とアプリで同じ利用者識別子になること（同じチームで Services ID を主の App ID に結び付ける前提。設定のあとに実機で確かめる）。

@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="format-detection" content="telephone=no">
+<title>アプリに残す｜ねこのまど</title>
+<style>
+:root{font:16px/1.75 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic",sans-serif;color:#2b3033;background:#f6f7f7;--dim:#5d666c}
+*{box-sizing:border-box} [hidden]{display:none!important}
+body,h1,p,ul,ol{margin:0} body{padding:0 0 env(safe-area-inset-bottom);-webkit-font-smoothing:antialiased}
+main{width:min(88vw,520px);margin:auto;padding:44px 0 40px}
+h1{font-size:clamp(23px,5.8vw,28px);letter-spacing:.06em;font-weight:550;line-height:1.45;margin-bottom:18px}
+ul,ol{padding-left:1.3em;display:grid;gap:8px;font-size:15px;line-height:1.8}
+#status{min-height:1.75em;margin:22px 0 10px;font-size:15px;color:var(--dim)}
+a,button{font:inherit;color:inherit;background:none;border:none;cursor:pointer;text-decoration:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;min-height:48px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+button:active,a:active{opacity:.66}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid #315f6a;outline-offset:3px}
+.primary{width:100%;font-weight:550;letter-spacing:.02em;background:#000;color:#fff;border-radius:30px;padding:0 24px}
+#tools{color:var(--dim);font-size:15px;margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+<h1 id="title"></h1>
+<ul id="points" hidden></ul>
+<ol id="next" hidden></ol>
+<p id="status" role="status"></p>
+<button id="go" class="primary" hidden></button>
+<a id="store" class="primary" rel="noopener noreferrer" hidden></a>
+<a id="tools" hidden></a>
+</main>
+<script>
+'use strict';
+// The only tools page that may talk to a server, and only to the hand-off service.
+// It receives one finished item from the tool page in this browser, and sends it
+// after the person has read what happens and signed in with Apple.
+const $=id=>document.getElementById(id),root=document.documentElement;
+const english=root.lang.startsWith('en'),t=(ja,en)=>english?en:ja;
+const api=root.dataset.api||'',client=root.dataset.client||'';
+const arrived=new URLSearchParams(location.hash.slice(1));
+// Clean the address at once: the ticket and Apple's answer stay out of the history.
+history.replaceState(null,'',location.pathname);
+const memory={
+ get(){try{const v=JSON.parse(sessionStorage.getItem('keep'));return v&&typeof v==='object'?v:{}}catch{return {}}},
+ set(v){try{sessionStorage.setItem('keep',JSON.stringify(v));return true}catch{return false}},
+ clear(){try{sessionStorage.removeItem('keep')}catch{}}
+};
+const say=(ja,en)=>{$('status').textContent=t(ja,en)};
+function list(id,items){
+ $(id).replaceChildren(...items.map(text=>{const li=document.createElement('li');li.textContent=text;return li}));
+ $(id).hidden=!items.length;
+}
+function view(state){
+ $('title').textContent=state==='done'?t('あずけました','It’s waiting for you'):t('アプリに残す','Keep it in the app');
+ list('points',state==='ask'?[
+  t('いま仕上げた1件（入力した内容と写真）を、ねこのまどのサーバーにあずけます。','The one item you just finished (your entries and photo) is left on the Whisker Window server.'),
+  t('あずかるのは最長30日です。アプリで受け取ると、サーバーからは消えます。','It is held for up to 30 days, and removed from the server once the app takes it.'),
+  t('Apple でサインインします。名前やメールアドレスは受け取りません。','You sign in with Apple. We do not receive your name or email address.')]:[]);
+ list('next',state==='done'?[
+  t('iPhone に「ねこのまど」を入れます。','Get Whisker Window on your iPhone.'),
+  t('アプリで「Web で作ったものを受け取る」を開き、同じ Apple Account でサインインします。','In the app, open “Get what I made on the web” and sign in with the same Apple Account.')]:[]);
+ $('go').hidden=state!=='ask';$('go').disabled=false;
+ $('go').textContent=t('Apple でサインインしてあずける','Sign in with Apple and leave it');
+ $('store').hidden=state!=='done';$('store').textContent=t('App Store で見る','View on the App Store');
+ $('store').href=t('https://apps.apple.com/jp/app/apple-store/id6801962436?pt=129316169&ct=web_keep&mt=8','https://apps.apple.com/app/apple-store/id6801962436?pt=129316169&ct=web_keep_en&mt=8');
+ $('tools').hidden=state!=='lost';$('tools').textContent=t('道具の一覧へ','All tools');$('tools').href=t('/tools/','/en/tools/');
+ if(state==='lost')say('道具のページで仕上がりを開いたまま、「アプリに残す」を押してください。','Open a preview on a tool page, then choose “Keep it in the app” there.');
+ else if(state==='done')say('このページは閉じて大丈夫です。','You can close this page.');
+ else if(state==='working')say('あずけています…','Leaving it…');
+ else $('status').textContent='';
+}
+// The tool page, still open in this browser, hands over the item for this ticket only.
+function ask(ticket){
+ return new Promise((resolve,reject)=>{
+  const channel=new BroadcastChannel('nekonomado-keep');let tries=0;
+  const stop=()=>{clearInterval(timer);channel.close()};
+  channel.onmessage=e=>{
+   if(!e.data||e.data.ticket!==ticket)return;
+   stop();if(e.data.record)resolve(e.data.record);else reject(Error('gone'));
+  };
+  const call=()=>{if(++tries>8){stop();reject(Error('gone'))}else channel.postMessage({want:ticket})};
+  const timer=setInterval(call,1000);call();
+ });
+}
+let held=null;
+async function begin(ticket){
+ view('ask');$('go').disabled=true;say('準備しています…','Getting it ready…');
+ try{held=await ask(ticket)}catch{memory.clear();view('lost');return}
+ // Kept in this tab only, so it survives the trip to Apple's page. If it does not fit, it is asked for again afterwards.
+ if(!memory.set({ticket,record:held}))memory.set({ticket});
+ $('go').disabled=false;$('status').textContent='';
+}
+async function signIn(){
+ $('go').disabled=true;say('Apple のサインインを開いています…','Opening Sign in with Apple…');
+ try{
+  const reply=await fetch(api+'/v1/nonce',{cache:'no-store'});
+  if(!reply.ok)throw Error('nonce');
+  const {nonce}=await reply.json(),state=crypto.randomUUID();
+  if(typeof nonce!=='string')throw Error('nonce');
+  const saved=memory.get();
+  if(!memory.set({...saved,state,nonce})&&!memory.set({ticket:saved.ticket,state,nonce}))throw Error('storage');
+  location.assign('https://appleid.apple.com/auth/authorize?'+new URLSearchParams({client_id:client,
+   redirect_uri:location.origin+location.pathname,response_type:'code id_token',response_mode:'fragment',state,nonce}));
+ }catch{$('go').disabled=false;say('いまはつながりません。時間をおいてお試しください。','Couldn’t connect. Please try again later.')}
+}
+async function leave(saved,identityToken){
+ view('working');
+ let record=saved.record;
+ if(!record){try{record=await ask(saved.ticket)}catch{memory.clear();view('lost');return}}
+ held=record;
+ let status=0;
+ try{
+  status=(await fetch(api+'/v1/drafts',{method:'POST',headers:{'content-type':'application/json'},
+   body:JSON.stringify({identityToken,nonce:saved.nonce,record})})).status;
+ }catch{}
+ if(status===201){memory.clear();held=null;view('done');return}
+ if(!memory.set({ticket:saved.ticket,record}))memory.set({ticket:saved.ticket});
+ view('ask');
+ if(status===409)say('あずけられるのは10件までです。アプリで受け取ってから、もう一度お試しください。','Up to 10 items can wait at once. Take them in the app, then try again.');
+ else if(status===413||status===400)say('この内容はあずけられませんでした。写真を選び直してお試しください。','This item couldn’t be left. Try again with a different photo.');
+ else if(status===401)say('サインインを確かめられませんでした。もう一度お試しください。','We couldn’t confirm the sign-in. Please try again.');
+ else say('いまはあずけられません。時間をおいてお試しください。','It couldn’t be left right now. Please try again later.');
+}
+$('go').onclick=signIn;
+const saved=memory.get(),ticket=arrived.get('t')||'';
+if(!api||!client)view('lost');
+else if(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(ticket))begin(ticket);
+else if(arrived.has('state')||arrived.has('error')){
+ const token=arrived.get('id_token')||'';
+ if(!saved.ticket)view('lost');
+ else if(arrived.has('error')||!token||!saved.state||!saved.nonce||arrived.get('state')!==saved.state){
+  const kept={ticket:saved.ticket};if(saved.record)kept.record=saved.record;
+  if(!memory.set(kept))memory.set({ticket:saved.ticket});
+  if(saved.record){held=saved.record;view('ask');say('サインインを取り消しました。','Sign-in was cancelled.')}
+  else begin(saved.ticket);
+ }else leave(saved,token);
+}
+else if(saved.ticket&&saved.record){held=saved.record;view('ask')}
+else if(saved.ticket)begin(saved.ticket);
+else view('lost');
+</script>
+</body>
+</html>
