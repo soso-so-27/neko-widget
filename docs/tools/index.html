@@ -50,6 +50,9 @@ body:has(#output:not([hidden])){background:var(--paper)}
 #output h1{font-size:18px;text-align:center;margin-bottom:14px}#deliver{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 20px;margin:18px 0 6px}
 #deliver button,#deliver a{font-size:15px}
 #status{text-align:center;font-size:14px}
+/* KEEP_BEGIN */
+#keepBox{text-align:center;border-top:1px solid var(--light);margin:14px 0 6px;padding-top:16px}#keep{font-size:15px;font-weight:550;border:1px solid #2d3235;border-radius:30px;padding:0 22px}#keepNote{margin-top:6px}
+/* KEEP_END */
 #editAgain{margin:0 auto 28px;display:flex}
 #back{gap:6px}#privacy{font-size:13px;color:var(--dim);text-align:center;margin:16px 0 32px}
 @page{size:A4;margin:8mm}
@@ -322,7 +325,7 @@ function render(d){
   if(!b)return reject(Error('image'));
   const file=new File([b],d.kind+'-'+d.day+'.jpg',{type:'image/jpeg'});
   const plain=[display,subtitle,...rows.map(([k,v])=>(kit?'□ ':'')+labels[k]+'　'+v)].filter(Boolean).join('\n');
-  resolve({file,url:URL.createObjectURL(file),plain});
+  resolve({file,url:URL.createObjectURL(file),plain,data:d});
  },'image/jpeg',.95));
 }
 $('prepare').onclick=async()=>{
@@ -361,6 +364,52 @@ $('share').onclick=async()=>{
  catch(e){if(e.name!=='AbortError'&&out===result){$('share').hidden=true;$('fileSave').hidden=false}}
 };
 $('print').onclick=()=>window.print();
+/* KEEP_BEGIN */
+// Handing a finished item to the app happens on its own page (/tools/keep/).
+// This page still cannot reach a server. It only answers that page, in this
+// browser, while the same preview is open and the ticket made here is shown.
+if(document.documentElement.dataset.keep){
+ const box=document.createElement('div'),keep=document.createElement('button'),note=document.createElement('small');
+ box.id='keepBox';keep.id='keep';note.id='keepNote';
+ keep.textContent=t('アプリに残す','Keep it in the app');
+ note.textContent=t('別のページが開きます。そこでサインインするまで、何も送りません。','Opens another page. Nothing is sent until you sign in there.');
+ box.append(keep,note);$('editAgain').before(box);
+ let offer=null;
+ // A JPEG no longer than 1600px, drawn again so nothing of the original file comes along.
+ const photo=im=>{
+  const scale=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight));
+  const c=document.createElement('canvas'),g=c.getContext('2d');
+  c.width=Math.max(1,Math.round(im.naturalWidth*scale));c.height=Math.max(1,Math.round(im.naturalHeight*scale));
+  g.fillStyle='white';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);
+  try{
+   for(const quality of [.86,.7,.5]){
+    const url=c.toDataURL('image/jpeg',quality),head='data:image/jpeg;base64,';
+    if(url.startsWith(head)&&url.length-head.length<=1200000)return url.slice(head.length);
+   }
+  }finally{c.width=c.height=1}
+  throw Error('photo');
+ };
+ keep.onclick=()=>{
+  const out=result;if(!out)return;
+  const ticket=crypto.randomUUID();
+  if(!window.open(t('/tools/keep/','/en/tools/keep/')+'#t='+ticket)){
+   say('status','このブラウザでは開けませんでした。Safari で開いてお試しください。','This browser couldn’t open the page. Try again in Safari.');return
+  }
+  out.id=out.id||crypto.randomUUID();
+  offer?.close();offer=new BroadcastChannel('nekonomado-keep');
+  const channel=offer;
+  channel.onmessage=e=>{
+   if(!e.data||e.data.want!==ticket)return;
+   if(out!==result){channel.postMessage({ticket,gone:true});return}
+   try{
+    const d=out.data,record={format:'jp.nekowidget.web-record',version:1,id:out.id,kind:d.kind,name:d.name,day:d.day,fields:d.fields};
+    if(d.image)record.jpeg=photo(d.image);
+    channel.postMessage({ticket,record});
+   }catch{channel.postMessage({ticket,gone:true})}
+  };
+ };
+}
+/* KEEP_END */
 window.addEventListener('hashchange',route);
 route();
 </script></body></html>

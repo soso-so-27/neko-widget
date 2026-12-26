@@ -16,6 +16,9 @@ xcrun --sdk macosx swiftc -parse-as-library \
   NekoWidget/Services/RootSyncStore.swift ci/verify-root-sync-store.swift \
   -o "$RUNNER_TEMP/root-sync-tests"
 "$RUNNER_TEMP/root-sync-tests"
+xcrun --sdk macosx swiftc -parse-as-library -target "$(uname -m)-apple-macos14.0" \
+  NekoWidget/Views/WebCatRecord.swift ci/verify-web-cat-records.swift -o "$RUNNER_TEMP/web-records"
+"$RUNNER_TEMP/web-records"
 fi
 
 # 11/16: tool photos must pass the save server's JPEG rule (max 4096 px, no MPF).

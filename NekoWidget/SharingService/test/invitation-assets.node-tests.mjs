@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { access, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { preparePublicDocuments, prepareInvitationAssets, applicationIdentifier, policyPaths, readingPaths, englishPaths, policyFile, readToolWords } from '../scripts/invitation-assets.mjs';
+import { preparePublicDocuments, prepareInvitationAssets, applicationIdentifier, policyPaths, readingPaths, englishPaths, policyFile, readToolWords, readKeepSettings } from '../scripts/invitation-assets.mjs';
 
 test('packs both exact invitation paths from docs with hash-scoped active content and unchanged AASA', async () => {
   const parent = await mkdtemp(join(tmpdir(), 'neko-invitation-'));
@@ -327,6 +327,44 @@ test('packages exactly the landing page resources, and requires its private expo
   for (const path of ['/app/', '/app/index.html']) {
     const section = headers.split('\n' + path + '\n')[1].split(/\n(?=\S)/)[0];
     assert.match(section, /Cache-Control: public, max-age=0, must-revalidate, no-transform/);
+  }
+  // 12/26: the hand-off to the app. Nothing of it ships until docs/tools/keep.json is filled in.
+  assert.equal(await readKeepSettings(), null);
+  await assert.rejects(access(join(out, 'tools/keep')), {code: 'ENOENT'});
+  assert.doesNotMatch(tools + toolsEn + routes + headers, /data-keep|KEEP_|keepBox|nekonomado-keep|\/tools\/keep\//u);
+  assert.ok(tools.includes('<p id="privacy">入力した内容と写真はサーバーに送りません。</p>') && toolsEn.includes('<p id="privacy">Your entries and photo stay in your browser.</p>'));
+  const kept = join(parent, 'kept'), settings = {api: 'https://handoff.nekonomado.com', client: 'jp.nekowidget.web'};
+  await prepareInvitationAssets(kept, store, settings);
+  const keptHeaders = await readFile(join(kept, '_headers'), 'utf8'), keptRoutes = await readFile(join(kept, '_redirects'), 'utf8');
+  const policyOf = (text, path) => text.split('\n' + path + '\n')[1].split(/\n(?=\S)/)[0];
+  for (const [lang, route] of [['ja', '/tools/keep/'], ['en', '/en/tools/keep/']]) {
+    const page = await readFile(join(kept, route.slice(1) + 'index.html'), 'utf8');
+    assert.ok(page.startsWith('<!doctype html>\n<html lang="' + lang + '" data-api="https://handoff.nekonomado.com" data-client="jp.nekowidget.web">'));
+    assert.ok(page.includes('<meta name="robots" content="noindex">'));
+    assert.ok(keptRoutes.includes(route + ' ' + route + 'index.html 200\n'));
+    const policy = policyOf(keptHeaders, route);
+    assert.match(policy, /connect-src https:\/\/handoff\.nekonomado\.com; style-src 'sha256-[^']+'; script-src 'sha256-[^']+'$/u);
+    assert.doesNotMatch(policy, /unsafe|\*|img-src|data:/u);
+    new Function(page.split('<script>')[1].split('</script>')[0]);
+  }
+  // Every page where people type still has no way to reach a server; it only opens the hand-off page.
+  for (const file of ['tools/index.html', 'en/tools/index.html', 'tools/lost-cat-poster/index.html', 'en/tools/cat-profile/index.html']) {
+    const page = await readFile(join(kept, file), 'utf8'), route = '/' + file.replace('index.html', '');
+    assert.match(page, /^<!doctype html>\n<html lang="(?:ja|en)"(?: data-tool="[a-z]+")? data-keep="1">/u);
+    assert.ok(page.includes("new BroadcastChannel('nekonomado-keep')"));
+    assert.doesNotMatch(page, /fetch\(|XMLHttpRequest|sendBeacon|localStorage|sessionStorage|indexedDB|document\.cookie/u);
+    assert.match(policyOf(keptHeaders, route), /connect-src 'none'/u);
+    // ...and no longer promises that nothing is ever sent.
+    assert.doesNotMatch(page, /サーバーに送りません|stay in your browser\.|nothing uploaded/u);
+    assert.match(page.split('<style>')[0], file.startsWith('en/') ? /unless you choose to keep (?:it|them) in the app\./u : /「アプリに残す」を選んだときだけサーバーにあずけます。/u);
+  }
+  assert.doesNotMatch(await readFile(join(kept, 'report/index.html'), 'utf8'), /data-keep|nekonomado-keep/u);
+  assert.doesNotMatch(await readFile(join(kept, 'sitemap.xml'), 'utf8'), /keep/u);
+  for (const bad of [{api: 'https://handoff.example.com', client: 'jp.nekowidget.web'}, {api: 'http://handoff.nekonomado.com', client: 'jp.nekowidget.web'},
+    {api: 'https://handoff.nekonomado.com/', client: 'jp.nekowidget.web'}, {api: 'https://handoff.nekonomado.com', client: ''},
+    {api: '', client: 'jp.nekowidget.web'}, {api: 'https://handoff.nekonomado.com', client: 'a"b'}, {api: 'https://handoff.nekonomado.com'}]) {
+    await assert.rejects(prepareInvitationAssets(join(parent, 'bad'), store, bad), /Unexpected keep settings/u);
+    await assert.rejects(access(join(parent, 'bad')), {code: 'ENOENT'});
   }
   await rm(join(store, 'og.png'));
   const incomplete = join(parent, 'incomplete');
