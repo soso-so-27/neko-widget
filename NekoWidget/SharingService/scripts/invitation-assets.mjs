@@ -151,10 +151,50 @@ async function readPlayPages(storeDirectory) {
 
 // Only the notebook and cat tools accept a local photo. Both use an offline document export.
 // Storage is only for reading or removing existing tab drafts. No network calls or analytics.
-async function readToolPage(assets, route) {
+// One address per tool, so each can be found by its own words. A tool's page is the
+// list page of its language with its own head and opening lines, and it opens that tool.
+export const toolKinds = ['lost', 'vet', 'care', 'kit', 'profile'];
+export async function readToolWords() {
+  const table = JSON.parse(await readFile(join(repository, 'docs/tools/pages.json'), 'utf8'));
+  if (Object.keys(table).join() !== toolKinds.join()) throw Error('Unexpected tool pages');
+  return toolKinds.flatMap(kind => ['ja', 'en'].map(lang => {
+    const {slug} = table[kind], words = table[kind][lang];
+    if (!/^[a-z]+(?:-[a-z]+)+$/u.test(slug) || Object.keys(words).join() !== 'title,description,heading,lead'
+        || Object.values(words).some(text => typeof text !== 'string' || !text.trim() || /[<>]|https?:/u.test(text))) throw Error('Unexpected tool page words');
+    return {route: (lang === 'en' ? '/en' : '') + '/tools/' + slug + '/', kind, lang, slug, words};
+  }));
+}
+
+function toolPage(html, {kind, lang, slug, words}) {
+  const text = value => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+  const swap = (from, to, count = 1) => {
+    const parts = html.split(from);
+    if (parts.length !== count + 1) throw Error('Unexpected tool page source');
+    html = parts.join(to);
+  };
+  // The script sends older #links to the same address, so the two lists of names must agree.
+  swap(kind + ":'" + slug + "'", kind + ":'" + slug + "'");
+  swap('<html lang="' + lang + '">', '<html lang="' + lang + '" data-tool="' + kind + '">');
+  swap('href="https://nekonomado.com/tools/"', 'href="https://nekonomado.com/tools/' + slug + '/"', lang === 'en' ? 1 : 2);
+  swap('href="https://nekonomado.com/en/tools/"', 'href="https://nekonomado.com/en/tools/' + slug + '/"', lang === 'en' ? 3 : 2);
+  for (const [pattern, to] of [
+    [/<meta name="description" content="[^"]*">/gu, '<meta name="description" content="' + text(words.description) + '">'],
+    [/<title>[^<]*<\/title>/gu, '<title>' + text(words.title) + '</title>'],
+  ]) {
+    if ((html.match(pattern) || []).length !== 1) throw Error('Unexpected tool page head');
+    html = html.replace(pattern, () => to);
+  }
+  swap('<section id="hub">', '<section id="hub" hidden>');
+  swap('<section id="entry" hidden><h1 id="subject"></h1><small id="caption"></small>',
+    '<section id="entry"><h1 id="subject">' + text(words.heading) + '</h1><p id="lead">' + text(words.lead) + '</p><small id="caption"></small>');
+  return html;
+}
+
+async function readToolPage(assets, route, tool) {
   const file = policyFile(route);
-  let html = (await readFile(join(repository, 'docs', file), 'utf8')).replace(/\r\n/g, '\n');
-  if (route === '/en/tools/') {
+  const list = tool ? (tool.lang === 'en' ? '/en/tools/' : '/tools/') : route;
+  let html = (await readFile(join(repository, 'docs', policyFile(list)), 'utf8')).replace(/\r\n/g, '\n');
+  if (list === '/en/tools/') {
     // The English page has its own words. Its styles and script are the Japanese page's, so the two cannot drift.
     const source = (await readFile(join(repository, 'docs/tools/index.html'), 'utf8')).replace(/\r\n/g, '\n');
     for (const tag of ['style', 'script']) {
@@ -164,7 +204,8 @@ async function readToolPage(assets, route) {
       html = html.replace(marker, () => parts[1].split('</' + tag + '>')[0]);
     }
   }
-  if (/<(?:form|iframe|object|embed|script\s|style\s)|<[^>]*\son\w+\s*=|\b(?:fetch|XMLHttpRequest|sendBeacon|localStorage|indexedDB|WebSocket|document\.cookie|EventSource)\b|https?:\/\/(?!nekonomado\.com\/(?:report|tools|en\/tools)\/"|apps\.apple\.com\/jp\/app\/id6801962436"|apps\.apple\.com\/jp\/app\/apple-store\/id6801962436\?pt=129316169&amp;ct=web_tools&amp;mt=8"|www\.w3\.org\/2000\/svg")/i.test(html)
+  if (tool) html = toolPage(html, tool);
+  if (/<(?:form|iframe|object|embed|script\s|style\s)|<[^>]*\son\w+\s*=|\b(?:fetch|XMLHttpRequest|sendBeacon|localStorage|indexedDB|WebSocket|document\.cookie|EventSource)\b|https?:\/\/(?!nekonomado\.com\/(?:report|(?:en\/)?tools(?:\/[a-z]+(?:-[a-z]+)+)?)\/"|apps\.apple\.com\/jp\/app\/id6801962436"|apps\.apple\.com\/jp\/app\/apple-store\/id6801962436\?pt=129316169&amp;ct=web_tools&amp;mt=8"|www\.w3\.org\/2000\/svg")/i.test(html)
       || [...html.matchAll(/<input\b[^>]*type="file"/ig)].length !== 1) {
     throw Error('Unexpected report content');
   }
@@ -218,7 +259,10 @@ export async function prepareInvitationAssets(output, storeDirectory = join(repo
   const press = await Promise.all(pressImages.map(async name =>
     [name, await readFile(join(storeDirectory, 'press', name))]));
   const play = await readPlayPages(storeDirectory);
-  const tools = await Promise.all(['/report/', '/tools/', '/en/tools/'].map(route => readToolPage(new Map(assets), route)));
+  const tools = await Promise.all([
+    ...['/report/', '/tools/', '/en/tools/'].map(route => readToolPage(new Map(assets), route)),
+    ...(await readToolWords()).map(tool => readToolPage(new Map(assets), tool.route, tool)),
+  ]);
   await preparePublicDocuments(output);
   await writeInteractivePages(output, [...play, ...tools]);
   const pressDir = join(output, 'press/images');

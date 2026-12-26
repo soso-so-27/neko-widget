@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { access, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { preparePublicDocuments, prepareInvitationAssets, applicationIdentifier, policyPaths, readingPaths, englishPaths, policyFile } from '../scripts/invitation-assets.mjs';
+import { preparePublicDocuments, prepareInvitationAssets, applicationIdentifier, policyPaths, readingPaths, englishPaths, policyFile, readToolWords } from '../scripts/invitation-assets.mjs';
 
 test('packs both exact invitation paths from docs with hash-scoped active content and unchanged AASA', async () => {
   const parent = await mkdtemp(join(tmpdir(), 'neko-invitation-'));
@@ -75,7 +75,8 @@ test('packs both exact invitation paths from docs with hash-scoped active conten
   const photoStory = await readFile(join(out, 'guide/choosing-photos/index.html'), 'utf8');
   assert.ok(photoStory.includes('href="https://play.nekonomado.com/#shoot"'));
   const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/gu)].map(m => m[1]);
-  assert.deepEqual(urls.sort(), [...policyPaths, ...articles, '/press/', '/tools/', '/en/tools/', ...englishPaths].map(p => 'https://nekonomado.com' + p).sort());
+  const toolPages = await readToolWords();
+  assert.deepEqual(urls.sort(), [...policyPaths, ...articles, '/press/', '/tools/', '/en/tools/', ...toolPages.map(tool => tool.route), ...englishPaths].map(p => 'https://nekonomado.com' + p).sort());
   const press = await readFile(join(out, 'press/index.html'), 'utf8');
   assert.ok(press.includes('rel="canonical" href="https://nekonomado.com/press/"'));
   assert.ok((await readFile(join(out, 'index.html'), 'utf8')).includes('href="press/"'));
@@ -189,7 +190,7 @@ test('packages exactly the landing page resources, and requires its private expo
   assert.deepEqual((await readdir(join(out, 'play/white'))), ['index.html']);
 
   const tools = await readFile(join(out, 'tools/index.html'), 'utf8');
-  assert.deepEqual(await readdir(join(out, 'tools')), ['index.html']);
+  assert.deepEqual((await readdir(join(out, 'tools'))).sort(), ['cat-profile', 'cat-sitter-instructions', 'emergency-packing-list', 'index.html', 'lost-cat-poster', 'vet-visit-notes']);
   assert.ok(routes.includes('/tools/ /tools/index.html 200\n/tools /tools/ 301\n'));
   assert.equal((tools.match(/type="file"/g) || []).length, 1);
   assert.doesNotMatch(tools, /<form\b|<iframe\b|<script\s|fetch\(|localStorage|sessionStorage|indexedDB|sendBeacon|document\.cookie/iu);
@@ -233,6 +234,46 @@ test('packages exactly the landing page resources, and requires its private expo
     const block = rules.split('\n'+url+'\n')[1].split(/\n(?=\S)/)[0];
     assert.match(block, /connect-src 'none'; img-src data: blob:/);
   }
+  // 12/26: one address per tool. Each is its language's list page with its own head and opening lines.
+  const toolPages = await readToolWords();
+  assert.deepEqual(toolPages.map(tool => tool.route), ['lost-cat-poster', 'vet-visit-notes', 'cat-sitter-instructions', 'emergency-packing-list', 'cat-profile']
+    .flatMap(slug => ['/tools/' + slug + '/', '/en/tools/' + slug + '/']));
+  const inner = (page, tag) => page.split('<' + tag + '>')[1].split('</' + tag + '>')[0];
+  const escaped = value => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+  for (const {route, kind, lang, slug, words} of toolPages) {
+    const list = lang === 'en' ? toolsEn : tools;
+    const page = await readFile(join(out, policyFile(route)), 'utf8');
+    assert.deepEqual(await readdir(join(out, route.slice(1))), ['index.html']);
+    assert.ok(routes.includes(route + ' ' + route + 'index.html 200\n' + route.slice(0, -1) + ' ' + route + ' 301\n'));
+    assert.ok(page.startsWith('<!doctype html>\n<html lang="' + lang + '" data-tool="' + kind + '">\n'));
+    assert.deepEqual([...page.matchAll(/<link rel="(canonical|alternate)"(?: hreflang="([^"]+)")? href="([^"]+)">/gu)].map(m => m.slice(1)), [
+      ['canonical', undefined, 'https://nekonomado.com' + route],
+      ['alternate', 'ja', 'https://nekonomado.com/tools/' + slug + '/'],
+      ['alternate', 'en', 'https://nekonomado.com/en/tools/' + slug + '/'],
+      ['alternate', 'x-default', 'https://nekonomado.com/en/tools/' + slug + '/'],
+    ]);
+    assert.ok(page.includes('<title>' + escaped(words.title) + '</title>'));
+    assert.ok(page.includes('<meta name="description" content="' + escaped(words.description) + '">'));
+    assert.ok(page.includes('<section id="hub" hidden>'));
+    assert.ok(page.includes('<section id="entry"><h1 id="subject">' + escaped(words.heading) + '</h1><p id="lead">' + escaped(words.lead) + '</p><small id="caption"></small>'));
+    assert.doesNotMatch(page, /noindex|navigator\.language|\/\* TOOLS_/u);
+    assert.equal((page.match(/type="file"/g) || []).length, 1);
+    // The same styles and script as the list page, so the tools cannot drift apart.
+    for (const tag of ['style', 'script']) assert.equal(inner(page, tag), inner(list, tag));
+    assert.ok(inner(page, 'script').includes(kind + ":'" + slug + "'"));
+    // The list page links to this address, before and after the script runs.
+    assert.ok(list.split('<script>')[0].includes('<a href="' + route + '"><div><b>'));
+    if (lang === 'en') assert.doesNotMatch(page.split('<body>')[1].split('<script>')[0].replace('日本語', ''), /[\u3040-\u30ff\u4e00-\u9fff]/u);
+    for (const url of [route, route + 'index.html']) {
+      const block = rules.split('\n' + url + '\n')[1].split(/\n(?=\S)/)[0];
+      assert.match(block, /Cache-Control: public, max-age=0, must-revalidate, no-transform/);
+      assert.match(block, /connect-src 'none'; img-src data: blob:/);
+      for (const tag of ['style', 'script']) {
+        assert.ok(block.includes(tag + "-src 'sha256-" + createHash('sha256').update(inner(page, tag)).digest('base64') + "'"));
+      }
+    }
+  }
+  assert.doesNotMatch(tools + toolsEn, /href="#(?:lost|vet|care|kit|profile)"/u);
   const report = await readFile(join(out, 'report/index.html'), 'utf8');
   assert.deepEqual(await readdir(join(out, 'report')), ['index.html']);
   assert.ok(routes.includes('/report/ /report/index.html 200\n/report /report/ 301\n'));

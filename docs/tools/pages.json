@@ -1,0 +1,77 @@
+{
+  "lost": {
+    "slug": "lost-cat-poster",
+    "ja": {
+      "title": "猫の迷子ポスター（チラシ）を無料で作る｜写真と目印を入れるだけ｜ねこのまど",
+      "description": "猫の迷子ポスターを、スマホで作れます。写真、毛色や目印、最後に見た場所、連絡先を入れると、印刷やSNSに使える1枚の画像になります。無料・登録なし。入力した内容と写真はサーバーに送りません。",
+      "heading": "猫の迷子ポスターを作る",
+      "lead": "写真、毛色や目印、最後に見た場所、連絡先を入れると、印刷やSNSに使える1枚の画像になります。無料で、登録はいりません。"
+    },
+    "en": {
+      "title": "Free Lost Cat Poster Maker | Whisker Window",
+      "description": "Make a lost cat poster on your phone: photo, markings, last seen location and contact on one page to print or share. Free, no sign-up, nothing uploaded.",
+      "heading": "Make a lost cat poster",
+      "lead": "Add a photo, coat and markings, where your cat was last seen and how to reach you. You get one image to print or share. Free, no sign-up."
+    }
+  },
+  "vet": {
+    "slug": "vet-visit-notes",
+    "ja": {
+      "title": "猫の通院メモを作る｜診察で伝えたいことを写真と1枚に｜ねこのまど",
+      "description": "動物病院で伝えたいことを、スマホで1枚にまとめられます。気になっていること、いつから、その後の様子、お薬、先生に聞きたいことを写真と一緒に。無料・登録なし。入力した内容と写真はサーバーに送りません。",
+      "heading": "猫の通院メモを作る",
+      "lead": "気になっていること、いつから、その後の様子、聞きたいことを入れると、診察室で見せられる1枚の画像になります。無料で、登録はいりません。"
+    },
+    "en": {
+      "title": "Vet Visit Notes for Your Cat, on One Page | Whisker Window",
+      "description": "Put what you noticed, since when, changes, medication and your questions on one page with a photo to show the vet. Free, no sign-up, nothing uploaded.",
+      "heading": "Make vet visit notes",
+      "lead": "Write down what you noticed, since when, any changes and your questions. You get one image to show at the visit. Free, no sign-up."
+    }
+  },
+  "care": {
+    "slug": "cat-sitter-instructions",
+    "ja": {
+      "title": "猫のお留守番メモを作る｜ペットシッターや家族に渡す1枚｜ねこのまど",
+      "description": "留守のあいだ猫のお世話を頼む人に渡すメモを、スマホで作れます。ごはん、お水、トイレ、お薬、連絡先を写真と一緒に1枚に。無料・登録なし。入力した内容と写真はサーバーに送りません。",
+      "heading": "猫のお留守番メモを作る",
+      "lead": "お願いする日時、ごはん、お水、トイレ、お薬、連絡先を入れると、頼む人に渡せる1枚の画像になります。無料で、登録はいりません。"
+    },
+    "en": {
+      "title": "Cat Sitter Instructions Template | Whisker Window",
+      "description": "Write cat sitter instructions on one page: dates, food, water, litter box, medication and contact, with a photo. Free, no sign-up, nothing uploaded.",
+      "heading": "Write cat sitter instructions",
+      "lead": "Fill in the dates, food, water, litter box, medication and how to reach you. You get one image to send or print for your sitter. Free, no sign-up."
+    }
+  },
+  "kit": {
+    "slug": "emergency-packing-list",
+    "ja": {
+      "title": "猫の防災持ち物リストを作る｜持ち出すものと置き場所を1枚に｜ねこのまど",
+      "description": "猫と避難するときの持ち物リストを、スマホで作れます。キャリー、フードと水、トイレ用品、お薬、書類と、それぞれの置き場所を1枚に。無料・登録なし。入力した内容と写真はサーバーに送りません。",
+      "heading": "猫の防災持ち物リストを作る",
+      "lead": "キャリー、フードと水、トイレ用品、お薬、書類と、それぞれの置き場所を入れると、家族で見られる1枚の画像になります。無料で、登録はいりません。"
+    },
+    "en": {
+      "title": "Cat Emergency Packing List Maker | Whisker Window",
+      "description": "List your cat's carrier, food and water, litter supplies, medication and documents, and where each is kept, on one page. Free, no sign-up, nothing uploaded.",
+      "heading": "Make a cat emergency packing list",
+      "lead": "List the carrier, food and water, litter supplies, medication and documents, and where each one is kept. You get one image for your household. Free, no sign-up."
+    }
+  },
+  "profile": {
+    "slug": "cat-profile",
+    "ja": {
+      "title": "猫のプロフィールカードを作る｜写真と名前で1枚の画像に｜ねこのまど",
+      "description": "猫のプロフィールカードを、スマホで作れます。写真と名前に、年齢や性別、毛色、家での様子、好きなものを添えて1枚の画像に。無料・登録なし。入力した内容と写真はサーバーに送りません。",
+      "heading": "猫のプロフィールカードを作る",
+      "lead": "写真と名前に、年齢や性別、毛色、家での様子、好きなものを添えると、1枚の画像になります。無料で、登録はいりません。"
+    },
+    "en": {
+      "title": "Cat Profile Card Maker | Whisker Window",
+      "description": "Make a cat profile card: photo and name with age, coat, life at home and favorite things on one image. Free, no sign-up, nothing uploaded.",
+      "heading": "Make a cat profile card",
+      "lead": "Add a photo and name, then age, coat, life at home and favorite things. You get one image to keep or share. Free, no sign-up."
+    }
+  }
+}
