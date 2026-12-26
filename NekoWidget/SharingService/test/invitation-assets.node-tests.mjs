@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { access, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { preparePublicDocuments, prepareInvitationAssets, applicationIdentifier, policyPaths, englishPaths, policyFile, readToolWords } from '../scripts/invitation-assets.mjs';
+import { preparePublicDocuments, prepareInvitationAssets, applicationIdentifier, policyPaths, readingPaths, englishPaths, policyFile, readToolWords } from '../scripts/invitation-assets.mjs';
 
 test('packs both exact invitation paths from docs with hash-scoped active content and unchanged AASA', async () => {
   const parent = await mkdtemp(join(tmpdir(), 'neko-invitation-'));
@@ -20,7 +20,7 @@ test('packs both exact invitation paths from docs with hash-scoped active conten
   assert.equal(redirects, '/ /index.html 200\n/privacy/ /privacy/index.html 200\n/privacy /privacy/ 301\n/support/ /support/index.html 200\n/support /support/ 301\n/community/ /community/index.html 200\n/community /community/ 301\n/guide/ /guide/index.html 200\n/guide /guide/ 301\n/tokushoho/ /tokushoho/index.html 200\n/tokushoho /tokushoho/ 301\n/guide/first-week/ /guide/first-week/index.html 200\n/guide/first-week /guide/first-week/ 301\n/guide/vet-visit/ /guide/vet-visit/index.html 200\n/guide/vet-visit /guide/vet-visit/ 301\n/guide/first-apps/ /guide/first-apps/index.html 200\n/guide/first-apps /guide/first-apps/ 301\n/guide/choosing-photos/ /guide/choosing-photos/index.html 200\n/guide/choosing-photos /guide/choosing-photos/ 301\n/guide/cat-care-note/ /guide/cat-care-note/index.html 200\n/guide/cat-care-note /guide/cat-care-note/ 301\n/guide/adoption-update/ /guide/adoption-update/index.html 200\n/guide/adoption-update /guide/adoption-update/ 301\n/guide/cat-id-photos/ /guide/cat-id-photos/index.html 200\n/guide/cat-id-photos /guide/cat-id-photos/ 301\n/guide/two-cats/ /guide/two-cats/index.html 200\n/guide/two-cats /guide/two-cats/ 301\n/guide/family-meals/ /guide/family-meals/index.html 200\n/guide/family-meals /guide/family-meals/ 301\n/guide/cat-documents/ /guide/cat-documents/index.html 200\n/guide/cat-documents /guide/cat-documents/ 301\n/guide/photo-widget/ /guide/photo-widget/index.html 200\n/guide/photo-widget /guide/photo-widget/ 301\n/press/ /press/index.html 200\n/press /press/ 301\n/en/ /en/index.html 200\n/en /en/ 301\n/en/support/ /en/support/index.html 200\n/en/support /en/support/ 301\n/en/plus/ /en/plus/index.html 200\n/en/plus /en/plus/ 301\n/en/privacy/ /en/privacy/index.html 200\n/en/privacy /en/privacy/ 301\n/en/community/ /en/community/index.html 200\n/en/community /en/community/ 301\n');
   assert.deepEqual(englishPaths, ['/en/','/en/support/','/en/plus/','/en/privacy/','/en/community/']);
   const headers = await readFile(join(out,'_headers'),'utf8');
-  for (const url of ['/join', '/family-join', ...[...policyPaths,...englishPaths].flatMap(path =>
+  for (const url of ['/join', '/family-join', ...[...policyPaths,...readingPaths,'/press/',...englishPaths].flatMap(path =>
     [path === '/' ? 'https://nekonomado.com/' : path, '/'+policyFile(path)])]) {
     const block = headers.split('\n'+url+'\n')[1].split(/\n(?=\S)/u)[0];
     assert.match(block, /^  Cache-Control: public, max-age=0, must-revalidate, no-transform$/mu);
