@@ -164,7 +164,7 @@ class PublicPolicySiteTests(unittest.TestCase):
                 "すべて止まるわけではありません", "Metaへの送信を止める設定はありません",
             )),
             ("en", SITE / "en" / "privacy" / "index.html", (
-                "December 24, 2026", "Automatic purchase measurement is on", "App Store receipt",
+                "December 25, 2026", "Automatic purchase measurement is on", "App Store receipt",
                 "Activity from other businesses", "Choose not to allow",
                 "does not stop all data sharing", "no in-app switch to stop sending events to Meta",
             )),
@@ -242,7 +242,7 @@ class PublicPolicySiteTests(unittest.TestCase):
         visible_revision = f"最終更新日：{year}年{month}月{day}日"
         for page in PAGES[1:]:
             # 11/19: the privacy page describes the family notebook's representative photo.
-            pinned = {"privacy": "最終更新日：2026年12月24日", "support": "最終更新日：2026年11月22日", "guide": "最終更新日：2026年11月22日"}
+            pinned = {"privacy": "最終更新日：2026年12月25日", "support": "最終更新日：2026年11月22日", "guide": "最終更新日：2026年11月22日"}
             expected = pinned.get(page.parent.name, visible_revision)
             self.assertIn(expected, "".join(self.parsed(page).text), page)
 
