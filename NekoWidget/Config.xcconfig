@@ -23,6 +23,10 @@ MANAGED_PRESERVATION_ENABLED = NO
 MANAGED_PRESERVATION_ORIGIN =
 MANAGED_PRESERVATION_MEMBERSHIP_AUDIENCE =
 
+// Items a person chose to keep on the web tools (HandoffService). Empty means
+// the app shows no entry and makes no request.
+WEB_HANDOFF_ORIGIN =
+
 // v1 supports iOS 17.1 and later.
 IPHONEOS_DEPLOYMENT_TARGET = 17.1
 

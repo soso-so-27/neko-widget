@@ -190,7 +190,49 @@ function toolPage(html, {kind, lang, slug, words}) {
   return html;
 }
 
-async function readToolPage(assets, route, tool) {
+// The hand-off to the app stays off until docs/tools/keep.json names the service and the web sign-in identifier.
+export async function readKeepSettings() {
+  const value = JSON.parse(await readFile(join(repository, 'docs/tools/keep.json'), 'utf8'));
+  return checkKeepSettings(value);
+}
+function checkKeepSettings(value) {
+  if (value === null) return null;
+  if (!value || Object.keys(value).join() !== 'api,client' || typeof value.api !== 'string' || typeof value.client !== 'string') throw Error('Unexpected keep settings');
+  if (!value.api && !value.client) return null;
+  if (!/^https:\/\/[a-z0-9]+(?:-[a-z0-9]+)*\.nekonomado\.com$/u.test(value.api)
+      || !/^[A-Za-z0-9][A-Za-z0-9.-]{2,254}$/u.test(value.client)) throw Error('Unexpected keep settings');
+  return value;
+}
+
+// The one tools page that may reach a server: only the hand-off service, and only from its two fixed calls.
+async function readKeepPage(lang, {api, client}) {
+  const route = (lang === 'en' ? '/en' : '') + '/tools/keep/';
+  let html = (await readFile(join(repository, 'docs/tools/keep/index.html'), 'utf8')).replace(/\r\n/g, '\n');
+  const swap = (from, to) => {
+    if (html.split(from).length !== 2) throw Error('Unexpected keep page source');
+    html = html.replace(from, () => to);
+  };
+  swap('<html lang="ja">', '<html lang="' + lang + '" data-api="' + api + '" data-client="' + client + '">');
+  if (lang === 'en') swap('<title>アプリに残す｜ねこのまど</title>', '<title>Keep it in the app | Whisker Window</title>');
+  const addresses = [api, 'https://appleid.apple.com/auth/authorize?',
+    'https://apps.apple.com/jp/app/apple-store/id6801962436?pt=129316169&ct=web_keep&mt=8',
+    'https://apps.apple.com/app/apple-store/id6801962436?pt=129316169&ct=web_keep_en&mt=8'];
+  if (/<(?:form|iframe|object|embed|input|img|script\s|style\s)|<[^>]*\son\w+\s*=|\b(?:XMLHttpRequest|sendBeacon|localStorage|indexedDB|WebSocket|document\.cookie|EventSource|importScripts|eval)\b/u.test(html)
+      || (html.match(/\bfetch\b/gu) || []).length !== 2
+      || (html.match(/\bfetch\(api\+'\/v1\/(?:nonce|drafts)',/gu) || []).length !== 2
+      || [...html.matchAll(/https?:\/\/[^'"\s<]*/gu)].some(match => !addresses.includes(match[0]))
+      || !html.includes('<meta name="robots" content="noindex">')) throw Error('Unexpected keep page content');
+  const hash = tag => {
+    const block = html.split('<' + tag + '>');
+    if (block.length !== 2 || block[1].split('</' + tag + '>').length !== 2) throw Error('Unexpected keep page ' + tag);
+    return "'sha256-" + createHash('sha256').update(block[1].split('</' + tag + '>')[0]).digest('base64') + "'";
+  };
+  const policy = "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; connect-src " + api
+    + "; style-src " + hash('style') + '; script-src ' + hash('script');
+  return {route, file: policyFile(route), html, policy};
+}
+
+async function readToolPage(assets, route, tool, keep = null) {
   const file = policyFile(route);
   const list = tool ? (tool.lang === 'en' ? '/en/tools/' : '/tools/') : route;
   let html = (await readFile(join(repository, 'docs', policyFile(list)), 'utf8')).replace(/\r\n/g, '\n');
@@ -205,6 +247,25 @@ async function readToolPage(assets, route, tool) {
     }
   }
   if (tool) html = toolPage(html, tool);
+  if (route !== '/report/') {
+    // The button that opens the hand-off page ships only when the hand-off is set up.
+    const parts = html.split(/\/\* KEEP_(?:BEGIN|END) \*\/\n/u);
+    // One block in the styles and one in the script.
+    if (parts.length !== 5) throw Error('Missing keep block');
+    if (!keep) html = parts[0] + parts[2] + parts[4];
+    else {
+      const start = /^<!doctype html>\n<html lang="(?:ja|en)"(?: data-tool="[a-z]+")?>/u;
+      if (!start.test(html)) throw Error('Unexpected tool page start');
+      html = html.replace(start, found => found.slice(0, -1) + ' data-keep="1">');
+      // With the hand-off on, the pages may no longer promise that nothing is ever sent.
+      for (const [from, to] of [
+        ['入力した内容と写真はサーバーに送りません。', '入力した内容と写真は、「アプリに残す」を選んだときだけサーバーにあずけます。'],
+        ['Your entries and photo stay in your browser.', 'Your entries and photo stay in your browser unless you choose to keep them in the app.'],
+        ['Free, no sign-up, nothing uploaded.', 'Free, no sign-up. Nothing is uploaded unless you choose to keep it in the app.'],
+      ]) html = html.split(from).join(to);
+      if (/サーバーに送りません|stay in your browser\.|nothing uploaded/u.test(html) || !/あずけます。|unless you choose to keep/u.test(html)) throw Error('Unexpected tool page promise');
+    }
+  }
   if (/<(?:form|iframe|object|embed|script\s|style\s)|<[^>]*\son\w+\s*=|\b(?:fetch|XMLHttpRequest|sendBeacon|localStorage|indexedDB|WebSocket|document\.cookie|EventSource)\b|https?:\/\/(?!nekonomado\.com\/(?:report|(?:en\/)?tools(?:\/[a-z]+(?:-[a-z]+)+)?)\/"|apps\.apple\.com\/jp\/app\/id6801962436"|apps\.apple\.com\/jp\/app\/apple-store\/id6801962436\?pt=129316169&amp;ct=web_tools&amp;mt=8"|www\.w3\.org\/2000\/svg")/i.test(html)
       || [...html.matchAll(/<input\b[^>]*type="file"/ig)].length !== 1) {
     throw Error('Unexpected report content');
@@ -239,7 +300,7 @@ async function writeInteractivePages(output, pages) {
   }
 }
 
-export async function prepareInvitationAssets(output, storeDirectory = join(repository, 'lp/images/store')) {
+export async function prepareInvitationAssets(output, storeDirectory = join(repository, 'lp/images/store'), keepSettings) {
   const source = join(repository, 'docs/app');
   const html = (await readFile(join(source, 'index.html'), 'utf8')).replace(/\r\n/g, '\n');
   const [script] = html.matchAll(/<script>([\s\S]*?)<\/script>/g);
@@ -259,9 +320,11 @@ export async function prepareInvitationAssets(output, storeDirectory = join(repo
   const press = await Promise.all(pressImages.map(async name =>
     [name, await readFile(join(storeDirectory, 'press', name))]));
   const play = await readPlayPages(storeDirectory);
+  const keep = keepSettings === undefined ? await readKeepSettings() : checkKeepSettings(keepSettings);
   const tools = await Promise.all([
-    ...['/report/', '/tools/', '/en/tools/'].map(route => readToolPage(new Map(assets), route)),
-    ...(await readToolWords()).map(tool => readToolPage(new Map(assets), tool.route, tool)),
+    ...['/report/', '/tools/', '/en/tools/'].map(route => readToolPage(new Map(assets), route, undefined, keep)),
+    ...(await readToolWords()).map(tool => readToolPage(new Map(assets), tool.route, tool, keep)),
+    ...(keep ? ['ja', 'en'].map(lang => readKeepPage(lang, keep)) : []),
   ]);
   await preparePublicDocuments(output);
   await writeInteractivePages(output, [...play, ...tools]);

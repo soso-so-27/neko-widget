@@ -97,6 +97,8 @@
 		7A11080F0000000000000001 /* ToolRecentPhotos.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A11080F0000000000000002 /* ToolRecentPhotos.swift */; };
 		7A11120C0000000000000001 /* ToolRowParts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A11120C0000000000000002 /* ToolRowParts.swift */; };
 		7A11120D0000000000000001 /* CatHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A11120D0000000000000002 /* CatHomeView.swift */; };
+		CA12D2510000000000000001 /* WebCatRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA12D2510000000000000002 /* WebCatRecord.swift */; };
+		CA12D2520000000000000001 /* WebRecordsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA12D2520000000000000002 /* WebRecordsView.swift */; };
 		7A11120E0000000000000001 /* CatHomeCareView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A11120E0000000000000002 /* CatHomeCareView.swift */; };
 		7A11120F0000000000000001 /* CatHomeCareCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A11120F0000000000000002 /* CatHomeCareCore.swift */; };
 		7A11121C0000000000000001 /* ToolMemoSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A11121C0000000000000002 /* ToolMemoSheet.swift */; };
@@ -478,6 +480,8 @@
 		7A11080F0000000000000002 /* ToolRecentPhotos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolRecentPhotos.swift; sourceTree = "<group>"; };
 		7A11120C0000000000000002 /* ToolRowParts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolRowParts.swift; sourceTree = "<group>"; };
 		7A11120D0000000000000002 /* CatHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatHomeView.swift; sourceTree = "<group>"; };
+		CA12D2510000000000000002 /* WebCatRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebCatRecord.swift; sourceTree = "<group>"; };
+		CA12D2520000000000000002 /* WebRecordsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebRecordsView.swift; sourceTree = "<group>"; };
 		7A11120E0000000000000002 /* CatHomeCareView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatHomeCareView.swift; sourceTree = "<group>"; };
 		7A11120F0000000000000002 /* CatHomeCareCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatHomeCareCore.swift; sourceTree = "<group>"; };
 		7A11121C0000000000000002 /* ToolMemoSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolMemoSheet.swift; sourceTree = "<group>"; };
@@ -1130,6 +1134,8 @@
 				7A11080F0000000000000002 /* ToolRecentPhotos.swift */,
 				7A11120C0000000000000002 /* ToolRowParts.swift */,
 				7A11120D0000000000000002 /* CatHomeView.swift */,
+				CA12D2510000000000000002 /* WebCatRecord.swift */,
+				CA12D2520000000000000002 /* WebRecordsView.swift */,
 				7A11120E0000000000000002 /* CatHomeCareView.swift */,
 				7A11120F0000000000000002 /* CatHomeCareCore.swift */,
 				7A11121C0000000000000002 /* ToolMemoSheet.swift */,
@@ -1552,6 +1558,8 @@
 				7A11080F0000000000000001 /* ToolRecentPhotos.swift in Sources */,
 				7A11120C0000000000000001 /* ToolRowParts.swift in Sources */,
 				7A11120D0000000000000001 /* CatHomeView.swift in Sources */,
+				CA12D2510000000000000001 /* WebCatRecord.swift in Sources */,
+				CA12D2520000000000000001 /* WebRecordsView.swift in Sources */,
 				7A11120E0000000000000001 /* CatHomeCareView.swift in Sources */,
 				7A11120F0000000000000001 /* CatHomeCareCore.swift in Sources */,
 				7A11121C0000000000000001 /* ToolMemoSheet.swift in Sources */,
@@ -2151,4 +2159,3 @@
 	};
 	rootObject = A00000000000000000000001 /* Project object */;
 }
-
