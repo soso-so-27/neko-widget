@@ -2090,18 +2090,20 @@ enum GroupWindowUIFixture {
     /// Same instant the fixture uses, so expiry labels stay deterministic.
     static let fixtureNow = Date(timeIntervalSince1970: 1_792_454_400)
 
-    /// `--group-window-delivery=paused` (creator's view) or `pausedMember`.
+    /// `--group-window-delivery=paused` (creator's view) or `pausedMember`;
+    /// 12/26: `firstPhoto` and `firstPhotoMember`, before a first window's
+    /// first photo.
     static func applyDelivery(_ window: GroupWindow) -> GroupWindow {
         let prefix = "--group-window-delivery="
         let raw = CommandLine.arguments
             .first { $0.hasPrefix(prefix) }
             .map { String($0.dropFirst(prefix.count)) }
-        guard raw == "paused" || raw == "pausedMember" else { return window }
+        guard let raw, ["paused", "pausedMember", "firstPhoto", "firstPhotoMember"].contains(raw) else { return window }
         let owner = window.members.first { $0.role == .owner }
-        let viewer = raw == "pausedMember"
+        let viewer = raw.hasSuffix("Member")
             ? window.members.first { $0.role != .owner } ?? owner
             : owner
-        return GroupWindow(
+        var result = GroupWindow(
             id: window.id,
             name: window.name,
             revision: window.revision,
@@ -2114,6 +2116,8 @@ enum GroupWindowUIFixture {
             deliveryReason: .ownerPlusRequired,
             ownerParticipantID: owner?.id
         )
+        if raw.hasPrefix("firstPhoto") { result.firstPhotoAvailable = true }
+        return result
     }
 
     static var scenario: GroupWindowFixture.Scenario {

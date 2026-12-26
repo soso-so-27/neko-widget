@@ -991,4 +991,55 @@ final class GroupPhotoEntryUITests: XCTestCase {
         XCTAssertFalse(plus.exists)
         XCTAssertFalse(app.buttons["group-library-delivery-send"].exists)
     }
+
+    /// 12/26: before a first window's first photo, the window says who can
+    /// deliver now: its creator sees the + and the note, an invited person
+    /// the note alone. Both languages; the screens are kept for review.
+    @MainActor func testFirstPhotoNoteForOwnerAndMember() throws {
+        continueAfterFailure = false
+        let cases = [
+            ("(ja)", "ja_JP", "firstPhoto", "最初の1枚まで、申し込みなしで届けられます。"),
+            ("(ja)", "ja_JP", "firstPhotoMember", "の最初の1枚だけです。"),
+            ("(en)", "en_US", "firstPhoto", "Send your first photo without subscribing."),
+            ("(en)", "en_US", "firstPhotoMember", "only the first photo from"),
+        ]
+        for (language, locale, delivery, expected) in cases {
+            let app = XCUIApplication()
+            app.launchArguments = ["-AppleLanguages", language, "-AppleLocale", locale, "--app-store-screenshot-fixture",
+                                   "--review-public-presentation", "--group-window-screens-fixture", "--share-preview-fixture",
+                                   "--group-window-delivery=" + delivery]
+            app.launch()
+            let alert = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+            if alert.waitForExistence(timeout: 2) {
+                let deny = alert.buttons.matching(NSPredicate(format: "label IN %@", ["Don’t Allow", "Don't Allow", "許可しない"])).firstMatch
+                if deny.exists { deny.tap() }
+            }
+            // The tab is named in the app's language; the sample window's name is not.
+            let named = app.tabBars.buttons[language == "(en)" ? "Window" : "まど"].firstMatch
+            let tab = named.waitForExistence(timeout: 8) ? named : app.buttons["main-tab-windows"].firstMatch
+            XCTAssertTrue(tab.waitForExistence(timeout: 12), "\(language) \(delivery): no window tab. " + app.debugDescription)
+            tab.tap()
+            let card = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "実家のまど")).firstMatch
+            let members = app.buttons["group-window-open-members"]
+            if !members.waitForExistence(timeout: 3) {
+                XCTAssertTrue(card.waitForExistence(timeout: 15), app.debugDescription)
+                card.tap()
+            }
+            XCTAssertTrue(members.waitForExistence(timeout: 10), app.debugDescription)
+            let note = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", expected)).firstMatch
+            XCTAssertTrue(note.waitForExistence(timeout: 15), "\(language) \(delivery): " + app.debugDescription)
+            XCTAssertFalse(app.staticTexts["このまどは止まっています"].exists, "\(language) \(delivery): not the stopped card")
+            let plus = app.buttons["group-window-send-photo"]
+            if delivery == "firstPhoto" {
+                XCTAssertTrue(plus.waitForExistence(timeout: 6), "\(language): the creator can deliver the first photo")
+            } else {
+                XCTAssertFalse(plus.exists, "\(language): an invited person cannot deliver before it")
+            }
+            let screen = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            screen.name = "first-photo-" + delivery + "-" + locale
+            screen.lifetime = .keepAlways
+            add(screen)
+            app.terminate()
+        }
+    }
 }
