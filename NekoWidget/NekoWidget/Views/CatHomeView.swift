@@ -1020,6 +1020,7 @@ private struct CatHomePage: View {
                     // 「この子のこと」 is the card's last row (11/14), so the
                     // card is there for every cat, departed ones too.
                     CatHomeCareCard(rows: care, links: careLinks, showsWeight: !facts.departed)
+                    WebRecordButton()
                 }
                 .padding(.horizontal, 16)
                 // Up into the photo's fade.
@@ -1716,6 +1717,7 @@ private struct CatHomeNoCatPage: View {
                                    vetUnfinished: false, searching: false, showcase: tools.showcase)
                         .padding(.horizontal, 16)
                 }
+                WebRecordButton()
             }
             .padding(.bottom, 24)
             .overlay(alignment: .top) { CatHomeSettingsBar(open: openSettings).padding(.top, metrics.topInset) }

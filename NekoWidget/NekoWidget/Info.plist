@@ -27,6 +27,8 @@
 	<string>$(PERSONAL_ARCHIVE_READ_ONLY)</string>
 	<key>PersonalArchiveContainerIdentifier</key>
 	<string>$(PERSONAL_ARCHIVE_CONTAINER_IDENTIFIER)</string>
+	<key>WebHandoffOrigin</key>
+	<string>$(WEB_HANDOFF_ORIGIN)</string>
 	<key>ManagedPreservationEnabled</key>
 	<string>$(MANAGED_PRESERVATION_ENABLED)</string>
 	<key>ManagedPreservationOrigin</key>

@@ -61,7 +61,7 @@ function view(state){
   t('Apple でサインインします。名前やメールアドレスは受け取りません。','You sign in with Apple. We do not receive your name or email address.')]:[]);
  list('next',state==='done'?[
   t('iPhone に「ねこのまど」を入れます。','Get Whisker Window on your iPhone.'),
-  t('アプリで「Web で作ったものを受け取る」を開き、同じ Apple Account でサインインします。','In the app, open “Get what I made on the web” and sign in with the same Apple Account.')]:[]);
+  t('アプリの「この子」にある「Webで作った記録」を開き、同じ Apple Account でサインインします。','In the app, open “Records from the Web” under “Your cat” and sign in with the same Apple Account.')]:[]);
  $('go').hidden=state!=='ask';$('go').disabled=false;
  $('go').textContent=t('Apple でサインインしてあずける','Sign in with Apple and leave it');
  $('store').hidden=state!=='done';$('store').textContent=t('App Store で見る','View on the App Store');
