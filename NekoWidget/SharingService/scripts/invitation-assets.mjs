@@ -16,6 +16,8 @@ const pressImages = ['nekonomado-icon.png', 'nekonomado-widget.jpg', 'nekonomado
 export const policyFile = path => path === '/' ? 'index.html' : path.slice(1) + 'index.html';
 // Keep the verified HTML intact in transit. Invitation secrets are fragments,
 // so only the static page is served and it must be revalidated on every visit.
+// Every public page carries it: without no-transform the CDN adds its analytics
+// script to the HTML, which the page policy then blocks.
 const verifiedCache = "  Cache-Control: public, max-age=0, must-revalidate, no-transform\n";
 const baseHeaders = `/*
   Referrer-Policy: no-referrer
@@ -93,7 +95,7 @@ export async function preparePublicDocuments(output) {
     if (path !== '/') redirects += path.slice(0, -1) + ' ' + path + ' 301\n';
     // The deployed rules map sorts "/" before "/*", so a path-only root
     // detach runs too early. A host-qualified root sorts after the wildcard.
-    for (const target of [path === '/' ? 'https://nekonomado.com/' : path, '/' + file]) headers += target + "\n" + ((policyPaths.includes(path) || englishPaths.includes(path)) ? verifiedCache : "") + "  Content-Type: text/html; charset=utf-8\n  ! Content-Security-Policy\n  Content-Security-Policy: default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; style-src 'self'" + (home || reading || press ? "; img-src 'self'" : "") + "\n";
+    for (const target of [path === '/' ? 'https://nekonomado.com/' : path, '/' + file]) headers += target + "\n" + verifiedCache + "  Content-Type: text/html; charset=utf-8\n  ! Content-Security-Policy\n  Content-Security-Policy: default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; style-src 'self'" + (home || reading || press ? "; img-src 'self'" : "") + "\n";
   }
   await mkdir(join(output, 'assets'));
   await writeFile(join(output, 'assets/site.css'), css);
