@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<link rel="canonical" href="https://nekonomado.com/tools/">
+<link rel="alternate" hreflang="ja" href="https://nekonomado.com/tools/">
+<link rel="alternate" hreflang="en" href="https://nekonomado.com/en/tools/">
+<link rel="alternate" hreflang="x-default" href="https://nekonomado.com/en/tools/">
+<meta name="description" content="猫の迷子ポスター、通院メモ、お留守番メモ、防災持ち物リスト、プロフィールカードを、写真と入力だけで1枚の画像にできます。登録は不要で、入力した内容と写真はサーバーに送りません。">
+<title>猫の迷子ポスター・通院メモ・お留守番メモを作る｜猫と暮らす道具｜ねこのまど</title>
+<style>
+:root{font:16px/1.75 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic",sans-serif;color:#2b3033;background:#fff;--light:#e3e6e6;--dim:#5d666c;--paper:#f6f7f7}
+*{box-sizing:border-box} [hidden]{display:none!important}
+body,h1,h2,p{margin:0} body{padding-bottom:env(safe-area-inset-bottom);-webkit-font-smoothing:antialiased}
+h1{font-size:clamp(23px,5.8vw,28px);letter-spacing:.06em;font-weight:550;line-height:1.45}
+a,button,input,textarea{font:inherit;color:inherit;min-width:0;max-width:100%}
+button,a{background:none;cursor:pointer;text-decoration:none;border:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;min-height:44px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+button:active,a:active{opacity:.66}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid #315f6a;outline-offset:3px}
+main,header{width:min(88vw,560px);margin:auto}
+header{display:flex;align-items:center;justify-content:space-between;min-height:78px}
+header a{gap:10px;font-size:18px;letter-spacing:.05em}header img{border-radius:9px;width:30px}
+header button,#editAgain,#back{font-size:15px;color:var(--dim)}
+#intro{display:flex;align-items:end;justify-content:space-between;gap:8px;padding:20px 0 0;border-bottom:1px solid #aeb3b3}
+#intro img{width:24%;height:auto;display:block}#intro h1{padding-bottom:16px}
+#list a{display:flex;width:100%;justify-content:space-between;align-items:center;border-bottom:1px solid var(--light);gap:16px;padding:17px 0;text-align:left}
+#list a::after{content:'→';font-size:21px;color:#43494b}#list b{font-weight:600;font-size:17px}
+small{display:block;font-size:14px;line-height:1.6;color:var(--dim)}
+#list small{margin-top:3px}
+#entry{margin:18px 0 32px} #entry h1{margin-bottom:10px}#caption{margin-bottom:24px}
+#inputs{display:grid;gap:18px}
+label{display:block;font-weight:600;font-size:15px}
+label span{float:right;font-weight:400;font-size:13px;color:var(--dim)}
+textarea,input{display:block;font-weight:400;font-size:16px;line-height:1.65;width:100%;resize:vertical;appearance:none;background:#fcfcfc;padding:11px 12px;border:1px solid #ced4d5;border-radius:10px;margin-top:6px;scroll-margin:72px}
+textarea{min-height:52px}textarea:focus,input:focus{background:white;outline:none;border-color:#495d61;box-shadow:0 0 0 1px #495d61}
+#upload{padding:20px 0 0;text-align:center}
+#pick{min-height:58px;border:1px dashed #a5aeae;border-radius:12px;gap:10px;width:100%}
+#upload img{display:block;max-width:100%;max-height:214px;margin:0 auto 3px;border-radius:8px}
+#upload:has(img:not([hidden])) #pick,#remove{border:none;width:auto;font-size:15px;min-height:44px;margin:0 14px}
+#remove{color:var(--dim)}#error{color:#963729;font-size:15px}
+#bar{position:sticky;bottom:0;background:white;border-top:1px solid var(--light);text-align:center;padding:14px 0 max(14px,env(safe-area-inset-bottom));z-index:1}
+body:has(textarea:focus,input:focus) #bar{position:static}
+.primary,#fileSave{font-size:16px;font-weight:550;letter-spacing:.02em;background:#2d3235;color:white;border-radius:30px;min-height:48px;padding:0 24px}
+#bar button{min-width:185px;margin:4px auto}
+#output img{display:block;width:100%;box-shadow:0 3px 18px #1731360b;border:1px solid var(--light);border-radius:9px}
+body:has(#output:not([hidden])){background:var(--paper)}
+#output h1{font-size:18px;text-align:center;margin-bottom:14px}#deliver{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 20px;margin:18px 0 6px}
+#deliver button,#deliver a{font-size:15px}
+#status{text-align:center;font-size:14px}
+#editAgain{margin:0 auto 28px;display:flex}
+#back{gap:6px}#privacy{font-size:13px;color:var(--dim);text-align:center;margin:16px 0 32px}
+@page{size:A4;margin:8mm}
+@media print{header,#output>:not(img),#bar,#app,dialog{display:none!important}main{width:100%}#output img{margin:auto;border:0;border-radius:0;box-shadow:none;width:auto;max-width:100%;max-height:276mm}body:has(#output:not([hidden])){background:white}}
+#app{font-size:14px;color:var(--dim);text-align:center;margin:0 0 36px}#app a{display:flex;color:#2b3033;text-decoration:underline;text-underline-offset:4px}
+main:has(#entry:not([hidden])) #app{display:none}
+#lang{text-align:center;font-size:13px;margin:-22px 0 30px}#lang a{color:var(--dim);text-decoration:underline;text-underline-offset:4px}
+</style></head>
+<body>
+<header><a id="brand" href="/" rel="noopener noreferrer" target="_blank"><img src="/app/images/app-icon-180.png" width="30" height="30" alt=""><span id="brandName">ねこのまど</span></a><button id="back" hidden></button></header>
+<main>
+<section id="hub"><div id="intro"><h1 id="title">猫と暮らす道具</h1><img src="/app/images/store/nowa_peek_wink.png" alt=""></div><div id="list">
+<a href="#lost"><div><b>迷子ポスター</b><small>目印と最後に見た場所を、印刷やSNS用に。</small></div></a>
+<a href="#vet"><div><b>通院メモ</b><small>診察室で見せたい写真と、聞きたいことを一緒に。</small></div></a>
+<a href="#care"><div><b>お留守番メモ</b><small>ごはんの量も、置いてある場所も、頼む人に一枚で。</small></div></a>
+<a href="#kit"><div><b>防災持ち物リスト</b><small>持っていくものと置き場所を、家族で確認。</small></div></a>
+<a href="#profile"><div><b>プロフィールカード</b><small>名前と写真に、うちでの様子をひとこと。</small></div></a>
+<a href="/report/"><div><b>猫の連絡帳</b><small>保護主さんに、写真と近況を一枚で。</small></div></a>
+</div>
+<p id="privacy">入力した内容と写真はサーバーに送りません。</p>
+<p id="lang"><a href="/en/tools/" lang="en" hreflang="en">English</a></p></section>
+<section id="entry" hidden><h1 id="subject"></h1><small id="caption"></small>
+<div id="inputs"></div>
+<div id="upload">
+ <input type="file" id="file" hidden accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif">
+ <img alt="" hidden id="thumb">
+ <button id="pick"></button><button id="remove" hidden></button>
+</div></section>
+<section id="output" hidden>
+ <h1 id="previewTitle"></h1><img id="page" alt=""><div id="deliver">
+ <button id="share" class="primary" hidden></button><a class="primary" download id="fileSave"></a>
+ <button id="copy"></button><button id="print"></button></div>
+ <p id="status" role="status"></p>
+ <button id="editAgain"></button>
+</section>
+<aside id="app"><span id="appNote">ねこのまどは、猫の写真と成長を記録するiPhoneアプリです。</span><a id="store" href="https://apps.apple.com/jp/app/apple-store/id6801962436?pt=129316169&amp;ct=web_tools&amp;mt=8" rel="noopener noreferrer" target="_blank">App Storeで見る ↗</a></aside>
+<div id="bar" hidden><p id="error" role="alert"></p><button class="primary" id="prepare"></button></div>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+// One language per address, so search engines and people see the same page: /tools/ is Japanese, /en/tools/ is English.
+const english=document.documentElement.lang.startsWith('en');
+const t=(ja,en)=>english?en:ja;
+const tools={
+ lost:[t('迷子ポスター','Lost cat poster'),t('目印と最後に見た場所を、印刷やSNS用に。','Include markings and the last sighting for print or social media.'),['location','when','features','collar','advice','contact']],
+ vet:[t('通院メモ','Vet visit notes'),t('診察室で見せたい写真と、聞きたいことを一緒に。','Keep a photo and questions ready for your visit.'),['symptoms','onset','changes','medicine','question']],
+ care:[t('お留守番メモ','Cat sitter instructions'),t('ごはんの量も、置いてある場所も、頼む人に一枚で。','Leave food, supplies and care instructions on one page.'),['period','food','water','litter','medicine','other','contact']],
+ kit:[t('防災持ち物リスト','Emergency packing list'),t('持っていくものと置き場所を、家族で確認。','List supplies and their locations for your household.'),['carrier','supplies','toilet','medicine','papers','other']],
+ profile:[t('プロフィールカード','Cat profile'),t('名前と写真に、うちでの様子をひとこと。','Add a glimpse of home life to a favorite photo.'),['about','features','story','likes','other']]
+};
+const labels={
+ name:t('猫の名前','Name'),location:t('最後に見た場所','Last seen near'),when:t('日時','Date and time'),
+ features:t('毛色・目印','Coat and markings'),collar:t('首輪','Collar'),advice:t('見かけた方へ','If you see this cat'),contact:t('連絡先','Contact'),
+ symptoms:t('気になっていること','What I noticed'),onset:t('いつから・何回','Since when and how often'),changes:t('その後の様子','Changes since then'),
+ medicine:t('お薬','Medication'),question:t('先生に聞きたいこと','Questions for the vet'),period:t('お願いする日時','When'),
+ food:t('ごはん','Food'),water:t('お水','Water'),litter:t('トイレ','Litter box'),other:t('その他','Other'),
+ carrier:t('キャリー・移動用品','Carrier and travel supplies'),supplies:t('フード・水','Food and water'),toilet:t('トイレ用品','Litter supplies'),
+ papers:t('書類・写真','Documents and photos'),about:t('年齢・性別','Age and sex'),story:t('家での様子','At home'),likes:t('好きなもの','Favorite things')
+};
+const limits={name:24,story:200,features:180,question:120,symptoms:200,location:100,when:60,period:80};
+const long=new Set(['story','features','symptoms','question','food','other','supplies']);
+const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
+const say=(id,ja,en)=>$(id).textContent=t(ja,en);
+say('title','猫と暮らす道具','Cat tools');say('privacy','入力した内容と写真はサーバーに送りません。','Your entries and photo stay in your browser.');
+say('prepare','仕上がりを見る　→','Preview →');say('editAgain','入力に戻る','Edit');say('previewTitle','仕上がり','Preview');
+say('share','画像を共有・保存','Share or save');say('copy','本文をコピー','Copy text');say('print','印刷','Print');
+say('fileSave','画像を保存','Save image');
+say('remove','外す','Remove');
+const hubTitle=document.title;
+let kind='',image=null,result=null,busy=false,changes=0;
+function link(k,title,desc){
+ const a=document.createElement('a'),box=document.createElement('div'),b=document.createElement('b'),s=document.createElement('small');
+ b.textContent=title;s.textContent=desc;box.append(b,s);a.append(box);a.href='#'+k;
+ if(k==='report')a.href='/report/';
+ $('list').append(a);
+}
+$('list').replaceChildren();
+for(const [k,[title,desc]] of Object.entries(tools))link(k,title,desc);
+link('report',t('猫の連絡帳','Cat report (Japanese)'),t('保護主さんに、写真と近況を一枚で。','Send a photo and update to a foster family.'));
+function row(key){
+ const label=document.createElement('label'),counter=document.createElement('span');
+ label.textContent=labels[key];label.append(counter);
+ const el=document.createElement(key==='name'?'input':'textarea');
+ if(key!=='name')el.rows=long.has(key)?3:1;
+ el.id=key;el.autocomplete='off';el.maxLength=limits[key]||100;
+ el.oninput=()=>{
+  const left=el.maxLength-el.value.length;
+  counter.textContent=left<=Math.min(20,el.maxLength*.3)?t('残り'+left+'字',left+' left'):'';
+  $('error').textContent='';
+  if(key!=='name'){el.style.height='auto';el.style.height=el.scrollHeight+4+'px'}
+ };
+ label.append(el);$('inputs').append(label);
+}
+const segmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter('ja',{granularity:'grapheme'}):null;
+const letters=s=>segmenter?Array.from(segmenter.segment(s),part=>part.segment):Array.from(s);
+const words=typeof Intl.Segmenter==='function'?new Intl.Segmenter('ja',{granularity:'word'}):null;
+function lines(ctx,text,width){
+ const result=[];
+ // Keep manual breaks. Use a phrase boundary if a short ending would sit alone.
+ for(const paragraph of text.split(/\r?\n/)){
+  const chars=letters(paragraph),ends=new Set();
+  if(words)for(const part of words.segment(paragraph))ends.add(part.index);
+  let start=0,offset=0;
+  while(start<chars.length){
+   let end=start+1;
+   while(end<chars.length&&ctx.measureText(chars.slice(start,end+1).join('')).width<=width-1)end++;
+   if(end<chars.length){
+    const limit=end;
+    const tail=chars.length-end;
+    let high=Infinity;
+    for(let edge=limit;edge>start;edge--){
+     const next=chars[edge],last=chars[edge-1];
+     if(/^[、。！？…」』）.,!?】]/.test(next)||/[「『（【]/.test(last))continue;
+     const atWord=ends.has(offset+chars.slice(start,edge).join('').length);
+     const pause=/[、。，！？.!? ]/.test(last);
+     const score=(limit-edge)+(pause?-3:0)+(!atWord&&words?4:0)
+       +(tail<=3&&chars.length-edge<5?12:0)
+       +(/^[はのにをでがとっゃゅょ]/.test(next)?4:0);
+     if(score<high){end=edge;high=score}
+     if(edge-start<Math.ceil(.45*(limit-start)))break;
+    }
+   }
+   const row=chars.slice(start,end).join('');
+   result.push(row);offset+=row.length;start=end;
+  }
+  if(!chars.length)result.push('');
+ }
+ return result;
+}
+
+const picture = async src=>{
+  const pic=new Image();
+  pic.src=src;
+  await pic.decode();
+  if(!pic.naturalWidth||!pic.naturalHeight)throw Error('image');
+  return pic;
+};
+
+async function photoSource(file){
+  const bytes=new Uint8Array(await file.slice(0,16).arrayBuffer());
+  const prefix=String.fromCharCode(...bytes);
+  let kind='';
+  if(bytes[0]===255 && bytes[1]===216 && bytes[2]===255)kind='jpeg';
+  else if(prefix.startsWith('\x89PNG\r\n\x1a\n'))kind='png';
+  else if(prefix.startsWith('RIFF') && prefix.slice(8,12)==='WEBP')kind='webp';
+  else if(prefix.slice(4,8)==='ftyp'){
+    const brand=prefix.slice(8,12);
+    if(['heic','heix','hevc','hevx'].includes(brand))kind='heic';
+    else if(['mif1','msf1'].includes(brand))kind='heif';
+    else if(['avif','avis'].includes(brand))kind='avif';
+  }
+  if(!kind)throw Error('format');
+  return URL.createObjectURL(file.slice(0,file.size,'image/'+kind));
+}
+
+
+
+function resetPhoto(){
+ if(image)URL.revokeObjectURL(image.src);
+ image=null;$('thumb').hidden=$('remove').hidden=true;$('thumb').removeAttribute('src');
+ say('pick','＋　写真を選ぶ','＋  Choose a photo');
+}
+function release(){
+ if(result)URL.revokeObjectURL(result.url);
+ result=null;$('page').removeAttribute('src');$('fileSave').removeAttribute('href');$('status').textContent='';
+}
+function route(){
+ let next=location.hash.slice(1);
+ if(!Object.hasOwn(tools,next))next='';
+ if(next===kind)return;
+ if(kind&&(image||Array.from($('inputs').querySelectorAll('input,textarea')).some(n=>n.value))&&
+   !confirm(t('作成中の内容を消して移動しますか？','Discard your draft and leave this tool?'))){
+  history.replaceState(null,'','#'+kind);return;
+ }
+ ++changes;busy=false;$('prepare').disabled=false;kind=next;
+ release();resetPhoto();$('entry').append($('upload'));$('inputs').replaceChildren();$('error').textContent='';
+ $('output').hidden=true;$('hub').hidden=!!kind;
+ $('back').hidden=$('entry').hidden=$('bar').hidden=!kind;
+ document.title=kind?tools[kind][0]+t(' ｜ ねこのまど',' | Whisker Window'):hubTitle;
+ say('back','ツール一覧','All tools');
+ if(kind){
+  const [title,desc,keys]=tools[kind];$('subject').textContent=title;
+  $('caption').textContent=kind==='lost'?t('場所と連絡先には、公開できる情報だけを書いてください。','Include only public location and contact details.'):desc;
+  ['name',...keys].forEach(row);
+  $('inputs').firstElementChild.after($('upload'));
+ }
+ scrollTo(0,0);
+}
+$('back').onclick=()=>{if(!result)location.hash='';else edit()};
+$('remove').onclick=()=>{++changes;resetPhoto();$('prepare').disabled=false;$('error').textContent=''};
+$('pick').onclick=()=>$('file').click();
+$('file').onchange=async()=>{
+ const f=$('file').files[0];$('file').value='';if(!f)return;
+ const token=++changes;$('prepare').disabled=true;
+ say('error','写真を開いています…','Opening photo…');
+ let src;
+ try{
+  if(f.size>40*1024*1024)throw Error('size');
+  src=await photoSource(f);
+  const im=await picture(src);
+  if(token!==changes)return;
+  resetPhoto();image=im;$('thumb').src=src;src=null;$('thumb').hidden=$('remove').hidden=false;
+  say('pick','選び直す','Change');$('error').textContent='';
+ }catch{if(token===changes)say('error','写真を開けませんでした。別の写真を選んでください。','Choose a different photo.')}
+ finally{if(src)URL.revokeObjectURL(src);if(token===changes)$('prepare').disabled=false}
+};
+function collect(){
+ const fields={};
+ for(const k of tools[kind][2]){
+  const s=$(k).value.trim();
+  if(s)fields[k]=s;
+ }
+ return {kind,fields,day:today(),name:$('name').value.trim(),image};
+}
+function render(d){
+ const rows=Object.entries(d.fields),lost=d.kind==='lost',kit=d.kind==='kit';
+ const headline=lost?t('この猫を探しています','Missing cat'):tools[d.kind][0];
+ const display=d.kind==='profile'&&d.name?d.name:headline;
+ const subtitle=d.kind==='profile'?'':[d.name,lost?'':d.day].filter(Boolean).join('    ');
+ const canvas=document.createElement('canvas'),g=canvas.getContext('2d');
+ const face=' -apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic",sans-serif';
+ const operations=[];
+ let y=31;
+ function font(size,bold){return (bold?'600 ':'400 ')+size+'px'+face}
+ function text(s,x,at,w,size,bold=false,color='#252d31'){
+  if(!s)return 0;
+  const f=font(size,bold);g.font=f;
+  const a=lines(g,s,w);
+  for(const [i,line] of a.entries()){
+   const top=at+i*size*1.5;
+   operations.push(()=>{g.font=f;g.fillStyle=color;g.textBaseline='top';g.fillText(line,x,top,w)});
+  }
+  return a.length*size*1.5;
+ }
+ function rule(at){operations.push(()=>{g.fillStyle='#d5d9da';g.fillRect(26,at,388,.8)})}
+ y+=text(display,26,y,388,lost?31:24,true,lost?'#942614':'#232b31');
+ if(subtitle)y+=text(subtitle,26,y+4,388,19,lost)+4;
+ if(d.image){
+  const im=d.image,r=im.naturalWidth/im.naturalHeight;
+  const w=Math.min(388,r*(lost?384:290)),h=w/r,top=y+12;
+  operations.push(()=>g.drawImage(im,(440-w)/2,top,w,h));y=top+h+12;
+ }
+ y+=12;
+ for(const [key,value] of rows){
+  rule(y);y+=14;
+  if(kit){const top=y;operations.push(()=>{g.lineWidth=1.2;g.strokeStyle='#455359';g.strokeRect(26,top+1,14,14)})}
+  const emphasis=lost&&key==='contact';
+  const wide=english||kit||long.has(key)||labels[key].length>6;
+  const lx=kit?50:26;
+  const h=text(labels[key],lx,y,wide?414-lx:102,15,true,'#445157');
+  if(wide)y+=h+3;
+  const vx=wide?lx:138;
+  const content=text(value,vx,y,414-vx,emphasis?21:18,false);
+  y+=Math.max(wide?0:h,content)+10;
+ }
+ const height=Math.ceil(y+18);
+ const scale=Math.min(3,7200/height);
+ if(scale<1)throw Error('long');
+ canvas.width=Math.ceil(440*scale);canvas.height=Math.ceil(height*scale);
+ g.fillStyle='white';g.fillRect(0,0,canvas.width,canvas.height);g.scale(scale,scale);
+ operations.forEach(paint=>paint());
+ return new Promise((resolve,reject)=>canvas.toBlob(b=>{
+  canvas.width=canvas.height=1;
+  if(!b)return reject(Error('image'));
+  const file=new File([b],d.kind+'-'+d.day+'.jpg',{type:'image/jpeg'});
+  const plain=[display,subtitle,...rows.map(([k,v])=>(kit?'□ ':'')+labels[k]+'　'+v)].filter(Boolean).join('\n');
+  resolve({file,url:URL.createObjectURL(file),plain});
+ },'image/jpeg',.95));
+}
+$('prepare').onclick=async()=>{
+ if(busy)return;
+ const d=collect();
+ if(!Object.keys(d.fields).length&&!image){
+  say('error','写真を選ぶか、名前のほかに一つ入力してください。','Choose a photo or add at least one detail.');return
+ }
+ const ticket=++changes;busy=true;$('prepare').disabled=true;
+ try{
+  const out=await render(d);
+  if(ticket!==changes){URL.revokeObjectURL(out.url);return}
+  result=out;
+  $('page').src=out.url;$('page').alt=out.plain;
+  $('fileSave').href=out.url;$('fileSave').download=out.file.name;
+  let share=false;try{share=!!(navigator.share&&navigator.canShare?.({files:[out.file]}))}catch{}
+  $('share').hidden=!share;$('fileSave').hidden=share;
+  $('output').hidden=false;$('entry').hidden=$('bar').hidden=true;
+  say('back','戻る','Back');scrollTo(0,0);
+ }catch{if(ticket===changes)say('error','画像に収まりません。改行を減らしてお試しください。','Try fewer line breaks to fit one page.')}
+ finally{if(ticket===changes){busy=false;$('prepare').disabled=false}}
+};
+function edit(){
+ release();$('output').hidden=true;$('entry').hidden=$('bar').hidden=false;
+ say('back','ツール一覧','All tools');$('error').textContent='';scrollTo(0,0);
+}
+$('editAgain').onclick=edit;
+$('copy').onclick=async()=>{
+ const out=result;
+ try{await navigator.clipboard.writeText(out.plain);if(out===result)say('status','コピーしました。','Copied.')}
+ catch{if(out===result)$('status').textContent=out.plain}
+};
+$('share').onclick=async()=>{
+ const out=result;
+ try{await navigator.share({files:[out.file]})}
+ catch(e){if(e.name!=='AbortError'&&out===result){$('share').hidden=true;$('fileSave').hidden=false}}
+};
+$('print').onclick=()=>window.print();
+window.addEventListener('hashchange',route);
+route();
+</script></body></html>

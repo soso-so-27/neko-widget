@@ -175,3 +175,5 @@ header.wrap{flex-wrap:wrap;gap:6px 10px}header .brand,header nav a{white-space:n
 @media(min-width:771px) and (max-width:900px){
  header nav{gap:16px}
 }
+
+.tools .all-tools{grid-column:-2/-1;line-height:1.6}
