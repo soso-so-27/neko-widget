@@ -375,7 +375,7 @@ struct Drained: Decodable {
     let relay: Relay
     let keychain: DeviceKeychain
     let cloud: PersonCloud
-    let billing: BillingCredential?
+    private(set) var billing: BillingCredential?
     private(set) var pushToken = Data((0..<32).map { _ in UInt8.random(in: 0...255) })
     private(set) var support: URL
     private(set) var client: ProductionGroupWindowClient!
@@ -629,6 +629,16 @@ struct Drained: Decodable {
         bindingSaved = false; savesBinding = true; awaitingApprovalMark = nil
         ownPages = []; localCats = []
         pushToken = Data((0..<32).map { _ in UInt8.random(in: 0...255) })
+        try await launch()
+    }
+
+    /// The person starts Plus on this iPhone (the purchase makes the
+    /// membership account; /__e2e/plus stands for the verified Sandbox
+    /// transaction), and the app is opened again.
+    func startPlus() async throws {
+        let account = try await relay.bootstrapBilling()
+        try await relay.grantPlus(account)
+        billing = account
         try await launch()
     }
 
