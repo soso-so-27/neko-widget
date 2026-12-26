@@ -17,6 +17,7 @@ actor ProductionGroupWindowClient: GroupWindowClient {
     nonisolated let revocations: any GroupSecretStore
     private let transport: any GroupHTTPTransport
     private let billingSigner: any GroupBillingSigner
+    private var membershipConnectionRefused = false
     private let ownerDisplayName: String
     private let outboxDirectory: URL
     /// The one registration in flight. A second caller (the list and a window
@@ -908,7 +909,10 @@ actor ProductionGroupWindowClient: GroupWindowClient {
         return try await createWindow(validatedName: text, creatorName: creator, operationID: operationID, intent: intent)
     }
     private func createWindow(validatedName text: String, creatorName: String, operationID: UUID, intent: String) async throws -> GroupWindow {
-        try await connectExistingBillingAccount()
+        // 12/26: an iPhone with no membership account (Plus never started
+        // here) asks as it is. The relay allows a person's first window and
+        // answers owner_plus_required for the rest; nothing is inferred here.
+        if try hasMembershipAccount() { try await connectExistingBillingAccount() }
         let path = "/v3/group-windows", identity = try await registeredIdentity()
         let body: Data
         if let stored = try pending(operationID, intent: intent) {
@@ -942,6 +946,23 @@ actor ProductionGroupWindowClient: GroupWindowClient {
 
     // Only the explicit create action invokes this; joining/reading/hearts stay
     // free. The server verifies both independent signatures and current Plus.
+    private func hasMembershipAccount() throws -> Bool {
+        do { _ = try billingSigner.accountID(endpoint: endpoint); return true }
+        catch GroupClientError.authenticationRequired { return false }
+    }
+
+    /// 12/26: a first window is made before Plus, so its owner's membership
+    /// account can come later (「このまどを続ける」). Ties it to this person once
+    /// it exists. False where this iPhone has none, it is tied already, or
+    /// the relay refused it (not asked again until the app restarts).
+    func connectMembershipIfPresent() async -> Bool {
+        guard !membershipConnectionRefused, (try? hasMembershipAccount()) == true else { return false }
+        if let saved = try? load(GroupLocalBillingConnection.self, "billing-connection"), saved.connected { return false }
+        do { try await connectExistingBillingAccount(); return true }
+        catch GroupClientError.offline { return false }
+        catch { membershipConnectionRefused = true; return false }
+    }
+
     func connectExistingBillingAccount() async throws {
         let account = try billingSigner.accountID(endpoint: endpoint)
         guard let id = UUID(uuidString: account), id.uuidString.lowercased() == account else { throw GroupClientError.invalidResponse }

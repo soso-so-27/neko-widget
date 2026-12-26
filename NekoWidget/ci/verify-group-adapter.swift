@@ -920,10 +920,23 @@ private struct GroupAdapterChecks {
         let unpaidRelay = EchoTransport()
         let unpaid = try ProductionGroupWindowClient(endpoint: endpoint, secrets: MemorySecrets(), transport: unpaidRelay,
             outboxDirectory: folder.appendingPathComponent("no-billing"))
-        do { _ = try await unpaid.createWindow(name: "未接続", operationID: UUID()); throw Failure.check("missing billing identity accepted") }
-        catch GroupClientError.authenticationRequired { }
-        let unpaidStats = await unpaidRelay.stats()
-        try check(unpaidStats.0 == 0 && unpaidStats.1.isEmpty, "no purchase or registration inferred from local Plus")
+        // 12/26: without a membership account the request goes to the relay as
+        // it is (it allows a person's first window); no membership is claimed.
+        // (This relay loses the first creation reply once.)
+        do { _ = try await unpaid.createWindow(name: "未接続", operationID: UUID()); throw Failure.check("lost response was not simulated") }
+        catch GroupClientError.offline { }
+        let unpaidStats = await unpaidRelay.stats(), unpaidBilling = await unpaidRelay.billingStats()
+        try check(unpaidStats.1.count == 1 && unpaidBilling.isEmpty, "a first window is asked of the relay without a membership claim")
+        let unpaidTied = await unpaid.connectMembershipIfPresent(), unpaidAfter = await unpaidRelay.billingStats()
+        try check(!unpaidTied && unpaidAfter.isEmpty, "no membership account: nothing to tie, nothing sent")
+        let tiedAgain = await resumedBilling.connectMembershipIfPresent()
+        try check(!tiedAgain, "an account already tied is not sent again")
+        let lateRelay = EchoTransport()
+        let late = try ProductionGroupWindowClient(endpoint: endpoint, secrets: MemorySecrets(), transport: lateRelay,
+            outboxDirectory: folder.appendingPathComponent("late-billing"), billingSigner: SyntheticBillingSigner())
+        let lateFirst = await late.connectMembershipIfPresent(), lateSecond = await late.connectMembershipIfPresent()
+        let lateBilling = await lateRelay.billingStats()
+        try check(lateFirst && !lateSecond && lateBilling.count == 1, "a membership started after the window is tied once")
         let firstIdentity = try GroupWire.decode(GroupDeviceIdentity.self, memory.read("identity")!)
         let secondMemory = MemorySecrets(), secondFolder = folder.appendingPathComponent("second", isDirectory: true)
         let second = try ProductionGroupWindowClient(endpoint: endpoint, secrets: secondMemory, transport: relay, outboxDirectory: secondFolder)

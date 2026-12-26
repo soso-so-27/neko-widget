@@ -284,6 +284,9 @@ protocol GroupWindowClient: Sendable {
     func reconcileAdmissions() async throws -> [GroupAdmissionResult]
     func windows() async throws -> [GroupWindow]
     func window(id: String) async throws -> GroupWindow
+    /// 12/26: ties a membership account started after the window was made
+    /// to its owner; true when it did so now.
+    func connectMembershipIfPresent() async -> Bool
     func createWindow(name: String, operationID: UUID) async throws -> GroupWindow
     /// Explicit creator name; adapters must encrypt it instead of substituting
     /// a local-only label such as "自分" for the other members to see.
@@ -320,6 +323,7 @@ extension GroupWindowClient {
         try await pendingRequests(windowID: windowID)
     }
     func resumableJoin(invitationID: String) async throws -> GroupJoinRequest? { nil }
+    func connectMembershipIfPresent() async -> Bool { false }
     func reusableInvitation(windowID: String) async throws -> GroupInvitation? { nil }
     func reconcileAdmissions() async throws -> [GroupAdmissionResult] { [] }
     func renameWindow(windowID: String, name: String, expectedNameRevision: Int,
