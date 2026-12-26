@@ -423,6 +423,13 @@ final class GroupWindowScreenModel: ObservableObject {
                     if let fresh = try? await client.window(id: windowID) { latest = fresh }
                 } catch {}
             }
+            if !background, latest.canManage, latest.deliveryStatus == .paused,
+               await client.connectMembershipIfPresent(),
+               let fresh = try? await client.window(id: windowID) {
+                // 12/26: a first window is made before Plus. A membership
+                // started since is tied to its owner here, so the window goes on.
+                latest = fresh
+            }
             window = latest
             if !GroupDeliverySuggestions.canDeliver(latest) { GroupDeliverySuggestions.remove(windowID) }
             // 11/20: names for blocks kept across a reinstall (GroupWindowKept).
