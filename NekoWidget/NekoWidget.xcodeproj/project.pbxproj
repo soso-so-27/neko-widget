@@ -258,6 +258,7 @@
 		100000000000000000000138 /* LogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000238 /* LogView.swift */; };
 		CC2610200000000000000012 /* CatCareCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC2610200000000000000011 /* CatCareCore.swift */; };
 		A26111100000000000000004 /* ReviewPromptPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A26111100000000000000003 /* ReviewPromptPolicy.swift */; };
+		AA2612250000000000000002 /* AgeAssurance.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2612250000000000000001 /* AgeAssurance.swift */; };
 		CC2610200000000000000014 /* CatCareStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC2610200000000000000013 /* CatCareStore.swift */; };
 		FA2610290000000000000006 /* FamilyNotebookSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2610290000000000000005 /* FamilyNotebookSync.swift */; };
 		FA2610290000000000000004 /* FamilyNotebookTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2610290000000000000003 /* FamilyNotebookTransport.swift */; };
@@ -618,6 +619,7 @@
 		F00000000000000000000238 /* LogView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogView.swift; sourceTree = "<group>"; };
 		CC2610200000000000000011 /* CatCareCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatCareCore.swift; sourceTree = "<group>"; };
 		A26111100000000000000003 /* ReviewPromptPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewPromptPolicy.swift; sourceTree = "<group>"; };
+		AA2612250000000000000001 /* AgeAssurance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgeAssurance.swift; sourceTree = "<group>"; };
 		CC2610200000000000000013 /* CatCareStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatCareStore.swift; sourceTree = "<group>"; };
 		FA2610290000000000000005 /* FamilyNotebookSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilyNotebookSync.swift; sourceTree = "<group>"; };
 		FA2610290000000000000003 /* FamilyNotebookTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilyNotebookTransport.swift; sourceTree = "<group>"; };
@@ -1014,6 +1016,7 @@
 				AA2610200000000000000003 /* GroupWindowContract.swift */,
 				CC2610200000000000000011 /* CatCareCore.swift */,
 				A26111100000000000000003 /* ReviewPromptPolicy.swift */,
+				AA2612250000000000000001 /* AgeAssurance.swift */,
 				CC2610200000000000000013 /* CatCareStore.swift */,
 				FA2610290000000000000005 /* FamilyNotebookSync.swift */,
 				FA2610290000000000000003 /* FamilyNotebookTransport.swift */,
@@ -1609,6 +1612,7 @@
 				100000000000000000000138 /* LogView.swift in Sources */,
 				CC2610200000000000000012 /* CatCareCore.swift in Sources */,
 				A26111100000000000000004 /* ReviewPromptPolicy.swift in Sources */,
+				AA2612250000000000000002 /* AgeAssurance.swift in Sources */,
 				CC2610200000000000000014 /* CatCareStore.swift in Sources */,
 				FA2610290000000000000006 /* FamilyNotebookSync.swift in Sources */,
 				FA2610290000000000000004 /* FamilyNotebookTransport.swift in Sources */,

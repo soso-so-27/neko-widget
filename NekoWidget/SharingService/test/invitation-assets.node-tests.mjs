@@ -17,7 +17,7 @@ test('packs both exact invitation paths from docs with hash-scoped active conten
     assert.deepEqual([...html.matchAll(/<link rel="canonical" href="([^"]+)"/gu)].map(m => m[1]), ['https://nekonomado.com' + path]);
   }
   const redirects = await readFile(join(out,'_redirects'),'utf8');
-  assert.equal(redirects, '/ /index.html 200\n/privacy/ /privacy/index.html 200\n/privacy /privacy/ 301\n/support/ /support/index.html 200\n/support /support/ 301\n/community/ /community/index.html 200\n/community /community/ 301\n/guide/ /guide/index.html 200\n/guide /guide/ 301\n/tokushoho/ /tokushoho/index.html 200\n/tokushoho /tokushoho/ 301\n/guide/first-week/ /guide/first-week/index.html 200\n/guide/first-week /guide/first-week/ 301\n/guide/vet-visit/ /guide/vet-visit/index.html 200\n/guide/vet-visit /guide/vet-visit/ 301\n/guide/first-apps/ /guide/first-apps/index.html 200\n/guide/first-apps /guide/first-apps/ 301\n/guide/choosing-photos/ /guide/choosing-photos/index.html 200\n/guide/choosing-photos /guide/choosing-photos/ 301\n/guide/cat-care-note/ /guide/cat-care-note/index.html 200\n/guide/cat-care-note /guide/cat-care-note/ 301\n/guide/adoption-update/ /guide/adoption-update/index.html 200\n/guide/adoption-update /guide/adoption-update/ 301\n/guide/cat-id-photos/ /guide/cat-id-photos/index.html 200\n/guide/cat-id-photos /guide/cat-id-photos/ 301\n/guide/two-cats/ /guide/two-cats/index.html 200\n/guide/two-cats /guide/two-cats/ 301\n/guide/family-meals/ /guide/family-meals/index.html 200\n/guide/family-meals /guide/family-meals/ 301\n/guide/cat-documents/ /guide/cat-documents/index.html 200\n/guide/cat-documents /guide/cat-documents/ 301\n/press/ /press/index.html 200\n/press /press/ 301\n/en/ /en/index.html 200\n/en /en/ 301\n/en/support/ /en/support/index.html 200\n/en/support /en/support/ 301\n/en/plus/ /en/plus/index.html 200\n/en/plus /en/plus/ 301\n/en/privacy/ /en/privacy/index.html 200\n/en/privacy /en/privacy/ 301\n/en/community/ /en/community/index.html 200\n/en/community /en/community/ 301\n');
+  assert.equal(redirects, '/ /index.html 200\n/privacy/ /privacy/index.html 200\n/privacy /privacy/ 301\n/support/ /support/index.html 200\n/support /support/ 301\n/community/ /community/index.html 200\n/community /community/ 301\n/guide/ /guide/index.html 200\n/guide /guide/ 301\n/tokushoho/ /tokushoho/index.html 200\n/tokushoho /tokushoho/ 301\n/guide/first-week/ /guide/first-week/index.html 200\n/guide/first-week /guide/first-week/ 301\n/guide/vet-visit/ /guide/vet-visit/index.html 200\n/guide/vet-visit /guide/vet-visit/ 301\n/guide/first-apps/ /guide/first-apps/index.html 200\n/guide/first-apps /guide/first-apps/ 301\n/guide/choosing-photos/ /guide/choosing-photos/index.html 200\n/guide/choosing-photos /guide/choosing-photos/ 301\n/guide/cat-care-note/ /guide/cat-care-note/index.html 200\n/guide/cat-care-note /guide/cat-care-note/ 301\n/guide/adoption-update/ /guide/adoption-update/index.html 200\n/guide/adoption-update /guide/adoption-update/ 301\n/guide/cat-id-photos/ /guide/cat-id-photos/index.html 200\n/guide/cat-id-photos /guide/cat-id-photos/ 301\n/guide/two-cats/ /guide/two-cats/index.html 200\n/guide/two-cats /guide/two-cats/ 301\n/guide/family-meals/ /guide/family-meals/index.html 200\n/guide/family-meals /guide/family-meals/ 301\n/guide/cat-documents/ /guide/cat-documents/index.html 200\n/guide/cat-documents /guide/cat-documents/ 301\n/guide/photo-widget/ /guide/photo-widget/index.html 200\n/guide/photo-widget /guide/photo-widget/ 301\n/press/ /press/index.html 200\n/press /press/ 301\n/en/ /en/index.html 200\n/en /en/ 301\n/en/support/ /en/support/index.html 200\n/en/support /en/support/ 301\n/en/plus/ /en/plus/index.html 200\n/en/plus /en/plus/ 301\n/en/privacy/ /en/privacy/index.html 200\n/en/privacy /en/privacy/ 301\n/en/community/ /en/community/index.html 200\n/en/community /en/community/ 301\n');
   assert.deepEqual(englishPaths, ['/en/','/en/support/','/en/plus/','/en/privacy/','/en/community/']);
   const headers = await readFile(join(out,'_headers'),'utf8');
   for (const url of ['/join', '/family-join', ...[...policyPaths,...englishPaths].flatMap(path =>
@@ -40,7 +40,8 @@ test('packs both exact invitation paths from docs with hash-scoped active conten
     }
     for (const [, link] of html.matchAll(/href="(\/en\/[^"]*)"/gu)) {
       const [page, id] = link.split('#');
-      assert.ok(englishPaths.includes(page));
+      // The English cat tools are an interactive page, packaged apart from the static English pages.
+      assert.ok(englishPaths.includes(page) || page === '/en/tools/');
       if (id) assert.ok((await readFile(join(out,policyFile(page)),'utf8')).includes('id="'+id+'"'));
     }
   }
@@ -66,7 +67,7 @@ test('packs both exact invitation paths from docs with hash-scoped active conten
   // Host-qualify the root so its restrictive default is removed after it is set.
   assert.match(h, /\nhttps:\/\/nekonomado\.com\/\n/u);
   assert.doesNotMatch(h, /\n\/\n/u);
-  const articles = ['/guide/first-week/', '/guide/vet-visit/', '/guide/first-apps/', '/guide/choosing-photos/', '/guide/cat-care-note/', '/guide/adoption-update/', '/guide/cat-id-photos/', '/guide/two-cats/', '/guide/family-meals/', '/guide/cat-documents/'];
+  const articles = ['/guide/first-week/', '/guide/vet-visit/', '/guide/first-apps/', '/guide/choosing-photos/', '/guide/cat-care-note/', '/guide/adoption-update/', '/guide/cat-id-photos/', '/guide/two-cats/', '/guide/family-meals/', '/guide/cat-documents/', '/guide/photo-widget/'];
   const sitemap = await readFile(join(out, 'sitemap.xml'), 'utf8');
   const robots = await readFile(join(out, 'robots.txt'), 'utf8');
   assert.equal(robots.trim(), 'Sitemap: https://nekonomado.com/sitemap.xml');
@@ -74,7 +75,7 @@ test('packs both exact invitation paths from docs with hash-scoped active conten
   const photoStory = await readFile(join(out, 'guide/choosing-photos/index.html'), 'utf8');
   assert.ok(photoStory.includes('href="https://play.nekonomado.com/#shoot"'));
   const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/gu)].map(m => m[1]);
-  assert.deepEqual(urls.sort(), [...policyPaths, ...articles, '/press/'].map(p => 'https://nekonomado.com' + p).sort());
+  assert.deepEqual(urls.sort(), [...policyPaths, ...articles, '/press/', '/tools/', '/en/tools/', ...englishPaths].map(p => 'https://nekonomado.com' + p).sort());
   const press = await readFile(join(out, 'press/index.html'), 'utf8');
   assert.ok(press.includes('rel="canonical" href="https://nekonomado.com/press/"'));
   assert.ok((await readFile(join(out, 'index.html'), 'utf8')).includes('href="press/"'));
@@ -88,6 +89,8 @@ test('packs both exact invitation paths from docs with hash-scoped active conten
   const home = await readFile(join(out, 'index.html'), 'utf8');
   await access(join(out, 'assets/home.css'));
   assert.match(home, /href="assets\/home\.css"/);
+  assert.ok(home.includes('href="#tools"'));
+  assert.match(home, /<section id="tools"[^>]*>[\s\S]*?href="report\/"/u);
   assert.doesNotMatch(home, /<script|<iframe|<form|noindex/iu);
   for (const target of ['https://nekonomado.com/', '/index.html']) {
     const rules = h.split('\n' + target + '\n')[1].split(/\n(?=\S)/)[0];
@@ -184,6 +187,85 @@ test('packages exactly the landing page resources, and requires its private expo
     else assert.ok(page.includes('href="/play/white/"'));
   }
   assert.deepEqual((await readdir(join(out, 'play/white'))), ['index.html']);
+
+  const tools = await readFile(join(out, 'tools/index.html'), 'utf8');
+  assert.deepEqual(await readdir(join(out, 'tools')), ['index.html']);
+  assert.ok(routes.includes('/tools/ /tools/index.html 200\n/tools /tools/ 301\n'));
+  assert.equal((tools.match(/type="file"/g) || []).length, 1);
+  assert.doesNotMatch(tools, /<form\b|<iframe\b|<script\s|fetch\(|localStorage|sessionStorage|indexedDB|sendBeacon|document\.cookie/iu);
+  for (const url of ['/tools/', '/tools/index.html']) {
+    const block = rules.split('\n'+url+'\n')[1].split(/\n(?=\S)/)[0];
+    assert.match(block, /connect-src 'none'; img-src data: blob:/);
+    assert.doesNotMatch(block, /unsafe-inline|unsafe-eval/);
+    for (const tag of ['style','script']) {
+      const body = tools.split('<'+tag+'>')[1].split('</'+tag+'>')[0];
+      assert.ok(block.includes(tag+"-src 'sha256-"+createHash('sha256').update(body).digest('base64')+"'"));
+    }
+  }
+  // 12/25: the tools go out first without the hand-off to the app.
+  assert.doesNotMatch(tools, /noindex|keepRecord|web-record|nekomado\b|\/\* RECORD_/u);
+  assert.ok(tools.includes('<link rel="canonical" href="https://nekonomado.com/tools/">'));
+  assert.ok(tools.includes('href="https://apps.apple.com/jp/app/apple-store/id6801962436?pt=129316169&amp;ct=web_tools&amp;mt=8"'));
+  for (const name of ['迷子ポスター', '通院メモ', 'お留守番メモ', '防災持ち物リスト', 'プロフィールカード', '猫の連絡帳']) {
+    assert.ok(tools.split('<script>')[0].includes('<b>' + name + '</b>'));
+  }
+  new Function(tools.split('<script>')[1].split('</script>')[0]);
+  // 12/26: one language per address. The English page shares the Japanese page's styles and script.
+  const toolsEn = await readFile(join(out, 'en/tools/index.html'), 'utf8');
+  assert.ok(routes.includes('/en/tools/ /en/tools/index.html 200\n/en/tools /en/tools/ 301\n'));
+  assert.match(tools, /^<!doctype html>\n<html lang="ja">/u);
+  assert.match(toolsEn, /^<!doctype html>\n<html lang="en">/u);
+  assert.ok(toolsEn.includes('<link rel="canonical" href="https://nekonomado.com/en/tools/">'));
+  for (const page of [tools, toolsEn]) {
+    assert.ok(page.includes('<link rel="alternate" hreflang="ja" href="https://nekonomado.com/tools/">'));
+    assert.ok(page.includes('<link rel="alternate" hreflang="en" href="https://nekonomado.com/en/tools/">'));
+    assert.doesNotMatch(page, /navigator\.language|noindex|\/\* TOOLS_/u);
+  }
+  for (const tag of ['style', 'script']) {
+    assert.equal(toolsEn.split('<' + tag + '>')[1].split('</' + tag + '>')[0], tools.split('<' + tag + '>')[1].split('</' + tag + '>')[0]);
+  }
+  const ids = page => [...page.split('<body>')[1].split('<script>')[0].matchAll(/ id="([^"]+)"/gu)].map(m => m[1]).sort();
+  assert.deepEqual(ids(toolsEn), ids(tools).filter(id => !['app', 'appNote', 'store'].includes(id)));
+  const enWords = toolsEn.split('<body>')[1].split('<script>')[0].replace('日本語', '');
+  assert.doesNotMatch(enWords, /[\u3040-\u30ff\u4e00-\u9fff]|apps\.apple\.com/u);
+  assert.equal((toolsEn.match(/type="file"/g) || []).length, 1);
+  for (const url of ['/en/tools/', '/en/tools/index.html']) {
+    const block = rules.split('\n'+url+'\n')[1].split(/\n(?=\S)/)[0];
+    assert.match(block, /connect-src 'none'; img-src data: blob:/);
+  }
+  const report = await readFile(join(out, 'report/index.html'), 'utf8');
+  assert.deepEqual(await readdir(join(out, 'report')), ['index.html']);
+  assert.ok(routes.includes('/report/ /report/index.html 200\n/report /report/ 301\n'));
+  assert.ok(report.includes('href="https://nekonomado.com/report/"'));
+  assert.ok(report.includes('name="robots" content="noindex"'));
+  for (const label of ['ねこのまど', '猫の連絡帳']) {
+    assert.ok(report.includes('href="/" target="_blank" rel="noopener noreferrer" aria-label="' + label));
+  }
+  assert.ok(report.includes('href="https://apps.apple.com/jp/app/id6801962436"'));
+  assert.ok(report.includes('navigator.share(data)'));
+  assert.ok(report.includes('navigator.clipboard.writeText('));
+  assert.equal((report.match(/type="file"/g) || []).length, 1);
+  assert.doesNotMatch(report, /<form\b|<iframe\b|<script\s|fetch\(|localStorage|indexedDB|sendBeacon|document\.cookie|@.*\.com/iu);
+  assert.doesNotMatch(report, /id="keep"|sessionStorage\s*(?:\.setItem|\[)/);
+  assert.ok(report.includes('sessionStorage.getItem(DRAFT_KEY)'));
+  assert.ok(report.includes('aria-controls="photoView"'));
+  assert.doesNotMatch(report, /動物病院|受診してください|返信を待たず/);
+  assert.doesNotMatch(report.match(/<button id="pick"[\s\S]*?<\/button>/)[0], /<img/);
+  assert.ok(report.includes('sessionStorage.removeItem(DRAFT_KEY)'));
+  assert.equal((report.match(/data:image\/\w+;base64,[a-zA-Z0-9+/=]+/g) || []).length, 3);
+  assert.ok(report.includes('data:image/png;base64,' + Buffer.from('images/store/nowa_peek_wink.png').toString('base64')));
+  assert.doesNotMatch(report, /ひとことでも、写真だけでも/);
+  assert.ok(report.includes('data:image/webp;base64,' + Buffer.from('images/store/IMG_7855.webp').toString('base64')));
+  assert.ok(report.includes('data:image/png;base64,' + (await readFile(new URL('images/app-icon-180.png', source))).toString('base64')));
+  for (const url of ['/report/', '/report/index.html']) {
+    const block = rules.split('\n'+url+'\n')[1].split(/\n(?=\S)/)[0];
+    assert.match(block, /default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; connect-src 'none'; img-src data: blob:;/);
+    assert.doesNotMatch(block,/unsafe-inline|unsafe-eval/);
+    for (const tag of ['style','script']) {
+      const content = report.split('<'+tag+'>')[1].split('</'+tag+'>')[0];
+      assert.ok(block.includes(tag+"-src 'sha256-"+createHash('sha256').update(content).digest('base64')+"'"));
+    }
+  }
 
   assert.deepEqual((await readdir(join(out, 'press/images'))).sort(), pressNames);
   const press = await readFile(join(out, 'press/index.html'), 'utf8');

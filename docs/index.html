@@ -7,6 +7,9 @@
   <title>ねこのまど｜猫の写真と成長を記録するiPhoneアプリ</title>
   <meta name="description" content="iPhoneの中から猫が写った写真を見つけ、ホーム画面に毎日1枚。迎えた日の写真にメモや体重を添えて、成長を振り返れます。離れて暮らす家族とも写真を送り合えます。">
   <link rel="canonical" href="https://nekonomado.com/">
+  <link rel="alternate" hreflang="ja" href="https://nekonomado.com/">
+  <link rel="alternate" hreflang="en" href="https://nekonomado.com/en/">
+  <link rel="alternate" hreflang="x-default" href="https://nekonomado.com/en/">
   <meta property="og:title" content="ねこのまど｜うちの猫の写真を、毎日1枚。">
   <meta property="og:description" content="iPhoneの中から猫が写った写真を見つけ、ホーム画面に毎日1枚。迎えた日の写真にメモや体重を添えて、成長を振り返れます。離れて暮らす家族とも写真を送り合えます。">
   <meta property="og:type" content="website">
@@ -20,9 +23,18 @@
 <body>
 <header class="wrap">
   <a class="brand" href="./" aria-current="page"><img src="/app/images/app-icon-180.png" width="38" height="38" alt="">ねこのまど</a>
-  <nav aria-label="主要な案内"><a href="#features" class="wide">できること</a><a href="#plans">料金</a><a href="#stories">読みもの</a><a href="guide/">使い方</a><a class="wide" href="support/">サポート</a><a href="en/" hreflang="en" lang="en">English</a></nav>
+  <nav aria-label="主要な案内"><a href="#features" class="wide">できること</a><a href="#plans">料金</a><a href="#tools">ツール</a><a href="#stories">読みもの</a><a href="guide/">使い方</a><a class="wide" href="support/">サポート</a><a href="en/" hreflang="en" lang="en">English</a></nav>
 </header>
-<main>
+<main itemscope itemtype="https://schema.org/SoftwareApplication">
+  <meta itemprop="name" content="ねこのまど">
+  <meta itemprop="alternateName" content="Whisker Window">
+  <meta itemprop="description" content="iPhoneの中から猫が写った写真を見つけ、ホーム画面に毎日1枚。迎えた日の写真にメモや体重を添えて、成長を振り返れます。離れて暮らす家族とも写真を送り合えます。">
+  <meta itemprop="applicationCategory" content="LifestyleApplication">
+  <meta itemprop="operatingSystem" content="iOS 17.1以降">
+  <meta itemprop="inLanguage" content="ja">
+  <link itemprop="url" href="https://nekonomado.com/">
+  <link itemprop="installUrl" href="https://apps.apple.com/jp/app/id6801962436">
+  <span hidden itemprop="offers" itemscope itemtype="https://schema.org/Offer"><meta itemprop="price" content="0"><meta itemprop="priceCurrency" content="JPY"></span>
   <section class="hero wrap" aria-labelledby="title">
     <div class="intro">
       <p class="kicker">猫の写真を楽しむiPhoneアプリ</p>
@@ -114,6 +126,15 @@
       </div>
     </div>
   </section>
+  <section id="tools" class="tools wrap" aria-labelledby="notebook-title">
+    <div>
+      <p class="kicker">無料のWebツール</p>
+      <h2 id="notebook-title">猫の連絡帳</h2>
+    </div>
+    <p class="purpose">保護主さんへの近況報告に。<br>写真と今日の様子を1枚にまとめられます。</p>
+    <a class="more" href="report/">ブラウザで連絡帳を書く</a>
+    <a class="more all-tools" href="tools/">通院メモ・迷子ポスターなど、道具をすべて見る</a>
+  </section>
   <section id="stories" aria-labelledby="stories-title">
     <div class="wrap">
       <div class="section-head"><h2 id="stories-title">猫との暮らしと写真</h2><img src="/app/images/store/nowa_peek_wink.png" width="80" height="52" alt="" loading="lazy"></div>
@@ -124,6 +145,7 @@
         <a href="guide/cat-documents/"><img src="/app/images/store/wall/w19.webp" width="400" height="400" loading="lazy" alt="毛布にくるまったあめ"><span>書類の整理</span><h3>猫を迎えたときの書類、どこにしまったっけ？</h3></a>
       </div>
       <div class="stories story-list">
+        <a href="guide/photo-widget/"><img src="/press/images/nekonomado-widget.jpg" width="600" height="1304" loading="lazy" alt="ホーム画面のウィジェットに表示された茶白の猫の写真"><span>ウィジェット</span><h3>ホーム画面の写真、猫だけにできる？</h3></a>
         <a href="guide/choosing-photos/"><img src="/app/images/store/months/m10.webp" width="720" height="540" loading="lazy" alt="ソファでこちらを見ている2匹"><span>写真の楽しみ方</span><h3>「猫の写真、見せて」どの一枚を選ぶ？</h3></a>
         <a href="guide/vet-visit/"><img src="/app/images/store/NYXC6588.webp" width="1045" height="696" loading="lazy" alt="赤い蝶ネクタイをしたむぎ"><span>通院の準備</span><h3>初めての動物病院。猫の様子をどう伝える？</h3></a>
         <a href="guide/adoption-update/"><img src="/app/images/store/wall/w28.webp" width="400" height="400" loading="lazy" alt="片方の前足を壁につけて眠るむぎ"><span>保護猫を迎えたら</span><h3>譲渡元への近況報告、何を書けばいい？</h3></a>

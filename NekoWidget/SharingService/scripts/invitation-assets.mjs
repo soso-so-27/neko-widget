@@ -8,7 +8,7 @@ export const applicationIdentifier = 'FF96XYPPH2.jp.nekowidget.app';
 export const invitationPaths = ['/join', '/family-join'];
 export const policyPaths = ['/', '/privacy/', '/support/', '/community/', '/guide/', '/tokushoho/'];
 // These pages live on the official static host only. Keep legacy GitHub redirects unchanged.
-export const readingPaths = ['/guide/first-week/', '/guide/vet-visit/', '/guide/first-apps/', '/guide/choosing-photos/', '/guide/cat-care-note/', '/guide/adoption-update/', '/guide/cat-id-photos/', '/guide/two-cats/', '/guide/family-meals/', '/guide/cat-documents/'];
+export const readingPaths = ['/guide/first-week/', '/guide/vet-visit/', '/guide/first-apps/', '/guide/choosing-photos/', '/guide/cat-care-note/', '/guide/adoption-update/', '/guide/cat-id-photos/', '/guide/two-cats/', '/guide/family-meals/', '/guide/cat-documents/', '/guide/photo-widget/'];
 export const englishPaths = ['/en/', '/en/support/', '/en/plus/', '/en/privacy/', '/en/community/'];
 const pressPath = '/press/';
 // Like LP photos, only the explicitly listed exports from outside Git belong in the full package.
@@ -147,7 +147,43 @@ async function readPlayPages(storeDirectory) {
   return pages;
 }
 
-async function writePlayPages(output, pages) {
+// Only the notebook and cat tools accept a local photo. Both use an offline document export.
+// Storage is only for reading or removing existing tab drafts. No network calls or analytics.
+async function readToolPage(assets, route) {
+  const file = policyFile(route);
+  let html = (await readFile(join(repository, 'docs', file), 'utf8')).replace(/\r\n/g, '\n');
+  if (route === '/en/tools/') {
+    // The English page has its own words. Its styles and script are the Japanese page's, so the two cannot drift.
+    const source = (await readFile(join(repository, 'docs/tools/index.html'), 'utf8')).replace(/\r\n/g, '\n');
+    for (const tag of ['style', 'script']) {
+      const marker = '\n/* TOOLS_' + (tag === 'style' ? 'CSS' : 'JS') + ' */\n';
+      const parts = source.split('<' + tag + '>');
+      if (html.split(marker).length !== 2 || parts.length !== 2 || parts[1].split('</' + tag + '>').length !== 2) throw Error('Missing shared tool block');
+      html = html.replace(marker, () => parts[1].split('</' + tag + '>')[0]);
+    }
+  }
+  if (/<(?:form|iframe|object|embed|script\s|style\s)|<[^>]*\son\w+\s*=|\b(?:fetch|XMLHttpRequest|sendBeacon|localStorage|indexedDB|WebSocket|document\.cookie|EventSource)\b|https?:\/\/(?!nekonomado\.com\/(?:report|tools|en\/tools)\/"|apps\.apple\.com\/jp\/app\/id6801962436"|apps\.apple\.com\/jp\/app\/apple-store\/id6801962436\?pt=129316169&amp;ct=web_tools&amp;mt=8"|www\.w3\.org\/2000\/svg")/i.test(html)
+      || [...html.matchAll(/<input\b[^>]*type="file"/ig)].length !== 1) {
+    throw Error('Unexpected report content');
+  }
+  // Inline only these already-published exports. The example works offline once loaded.
+  for (const [path, type] of [['images/app-icon-180.png','png'], ['images/store/nowa_peek_wink.png','png'], ['images/store/IMG_7855.webp','webp']]) {
+    if (route !== '/report/' && type === 'webp') continue;
+    const mark = '/app/' + path;
+    if (html.split(mark).length !== 2) throw Error('Missing report image ' + path);
+    html = html.replace(mark, 'data:image/' + type + ';base64,' + assets.get(path).toString('base64'));
+  }
+  const hash = tag => {
+    const block = html.split('<' + tag + '>');
+    if (block.length !== 2 || block[1].split('</' + tag + '>').length !== 2) throw Error('Unexpected report ' + tag);
+    return "'sha256-" + createHash('sha256').update(block[1].split('</' + tag + '>')[0]).digest('base64') + "'";
+  };
+  const policy = "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; connect-src 'none'; img-src data: blob:; style-src "
+    + hash('style') + '; script-src ' + hash('script');
+  return {route, file, html, policy};
+}
+
+async function writeInteractivePages(output, pages) {
   for (const {route, file, html, policy} of pages) {
     await mkdir(dirname(join(output, file)), {recursive:true});
     await writeFile(join(output, file), html);
@@ -180,8 +216,9 @@ export async function prepareInvitationAssets(output, storeDirectory = join(repo
   const press = await Promise.all(pressImages.map(async name =>
     [name, await readFile(join(storeDirectory, 'press', name))]));
   const play = await readPlayPages(storeDirectory);
+  const tools = await Promise.all(['/report/', '/tools/', '/en/tools/'].map(route => readToolPage(new Map(assets), route)));
   await preparePublicDocuments(output);
-  await writePlayPages(output, play);
+  await writeInteractivePages(output, [...play, ...tools]);
   const pressDir = join(output, 'press/images');
   await mkdir(pressDir);
   for (const [name, content] of press) await writeFile(join(pressDir, name), content);

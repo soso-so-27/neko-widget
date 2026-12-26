@@ -594,6 +594,13 @@ final class ReviewScreenshotUITests: XCTestCase {
             capture("first_day_offer", offered, offered.buttons["membership-offer-stays-free"])
             offered.terminate()
 
+            // 12/25: what covers the app when Apple shares an age range under
+            // 13 where a law has the app check it. Never shown in Japan.
+            let age = launch(["--age-notice-ui-fixture"], english: english)
+            capture("age_notice", age, age.buttons["age-notice-check-again"])
+            XCTAssertTrue(age.staticTexts["age-notice-title"].label.contains(english ? "13" : "13歳"))
+            age.terminate()
+
             let app = launch(fixture + ["--group-window-screens-fixture", "--app-store-screenshot-nowa"], english: english)
             _ = tapTab(app, "main-tab-photos", english ? "Photos" : "写真")
             tapIfPresent(app.buttons["photos-section-all"])

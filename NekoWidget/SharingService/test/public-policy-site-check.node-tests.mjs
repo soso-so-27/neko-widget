@@ -131,18 +131,23 @@ test("requires the published media-staging privacy revision only on the approved
     /privacy is missing the visible policy revision/u);
 });
 
-test("only the official overview links to press and both overview and guide may link to the articles", async () => {
+test("only the official overview can link to press and report, while both overview and guide can link to articles", async () => {
   const site = { ...publicOne, siteBase: "https://nekonomado.com/" };
   const linked = (profile, name, links) => {
     const page = profile.definition.pages.find(entry => entry.name === name);
     const html = pageHtml(profile, page, { links: [...profileUrls(profile), ...links] });
     return check(profile, new Map([[name, html]]));
   };
-  await linked(site, "overview", ["guide/first-week/", "guide/vet-visit/", "guide/first-apps/", "guide/choosing-photos/", "guide/cat-care-note/", "guide/adoption-update/", "guide/cat-id-photos/", "guide/two-cats/", "guide/family-meals/", "guide/cat-documents/", "press/"]);
+  await linked(site, "overview", ["guide/first-week/", "guide/vet-visit/", "guide/first-apps/", "guide/choosing-photos/", "guide/cat-care-note/", "guide/adoption-update/", "guide/cat-id-photos/", "guide/two-cats/", "guide/family-meals/", "guide/cat-documents/", "guide/photo-widget/", "press/", "report/", "tools/"]);
   await linked(site, "guide", ["first-week/", "vet-visit/", "first-apps/", "choosing-photos/"]);
   for (const [profile, name, path] of [
     [site, "overview", "guide/other/"],
     [site, "overview", "press/other/"],
+    [site, "overview", "tools/other/"],
+    [site, "guide", "../tools/"],
+    [site, "overview", "report/other/"],
+    [site, "guide", "../report/"],
+    [publicOne, "overview", "report/"],
     [site, "guide", "../press/"],
     [publicOne, "overview", "press/"],
     [site, "guide", "first-week/private/"],

@@ -763,11 +763,12 @@ export async function checkPublicPolicySite({
         new URL("guide/vet-visit/", baseUrl).href, new URL("guide/first-apps/", baseUrl).href,
         new URL("guide/choosing-photos/", baseUrl).href, new URL("guide/cat-care-note/", baseUrl).href,
         new URL("guide/adoption-update/", baseUrl).href, new URL("guide/cat-id-photos/", baseUrl).href, new URL("guide/two-cats/", baseUrl).href,
-        new URL("guide/family-meals/", baseUrl).href, new URL("guide/cat-documents/", baseUrl).href])
+        new URL("guide/family-meals/", baseUrl).href, new URL("guide/cat-documents/", baseUrl).href,
+        new URL("guide/photo-widget/", baseUrl).href])
     : expectedPageUrls;
-  // The press kit is linked only from the official overview.
+  // Only the official overview links to the press kit and standalone tools.
   const overviewLinks = profile === "public-1.0" && normalizedBase === "https://nekonomado.com/"
-    ? new Set([...readingLinks, new URL("press/", baseUrl).href])
+    ? new Set([...readingLinks, new URL("press/", baseUrl).href, new URL("report/", baseUrl).href, new URL("tools/", baseUrl).href])
     : readingLinks;
   const corePageUrls = pageUrls.filter((_, index) => !expectedPages[index].auxiliary)
     .map((url) => url.href);

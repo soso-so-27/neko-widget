@@ -577,7 +577,7 @@ class ReviewScreenshotWorkflowTests(unittest.TestCase):
         self.assertNotIn("secrets:", automatic)
         methods = automatic.split("only: ", 1)[1].splitlines()[0].strip()
         expected = self.collector.expected_screens("light", methods, self.ui_test)
-        self.assertEqual(len(set(expected)), 37)
+        self.assertEqual(len(set(expected)), 39)
         for lang in ("ja", "en"):
             self.assertIn(f"locale_{lang}_plus", expected)
             for region in ("jp", "us"):
@@ -679,9 +679,11 @@ class ReviewScreenshotWorkflowTests(unittest.TestCase):
                              {"locale_settings_en_us", "locale_settings_ja_jp",
                               "locale_vet_preview_en_us", "locale_vet_preview_en_jp", "locale_vet_preview_ja_us", "locale_vet_preview_ja_jp",
                  "locale_document_en_us", "locale_document_en_jp", "locale_document_ja_us", "locale_document_ja_jp"})
-            self.assertEqual(len(localized), 22)
+            self.assertEqual(len(localized), 24)
             self.assertIn("locale_en_first_day_offer", localized)
             self.assertIn("locale_ja_first_day_offer", localized)
+            self.assertIn("locale_en_age_notice", localized)
+            self.assertIn("locale_ja_age_notice", localized)
             self.assertIn("locale_en_notebook", localized)
             self.assertIn("locale_ja_notebook", localized)
         se_run = self.workflow.split('if [[ "$REVIEW_SET" == se ]]; then\n            methods=(', 1)[1]

@@ -54,6 +54,9 @@ struct NekoWidgetApp: App {
             AppRecordLinkRetry.shared.start()
         }
         ClientUpgradePresenter.shared.start()
+        // 12/25: the age range Apple shares where a law has the app check it
+        // (nothing is asked elsewhere). Test launches keep their fixtures.
+        if repairsRecords { AgeAssurancePresenter.shared.start() }
         ShowcaseAppShortcuts.updateAppShortcutParameters()
 #if DEBUG
         if CommandLine.arguments.contains("--personal-archive-ui-fixture") {
@@ -118,6 +121,8 @@ struct NekoWidgetApp: App {
 #if DEBUG
             if CommandLine.arguments.contains("--client-upgrade-response-fixture") {
                 ClientUpgradeResponseFixture()
+            } else if CommandLine.arguments.contains("--age-notice-ui-fixture") {
+                AgeNoticeView(onCheckAgain: {})
             } else if CommandLine.arguments.contains("--family-unshare-ui-fixture") {
                 FamilyNotebookUnshareFixture()
             } else if CommandLine.arguments.contains("--family-proof-restore-ui-fixture"),
