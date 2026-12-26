@@ -46,8 +46,9 @@ final class HandoffStub: URLProtocol {
     /// What the app does after signing in: every acceptable item is stored here
     /// and only then removed from the server; a refused one stays there.
     static func handoff(_ sample: [String: Any]) async throws {
-        for bad in [nil, "", "http://handoff.example", "https://handoff.example/", "https://handoff.example/v1",
-                    "https://user@handoff.example", "https://handoff.example:8443", "https://handoff.example?x=1", "handoff.example"] as [String?] {
+        let refusedOrigins: [String?] = [nil, "", "http://handoff.example", "https://handoff.example/", "https://handoff.example/v1",
+            "https://user@handoff.example", "https://handoff.example:8443", "https://handoff.example?x=1", "handoff.example"]
+        for bad in refusedOrigins {
             precondition(WebHandoffClient(origin: bad) == nil)
         }
         let setup = URLSessionConfiguration.ephemeral
@@ -62,8 +63,9 @@ final class HandoffStub: URLProtocol {
         var second = sample
         second["id"] = refused
         second["day"] = "2025-02-29"
-        HandoffStub.items = [good: try JSONSerialization.data(withJSONObject: first),
-                             refused: try JSONSerialization.data(withJSONObject: second)]
+        let firstData = try JSONSerialization.data(withJSONObject: first)
+        let secondData = try JSONSerialization.data(withJSONObject: second)
+        HandoffStub.items = [good: firstData, refused: secondData]
         let nonce = try await client.nonce()
         precondition(nonce == "nonce-nonce-nonce-nonce-1")
         let pass = WebHandoffClient.Pass(token: "token-1", nonce: nonce)
@@ -74,7 +76,7 @@ final class HandoffStub: URLProtocol {
         let kept = try await store.list()
         precondition(kept.rows.map(\.id.uuidString) == [good])
         // The same item again (an earlier try stored it but could not remove it): removed there, still one here.
-        HandoffStub.items[good] = try JSONSerialization.data(withJSONObject: first)
+        HandoffStub.items[good] = firstData
         let again = try await client.receive(pass, into: store)
         precondition(again == WebHandoffClient.Outcome(saved: 1, skipped: 1) && HandoffStub.items[good] == nil)
         let still = try await store.list()
