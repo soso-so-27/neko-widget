@@ -30,6 +30,7 @@ header button,#editAgain,#back{font-size:15px;color:var(--dim)}
 small{display:block;font-size:14px;line-height:1.6;color:var(--dim)}
 #list small{margin-top:3px}
 #entry{margin:18px 0 32px} #entry h1{margin-bottom:10px}#caption{margin-bottom:24px}
+#lead{font-size:15px;line-height:1.8;margin:0 0 18px}#caption:empty{display:none}
 #inputs{display:grid;gap:18px}
 label{display:block;font-weight:600;font-size:15px}
 label span{float:right;font-weight:400;font-size:13px;color:var(--dim)}
@@ -61,11 +62,11 @@ main:has(#entry:not([hidden])) #app{display:none}
 <header><a id="brand" href="/" rel="noopener noreferrer" target="_blank"><img src="/app/images/app-icon-180.png" width="30" height="30" alt=""><span id="brandName">ねこのまど</span></a><button id="back" hidden></button></header>
 <main>
 <section id="hub"><div id="intro"><h1 id="title">猫と暮らす道具</h1><img src="/app/images/store/nowa_peek_wink.png" alt=""></div><div id="list">
-<a href="#lost"><div><b>迷子ポスター</b><small>目印と最後に見た場所を、印刷やSNS用に。</small></div></a>
-<a href="#vet"><div><b>通院メモ</b><small>診察室で見せたい写真と、聞きたいことを一緒に。</small></div></a>
-<a href="#care"><div><b>お留守番メモ</b><small>ごはんの量も、置いてある場所も、頼む人に一枚で。</small></div></a>
-<a href="#kit"><div><b>防災持ち物リスト</b><small>持っていくものと置き場所を、家族で確認。</small></div></a>
-<a href="#profile"><div><b>プロフィールカード</b><small>名前と写真に、うちでの様子をひとこと。</small></div></a>
+<a href="/tools/lost-cat-poster/"><div><b>迷子ポスター</b><small>目印と最後に見た場所を、印刷やSNS用に。</small></div></a>
+<a href="/tools/vet-visit-notes/"><div><b>通院メモ</b><small>診察室で見せたい写真と、聞きたいことを一緒に。</small></div></a>
+<a href="/tools/cat-sitter-instructions/"><div><b>お留守番メモ</b><small>ごはんの量も、置いてある場所も、頼む人に一枚で。</small></div></a>
+<a href="/tools/emergency-packing-list/"><div><b>防災持ち物リスト</b><small>持っていくものと置き場所を、家族で確認。</small></div></a>
+<a href="/tools/cat-profile/"><div><b>プロフィールカード</b><small>名前と写真に、うちでの様子をひとこと。</small></div></a>
 <a href="/report/"><div><b>猫の連絡帳</b><small>保護主さんに、写真と近況を一枚で。</small></div></a>
 </div>
 <p id="privacy">入力した内容と写真はサーバーに送りません。</p>
@@ -93,6 +94,9 @@ const $=id=>document.getElementById(id);
 // One language per address, so search engines and people see the same page: /tools/ is Japanese, /en/tools/ is English.
 const english=document.documentElement.lang.startsWith('en');
 const t=(ja,en)=>english?en:ja;
+// A page made for one tool opens that tool and keeps its own title and heading.
+const fixed=document.documentElement.dataset.tool||'',home=t('/tools/','/en/tools/');
+const slugs={lost:'lost-cat-poster',vet:'vet-visit-notes',care:'cat-sitter-instructions',kit:'emergency-packing-list',profile:'cat-profile'};
 const tools={
  lost:[t('迷子ポスター','Lost cat poster'),t('目印と最後に見た場所を、印刷やSNS用に。','Include markings and the last sighting for print or social media.'),['location','when','features','collar','advice','contact']],
  vet:[t('通院メモ','Vet visit notes'),t('診察室で見せたい写真と、聞きたいことを一緒に。','Keep a photo and questions ready for your visit.'),['symptoms','onset','changes','medicine','question']],
@@ -122,8 +126,7 @@ const hubTitle=document.title;
 let kind='',image=null,result=null,busy=false,changes=0;
 function link(k,title,desc){
  const a=document.createElement('a'),box=document.createElement('div'),b=document.createElement('b'),s=document.createElement('small');
- b.textContent=title;s.textContent=desc;box.append(b,s);a.append(box);a.href='#'+k;
- if(k==='report')a.href='/report/';
+ b.textContent=title;s.textContent=desc;box.append(b,s);a.append(box);a.href=k==='report'?'/report/':home+slugs[k]+'/';
  $('list').append(a);
 }
 $('list').replaceChildren();
@@ -216,29 +219,32 @@ function release(){
  if(result)URL.revokeObjectURL(result.url);
  result=null;$('page').removeAttribute('src');$('fileSave').removeAttribute('href');$('status').textContent='';
 }
+const leave=()=>!(image||Array.from($('inputs').querySelectorAll('input,textarea')).some(n=>n.value))||
+ confirm(t('作成中の内容を消して移動しますか？','Discard your draft and leave this tool?'));
 function route(){
- let next=location.hash.slice(1);
+ let next=fixed||location.hash.slice(1);
  if(!Object.hasOwn(tools,next))next='';
+ // Older links carried the tool after a #. Each tool now has its own address.
+ if(next&&!fixed){location.replace(home+slugs[next]+'/');return}
  if(next===kind)return;
- if(kind&&(image||Array.from($('inputs').querySelectorAll('input,textarea')).some(n=>n.value))&&
-   !confirm(t('作成中の内容を消して移動しますか？','Discard your draft and leave this tool?'))){
+ if(kind&&!leave()){
   history.replaceState(null,'','#'+kind);return;
  }
  ++changes;busy=false;$('prepare').disabled=false;kind=next;
  release();resetPhoto();$('entry').append($('upload'));$('inputs').replaceChildren();$('error').textContent='';
  $('output').hidden=true;$('hub').hidden=!!kind;
  $('back').hidden=$('entry').hidden=$('bar').hidden=!kind;
- document.title=kind?tools[kind][0]+t(' ｜ ねこのまど',' | Whisker Window'):hubTitle;
+ document.title=kind&&!fixed?tools[kind][0]+t(' ｜ ねこのまど',' | Whisker Window'):hubTitle;
  say('back','ツール一覧','All tools');
  if(kind){
-  const [title,desc,keys]=tools[kind];$('subject').textContent=title;
-  $('caption').textContent=kind==='lost'?t('場所と連絡先には、公開できる情報だけを書いてください。','Include only public location and contact details.'):desc;
+  const [title,desc,keys]=tools[kind];if(!fixed)$('subject').textContent=title;
+  $('caption').textContent=kind==='lost'?t('場所と連絡先には、公開できる情報だけを書いてください。','Include only public location and contact details.'):fixed?'':desc;
   ['name',...keys].forEach(row);
   $('inputs').firstElementChild.after($('upload'));
  }
  scrollTo(0,0);
 }
-$('back').onclick=()=>{if(!result)location.hash='';else edit()};
+$('back').onclick=()=>{if(result)edit();else if(!fixed)location.hash='';else if(leave())location.href=home};
 $('remove').onclick=()=>{++changes;resetPhoto();$('prepare').disabled=false;$('error').textContent=''};
 $('pick').onclick=()=>$('file').click();
 $('file').onchange=async()=>{
