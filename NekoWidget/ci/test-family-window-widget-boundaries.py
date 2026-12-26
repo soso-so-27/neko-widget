@@ -3579,7 +3579,7 @@ class GroupWindowPausedTests(unittest.TestCase):
         self.assertIn("NekoWidget/Views/GroupWindowSetupView.swift", checks)
         self.assertIn("がPlusを続けると、また届くようになります。", paused)
         # A paused window's member is not sold a window of their own here.
-        for nudge in ("自分でまどを作る", "group-window-create-own", "onCreateOwnWindow", "14日間無料"):
+        for nudge in ("自分でまどを作る", "group-window-create-own", "onCreateOwnWindow", "日間無料"):
             self.assertNotIn(nudge, paused)
         self.assertIn("GroupWindowPresentation.isMyWindow(window)", paused)
         # Owner sees continue; members see who can resume.
