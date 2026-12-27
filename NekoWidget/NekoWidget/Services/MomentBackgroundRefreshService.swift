@@ -320,6 +320,12 @@ final class NekoWidgetAppDelegate: NSObject, UIApplicationDelegate,
             FamilyNotebookOpenInbox.shared.opensNotebook = true
             return
         }
+        // 12/28: 「◯◯に、新しい写真が届きました。」 opens that official window.
+        if response.actionIdentifier == UNNotificationDefaultActionIdentifier,
+           let route = OfficialWindowArrivalNotice.route(response.notification.request.content.userInfo) {
+            OfficialWindowOpenInbox.shared.pending = route
+            return
+        }
         if response.actionIdentifier == UNNotificationDefaultActionIdentifier,
            response.notification.request.content.userInfo[AlbumArrivalNotice.userInfoKey] != nil {
             // 11/22 (⑦): a tapped notice counts as opened.
@@ -352,6 +358,8 @@ final class NekoWidgetAppDelegate: NSObject, UIApplicationDelegate,
                 await PlusPurchaseStore.productionShared.refreshWidgetAuthorityInBackground()
                 await GroupAdmissionService.shared.refresh()
                 await GroupAdmissionService.shared.refreshWidgetPhotos()
+                // 12/28: official windows whose arrival notice is on.
+                if !Task.isCancelled { await OfficialWindowArrivalNotice.refreshAll() }
             }
             backgroundTask.setTaskCompleted(success: protectedDataAvailable && !Task.isCancelled)
         }

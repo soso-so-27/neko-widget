@@ -301,3 +301,45 @@ struct OfficialWindowRoute: Identifiable {
         return parts.url
     }
 }
+
+/// 12/28: when to say that a photo arrived, for a person whose Home Screen has
+/// no Widget for this window. The time comes from the catalog on the device
+/// (it lists the next photo up to 24 hours ahead); nothing is sent anywhere.
+struct OfficialWindowArrival: Equatable, Sendable {
+    let photoID: String
+    let at: Date
+}
+
+extension OfficialWindowCatalog {
+    static let arrivalQuietUntilHour = 8
+    static let arrivalQuietFromHour = 21
+
+    /// Never at night: a photo published before 8:00 is told at 8:00, and one
+    /// published from 21:00 on at 8:00 the next morning.
+    static func arrivalTime(for publishedAt: Date, calendar: Calendar) -> Date? {
+        let hour = calendar.component(.hour, from: publishedAt)
+        let day = calendar.startOfDay(for: publishedAt)
+        if hour < arrivalQuietUntilHour {
+            return calendar.date(bySettingHour: arrivalQuietUntilHour, minute: 0, second: 0, of: day)
+        }
+        if hour >= arrivalQuietFromHour {
+            return calendar.date(byAdding: .day, value: 1, to: day).flatMap {
+                calendar.date(bySettingHour: arrivalQuietUntilHour, minute: 0, second: 0, of: $0)
+            }
+        }
+        return publishedAt
+    }
+
+    /// The notices still to come, earliest first: at most one a day, and only
+    /// while its photo can still be shown from this catalog.
+    func arrivals(after date: Date, calendar: Calendar = OfficialWindowCatalog.blackCatCalendar) -> [OfficialWindowArrival] {
+        guard enabled, date < validUntil, generatedAt <= date.addingTimeInterval(300) else { return [] }
+        let all = photos.compactMap { photo -> OfficialWindowArrival? in
+            guard let at = Self.arrivalTime(for: photo.publishedAt, calendar: calendar),
+                  at > date, at < photo.expiresAt, at < validUntil else { return nil }
+            return OfficialWindowArrival(photoID: photo.id, at: at)
+        }.sorted { $0.at == $1.at ? $0.photoID < $1.photoID : $0.at < $1.at }
+        var days = Set<Date>()
+        return all.filter { days.insert(calendar.startOfDay(for: $0.at)).inserted }
+    }
+}
