@@ -59415,6 +59415,40 @@
           }
         }
       }
+    },
+    "招待リンクをコピーしてある方は、ペーストで参加できます。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copied your invitation link? Paste it to join."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "招待リンクをコピーしてある方は、ペーストで参加できます。"
+          }
+        }
+      }
+    },
+    "コピーした内容に、招待リンクが見つかりませんでした。届いたリンクをもう一度開いてください。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No invitation link was found in what you copied. Open the invitation you received again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コピーした内容に、招待リンクが見つかりませんでした。届いたリンクをもう一度開いてください。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

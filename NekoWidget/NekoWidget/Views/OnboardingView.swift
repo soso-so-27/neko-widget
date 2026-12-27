@@ -409,6 +409,8 @@ private struct OnboardingPurposePage: View {
                         VStack(spacing: 0) { secondaryActions }
                     }
                     if SharingAPIConfiguration.current.isReviewVisible {
+                        // 12/27: a copied invitation joins from here.
+                        InvitationPasteRow()
                         Text(OnboardingPresentationCopy.purposeInvitationLine)
                             .font(.footnote)
                             .foregroundStyle(.secondary)

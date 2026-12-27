@@ -276,6 +276,9 @@ struct ProductionAppRootView: View {
                 if firstOpen {
                     UsageCounter.shared.countFirstTime(.firstOpen)
                 }
+                // 12/27: whether a copied invitation can be offered (asks only
+                // if the clipboard probably holds a link; reads nothing).
+                Task { await InvitationClipboard.shared.refresh() }
                 // One small write at most once a day, for the review prompt's 3 days.
                 ReviewPromptPolicy.noteActive()
                 await UsageCounter.shared.appBecameActive(viewModel: viewModel,
