@@ -39,7 +39,7 @@ export async function preparePublicDocuments(output) {
     const html = (await readFile(join(repository, 'docs', path.slice(1)+'.html'), 'utf8')).replace(/\r\n/g, '\n');
     if (!html.includes('<link rel="stylesheet" href="assets/site.css">')) throw Error('Expected shared stylesheet');
     if (/<(?:form|input|iframe|img)\b|<script[^>]+src|\bon\w+\s*=/iu.test(html)) throw Error('Unexpected active content');
-    if (!html.includes('nekowidget://' + path.slice(1)) || !html.includes('class="button primary" href="https://apps.apple.com/jp/app/id6801962436"')) throw Error('Invitation target missing');
+    if (!html.includes('nekowidget://' + path.slice(1)) || !html.includes('class="button primary" href="https://apps.apple.com/app/id6801962436"')) throw Error('Invitation target missing');
     // No Smart App Banner: its 「開く」 cannot carry the fragment, so it would open the app without the invitation (11/24).
     if (html.includes('apple-itunes-app')) throw Error('Smart App Banner would drop the invitation');
     return html.replace('<link rel="stylesheet" href="assets/site.css">', '<style>' + css + '</style>');
@@ -205,7 +205,7 @@ async function readToolPage(assets, route, tool) {
     }
   }
   if (tool) html = toolPage(html, tool);
-  if (/<(?:form|iframe|object|embed|script\s|style\s)|<[^>]*\son\w+\s*=|\b(?:fetch|XMLHttpRequest|sendBeacon|localStorage|indexedDB|WebSocket|document\.cookie|EventSource)\b|https?:\/\/(?!nekonomado\.com\/(?:report|(?:en\/)?tools(?:\/[a-z]+(?:-[a-z]+)+)?)\/"|apps\.apple\.com\/jp\/app\/id6801962436"|apps\.apple\.com\/jp\/app\/apple-store\/id6801962436\?pt=129316169&amp;ct=web_tools&amp;mt=8"|www\.w3\.org\/2000\/svg")/i.test(html)
+  if (/<(?:form|iframe|object|embed|script\s|style\s)|<[^>]*\son\w+\s*=|\b(?:fetch|XMLHttpRequest|sendBeacon|localStorage|indexedDB|WebSocket|document\.cookie|EventSource)\b|https?:\/\/(?!nekonomado\.com\/(?:report|(?:en\/)?tools(?:\/[a-z]+(?:-[a-z]+)+)?)\/"|apps\.apple\.com\/jp\/app\/id6801962436"|apps\.apple\.com\/jp\/app\/apple-store\/id6801962436\?pt=129316169&amp;ct=web_tools&amp;mt=8"|apps\.apple\.com\/app\/apple-store\/id6801962436\?pt=129316169&amp;ct=web_tools_en&amp;mt=8"|www\.w3\.org\/2000\/svg")/i.test(html)
       || [...html.matchAll(/<input\b[^>]*type="file"/ig)].length !== 1) {
     throw Error('Unexpected report content');
   }
