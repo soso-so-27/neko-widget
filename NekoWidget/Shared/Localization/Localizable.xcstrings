@@ -19823,6 +19823,23 @@
         }
       }
     },
+    "まどを作って招待する": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create a window and invite"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "まどを作って招待する"
+          }
+        }
+      }
+    },
     "まどを作る": {
       "extractionState": "manual",
       "localizations": {

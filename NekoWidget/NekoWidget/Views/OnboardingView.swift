@@ -1189,6 +1189,17 @@ private struct OnboardingWidgetPlacedPage: View {
     /// trip to the guide or an unavailable choice gets the checkmark.
     let photo: PhotoPresentation?
     let close: () -> Void
+    /// 12/26: the cat is on the Home Screen: the one place the first run
+    /// says a family's Home Screen can show it too. It ends the first run
+    /// in the まど tab, at its way in. nil where windows are not available,
+    /// and for a person already in a window (they came by an invitation).
+    private var invite: (() -> Void)? {
+        guard GroupWindowClientProvider.ui != nil, GroupWindowListNavigation.shared.lastListed.isEmpty else { return nil }
+        return {
+            GroupWindowOpenInbox.shared.openList()
+            close()
+        }
+    }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var photoLoaded = false
     @State private var photoFailed = false
@@ -1240,15 +1251,32 @@ private struct OnboardingWidgetPlacedPage: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.horizontal, 28)
         .safeAreaInset(edge: .bottom) {
-            Button(action: close) {
-                Text(OnboardingPresentationCopy.widgetPlacedAction)
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 5)
+            VStack(spacing: 10) {
+                Button(action: close) {
+                    Text(OnboardingPresentationCopy.widgetPlacedAction)
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 5)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .accessibilityIdentifier("onboarding-widget-placed-close")
+                if let invite {
+                    // 12/26: second to 「写真を見る」, never in its way.
+                    VStack(spacing: 2) {
+                        Text("この1枚を、家族のホーム画面に。")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                        Button(action: invite) {
+                            Text("まどを作って招待する")
+                                .font(.subheadline.weight(.semibold))
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                        }
+                        .accessibilityIdentifier("onboarding-widget-placed-invite")
+                    }
+                    .multilineTextAlignment(.center)
+                }
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .accessibilityIdentifier("onboarding-widget-placed-close")
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
             .background(Color(.systemBackground))
