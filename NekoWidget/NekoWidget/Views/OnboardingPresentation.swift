@@ -137,6 +137,9 @@ enum OnboardingPresentationCopy {
     static let scanZeroStartAction = NSLocalizedString("はじめる", comment: "")
     /// The official window, so the Widget has a cat to show meanwhile.
     static let scanZeroNowaAction = NSLocalizedString("のわのまどを見る", comment: "")
+    /// 12/28: the cat may live somewhere else: the family delivers to a まど.
+    static let scanZeroFamilyLine = NSLocalizedString("猫と離れて暮らしているなら", comment: "")
+    static let scanZeroFamilyAction = NSLocalizedString("家族から届けてもらう", comment: "")
 
     static let widgetTitleLines = [
         NSLocalizedString("ホーム画面に、", comment: ""),

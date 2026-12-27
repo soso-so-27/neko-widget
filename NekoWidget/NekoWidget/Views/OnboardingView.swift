@@ -867,6 +867,19 @@ private struct OnboardingScanPage: View {
             .accessibilityHidden(true)
     }
 
+    /// 12/28: no cat in the photos often means the cat lives somewhere else
+    /// (the family home). The one way its photos get here is a まど the
+    /// family delivers to. It ends the first run in the まど tab, at its way
+    /// in, as the invitation after a placed Widget does. nil where windows
+    /// are not available, for a person already in one, and on a replay.
+    private var askFamily: (() -> Void)? {
+        guard !isReplay, GroupWindowClientProvider.ui != nil, GroupWindowListNavigation.shared.lastListed.isEmpty else { return nil }
+        return {
+            GroupWindowOpenInbox.shared.openList()
+            continueToApp()
+        }
+    }
+
     /// Full access: 「はじめる」 is the main button. Limited: choosing photos
     /// above is, so the way on stays quiet. のわのまど, when the build has
     /// it, gives the Widget a cat to show meanwhile.
@@ -875,6 +888,20 @@ private struct OnboardingScanPage: View {
         if !isLimitedAccess {
             labeledContinueButton(OnboardingPresentationCopy.scanZeroStartAction)
                 .buttonStyle(.borderedProminent)
+        }
+        if let askFamily {
+            VStack(spacing: 2) {
+                Text(OnboardingPresentationCopy.scanZeroFamilyLine)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                Button(action: askFamily) {
+                    Text(OnboardingPresentationCopy.scanZeroFamilyAction)
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .accessibilityIdentifier("initial-scan-zero-family")
+            }
+            .multilineTextAlignment(.center)
         }
         if let openNowaWindow {
             Button(action: openNowaWindow) {

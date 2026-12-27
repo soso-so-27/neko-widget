@@ -273,6 +273,23 @@
         }
       }
     },
+    "猫と離れて暮らしているなら": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If your cat lives somewhere else"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "猫と離れて暮らしているなら"
+          }
+        }
+      }
+    },
     "猫の写真が1枚でも、翌月の1日にその月の作品がとどきます。": {
       "extractionState": "manual",
       "localizations": {
@@ -8824,19 +8841,19 @@
         }
       }
     },
-    "いま届けられるのは、%@の最初の1枚だけです。": {
+    "いま届けられるのは、最初の1枚までです。": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "For now, only the first photo from %@ can be sent."
+            "value": "For now, one photo can be sent to this window."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "いま届けられるのは、%@の最初の1枚だけです。"
+            "value": "いま届けられるのは、最初の1枚までです。"
           }
         }
       }
@@ -37244,6 +37261,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "家族"
+          }
+        }
+      }
+    },
+    "家族から届けてもらう": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get photos from family"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "家族から届けてもらう"
           }
         }
       }

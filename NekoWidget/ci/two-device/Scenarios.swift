@@ -57,10 +57,11 @@ struct Family {
         ("S29", "the share destination returns after unlock and goes away after clearing data", s29),
         ("S30", "a Tokyo weight survives travel and a family correction from California", s30),
         ("S31", "まど: without Plus, A makes a first まど, invites B and delivers one photo; it goes on once A starts Plus", s31),
+        ("S32", "まど: without Plus, A makes a first まど and invites B; B delivers its one photo and A receives it", s32),
     ]
 
     /// 12/26: a first window is made and invited to without Plus, and its
-    /// owner's first photo is delivered once someone else has joined.
+    /// first photo is delivered once someone else has joined.
     static func s31(_ relay: Relay) async throws -> String? {
         Log.step("A never started Plus (no membership account on the iPhone): A makes a まど")
         let a = try await Device.make("A", relay: relay, cloud: PersonCloud())
@@ -96,15 +97,9 @@ struct Family {
         let status = try await b.client.joinStatus(requestID: request.id)
         try expect(status.state == .approved, "B was let in (got \(status.state))")
 
-        Log.step("B, invited, cannot deliver before A's first photo")
+        Log.step("B, invited, sees a まど that can deliver its first photo (12/28: from anyone in it; S32 has B deliver it)")
         let forB = try await b.client.window(id: window.id)
-        try expect(forB.awaitsFirstPhoto && !forB.deliveryOpenToMe, "B sees a まど waiting for A's first photo")
-        do {
-            _ = try await b.client.sendPhoto(normalizedJPEG: jpeg, windowID: window.id, operationID: UUID())
-            throw E2EFailure(description: "\(Log.location): B delivered before A's first photo")
-        } catch GroupSubscriptionError.windowPaused {
-            Log.note("B is told the まど is not open")
-        }
+        try expect(forB.awaitsFirstPhoto && forB.deliveryOpenToMe, "B sees a まど waiting for its first photo")
 
         Log.step("A delivers the first photo; B receives it")
         window = try await a.client.window(id: window.id)
@@ -138,6 +133,47 @@ struct Family {
         return "real: ProductionGroupWindowClient (create without a membership account, invite, admit, sendPhoto, the tie after Plus) "
             + "against the local Worker with GROUP_FIRST_PHOTO_RUNTIME_ENABLED; /__e2e/plus stands for the purchase; "
             + "the screens (the note, 「このまどを続ける」, the Plus sheet) are outside this driver"
+    }
+
+    /// 12/28: the person who made the window may live apart from the cat.
+    /// The family they invited delivers the window's one photo.
+    static func s32(_ relay: Relay) async throws -> String? {
+        Log.step("A never started Plus: A makes a まど and invites B; A's iPhone lets B in")
+        let a = try await Device.make("A", relay: relay, cloud: PersonCloud())
+        var window = try await a.client.createWindow(name: "合成のまど", ownerDisplayName: "合成のA", operationID: UUID())
+        let invitation = try await a.client.createInvitation(windowID: window.id,
+                                                            operation: GroupOperation(expectedRevision: window.revision))
+        let link = try required(URL(string: invitation.shareText).flatMap({ GroupInvitationLink(url: $0) })?.url,
+                                "the invitation link")
+        let b = try await Device.make("B", relay: relay, cloud: PersonCloud())
+        let invitationID = try await b.client.stageInvitation(url: link)
+        let request = try await b.client.apply(invitationID: invitationID, displayName: "合成のB", operationID: UUID())
+        _ = try await a.client.reconcileAdmissions()
+        let status = try await b.client.joinStatus(requestID: request.id)
+        try expect(status.state == .approved, "B was let in (got \(status.state))")
+
+        Log.step("B delivers the first photo; A receives it")
+        let forB = try await b.client.window(id: window.id)
+        try expect(forB.awaitsFirstPhoto && forB.deliveryOpenToMe, "B can deliver the まど's first photo")
+        let jpeg = try windowJPEG()
+        let first = try await b.client.sendPhoto(normalizedJPEG: jpeg, windowID: window.id, operationID: UUID())
+        let received = try await a.syncWindow(window.id)
+        try expect(received.shown == [first.id], "A shows B's photo (got \(received.shown.count))")
+
+        Log.step("after it the まど is stopped for both, until A has Plus")
+        window = try await a.client.window(id: window.id)
+        try expect(window.isDeliveryStopped && !window.awaitsFirstPhoto && !window.deliveryOpenToMe,
+                   "A sees 「このまどは止まっています」 (got \(window.deliveryStatus), \(String(describing: window.firstPhotoAvailable)))")
+        for device in [a, b] {
+            do {
+                _ = try await device.client.sendPhoto(normalizedJPEG: jpeg, windowID: window.id, operationID: UUID())
+                throw E2EFailure(description: "\(Log.location): \(device.name) delivered a second photo without Plus")
+            } catch GroupSubscriptionError.windowPaused {
+                Log.note("\(device.name): stopped")
+            }
+        }
+        return "real: ProductionGroupWindowClient (create without a membership account, invite, admit, the invited person's sendPhoto) "
+            + "against the local Worker with GROUP_FIRST_PHOTO_RUNTIME_ENABLED and migration 0102; the screens are outside this driver"
     }
 
     static func s30(_ relay: Relay) async throws -> String? {

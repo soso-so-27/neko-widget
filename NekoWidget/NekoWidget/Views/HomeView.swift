@@ -1095,6 +1095,20 @@ struct HomeView: View {
                 // never 「アクセスを確かめて」 to someone who allowed it all.
                 Text(isLimitedAccess ? OnboardingPresentationCopy.scanZeroLimitedBody
                                      : OnboardingPresentationCopy.scanZeroBody)
+            } actions: {
+                // 12/28: the cat may live somewhere else: the family can
+                // deliver to a まど, so the way to the まど tab is here too.
+                if let openWindows {
+                    VStack(spacing: 2) {
+                        Text(OnboardingPresentationCopy.scanZeroFamilyLine)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                        Button(action: openWindows) {
+                            Text(OnboardingPresentationCopy.scanZeroFamilyAction).frame(minHeight: 44)
+                        }
+                        .accessibilityIdentifier("photo-hub-empty-ask-family")
+                    }
+                }
             }
             // 11/24: no 「もう一度探す」, as in the first run: cats taken later
             // are found by themselves, and 「写真を追加で選ぶ」 is the banner above.
