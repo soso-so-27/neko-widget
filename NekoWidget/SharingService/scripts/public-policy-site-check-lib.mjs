@@ -213,7 +213,7 @@ const PUBLIC_1_0_PAGES = Object.freeze([
 const CURRENT_PUBLIC_PAGES = PUBLIC_1_0_PAGES.map(page => page.name === "privacy"
   ? Object.freeze({
       ...page,
-      visibleRevisionDate: "2026-12-24",
+      visibleRevisionDate: "2026-12-25",
       requiredPhrases: [
         ...page.requiredPhrases, "Meta Platforms, Inc.", "初日とそれ以降に分けて件数を集計していました",
         "日本時間の午前0時に戻ります",
