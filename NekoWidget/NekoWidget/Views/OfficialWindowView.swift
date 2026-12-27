@@ -682,9 +682,10 @@ struct OfficialWindowView: View {
                 }
 
                 if state.isSubscribed {
-                    // 12/28: a photo is noticed without a Widget too. The
-                    // Widget stays below, as the nearer way.
-                    arrivalNoticeRow
+                    // 12/28: a photo is noticed without a Widget too. Right
+                    // after 「受け取る」 the offer below asks with a button;
+                    // from then on this switch is where it is changed.
+                    if !offersWidgetSetup || arrivalNoticeOn { arrivalNoticeRow }
                     widgetSetupOffer
 
                     if photos.count > 1 {
@@ -766,6 +767,17 @@ struct OfficialWindowView: View {
                 Label("受け取りを始めました", systemImage: "checkmark.circle")
                     .font(.subheadline)
                     .accessibilityIdentifier("official-window-subscription-confirmation")
+                // 12/28: the notice first: it needs no Home Screen change.
+                if !arrivalNoticeOn {
+                    Button {
+                        setArrivalNotice(true)
+                    } label: {
+                        Label("新しい写真を通知で知らせる", systemImage: "bell")
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("official-window-arrival-notice-start")
+                }
                 Button {
                     offersWidgetSetup = false
                     showsWidgetGuide = true
