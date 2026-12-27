@@ -190,6 +190,80 @@ final class SettingsRulesTests: XCTestCase {
         XCTAssertFalse(unavailable.isEnabled)
     }
 
+    /// 12/27 (owner): a new install starts on; an install from before is
+    /// off until its person answers once; the answer is not asked again.
+    func testUsageSharingStartsOnForNewInstallAndEarlierInstallChoosesOnce() throws {
+        func store(_ name: String) throws -> (UserDefaults, URL, () -> Void) {
+            let suite = "test.usage.choice." + name + UUID().uuidString
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            return (defaults, folder.appendingPathComponent("days.json"), {
+                defaults.removePersistentDomain(forName: suite)
+                try? FileManager.default.removeItem(at: folder)
+            })
+        }
+
+        // A new install: on from the first opening, kept at the next one,
+        // and off for good once switched off in Settings.
+        let (fresh, freshURL, removeFresh) = try store("new")
+        defer { removeFresh() }
+        let first = UsageCounter(defaults: fresh, storageURL: freshURL)
+        XCTAssertFalse(first.isEnabled)
+        first.settleInitialChoice(isNewInstall: true)
+        XCTAssertTrue(first.isEnabled)
+        XCTAssertFalse(first.awaitsChoice)
+        let second = UsageCounter(defaults: fresh, storageURL: freshURL)
+        second.settleInitialChoice(isNewInstall: false)
+        XCTAssertTrue(second.isEnabled)
+        second.setEnabled(false)
+        XCTAssertFalse(second.awaitsChoice)
+        let third = UsageCounter(defaults: fresh, storageURL: freshURL)
+        third.settleInitialChoice(isNewInstall: true)
+        XCTAssertFalse(third.isEnabled)
+        XCTAssertFalse(third.awaitsChoice)
+
+        // An install from before: nothing is collected until an answer.
+        let (earlier, earlierURL, removeEarlier) = try store("earlier")
+        defer { removeEarlier() }
+        let updated = UsageCounter(defaults: earlier, storageURL: earlierURL)
+        updated.settleInitialChoice(isNewInstall: false)
+        XCTAssertFalse(updated.isEnabled)
+        XCTAssertTrue(updated.awaitsChoice)
+        updated.countFirstTime(.catsFound)
+        XCTAssertNil(earlier.object(forKey: "usageReporting.first.cats_found"))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: earlierURL.path))
+        // Unanswered: asked again at the next opening.
+        let reopened = UsageCounter(defaults: earlier, storageURL: earlierURL)
+        reopened.settleInitialChoice(isNewInstall: false)
+        XCTAssertTrue(reopened.awaitsChoice)
+        reopened.setEnabled(false)
+        XCTAssertFalse(reopened.awaitsChoice)
+        let declined = UsageCounter(defaults: earlier, storageURL: earlierURL)
+        declined.settleInitialChoice(isNewInstall: false)
+        XCTAssertFalse(declined.isEnabled)
+        XCTAssertFalse(declined.awaitsChoice)
+
+        // Someone who had switched it on before stays on and is not asked.
+        let (chosen, chosenURL, removeChosen) = try store("chosen")
+        defer { removeChosen() }
+        UsageCounter(defaults: chosen, storageURL: chosenURL).setEnabled(true)
+        chosen.removeObject(forKey: "usageReporting.choice.v1")
+        let kept = UsageCounter(defaults: chosen, storageURL: chosenURL)
+        kept.settleInitialChoice(isNewInstall: false)
+        XCTAssertTrue(kept.isEnabled)
+        XCTAssertFalse(kept.awaitsChoice)
+        XCTAssertEqual(chosen.string(forKey: "usageReporting.choice.v1"), "on")
+
+        // A save that cannot be made leaves a new install off and unsettled.
+        let (broken, _, removeBroken) = try store("broken")
+        defer { removeBroken() }
+        let unavailable = UsageCounter(defaults: broken, storageURL: nil)
+        unavailable.settleInitialChoice(isNewInstall: true)
+        XCTAssertFalse(unavailable.isEnabled)
+        XCTAssertTrue(unavailable.awaitsChoice)
+    }
+
     func testRecipientLanguageStaysInTheIntendedRequests() throws {
         let endpoint = try XCTUnwrap(URL(string: "https://example.invalid"))
         let data = Data("{}".utf8)
