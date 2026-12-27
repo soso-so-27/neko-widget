@@ -61,7 +61,7 @@
 /* ---------- E. 点検の直し（11/23） ---------- */
 /* 色を引くのは最初の一言だけ。ほかの区切りの一言は地の文字で */
 .v32:not(.v32-1) .v32-head .after em { background: none; padding: 0; color: #4e4e56; }
-/* 14日間のお試しは押せるボタンに */
+/* 7日間のお試しは押せるボタンに */
 .plan a.trial { display: inline-block; text-decoration: none; }
 .plan a.trial:hover { background: #1f66d6; }
 /* 小さな文字は背景との差 4.5:1 以上に。料金の数字は本文と同じ濃さ */
