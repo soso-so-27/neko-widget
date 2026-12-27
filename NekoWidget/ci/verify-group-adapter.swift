@@ -89,6 +89,7 @@ private actor EchoTransport: GroupHTTPTransport {
     private var billingBodies: [Data] = []
     private var billingNonces = Set<String>()
     private var dropBillingOnce: Bool
+    private var refuseBillingOnce: Bool
     let photoID = GroupWire.randomID()
     private let clientPhotoID = GroupWire.randomID()
     private var heartRows: [[String: Any]] = []
@@ -151,7 +152,7 @@ private actor EchoTransport: GroupHTTPTransport {
     }
     func configureHearts(_ mode: String) { heartMode = mode; paths = []; heartBodies = [] }
     func heartStats() -> ([String], [Data]) { (paths, heartBodies) }
-    init(dropBillingOnce: Bool = false) { self.dropBillingOnce = dropBillingOnce }
+    init(dropBillingOnce: Bool = false, refuseBillingOnce: Bool = false) { self.dropBillingOnce = dropBillingOnce; self.refuseBillingOnce = refuseBillingOnce }
     func billingStats() -> [Data] { billingBodies }
     func setDelivery(_ value: String) { delivery = value }
     func stats() -> (Int, [Data]) { (publicRegistrations, createBodies) }
@@ -220,6 +221,8 @@ private actor EchoTransport: GroupHTTPTransport {
             try check(billingNonces.insert(billingNonce).inserted, "fresh billing nonce")
             billingBodies.append(body)
             if dropBillingOnce { dropBillingOnce = false; throw GroupClientError.offline }
+            // 12/27: the relay answers once that it cannot (busy, a limit), as a 5xx reads here.
+            if refuseBillingOnce { refuseBillingOnce = false; throw GroupClientError.unavailable }
             return try reply(["operationId": try text("operationId"), "personId": try text("personId"), "state": "connected"])
         }
         if path == "/v3/group-windows/list" {
@@ -937,6 +940,21 @@ private struct GroupAdapterChecks {
         let lateFirst = await late.connectMembershipIfPresent(), lateSecond = await late.connectMembershipIfPresent()
         let lateBilling = await lateRelay.billingStats()
         try check(lateFirst && !lateSecond && lateBilling.count == 1, "a membership started after the window is tied once")
+        // 12/27: a relay that could not answer is asked again after a minute,
+        // not only after the app restarts; within the minute it is left alone.
+        let busyRelay = EchoTransport(refuseBillingOnce: true)
+        let busy = try ProductionGroupWindowClient(endpoint: endpoint, secrets: MemorySecrets(), transport: busyRelay,
+            outboxDirectory: folder.appendingPathComponent("busy-billing"), billingSigner: SyntheticBillingSigner())
+        let busyAt = Date()
+        let busyFirst = await busy.connectMembershipIfPresent(now: busyAt)
+        let busySoon = await busy.connectMembershipIfPresent(now: busyAt.addingTimeInterval(59))
+        let busySent = await busyRelay.billingStats()
+        try check(!busyFirst && !busySoon && busySent.count == 1, "a refused tie is not sent again within the minute")
+        let busyLater = await busy.connectMembershipIfPresent(now: busyAt.addingTimeInterval(61))
+        let busyDone = await busy.connectMembershipIfPresent(now: busyAt.addingTimeInterval(62))
+        let busyBodies = await busyRelay.billingStats()
+        try check(busyLater && !busyDone && busyBodies.count == 2 && busyBodies[0] == busyBodies[1],
+                  "after the minute the same request is sent again and the membership is tied")
         let firstIdentity = try GroupWire.decode(GroupDeviceIdentity.self, memory.read("identity")!)
         let secondMemory = MemorySecrets(), secondFolder = folder.appendingPathComponent("second", isDirectory: true)
         let second = try ProductionGroupWindowClient(endpoint: endpoint, secrets: secondMemory, transport: relay, outboxDirectory: secondFolder)
