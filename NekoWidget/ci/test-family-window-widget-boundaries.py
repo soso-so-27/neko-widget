@@ -3556,7 +3556,12 @@ class GroupWindowPausedTests(unittest.TestCase):
         self.assertIn("case .ownerPlusRequired:", presentation)
         self.assertIn("case .windowPaused:", presentation)
         self.assertIn('static let pausedDetail = NSLocalizedString("これまでの写真はそのままで、新しい写真だけ届きません。", comment: "")', presentation)
-        self.assertIn("window.deliveryStatus == .paused", presentation)
+        # 12/26: stopped is paused with no first photo left (a first window
+        # before its owner's first photo still invites and shows as open).
+        self.assertIn("window.isDeliveryStopped", presentation)
+        contract = source("NekoWidget/Services/GroupWindowContract.swift")
+        self.assertIn("var isDeliveryStopped: Bool { deliveryStatus == .paused && firstPhotoAvailable != true }", contract)
+        self.assertIn("var awaitsFirstPhoto: Bool { deliveryStatus == .paused && firstPhotoAvailable == true }", contract)
         # Never says anything is deleted.
         for forbidden in ("削除", "消え"):
             self.assertNotIn(forbidden, section(presentation, "static let pausedDetail", "static func pausedOwnerName"))

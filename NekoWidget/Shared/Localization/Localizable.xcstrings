@@ -8824,6 +8824,23 @@
         }
       }
     },
+    "いま届けられるのは、%@の最初の1枚だけです。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For now, only the first photo from %@ can be sent."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "いま届けられるのは、%@の最初の1枚だけです。"
+          }
+        }
+      }
+    },
     "いま避難する": {
       "extractionState": "manual",
       "localizations": {
@@ -16117,6 +16134,23 @@
         }
       }
     },
+    "だれかが入ると、最初の1枚を届けられます。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can send your first photo once someone joins."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "だれかが入ると、最初の1枚を届けられます。"
+          }
+        }
+      }
+    },
     "つぎへ": {
       "extractionState": "manual",
       "localizations": {
@@ -19802,23 +19836,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "まどを作る"
-          }
-        }
-      }
-    },
-    "まどを作る、Plus": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Create a window with Plus"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "まどを作る、Plus"
           }
         }
       }
@@ -43487,6 +43504,23 @@
         }
       }
     },
+    "最初の1枚まで、申し込みなしで届けられます。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send your first photo without subscribing."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最初の1枚まで、申し込みなしで届けられます。"
+          }
+        }
+      }
+    },
     "最初の20枚は、1つのまどにつき最初の1回だけです。": {
       "extractionState": "manual",
       "localizations": {
@@ -58732,23 +58766,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "家族がまどに参加してウィジェットを置くと、届けた写真をホーム画面で見られます。"
-          }
-        }
-      }
-    },
-    "Plusが必要なのは、まどを作る人だけです。": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Only the person creating the window needs Plus."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Plusが必要なのは、まどを作る人だけです。"
           }
         }
       }

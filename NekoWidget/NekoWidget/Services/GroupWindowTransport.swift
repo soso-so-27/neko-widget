@@ -615,6 +615,7 @@ enum GroupHTTPRequest {
             case "owner_required": throw GroupClientError.ownerRequired
             case "owner_plus_required": throw GroupSubscriptionError.ownerPlusRequired
             case "window_paused": throw GroupSubscriptionError.windowPaused
+            case "first_photo_needs_member": throw GroupSubscriptionError.firstPhotoNeedsMember
             case "stale_revision": throw GroupClientError.staleRevision(current: error.currentRevision ?? 0)
             case "stale_epoch": throw GroupClientError.staleEpoch
             case "stale_name_revision": throw GroupWindowManagementError.staleNameRevision

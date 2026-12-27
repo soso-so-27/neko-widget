@@ -39,6 +39,8 @@ enum GroupWindowPresentation {
                 return NSLocalizedString("まどを作るには、Plusが必要です。", comment: "")
             case .windowPaused:
                 return NSLocalizedString("このまどは止まっています。作った人がPlusを続けると、また写真を届けられます。", comment: "")
+            case .firstPhotoNeedsMember:
+                return NSLocalizedString("だれかが入ると、最初の1枚を届けられます。", comment: "")
             }
         }
         if let error = error as? GroupInvitationError {
@@ -141,8 +143,20 @@ enum GroupWindowPresentation {
         return name.map { String(format: NSLocalizedString("作った%@", comment: ""), GroupDisplayName.withSan($0)) } ?? NSLocalizedString("まどを作った人", comment: "")
     }
 
+    /// 12/26: a first window before its owner's first photo is not stopped:
+    /// it invites and shows as an open window does.
     static func isPaused(_ window: GroupWindow) -> Bool {
-        window.deliveryStatus == .paused
+        window.isDeliveryStopped
+    }
+
+    /// 12/26: a first window before its owner's first photo, in one sentence:
+    /// what can be delivered now.
+    static func firstPhotoNote(_ window: GroupWindow) -> String {
+        if !window.canManage {
+            return String(format: NSLocalizedString("いま届けられるのは、%@の最初の1枚だけです。", comment: ""), pausedOwnerPhrase(window))
+        }
+        return window.memberCount > 1 ? NSLocalizedString("最初の1枚まで、申し込みなしで届けられます。", comment: "")
+            : GroupWindowPresentation.message(for: GroupSubscriptionError.firstPhotoNeedsMember)
     }
 
     static func isMyWindow(_ window: GroupWindow) -> Bool {
@@ -2076,18 +2090,20 @@ enum GroupWindowUIFixture {
     /// Same instant the fixture uses, so expiry labels stay deterministic.
     static let fixtureNow = Date(timeIntervalSince1970: 1_792_454_400)
 
-    /// `--group-window-delivery=paused` (creator's view) or `pausedMember`.
+    /// `--group-window-delivery=paused` (creator's view) or `pausedMember`;
+    /// 12/26: `firstPhoto` and `firstPhotoMember`, before a first window's
+    /// first photo.
     static func applyDelivery(_ window: GroupWindow) -> GroupWindow {
         let prefix = "--group-window-delivery="
         let raw = CommandLine.arguments
             .first { $0.hasPrefix(prefix) }
             .map { String($0.dropFirst(prefix.count)) }
-        guard raw == "paused" || raw == "pausedMember" else { return window }
+        guard let raw, ["paused", "pausedMember", "firstPhoto", "firstPhotoMember"].contains(raw) else { return window }
         let owner = window.members.first { $0.role == .owner }
-        let viewer = raw == "pausedMember"
+        let viewer = raw.hasSuffix("Member")
             ? window.members.first { $0.role != .owner } ?? owner
             : owner
-        return GroupWindow(
+        var result = GroupWindow(
             id: window.id,
             name: window.name,
             revision: window.revision,
@@ -2100,6 +2116,8 @@ enum GroupWindowUIFixture {
             deliveryReason: .ownerPlusRequired,
             ownerParticipantID: owner?.id
         )
+        if raw.hasPrefix("firstPhoto") { result.firstPhotoAvailable = true }
+        return result
     }
 
     static var scenario: GroupWindowFixture.Scenario {

@@ -323,7 +323,8 @@ final class ReviewScreenshotUITests: XCTestCase {
             XCTAssertTrue(tapTab(app, "main-tab-windows", english ? "Window" : "まど"))
             let entry = app.buttons["group-window-empty-create"].firstMatch
             XCTAssertTrue(entry.waitForExistence(timeout: 20), app.debugDescription)
-            XCTAssertEqual(entry.label, english ? "Create a window" : (member ? "まどを作る" : "まどを作る、Plus"))
+            // 12/26: no Plus mark: a first window is asked of the relay without Plus.
+            XCTAssertEqual(entry.label, english ? "Create a window" : "まどを作る")
             XCTAssertTrue(reveal(entry, app))
             entry.tap()
             let submit = app.buttons["group-window-create-confirm"]

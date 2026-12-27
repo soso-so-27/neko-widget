@@ -618,6 +618,28 @@ private struct GroupAdapterChecks {
         try rejects("mixed known values stay invalid") {
             _ = try ProductionGroupWindowClient.deliveryPolicy(status: .active, reason: .ownerPlusRequired, owner: "owner", isOwner: isOwner)
         }
+        // 12/26: a first window made without Plus, before its owner's first photo.
+        try check(ProductionGroupWindowClient.firstPhotoAvailable(status: .paused, field: "available") == true, "the relay's word on a paused window")
+        try check(ProductionGroupWindowClient.firstPhotoAvailable(status: .active, field: "available") == nil, "never on an open window")
+        try check(ProductionGroupWindowClient.firstPhotoAvailable(status: .paused, field: "used") == nil
+                  && ProductionGroupWindowClient.firstPhotoAvailable(status: .paused, field: nil) == nil, "any other value is as if absent")
+        func firstWindow(me: String, people: [String], available: Bool?) -> GroupWindow {
+            let members = people.enumerated().map { index, id in
+                GroupMember(id: id, personID: id, displayName: id, role: index == 0 ? .owner : .member, state: .active, devices: [])
+            }
+            return GroupWindow(id: "w", name: "n", revision: 1, keyEpoch: 1, myParticipantID: me, myRole: me == people[0] ? .owner : .member,
+                               state: .active, members: members, deliveryStatus: .paused, deliveryReason: .ownerPlusRequired,
+                               ownerParticipantID: people[0], firstPhotoAvailable: available)
+        }
+        let alone = firstWindow(me: "o", people: ["o"], available: true)
+        try check(alone.awaitsFirstPhoto && !alone.isDeliveryStopped && !alone.deliveryOpenToMe, "alone: invites, does not deliver yet")
+        try check(firstWindow(me: "o", people: ["o", "f"], available: true).deliveryOpenToMe, "the owner's first photo once someone joined")
+        try check(!firstWindow(me: "f", people: ["o", "f"], available: true).deliveryOpenToMe, "an invited person waits")
+        let usedUp = firstWindow(me: "o", people: ["o", "f"], available: nil)
+        try check(usedUp.isDeliveryStopped && !usedUp.awaitsFirstPhoto && !usedUp.deliveryOpenToMe, "after the first photo it is a stopped window")
+        try check(try JSONDecoder().decode(GroupWindow.self, from: JSONEncoder().encode(usedUp)) == usedUp,
+                  "a window saved without the field reads back")
+        try check(try JSONDecoder().decode(GroupWindow.self, from: JSONEncoder().encode(alone)).awaitsFirstPhoto, "the state is kept with the window")
         // 11/20: only one window's own failure skips that window; a lost connection fails the list.
         try check(ProductionGroupWindowClient.concernsOneWindow(GroupClientError.invalidResponse)
                   && ProductionGroupWindowClient.concernsOneWindow(GroupProtocolError.invalidSignature)
@@ -674,7 +696,8 @@ private struct GroupAdapterChecks {
         try rejects("HTTP target rejected") { _ = try GroupHTTPRequest.make(endpoint: URL(string: "http://group.invalid")!, path: http.request.path, body: nil, identity: identity) }
         try rejects("redirect response rejected") { _ = try GroupHTTPRequest.check(.init(status: 302, data: Data("{}".utf8))) }
         try rejects("noncanonical binary rejected") { _ = try GroupWire.bytes("AA==") }
-        for (code, expected) in [("owner_plus_required", GroupSubscriptionError.ownerPlusRequired), ("window_paused", .windowPaused)] {
+        for (code, expected) in [("owner_plus_required", GroupSubscriptionError.ownerPlusRequired), ("window_paused", .windowPaused),
+                                 ("first_photo_needs_member", .firstPhotoNeedsMember)] {
             do { _ = try GroupHTTPRequest.check(.init(status: 403, data: Data("{\"error\":{\"code\":\"\(code)\"}}".utf8))); throw Failure.check("subscription error preserved") }
             catch let error as GroupSubscriptionError { try check(error == expected, "typed subscription refusal") }
         }
@@ -897,10 +920,23 @@ private struct GroupAdapterChecks {
         let unpaidRelay = EchoTransport()
         let unpaid = try ProductionGroupWindowClient(endpoint: endpoint, secrets: MemorySecrets(), transport: unpaidRelay,
             outboxDirectory: folder.appendingPathComponent("no-billing"))
-        do { _ = try await unpaid.createWindow(name: "未接続", operationID: UUID()); throw Failure.check("missing billing identity accepted") }
-        catch GroupClientError.authenticationRequired { }
-        let unpaidStats = await unpaidRelay.stats()
-        try check(unpaidStats.0 == 0 && unpaidStats.1.isEmpty, "no purchase or registration inferred from local Plus")
+        // 12/26: without a membership account the request goes to the relay as
+        // it is (it allows a person's first window); no membership is claimed.
+        // (This relay loses the first creation reply once.)
+        do { _ = try await unpaid.createWindow(name: "未接続", operationID: UUID()); throw Failure.check("lost response was not simulated") }
+        catch GroupClientError.offline { }
+        let unpaidStats = await unpaidRelay.stats(), unpaidBilling = await unpaidRelay.billingStats()
+        try check(unpaidStats.1.count == 1 && unpaidBilling.isEmpty, "a first window is asked of the relay without a membership claim")
+        let unpaidTied = await unpaid.connectMembershipIfPresent(), unpaidAfter = await unpaidRelay.billingStats()
+        try check(!unpaidTied && unpaidAfter.isEmpty, "no membership account: nothing to tie, nothing sent")
+        let tiedAgain = await resumedBilling.connectMembershipIfPresent()
+        try check(!tiedAgain, "an account already tied is not sent again")
+        let lateRelay = EchoTransport()
+        let late = try ProductionGroupWindowClient(endpoint: endpoint, secrets: MemorySecrets(), transport: lateRelay,
+            outboxDirectory: folder.appendingPathComponent("late-billing"), billingSigner: SyntheticBillingSigner())
+        let lateFirst = await late.connectMembershipIfPresent(), lateSecond = await late.connectMembershipIfPresent()
+        let lateBilling = await lateRelay.billingStats()
+        try check(lateFirst && !lateSecond && lateBilling.count == 1, "a membership started after the window is tied once")
         let firstIdentity = try GroupWire.decode(GroupDeviceIdentity.self, memory.read("identity")!)
         let secondMemory = MemorySecrets(), secondFolder = folder.appendingPathComponent("second", isDirectory: true)
         let second = try ProductionGroupWindowClient(endpoint: endpoint, secrets: secondMemory, transport: relay, outboxDirectory: secondFolder)

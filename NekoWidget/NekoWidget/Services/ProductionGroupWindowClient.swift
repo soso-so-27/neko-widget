@@ -17,6 +17,7 @@ actor ProductionGroupWindowClient: GroupWindowClient {
     nonisolated let revocations: any GroupSecretStore
     private let transport: any GroupHTTPTransport
     private let billingSigner: any GroupBillingSigner
+    private var membershipConnectionRefused = false
     private let ownerDisplayName: String
     private let outboxDirectory: URL
     /// The one registration in flight. A second caller (the list and a window
@@ -652,6 +653,12 @@ actor ProductionGroupWindowClient: GroupWindowClient {
         "\(type(of: error))#\((error as NSError).code)"
     }
 
+    /// 12/26: only the relay's exact word on a paused window counts; any
+    /// other value is as if the field were absent.
+    static func firstPhotoAvailable(status: GroupDeliveryStatus?, field: String?) -> Bool? {
+        status == .paused && field == "available" ? true : nil
+    }
+
     /// The relay's delivery fields, bound to the verified roster's owner.
     /// 11/20: a value only a newer relay sends is kept as `unknown` (sending
     /// waits until the app is updated), never trusted, never failing the list.
@@ -737,6 +744,7 @@ actor ProductionGroupWindowClient: GroupWindowClient {
         current.deliveryStatus = policy.0
         current.deliveryReason = policy.1
         current.ownerParticipantID = policy.2
+        current.firstPhotoAvailable = Self.firstPhotoAvailable(status: policy.0, field: item.firstPhoto)
 #if DEBUG || INTERNAL_PRESENTATION
         outcome = "採用"
 #endif
@@ -814,7 +822,8 @@ actor ProductionGroupWindowClient: GroupWindowClient {
             myParticipantID: me.member.participantID, myRole: GroupRole(rawValue: me.member.role.rawValue)!,
             state: reply.window.rotationRequired ? .rotationRequired : .active, members: members,
             deliveryStatus: policy.0, deliveryReason: policy.1,
-            ownerParticipantID: policy.2, nameRevision: reply.window.nameRevision)
+            ownerParticipantID: policy.2, nameRevision: reply.window.nameRevision,
+            firstPhotoAvailable: Self.firstPhotoAvailable(status: policy.0, field: reply.window.firstPhoto))
 #if os(iOS)
         if !GroupDeliverySuggestions.canDeliver(result) { GroupDeliverySuggestions.remove(windowID) }
 #endif
@@ -900,7 +909,10 @@ actor ProductionGroupWindowClient: GroupWindowClient {
         return try await createWindow(validatedName: text, creatorName: creator, operationID: operationID, intent: intent)
     }
     private func createWindow(validatedName text: String, creatorName: String, operationID: UUID, intent: String) async throws -> GroupWindow {
-        try await connectExistingBillingAccount()
+        // 12/26: an iPhone with no membership account (Plus never started
+        // here) asks as it is. The relay allows a person's first window and
+        // answers owner_plus_required for the rest; nothing is inferred here.
+        if try hasMembershipAccount() { try await connectExistingBillingAccount() }
         let path = "/v3/group-windows", identity = try await registeredIdentity()
         let body: Data
         if let stored = try pending(operationID, intent: intent) {
@@ -934,6 +946,23 @@ actor ProductionGroupWindowClient: GroupWindowClient {
 
     // Only the explicit create action invokes this; joining/reading/hearts stay
     // free. The server verifies both independent signatures and current Plus.
+    private func hasMembershipAccount() throws -> Bool {
+        do { _ = try billingSigner.accountID(endpoint: endpoint); return true }
+        catch GroupClientError.authenticationRequired { return false }
+    }
+
+    /// 12/26: a first window is made before Plus, so its owner's membership
+    /// account can come later (「このまどを続ける」). Ties it to this person once
+    /// it exists. False where this iPhone has none, it is tied already, or
+    /// the relay refused it (not asked again until the app restarts).
+    func connectMembershipIfPresent() async -> Bool {
+        guard !membershipConnectionRefused, (try? hasMembershipAccount()) == true else { return false }
+        if let saved = try? load(GroupLocalBillingConnection.self, "billing-connection"), saved.connected { return false }
+        do { try await connectExistingBillingAccount(); return true }
+        catch GroupClientError.offline { return false }
+        catch { membershipConnectionRefused = true; return false }
+    }
+
     func connectExistingBillingAccount() async throws {
         let account = try billingSigner.accountID(endpoint: endpoint)
         guard let id = UUID(uuidString: account), id.uuidString.lowercased() == account else { throw GroupClientError.invalidResponse }
@@ -1050,7 +1079,7 @@ extension ProductionGroupWindowClient {
         var secret = try load(GroupLocalInvitation.self, "invite-op:" + operation.id.uuidString.lowercased())
         if secret == nil {
             guard current.canManage else { throw GroupClientError.ownerRequired }
-            guard current.state == .active, current.deliveryStatus != .paused else { throw GroupSubscriptionError.windowPaused }
+            guard current.state == .active, !current.isDeliveryStopped else { throw GroupSubscriptionError.windowPaused }
             guard current.revision == operation.expectedRevision else { throw GroupClientError.staleRevision(current: current.revision) }
             secret = .init(windowID: windowID, operationID: operation.id, privateKey: Curve25519.Signing.PrivateKey().rawRepresentation,
                            invitationID: nil, expiresAt: nil)
@@ -1202,7 +1231,7 @@ extension ProductionGroupWindowClient {
         try await reusableInvitation(windowID: windowID, current: try await window(id: windowID))
     }
     func reusableInvitation(windowID: String, current: GroupWindow) async throws -> GroupInvitation? {
-        guard current.canManage, current.state == .active, current.deliveryStatus != .paused else { return nil }
+        guard current.canManage, current.state == .active, !current.isDeliveryStopped else { return nil }
         let index = try load([String: String].self, "owner-invitation-index") ?? [:]
         let accounts = Set(try secrets.accounts(prefix: "invite:") + [index[windowID]].compactMap { $0 }.map { "invite:" + $0 })
         for account in accounts.sorted() {
@@ -1239,7 +1268,7 @@ extension ProductionGroupWindowClient {
                 let current = try await window(id: result.windowID)
                 if current.activeMembers.contains(where: { $0.personID == row.personID && $0.devices.contains(where: { $0.id == row.candidateDeviceID }) }) {
                     try remember(result); approvals.removeValue(forKey: requestID)
-                } else if current.canManage, current.state == .active, current.deliveryStatus != .paused {
+                } else if current.canManage, current.state == .active, !current.isDeliveryStopped {
                     // Reuse the exact persisted HTTP body on response loss; server CAS/pause checks remain authoritative.
                     _ = try await approve(requestID: requestID, windowID: result.windowID, operation: op)
                     try remember(result); approvals.removeValue(forKey: requestID)
@@ -1276,7 +1305,7 @@ extension ProductionGroupWindowClient {
         if !renewedKeys.isEmpty {
             listed = listed.map { item in renewedKeys.first(where: { $0.id == item.id }) ?? item }
         }
-        for item in listed where item.canManage && item.state == .active && item.deliveryStatus != .paused {
+        for item in listed where item.canManage && item.state == .active && !item.isDeliveryStopped {
             if Task.isCancelled { break }
             do {
                 for request in try await pendingRequests(windowID: item.id) where request.admissionPaused != true {
@@ -1285,7 +1314,7 @@ extension ProductionGroupWindowClient {
                         guard let candidate = try load(GroupAPIModel.PendingJoin.self, "candidate:\(item.id):\(request.id)") else { continue }
                         try verifyAutomaticAdmission(candidate, windowID: item.id)
                         let current = try await window(id: item.id)
-                        guard current.canManage, current.state == .active, current.deliveryStatus != .paused,
+                        guard current.canManage, current.state == .active, !current.isDeliveryStopped,
                               current.memberCount < 6 || current.activeMembers.contains(where: { $0.personID == request.personID }) else { continue }
                         let key = "auto-approve:" + request.id
                         let op = try load(GroupOperation.self, key) ?? GroupOperation(expectedRevision: current.revision)
@@ -2054,7 +2083,10 @@ extension ProductionGroupWindowClient {
     private func checkStagedDestination(_ current: GroupWindow, participantID: String) throws {
         guard current.myParticipantID == participantID,
               current.activeMembers.contains(where: { $0.id == participantID }) else { throw GroupClientError.notMember }
-        guard current.deliveryStatus != .paused else { throw GroupSubscriptionError.windowPaused }
+        // 12/26: before a first window's first photo, only its owner delivers,
+        // and only once someone else is in it.
+        guard !current.isDeliveryStopped, !current.awaitsFirstPhoto || current.canManage else { throw GroupSubscriptionError.windowPaused }
+        guard !current.awaitsFirstPhoto || current.memberCount > 1 else { throw GroupSubscriptionError.firstPhotoNeedsMember }
         guard current.state == .active, !current.hasUnknownDelivery else { throw GroupClientError.rotationPending }
     }
 
