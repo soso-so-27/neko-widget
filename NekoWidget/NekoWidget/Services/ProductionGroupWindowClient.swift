@@ -17,7 +17,9 @@ actor ProductionGroupWindowClient: GroupWindowClient {
     nonisolated let revocations: any GroupSecretStore
     private let transport: any GroupHTTPTransport
     private let billingSigner: any GroupBillingSigner
-    private var membershipConnectionRefused = false
+    /// 12/27: when the relay last could not tie the membership account.
+    private var membershipConnectionRefusedAt: Date?
+    static let membershipConnectionRetryInterval: TimeInterval = 60
     private let ownerDisplayName: String
     private let outboxDirectory: URL
     /// The one registration in flight. A second caller (the list and a window
@@ -954,13 +956,21 @@ actor ProductionGroupWindowClient: GroupWindowClient {
     /// 12/26: a first window is made before Plus, so its owner's membership
     /// account can come later (「このまどを続ける」). Ties it to this person once
     /// it exists. False where this iPhone has none, it is tied already, or
-    /// the relay refused it (not asked again until the app restarts).
-    func connectMembershipIfPresent() async -> Bool {
-        guard !membershipConnectionRefused, (try? hasMembershipAccount()) == true else { return false }
+    /// the relay did not take it. 12/27: a relay that could not answer (busy,
+    /// a limit) is asked again after a minute, on the next opening or
+    /// 「Plusをもう一度確かめる」, so a window paid for does not stay stopped
+    /// until the app restarts. Within that minute it is not asked again.
+    func connectMembershipIfPresent() async -> Bool { await connectMembershipIfPresent(now: Date()) }
+    func connectMembershipIfPresent(now: Date) async -> Bool {
+        if let refused = membershipConnectionRefusedAt {
+            let waited = now.timeIntervalSince(refused)
+            if waited >= 0, waited < Self.membershipConnectionRetryInterval { return false }
+        }
+        guard (try? hasMembershipAccount()) == true else { return false }
         if let saved = try? load(GroupLocalBillingConnection.self, "billing-connection"), saved.connected { return false }
-        do { try await connectExistingBillingAccount(); return true }
+        do { try await connectExistingBillingAccount(); membershipConnectionRefusedAt = nil; return true }
         catch GroupClientError.offline { return false }
-        catch { membershipConnectionRefused = true; return false }
+        catch { membershipConnectionRefusedAt = now; return false }
     }
 
     func connectExistingBillingAccount() async throws {
