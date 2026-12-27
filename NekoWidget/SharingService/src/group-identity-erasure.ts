@@ -3,6 +3,7 @@ import type { Env } from './env';
 import { ApiError } from './errors';
 import { readPersonIdentityFence } from './group-identity-fence';
 import { GROUP_RELAY_KEY } from './group-cleanup';
+import { groupFirstPhotoEnabled } from './group-owner-plus';
 
 export interface IdentityErasureClaim {
   personId: string;
@@ -100,7 +101,7 @@ export async function listIdentityErasurePhotos(env:Env,claim:IdentityErasureCla
   return readIdentityPhotoPage(env.DB,claim.personId,after,limit);
 }
 
-function ownershipStatements(db:D1Database,claim:IdentityErasureClaim):D1PreparedStatement[] {
+function ownershipStatements(db:D1Database,claim:IdentityErasureClaim,firstPhoto=false):D1PreparedStatement[] {
   const p=claim.personId, at=claim.acceptedAt;
   const devices='SELECT id FROM group_person_devices WHERE person_id=?';
   const participants='SELECT participant_id FROM group_members WHERE person_id=?';
@@ -193,6 +194,11 @@ function ownershipStatements(db:D1Database,claim:IdentityErasureClaim):D1Prepare
     ...['family_notebook_access_checks','family_notebook_crypto_checks','family_notebook_crypto_environment_checks','group_billing_connection_checks'].map(t=>one(`DELETE FROM ${t} WHERE person_id=?`)),
     ...['group_authorization_checks','group_report_checks','group_media_access_checks'].map(t=>one(`DELETE FROM ${t} WHERE device_id IN (${devices})`)),
     ...['group_delivery_environment_checks','group_delivery_policy_checks'].map(t=>one(`DELETE FROM ${t} WHERE space_id IN (${owned})`)),
+    // Migration 0101's tables exist only where the first-photo gate is ON.
+    ...(firstPhoto?[one('DELETE FROM group_first_photo_uses WHERE person_id=?'),
+      one('DELETE FROM group_creation_first_window_checks WHERE owner_person_id=?'),
+      one('DELETE FROM group_delivery_first_photo_checks WHERE actor_person_id=?'),
+      one(`DELETE FROM group_delivery_first_photo_checks WHERE space_id IN (${owned})`)]:[]),
     db.prepare('DELETE FROM group_moderation_checks WHERE sender_person_id=? OR actor_person_id=?').bind(p,p),
     db.prepare('DELETE FROM group_identity_erasure_commands WHERE person_id=? AND request_id=?').bind(p,claim.requestId),
   ];
@@ -225,14 +231,15 @@ export async function eraseGroupIdentityData(env:Env, claim:IdentityErasureClaim
   }
   if(await eraseFamilyIdentityPhotos(env,claim.personId))return {morePhotos:true};
   await eraseGroupIdentityCredentials(env,claim);
-  await env.DB.batch(ownershipStatements(env.DB,claim));
-  if(!await identityErasureDataIsClear(env.DB,claim.personId))throw new ApiError(503,'unavailable','The deletion could not be verified.');
+  const firstPhoto=groupFirstPhotoEnabled(env);
+  await env.DB.batch(ownershipStatements(env.DB,claim,firstPhoto));
+  if(!await identityErasureDataIsClear(env.DB,claim.personId,firstPhoto))throw new ApiError(503,'unavailable','The deletion could not be verified.');
   return {morePhotos:false};
 }
 
 // Positive readback of this phase only. Report/fence/receipt and late-write
 // checks are separate obligations of the coordinator.
-export async function identityErasureDataIsClear(db:D1Database,personId:string):Promise<boolean> {
+export async function identityErasureDataIsClear(db:D1Database,personId:string,firstPhoto=false):Promise<boolean> {
   if((await familyIdentityPhotos({DB:db},personId)).length)return false;
   const residual=[
     "SELECT 1 FROM group_person_devices WHERE person_id=p.id AND (state<>'revoked' OR signing_public_key<>'deleted:'||id OR hpke_public_key<>'deleted:'||id OR authorization<>'')",
@@ -258,6 +265,7 @@ export async function identityErasureDataIsClear(db:D1Database,personId:string):
     'SELECT 1 FROM family_notebook_handover_current WHERE nominee_person_id=p.id',
     'SELECT 1 FROM family_notebook_crypto_envelopes WHERE recipient_device_id IN (SELECT id FROM devices)',
     'SELECT 1 FROM group_identity_erasure_commands WHERE person_id=p.id',
+    ...(firstPhoto?['SELECT 1 FROM group_first_photo_uses WHERE person_id=p.id']:[]),
   ];
   const row=await db.prepare(`WITH subject AS (SELECT ? AS id),devices AS (SELECT id FROM group_person_devices WHERE person_id=(SELECT id FROM subject)),
     members AS (SELECT participant_id FROM group_members WHERE person_id=(SELECT id FROM subject)),owned AS (SELECT space_id FROM group_windows WHERE owner_person_id=(SELECT id FROM subject))

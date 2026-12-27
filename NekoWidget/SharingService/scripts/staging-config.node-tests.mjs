@@ -370,6 +370,7 @@ test("keeps trigger migrations compatible with Cloudflare remote apply", async (
     ["0098_us_language.sql", 8],
     ["0099_stable_quota_zones.sql", 3],
     ["0100_family_legacy_rollover.sql", 4],
+    ["0101_group_first_photo.sql", 7],
   ]);
   const migrationNames = (await readdir(join(projectDirectory, "migrations")))
     .filter((name) => name.endsWith(".sql"))

@@ -118,6 +118,7 @@ const expectedMigrationNames = [
   "0098_us_language.sql",
   "0099_stable_quota_zones.sql",
   "0100_family_legacy_rollover.sql",
+  "0101_group_first_photo.sql",
 ];
 
 const databaseGateColumns = [

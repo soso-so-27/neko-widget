@@ -141,7 +141,7 @@ export async function commitGroupPhoto(env:Env,actor:GroupActor,windowId:string,
     if(!sidecar || sidecar.size!==caption.ciphertextSize || sidecar.customMetadata?.digest!==caption.ciphertextSHA256)unavailable('caption_upload_required');
   }
   await env.DB.batch([...groupAuthorizationStatements(env,actor,{windowId,expectedRevision:row.roster_revision}),...groupMediaChecks(env,actor,momentId,'commit'),
-    ...groupDeliveryPolicyStatements(env,windowId),
+    ...groupDeliveryPolicyStatements(env,windowId,{personId:actor.personId,momentId,now:actor.now}),
     env.DB.prepare("UPDATE group_moments SET state='committed',committed_at=?,unreceived_expires_at=?,cleanup_at=? WHERE id=? AND state='uploaded'").bind(actor.now,actor.now+GROUP_UNRECEIVED_SECONDS,actor.now+GROUP_UNRECEIVED_SECONDS,momentId),
     env.DB.prepare(`INSERT INTO group_moment_deliveries SELECT ?,d.device_id,m.participant_id,?,'pending',?,NULL
       FROM group_window_devices d JOIN group_members m ON m.participant_id=d.participant_id
