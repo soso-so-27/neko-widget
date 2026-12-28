@@ -2,7 +2,7 @@
 :root{color-scheme:light;--ink:#202126;--muted:#525361;--blue:#1d58b9;--line:#d9dfe5;--cream:#fbf8f2;--head:"Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic",Meiryo,sans-serif}
 *{box-sizing:border-box}
 html{scroll-padding:24px}
-body{margin:0;background:#fffefa;color:var(--ink);font:16px/1.9 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic Medium",Meiryo,sans-serif;line-break:strict;overflow-wrap:anywhere}
+body{margin:0;background:#fffefa linear-gradient(180deg,#ffe4c4 0,#fff0dc 280px,#fffaf1 520px,#fffefa 700px) 0 0/100% 700px no-repeat;color:var(--ink);font:16px/1.9 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic Medium",Meiryo,sans-serif;line-break:strict;overflow-wrap:anywhere}
 img{display:block;max-width:100%;height:auto}
 h1,h2,h3,p,figure,ul{margin:0}
 h1,h2,h3,.brand{font-family:var(--head);line-height:1.48;font-weight:700}
@@ -17,7 +17,7 @@ a.more:hover:after{transform:translateX(3px)}
 .wrap{width:min(1110px,88%);margin-inline:auto}
 .visually{position:absolute;overflow:hidden;clip-path:inset(50%);width:1px;height:1px;white-space:nowrap}
 header,.brand,nav,.install,.closing,.section-head,.credits{display:flex;align-items:center}
-header{justify-content:space-between;padding:23px 0;border-bottom:1px solid #ece8e2}
+header{justify-content:space-between;padding:23px 0}
 .brand{gap:8px;font-size:23px;letter-spacing:.02em}
 .brand img{border-radius:23%;box-shadow:0 1px 6px #201d1920}
 nav{gap:clamp(18px,3vw,38px);font-size:14px;font-weight:bold}
@@ -45,19 +45,25 @@ summary::-webkit-details-marker{display:none}
 .shots{display:flex;gap:16px;align-items:flex-start}
 .shots figure{flex:1 1 0;min-width:0}
 .shots figure:nth-child(2){margin-top:34px}
-.shot{aspect-ratio:.64;overflow:hidden;border-radius:24px;background:#eef1f8;box-shadow:0 10px 30px #23304416}
-.shot img{width:100%;margin-top:-55%}
+.shot{position:relative;aspect-ratio:.682;overflow:hidden;-webkit-mask-image:linear-gradient(180deg,#000 91%,transparent);mask-image:linear-gradient(180deg,#000 91%,transparent)}
 .shots figcaption{margin-top:11px;font-size:13px;line-height:1.6;text-align:center;color:#434247}
 .shots b{display:block;color:var(--blue);font-size:12px;letter-spacing:.04em}
 .shots:focus-visible{outline:3px solid var(--blue);outline-offset:4px}
-.frame{position:relative;display:block;margin-top:-55%;container-type:inline-size}
-.shot .frame>img{margin:0}
-.swap{position:absolute;left:5.83%;top:44.02%;width:88.34%;height:42.33%;border-radius:5.3%/5.07%;overflow:hidden}
-.shot .swap img{position:absolute;inset:0;width:100%;height:100%;margin:0;object-fit:cover;opacity:0;animation:swap 14s infinite}
-.shot .swap img:nth-child(1){animation-delay:3.5s}.shot .swap img:nth-child(2){animation-delay:7s}.shot .swap img:nth-child(3){animation-delay:10.5s}
-@keyframes swap{0%{opacity:0}5%,25%{opacity:1}30%,100%{opacity:0}}
-.say{position:absolute;left:48.2%;top:39.72%;width:50.6%;height:5.95%;display:grid;place-items:center;border-radius:3.4cqw;background:#317bf4;color:#fff;font:700 4.5cqw/1 var(--head);letter-spacing:.06em;transform:rotate(3.2deg);white-space:nowrap}
-@media(prefers-reduced-motion:reduce){.shot .swap img{animation:none}}
+/* The iPhone pictures are cut along the phone's own top edge, so they sit on any background. */
+.frame{position:relative;z-index:1;display:block;margin-top:-50%;container-type:inline-size;clip-path:polygon(0.00% 35.66%,1.00% 35.20%,2.00% 34.82%,3.00% 34.43%,4.00% 34.13%,5.00% 33.82%,6.00% 33.59%,7.00% 33.44%,8.00% 33.21%,9.00% 33.13%,10.00% 32.98%,15.00% 32.67%,20.00% 32.59%,80.00% 32.59%,85.00% 32.67%,90.00% 32.98%,91.00% 33.13%,92.00% 33.21%,93.00% 33.44%,94.00% 33.59%,95.00% 33.82%,96.00% 34.13%,97.00% 34.43%,98.00% 34.82%,99.00% 35.20%,100.00% 35.66%,100% 100%,0 100%)}
+.shots figure:nth-child(3) .frame{clip-path:polygon(0.00% 36.58%,1.00% 35.89%,2.00% 35.35%,3.00% 34.89%,4.00% 34.51%,5.00% 34.20%,6.00% 33.90%,7.00% 33.67%,8.00% 33.44%,9.00% 33.28%,10.00% 33.13%,15.00% 32.67%,20.00% 32.59%,80.00% 32.59%,85.00% 32.67%,90.00% 33.13%,91.00% 33.28%,92.00% 33.44%,93.00% 33.67%,94.00% 33.90%,95.00% 34.20%,96.00% 34.51%,97.00% 34.89%,98.00% 35.35%,99.00% 35.89%,100.00% 36.58%,100% 100%,0 100%)}
+.frame>img{width:100%}
+.frame:before,.frame:after{content:"";position:absolute;z-index:2;top:0;bottom:0;left:0;width:2%;background:#0b0b0c}
+.frame:after{left:auto;right:0}
+.peek{position:absolute;z-index:0;left:25%;top:2.6%;width:29%}
+/* A three-step story inside the widget: the picture itself, then two more layers fading in turn. */
+.fr{position:absolute;inset:0;opacity:0;animation:story 12s infinite 4s}
+.fr+.fr{animation-delay:8s}
+@keyframes story{0%{opacity:0}4%,33.3%{opacity:1}37.3%,100%{opacity:0}}
+.fr img{position:absolute;left:5.83%;top:44.02%;width:88.34%;height:42.33%;border-radius:5.3%/5.07%;object-fit:cover}
+.fr b{position:absolute;left:50%;top:80.55%;transform:translateX(-50%);padding:0 4.6cqw;height:4cqw;display:grid;place-items:center;box-sizing:content-box;padding-block:2.2cqw;border-radius:9cqw;background:#2b2622b8;color:#fff;font:700 4cqw/1 var(--head);letter-spacing:.04em;white-space:nowrap}
+.fr em{position:absolute;right:1.25%;top:39.72%;height:5.95%;min-width:50.6%;box-sizing:border-box;padding:0 2.6cqw;display:grid;place-items:center;border-radius:3.4cqw;background:#317bf4;color:#fff;font:700 4.4cqw/1 var(--head);letter-spacing:.04em;transform:rotate(3.2deg);white-space:nowrap}
+@media(prefers-reduced-motion:reduce){.fr{animation:none}}
 .features,.plans,.faq,.reads{padding-block:clamp(66px,7vw,96px)}
 .features h2,.plans h2{text-align:center;margin-bottom:36px}
 .pair,.prices,.faq,.stories,.policies{display:grid;gap:26px;grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -116,18 +122,15 @@ footer h2{font-size:17px;margin-bottom:6px}
 }
 @media(max-width:770px){
  .wrap{width:min(89%,540px)}.wide{display:none}
- header{padding:14px 0;border-bottom:0}.brand{font-size:18px;gap:5px}.brand img{width:30px}nav{gap:15px;font-size:13px}
+ header{padding:14px 0}.brand{font-size:18px;gap:5px}.brand img{width:30px}nav{gap:15px;font-size:13px}
  .hero{display:flex;flex-direction:column;gap:0;padding:4px 0 26px}.intro{align-self:auto;padding:0;text-align:center}
  .kicker,.lead,.shots figcaption,.hero .install span{display:none}
  h1{font-size:min(8vw,38px);line-height:1.3;letter-spacing:-.02em;margin:0 auto 14px;width:min-content;max-width:none;word-break:keep-all;overflow-wrap:normal}
  h1:after{left:calc(50% - 2.28em);width:3.55em;bottom:5%}
- .stage{order:-1;align-self:stretch;padding:0;margin:0 calc(50% - 50vw) 10px;--h:clamp(250px,min(calc(100svh - 262px),118vw),560px);--w:calc(var(--h)*.667);
-  background:linear-gradient(180deg,#fffefa 0,#fafbff calc(var(--w)*.033),#f3f8fe calc(var(--w)*.133),#eff3fc calc(var(--w)*.2),#e9f0fa calc(var(--w)*.233),#e6ecf8 calc(var(--w)*.267),#e9eef9 58%,#fffefa 97%)}
+ .stage{order:-1;align-self:stretch;padding:0;margin:0 calc(50% - 50vw) 12px;--h:clamp(250px,min(calc(100svh - 264px),118vw),560px);--w:calc(var(--h)*.682)}
  .shots{gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 calc(50% - var(--w)/2);-webkit-overflow-scrolling:touch;scrollbar-width:none}
  .shots::-webkit-scrollbar{display:none}
  .shots figure{flex:0 0 var(--w);scroll-snap-align:center}.shots figure:nth-child(2){margin-top:0}
- .shot{aspect-ratio:.667;border-radius:0;box-shadow:none;background:none;-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 3%,#000 91%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0,#000 3%,#000 91%,transparent 100%)}
- .shot img,.frame{margin-top:-46.67%}
  .shots:focus-visible{outline-offset:-3px}
  .install{align-self:center;gap:14px;margin-top:18px}.hero .install{flex-direction:column;gap:6px;margin-top:0}.install .badge{width:150px}.install p,.faq .next p{font-size:11px}.install strong{font-size:12px}.hero .install strong{color:var(--muted);font-weight:400}
  .features,.faq,.reads,.plans{padding-block:42px}
@@ -152,7 +155,7 @@ footer h2{font-size:17px;margin-bottom:6px}
  .closing .badge{grid-column:1/-1;margin:7px auto 0}
  footer{padding:33px 0 21px}.policies{gap:16px;margin:20px 0 24px}.policies a{margin-bottom:2px}.credits{font-size:12px}
 }
-@media(min-width:771px) and (max-width:1000px){.stage{padding-left:2%}.shots{gap:10px}.shot{border-radius:16px}.shots figcaption{font-size:12px}}
+@media(min-width:771px) and (max-width:1000px){.stage{padding-left:2%}.shots{gap:10px}.shots figcaption{font-size:12px}}
 @media(max-width:375px){.wrap{width:91%}.brand{font-size:16px}nav{font-size:12px;gap:11px}.install{gap:9px}.install strong{font-size:11px}.install p,.faq .next p{font-size:10px}.lead{font-size:12px}.feature{padding-inline:18px}.plans h2{font-size:20px}.prices h3{font-size:16px}.cost{font-size:11px}.cost strong{font-size:20px}}
 .feature h3,.features h2,.plans h2,.stories h3{text-wrap:balance}
 @media(min-width:771px) and (max-width:880px){.hero{grid-template-columns:48% 52%}.stage{align-self:center}.install{align-self:start}.lead{font-size:13px}.install .badge{width:128px}}
