@@ -1574,6 +1574,23 @@ enum OfficialWindowArrivalNotice {
         return await isAllowed(center)
     }
 
+    /// iOS takes the file it is given into its own store, so it gets a copy.
+    private static func attachment(_ photo: OfficialCatPhoto, store: OfficialWindowStore,
+                                   identifier: String) -> UNNotificationAttachment? {
+        guard let source = store.imageURL(for: photo) else { return nil }
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("official-window-notice", isDirectory: true)
+        let copy = directory.appendingPathComponent(identifier + ".jpg")
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try? FileManager.default.removeItem(at: copy)
+            try FileManager.default.copyItem(at: source, to: copy)
+            return try UNNotificationAttachment(identifier: identifier, url: copy)
+        } catch {
+            return nil
+        }
+    }
+
     /// Sets one window's notices from what its saved catalog lists now, and
     /// takes away those that no longer apply. Safe to call often.
     static func sync(_ store: OfficialWindowStore, now: Date = Date(), defaults: UserDefaults = .standard) async {
@@ -1595,11 +1612,17 @@ enum OfficialWindowArrivalNotice {
         }
         let body = String(format: NSLocalizedString("%@に、新しい写真が届きました。", comment: ""), store.displayName)
         for (id, arrival) in zip(ids, wanted) {
-            // Text only, as the other notices: no photo.
             let content = UNMutableNotificationContent()
             content.title = NSLocalizedString("ねこのまど", comment: "")
             content.body = body
             content.userInfo = [userInfoKey: windowID]
+            // 12/28: the photo itself, when this iPhone already holds it (the
+            // next day's is fetched ahead for the Widget). The notice is then
+            // enough to see the cat; without the file it is the words alone.
+            if let photo = state.catalog?.photos.first(where: { $0.id == arrival.photoID }),
+               let picture = attachment(photo, store: store, identifier: id) {
+                content.attachments = [picture]
+            }
             var calendar = Calendar(identifier: .gregorian)
             calendar.timeZone = .autoupdatingCurrent
             var parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: arrival.at)
