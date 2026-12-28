@@ -285,6 +285,9 @@ struct ProductionAppRootView: View {
                 } else if defaults.integer(forKey: OnboardingPresentationPersistence.completedVersionKey) != 0 {
                     UsageChoicePresenter.shared.askIfNeeded()
                 }
+                // 12/27: whether a copied invitation can be offered (asks only
+                // if the clipboard probably holds a link; reads nothing).
+                Task { await InvitationClipboard.shared.refresh() }
                 // One small write at most once a day, for the review prompt's 3 days.
                 ReviewPromptPolicy.noteActive()
                 await UsageCounter.shared.appBecameActive(viewModel: viewModel,
