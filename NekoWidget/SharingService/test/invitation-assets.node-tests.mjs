@@ -81,7 +81,7 @@ test('packs both exact invitation paths from docs with hash-scoped active conten
     // 12/28: one picture of what the window delivers, in place of a drawing. Nothing says a widget is needed.
     assert.deepEqual([...html.matchAll(/<img\b[^>]*>/gu)].map(m => m[0].split('"')[1]), ['/w/images/' + path.slice(3) + '.jpg']);
     assert.ok(html.includes('<meta property="og:image" content="https://nekonomado.com/w/images/' + path.slice(3) + '.jpg">'));
-    assert.ok(html.includes('AI で作った画像') && html.includes('AI-generated image'));
+    assert.ok(html.includes('<p>こんな1枚が届きます</p>') && html.includes('One like this arrives each day'));
     const block = new RegExp('\\n' + path + "\\n  Cache-Control: public, max-age=0, must-revalidate, no-transform\\n  Content-Type: text/html; charset=utf-8\\n  ! Content-Security-Policy\\n  Content-Security-Policy: default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; img-src 'self'; script-src 'sha256-[A-Za-z0-9+/=]+'; style-src 'self' 'sha256-[A-Za-z0-9+/=]+' 'sha256-[A-Za-z0-9+/=]+'\\n", 'u');
     assert.match(await readFile(join(out,'_headers'),'utf8'), block);
   }
