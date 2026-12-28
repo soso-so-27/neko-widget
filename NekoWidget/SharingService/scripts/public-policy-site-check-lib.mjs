@@ -768,9 +768,12 @@ export async function checkPublicPolicySite({
         new URL("guide/cat-emergency-kit/", baseUrl).href, new URL("guide/cat-sitter-handover/", baseUrl).href,
         new URL("guide/cat-weight-record/", baseUrl).href])
     : expectedPageUrls;
-  // Only the official overview links to the press kit and standalone tools.
+  // Only the official overview links to the press kit and standalone tools:
+  // the tools index and, since 12/28, each of its five tools by name.
   const overviewLinks = profile === "public-1.0" && normalizedBase === "https://nekonomado.com/"
-    ? new Set([...readingLinks, new URL("press/", baseUrl).href, new URL("report/", baseUrl).href, new URL("tools/", baseUrl).href])
+    ? new Set([...readingLinks, new URL("press/", baseUrl).href, new URL("report/", baseUrl).href, new URL("tools/", baseUrl).href,
+        ...["lost-cat-poster", "vet-visit-notes", "cat-sitter-instructions", "emergency-packing-list", "cat-profile"]
+          .map((tool) => new URL("tools/" + tool + "/", baseUrl).href)])
     : readingLinks;
   const corePageUrls = pageUrls.filter((_, index) => !expectedPages[index].auxiliary)
     .map((url) => url.href);

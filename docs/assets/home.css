@@ -159,15 +159,27 @@ footer h2{font-size:17px;margin-bottom:6px}
 header.wrap{flex-wrap:wrap;gap:6px 10px}header .brand,header nav a{white-space:nowrap}header nav{flex-wrap:wrap}
 
 /* Free web tools */
-.tools{display:grid;grid-template-columns:1fr 1.75fr;align-items:center;gap:0 26px;border-top:1px solid var(--line);padding-block:clamp(44px,5vw,70px)}
-.tools>div{grid-row:1/3;align-self:start}
+.tools{background:#f3f6fb;padding-block:clamp(48px,5.4vw,76px)}
 .tools h2{margin-top:6px}
-.tools .purpose{color:#414550}
-.tools .more{display:inline-flex;align-items:center;justify-self:start;min-height:44px;margin-top:4px;font-size:15px}
+.tools .purpose{color:#414550;margin-top:8px;font-size:15px}
+.toolrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;width:min(1100px,88%);margin:28px auto 0}
+.tool{display:block;background:#fff;border-radius:18px;padding:20px 22px 22px;color:var(--ink);text-decoration:none;box-shadow:0 1px 0 #d4deed}
+.tool span{display:block;font-size:12px;font-weight:bold;color:var(--blue);letter-spacing:.04em}
+.tool strong{display:block;font-family:var(--head);font-size:18px;line-height:1.6;margin:4px 0 6px}
+.tool strong:after{content:" →";color:var(--blue)}
+.tool em{display:block;font-style:normal;font-size:14px;line-height:1.75;color:#414550}
+.tool:hover strong{text-decoration:underline}
+.toolrow:focus-visible{outline:3px solid var(--blue);outline-offset:4px}
+.tools .all-tools{display:inline-flex;align-items:center;min-height:44px;margin-top:16px;font-size:15px}
+@media(max-width:1000px){.toolrow{width:91%}}
 @media(max-width:770px){
- .tools{grid-template-columns:1fr;padding-block:34px}
- .tools .purpose{font-size:15px;margin-top:12px;text-wrap:pretty}
- .tools .more{font-size:14px}
+ .tools{padding-block:40px}
+ .tools .purpose{font-size:14px}
+ .toolrow{display:flex;gap:12px;width:auto;margin-top:18px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px max(5.5%,calc(50% - 270px)) 12px;scroll-padding-inline:max(5.5%,calc(50% - 270px));-webkit-overflow-scrolling:touch;scrollbar-width:none}
+ .toolrow::-webkit-scrollbar{display:none}
+ .tool{flex:0 0 min(66%,250px);scroll-snap-align:start;padding:18px 18px 20px}
+ .tool strong{font-size:17px}.tool em{font-size:13px}
+ .tools .all-tools{font-size:14px;margin-top:4px}
 }
 @media(max-width:480px){
  header.wrap{padding-block:12px;row-gap:10px}
@@ -177,4 +189,3 @@ header.wrap{flex-wrap:wrap;gap:6px 10px}header .brand,header nav a{white-space:n
  header nav{gap:16px}
 }
 
-.tools .all-tools{grid-column:-2/-1;line-height:1.6}
