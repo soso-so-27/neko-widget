@@ -3727,6 +3727,8 @@ private struct WindowListView: View {
     /// receives. Read again whenever the list reloads, so one received from a
     /// link is in the list as soon as its screen closes.
     @State private var receivedPublicWindows: [PublicWindowPresentationSource]
+    @State private var showsPublicWindowCreate = false
+    @State private var ownsPublicWindow = false
     private let listsReceivedPublicWindows: Bool
     private var publicWindows: [PublicWindowPresentationSource] { offeredPublicWindows + receivedPublicWindows }
     let tabVisit: UUID?
@@ -3812,6 +3814,7 @@ private struct WindowListView: View {
         .sheet(item: $guidedPublicWindow) { source in
             OfficialWindowWidgetGuide(displayName: source.store.displayName)
         }
+        .sheet(isPresented: $showsPublicWindowCreate) { PublicWindowCreateView() }
         // Outside the lazy stacks: the window page sits right on the list.
         .navigationDestination(item: $listNavigation.openedWindow) { route in
             if let client = GroupWindowClientProvider.ui {
@@ -3898,6 +3901,7 @@ private struct WindowListView: View {
 
     private func reloadPublicStates() {
         let received = listsReceivedPublicWindows ? Self.receivedSources() : []
+        if PublicWindowMaking.isOn { ownsPublicWindow = !PublicWindowOwnerStore.ownedWindowIDs().isEmpty }
         if received.map(\.id) != receivedPublicWindows.map(\.id) { receivedPublicWindows = received }
         let publicWindows = offeredPublicWindows + received
         let states = Dictionary(publicWindows.map { ($0.id, $0.store.snapshot()) }, uniquingKeysWith: { first, _ in first })
@@ -3941,6 +3945,14 @@ private struct WindowListView: View {
         }
         if let addPublicWindowError {
             Text(addPublicWindowError).font(.footnote).foregroundStyle(.secondary)
+        }
+        // 12/29 (みんなに公開するまど): one window a person, made here in the app.
+        if PublicWindowMaking.isOn, !ownsPublicWindow {
+            Button { showsPublicWindowCreate = true } label: {
+                Label("みんなに公開するまどを作る", systemImage: "plus").frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("public-window-create")
         }
     }
 

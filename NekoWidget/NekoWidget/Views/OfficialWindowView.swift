@@ -686,6 +686,13 @@ struct OfficialWindowView: View {
                 // 12/28 (お店・団体のまど): the one part a のわのまど does not have.
                 if let host = store.definition.host { hostRow(host) }
 
+                // 12/29 (みんなに公開するまど): for the iPhone that made this window.
+                if PublicWindowMaking.isOn, PublicWindowRegistry.isMadeByPerson(store.windowID) {
+                    PublicWindowMakerPanel(windowID: store.windowID, photos: state.photos) {
+                        Task { await refresh(interactive: true) }
+                    }
+                }
+
                 if state.isSubscribed {
                     // 12/28: a photo is noticed without a Widget too. Right
                     // after 「受け取る」 the offer below asks with a button;

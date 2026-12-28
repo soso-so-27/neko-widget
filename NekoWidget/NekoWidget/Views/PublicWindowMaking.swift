@@ -1,0 +1,493 @@
+import ImageIO
+import PhotosUI
+import Security
+import SwiftUI
+import UIKit
+import WidgetKit
+
+/// 12/29 (みんなに公開するまど): making a window that anybody with its link can
+/// receive, and posting photos to it. The person makes it in the app, alone;
+/// nothing is handed to us and nothing is set up by us.
+enum PublicWindowMaking {
+    /// The service is not deployed, so no shipped build offers this. The
+    /// release that opens the service turns it on here.
+    static var isOn: Bool {
+        #if DEBUG
+        return CommandLine.arguments.contains("--public-window-making")
+        #else
+        return false
+        #endif
+    }
+
+    static let nameLimit = 30
+    static let subtitleLimit = 60
+    static let captionLimit = 100
+
+    static func trimmed(_ text: String) -> String {
+        text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Up to three lines, as the service takes them.
+    static func isCaption(_ text: String) -> Bool {
+        !text.isEmpty && text.count <= captionLimit && text.filter { $0 == "\n" }.count <= 2
+            && !text.unicodeScalars.contains { CharacterSet.controlCharacters.contains($0) && $0.value != 10 }
+    }
+
+    /// A photo as it leaves this iPhone: at most 2048 pixels a side, and
+    /// with every attached record (place, device, time) taken out.
+    static func prepared(_ data: Data) -> Data? {
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: 2048,
+            kCGImageSourceShouldCacheImmediately: true
+        ]
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        return try? MomentCanonicalPreviewBuilder.build(image: UIImage(cgImage: image)).jpeg
+    }
+}
+
+/// The key that lets this iPhone post to a window it made. It stays in this
+/// device's Keychain; the service keeps only a digest of it.
+enum PublicWindowOwnerStore {
+    private static let service = "jp.nekowidget.public-window.owner.v1"
+
+    private static func item(_ windowID: String?) -> [String: Any] {
+        var attributes: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
+                                         kSecAttrService as String: service]
+        if let windowID { attributes[kSecAttrAccount as String] = windowID }
+        return attributes
+    }
+
+    static func key(for windowID: String) -> String? {
+        guard PublicWindowRegistry.isMadeByPerson(windowID) else { return nil }
+        var query = item(windowID)
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var found: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &found) == errSecSuccess, let data = found as? Data,
+              let key = String(data: data, encoding: .utf8), key.utf8.count == 43 else { return nil }
+        return key
+    }
+
+    static func isOwner(_ windowID: String) -> Bool { key(for: windowID) != nil }
+
+    static func save(_ key: String, for windowID: String) throws {
+        guard PublicWindowRegistry.isMadeByPerson(windowID), key.utf8.count == 43 else {
+            throw PublicWindowMakerError.refused
+        }
+        var query = item(windowID)
+        SecItemDelete(query as CFDictionary)
+        query[kSecValueData as String] = Data(key.utf8)
+        query[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        guard SecItemAdd(query as CFDictionary, nil) == errSecSuccess else { throw PublicWindowMakerError.refused }
+    }
+
+    static func ownedWindowIDs() -> [String] {
+        var query = item(nil)
+        query[kSecReturnAttributes as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitAll
+        var items: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &items) == errSecSuccess,
+              let rows = items as? [[String: Any]] else { return [] }
+        return rows.compactMap { $0[kSecAttrAccount as String] as? String }
+            .filter { PublicWindowRegistry.isMadeByPerson($0) }.sorted()
+    }
+}
+
+enum PublicWindowMakerError: Error {
+    case notConfigured, tryTomorrow, dailyLimit, paused, refused, unreachable
+
+    static func text(_ error: Error) -> String {
+        switch error as? PublicWindowMakerError {
+        case .tryTomorrow?:
+            return NSLocalizedString("きょうは、新しいまどを作れる数に達しました。あした、もう一度お試しください。", comment: "")
+        case .dailyLimit?:
+            return NSLocalizedString("きょう出せるのは3枚までです。あした、また出せます。", comment: "")
+        case .paused?:
+            return NSLocalizedString("このまどは、いま止まっています。", comment: "")
+        case .unreachable?:
+            return NSLocalizedString("つながりませんでした。電波のよいところで、もう一度お試しください。", comment: "")
+        default:
+            return NSLocalizedString("うまくいきませんでした。時間をおいて、もう一度お試しください。", comment: "")
+        }
+    }
+}
+
+private final class PublicWindowNoRedirect: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
+                    completionHandler: @escaping (URLRequest?) -> Void) {
+        // The service is on the origin this build names. Follow nothing else.
+        completionHandler(nil)
+    }
+}
+
+/// What the maker's iPhone asks of the service, on the configured origin only.
+enum PublicWindowMakerClient {
+    private static let unreserved = CharacterSet(
+        charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789")
+
+    private static func endpoint(_ parts: [String]) -> URL? {
+        guard var url = OfficialWindowConfiguration.feedURL?.deletingLastPathComponent() else { return nil }
+        for part in ["v1", "windows"] + parts { url.appendPathComponent(part) }
+        return url
+    }
+
+    private static func send(_ request: URLRequest) async throws -> (Data, Int) {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpShouldSetCookies = false
+        configuration.httpCookieStorage = nil
+        configuration.urlCredentialStorage = nil
+        configuration.urlCache = nil
+        configuration.timeoutIntervalForRequest = 20
+        configuration.timeoutIntervalForResource = 60
+        let session = URLSession(configuration: configuration, delegate: PublicWindowNoRedirect(), delegateQueue: nil)
+        defer { session.finishTasksAndInvalidate() }
+        let answer: (Data, URLResponse)
+        do {
+            answer = try await session.data(for: request)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            throw PublicWindowMakerError.unreachable
+        }
+        guard let http = answer.1 as? HTTPURLResponse, http.url == request.url else {
+            throw PublicWindowMakerError.refused
+        }
+        return (answer.0, http.statusCode)
+    }
+
+    private static func call(_ url: URL, _ method: String, key: String? = nil) -> URLRequest {
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
+        request.httpMethod = method
+        if let key { request.setValue("Bearer " + key, forHTTPHeaderField: "Authorization") }
+        return request
+    }
+
+    /// Makes the window and keeps its key on this iPhone. The name and line
+    /// are the only things sent.
+    static func create(name: String, subtitle: String) async throws -> ReceivedPublicWindow {
+        guard let url = endpoint([]) else { throw PublicWindowMakerError.notConfigured }
+        var request = call(url, "POST")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(["name": name, "subtitle": subtitle])
+        let (data, status) = try await send(request)
+        if status == 429 { throw PublicWindowMakerError.tryTomorrow }
+        struct Made: Decodable {
+            let windowID: String
+            let ownerKey: String
+        }
+        guard status == 201, let made = try? JSONDecoder().decode(Made.self, from: data),
+              let window = ReceivedPublicWindow(id: made.windowID, name: name, subtitle: subtitle) else {
+            throw PublicWindowMakerError.refused
+        }
+        try PublicWindowOwnerStore.save(made.ownerKey, for: made.windowID)
+        return window
+    }
+
+    static func post(_ jpeg: Data, to windowID: String, catName: String, caption: String?) async throws {
+        guard let key = PublicWindowOwnerStore.key(for: windowID),
+              let url = endpoint([windowID, "photos"]) else { throw PublicWindowMakerError.notConfigured }
+        var meta = ["catName": catName]
+        if let caption { meta["caption"] = caption }
+        guard let json = String(data: try JSONEncoder().encode(meta), encoding: .utf8),
+              let header = json.addingPercentEncoding(withAllowedCharacters: unreserved) else {
+            throw PublicWindowMakerError.refused
+        }
+        var request = call(url, "POST", key: key)
+        request.setValue("image/jpeg", forHTTPHeaderField: "Content-Type")
+        request.setValue(header, forHTTPHeaderField: "X-Photo-Meta")
+        request.httpBody = jpeg
+        let (_, status) = try await send(request)
+        switch status {
+        case 201: return
+        case 429: throw PublicWindowMakerError.dailyLimit
+        case 409: throw PublicWindowMakerError.paused
+        default: throw PublicWindowMakerError.refused
+        }
+    }
+
+    static func withdraw(_ photoID: String, from windowID: String) async throws {
+        guard let key = PublicWindowOwnerStore.key(for: windowID), OfficialWindowCatalog.isIdentifier(photoID),
+              let url = endpoint([windowID, "photos", photoID]) else { throw PublicWindowMakerError.notConfigured }
+        let (_, status) = try await send(call(url, "DELETE", key: key))
+        // 404: already taken back.
+        guard status == 200 || status == 404 else { throw PublicWindowMakerError.refused }
+    }
+
+    /// How many iPhones receive the window. A number only; nobody is named.
+    static func receivers(of windowID: String) async -> Int? {
+        guard let catalog = OfficialWindowConfiguration.publicEndpoint(windowID, baseFeedURL: OfficialWindowConfiguration.feedURL)
+        else { return nil }
+        let url = catalog.deletingLastPathComponent().appendingPathComponent("window.json")
+        struct Card: Decodable { let receivers: Int }
+        guard let answer = try? await send(call(url, "GET")), answer.1 == 200,
+              let card = try? JSONDecoder().decode(Card.self, from: answer.0), card.receivers >= 0 else { return nil }
+        return card.receivers
+    }
+}
+
+/// 「みんなに公開するまどを作る」: a name and one line, then the window exists.
+struct PublicWindowCreateView: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var subtitle = ""
+    @State private var isMaking = false
+    @State private var message: String?
+
+    private var canMake: Bool {
+        !isMaking && ReceivedPublicWindow.isLine(PublicWindowMaking.trimmed(name), limit: PublicWindowMaking.nameLimit)
+            && ReceivedPublicWindow.isLine(PublicWindowMaking.trimmed(subtitle), limit: PublicWindowMaking.subtitleLimit)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("まどの名前", text: $name)
+                        .accessibilityIdentifier("public-window-create-name")
+                    TextField("ひとこと", text: $subtitle)
+                        .accessibilityIdentifier("public-window-create-subtitle")
+                } footer: {
+                    Text("名前は30文字まで、ひとことは60文字までです。")
+                }
+                Section {
+                    Text("このまどは、リンクを知っている人なら誰でも受け取れます。家族だけで見たいときは、家族のまどを作ってください。")
+                        .font(.footnote).foregroundStyle(.secondary)
+                    if let message {
+                        Text(message).font(.footnote).foregroundStyle(.secondary)
+                            .accessibilityIdentifier("public-window-create-message")
+                    }
+                }
+                Section {
+                    Button { make() } label: {
+                        Text("まどを作る").frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .disabled(!canMake)
+                    .accessibilityIdentifier("public-window-create-confirm")
+                }
+            }
+            .navigationTitle("みんなに公開するまど")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("閉じる") { dismiss() } }
+            }
+        }
+    }
+
+    private func make() {
+        isMaking = true
+        message = nil
+        let newName = PublicWindowMaking.trimmed(name), newLine = PublicWindowMaking.trimmed(subtitle)
+        Task {
+            do {
+                let window = try await PublicWindowMakerClient.create(name: newName, subtitle: newLine)
+                let definition = PublicWindowRegistry.definition(window, baseFeedURL: OfficialWindowConfiguration.feedURL)
+                // The maker sees the window as everyone else does.
+                try OfficialWindowStore.forWindow(definition).setSubscribed(true)
+                WidgetCenter.shared.reloadTimelines(ofKind: "NekoWidget")
+                NotificationCenter.default.post(name: .officialWindowPresentationDidChange, object: nil)
+                dismiss()
+            } catch {
+                message = PublicWindowMakerError.text(error)
+            }
+            isMaking = false
+        }
+    }
+}
+
+/// On the window's own screen, for the iPhone that made it: how many people
+/// receive it, 「写真を出す」, and taking a photo back.
+struct PublicWindowMakerPanel: View {
+    let windowID: String
+    let photos: [OfficialCatPhoto]
+    let changed: () -> Void
+    @State private var isOwner = false
+    @State private var receivers: Int?
+    @State private var showsPost = false
+    @State private var withdrawing: OfficialCatPhoto?
+    @State private var message: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if isOwner {
+                Text("あなたが作ったまどです").font(.subheadline.weight(.semibold))
+                if let receivers {
+                    Text(String(format: NSLocalizedString("受け取っている人：%lld人", comment: ""), receivers))
+                        .font(.subheadline).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("public-window-receivers")
+                }
+                Button { showsPost = true } label: {
+                    Label("写真を出す", systemImage: "plus").frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("public-window-post")
+                if !photos.isEmpty {
+                    Menu {
+                        ForEach(photos) { photo in
+                            Button(photo.catName + " " + photo.publishedAt.formatted(date: .abbreviated, time: .shortened),
+                                   role: .destructive) { withdrawing = photo }
+                        }
+                    } label: {
+                        Label("出した写真を取り消す", systemImage: "arrow.uturn.backward")
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("public-window-withdraw")
+                }
+                if let message { Text(message).font(.footnote).foregroundStyle(.secondary) }
+            }
+        }
+        .task(id: photos.count) {
+            isOwner = PublicWindowOwnerStore.isOwner(windowID)
+            guard isOwner else { return }
+            if let count = await PublicWindowMakerClient.receivers(of: windowID) { receivers = count }
+        }
+        .sheet(isPresented: $showsPost) {
+            PublicWindowPostView(windowID: windowID) {
+                showsPost = false
+                changed()
+            }
+        }
+        .confirmationDialog("この写真を取り消しますか？",
+                            isPresented: Binding(get: { withdrawing != nil }, set: { if !$0 { withdrawing = nil } }),
+                            titleVisibility: .visible) {
+            Button("写真を取り消す", role: .destructive) {
+                if let photo = withdrawing { withdraw(photo) }
+            }
+        } message: {
+            Text("受け取っている人のまどからも、順に消えます。")
+        }
+    }
+
+    private func withdraw(_ photo: OfficialCatPhoto) {
+        message = nil
+        Task {
+            do {
+                try await PublicWindowMakerClient.withdraw(photo.id, from: windowID)
+                changed()
+            } catch {
+                message = PublicWindowMakerError.text(error)
+            }
+        }
+    }
+}
+
+/// 「写真を出す」: one photo, the cat's name, and a line if the maker wants one.
+struct PublicWindowPostView: View {
+    let windowID: String
+    let posted: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var item: PhotosPickerItem?
+    @State private var jpeg: Data?
+    @State private var catName = ""
+    @State private var caption = ""
+    @State private var isWorking = false
+    @State private var message: String?
+
+    private var canPost: Bool {
+        let line = PublicWindowMaking.trimmed(caption)
+        return jpeg != nil && !isWorking
+            && ReceivedPublicWindow.isLine(PublicWindowMaking.trimmed(catName), limit: PublicWindowMaking.nameLimit)
+            && (line.isEmpty || PublicWindowMaking.isCaption(line))
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    PhotosPicker(selection: $item, matching: .images) {
+                        Label(jpeg == nil ? NSLocalizedString("写真を選ぶ", comment: "")
+                              : NSLocalizedString("別の写真を選ぶ", comment: ""), systemImage: "photo")
+                            .frame(minHeight: 44)
+                    }
+                    .accessibilityIdentifier("public-window-post-pick")
+                    if let jpeg, let image = UIImage(data: jpeg) {
+                        Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 260)
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .accessibilityHidden(true)
+                    }
+                }
+                Section {
+                    TextField("猫の名前", text: $catName)
+                        .accessibilityIdentifier("public-window-post-cat")
+                    TextField("ひとこと（なくてもよい）", text: $caption, axis: .vertical).lineLimit(1...3)
+                        .accessibilityIdentifier("public-window-post-caption")
+                }
+                Section {
+                    Text("出した写真は、このまどを受け取っている人みんなに届きます。位置などの付帯データは外して送ります。")
+                        .font(.footnote).foregroundStyle(.secondary)
+                    if let message {
+                        Text(message).font(.footnote).foregroundStyle(.secondary)
+                            .accessibilityIdentifier("public-window-post-message")
+                    }
+                }
+                Section {
+                    Button { post() } label: {
+                        Text("出す").frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .disabled(!canPost)
+                    .accessibilityIdentifier("public-window-post-confirm")
+                }
+            }
+            .navigationTitle("写真を出す")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("閉じる") { dismiss() } }
+            }
+            .onChange(of: item) { _, picked in
+                Task { await prepare(picked) }
+            }
+        }
+    }
+
+    private func prepare(_ picked: PhotosPickerItem?) async {
+        jpeg = nil
+        message = nil
+        guard let picked else { return }
+        isWorking = true
+        defer { isWorking = false }
+        guard let data = try? await picked.loadTransferable(type: Data.self) else {
+            message = NSLocalizedString("この写真は読み込めませんでした。別の写真を選んでください。", comment: "")
+            return
+        }
+        let prepared = await Task.detached(priority: .userInitiated) { PublicWindowMaking.prepared(data) }.value
+        guard let prepared else {
+            message = NSLocalizedString("この写真は読み込めませんでした。別の写真を選んでください。", comment: "")
+            return
+        }
+        // The same check a family window makes before a photo leaves.
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
+        defer { try? FileManager.default.removeItem(at: file) }
+        do {
+            try prepared.write(to: file, options: [.atomic, .completeFileProtection])
+            try await MomentModerationService().requireSafeImage(at: file)
+        } catch MomentSharingError.sensitiveContent {
+            message = NSLocalizedString("センシティブな内容が含まれている可能性があります。別の写真を選んでください。", comment: "")
+            return
+        } catch {
+            message = NSLocalizedString("写真を確かめられませんでした。少し待ってから、もう一度お試しください。", comment: "")
+            return
+        }
+        guard picked == item else { return }
+        jpeg = prepared
+    }
+
+    private func post() {
+        guard let jpeg else { return }
+        isWorking = true
+        message = nil
+        let name = PublicWindowMaking.trimmed(catName), line = PublicWindowMaking.trimmed(caption)
+        Task {
+            do {
+                try await PublicWindowMakerClient.post(jpeg, to: windowID, catName: name, caption: line.isEmpty ? nil : line)
+                posted()
+            } catch {
+                message = PublicWindowMakerError.text(error)
+            }
+            isWorking = false
+        }
+    }
+}
