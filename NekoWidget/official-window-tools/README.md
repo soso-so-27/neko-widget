@@ -101,3 +101,13 @@ python -m unittest discover -s . -p "test_*.py" -v
 - 定期再生成、48時間のcatalog失効、写真ごとの失効を踏まえた運用頻度。24時間より先の予約写真は次回生成が必要です。
 - 停止・取り下げ後の**旧JPEGの物理削除**、CDN/HTTP cache期限と無効化、端末内cacheの期限・削除、保持済みコピーの扱い。catalogから外すことは公開済みファイルを消すことではありません。
 - Swift受信側との実ファイル相互運用、実写真の色・向き・表示品質、実際の公開権限・配信状態。このツールの合成テストだけでは確認済みにしません。
+
+## お店・団体のまどを足すとき（2026-12-28）
+
+写真の作り方は上と同じです。まどごとに一度だけ、次の3か所を足します。どれも公開や配布はしません。
+
+1. `Shared/Storage/OfficialWindowStore.swift` の `definitions` に、`host:`（お店か団体か・名前・場所・入口のページ）と `hasPage: true` を付けた定義を足す。入口は `https` だけ。名前と場所は40文字まで。アプリに組み込みなので、足すには新しい版が要る。
+2. `docs/w/<まどのID>.html` を足す。`docs/w/black-cats.html` と同じ型で、「アプリで開く」は `nekowidget://public-window?window=<まどのID>`。
+3. `SharingService/scripts/invitation-assets.mjs` の `windowPaths` に `/w/<まどのID>` を足す。ここに無いページは公式サイトに配られない。
+
+`https://nekonomado.com/w/<まどのID>` が、お店が自分の SNS に載せるリンクです。サイトの関連づけ（apple-app-site-association）には載せていないので、リンクはいつもページを開き、アプリへはページの「アプリで開く」から入ります。

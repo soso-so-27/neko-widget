@@ -9793,6 +9793,23 @@
         }
       }
     },
+    "お店のページを見る": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visit the shop’s page"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "お店のページを見る"
+          }
+        }
+      }
+    },
     "お支払い方法の確認が必要です": {
       "extractionState": "manual",
       "localizations": {
@@ -58838,6 +58855,23 @@
         }
       }
     },
+    "このまどを共有": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share this window"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このまどを共有"
+          }
+        }
+      }
+    },
     "家族がまどに参加してウィジェットを置くと、届けた写真をホーム画面で見られます。": {
       "extractionState": "manual",
       "localizations": {
@@ -58851,6 +58885,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "家族がまどに参加してウィジェットを置くと、届けた写真をホーム画面で見られます。"
+          }
+        }
+      }
+    },
+    "家族を募集中のページを見る": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meet cats looking for a home"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "家族を募集中のページを見る"
           }
         }
       }

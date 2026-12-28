@@ -27,7 +27,7 @@ enum OfficialWindowConfiguration {
         }
         if blackCatDailyEnabled {
             return [PublicWindowDefinition(id: "black-cats", displayName: "のわのまど",
-                subtitle: "1日1枚、きょうののわ", endpoint: publicEndpoint("black-cats"))]
+                subtitle: "1日1枚、きょうののわ", endpoint: publicEndpoint("black-cats"), hasPage: true)]
         }
         // Public builds keep the shipped discovery and existing subscriptions.
         return [
@@ -51,7 +51,7 @@ enum OfficialWindowConfiguration {
         }
         return [
             PublicWindowDefinition(id: "black-cats", displayName: "のわのまど",
-                                   subtitle: "1日1枚、きょうののわ", endpoint: publicEndpoint("black-cats")),
+                                   subtitle: "1日1枚、きょうののわ", endpoint: publicEndpoint("black-cats"), hasPage: true),
             PublicWindowDefinition(id: OfficialWindowCatalog.sourceID,
                                    displayName: OfficialWindowCatalog.displayName,
                                    subtitle: "運営から届く猫の写真", endpoint: feedURL),

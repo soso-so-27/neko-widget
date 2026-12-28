@@ -681,6 +681,9 @@ struct OfficialWindowView: View {
                     }
                 }
 
+                // 12/28 (お店・団体のまど): the one part a のわのまど does not have.
+                if let host = store.definition.host { hostRow(host) }
+
                 if state.isSubscribed {
                     // 12/28: a photo is noticed without a Widget too. Right
                     // after 「受け取る」 the offer below asks with a button;
@@ -726,6 +729,10 @@ struct OfficialWindowView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
+                    if let url = store.definition.shareURL {
+                        ShareLink(item: url) { Label("このまどを共有", systemImage: "square.and.arrow.up") }
+                            .accessibilityIdentifier("official-window-share")
+                    }
                     Button("このまどについて") { showsAbout = true }
                         .accessibilityIdentifier("official-window-about")
                     if state.isSubscribed {
@@ -811,6 +818,38 @@ struct OfficialWindowView: View {
                     .accessibilityIdentifier("official-window-arrival-notice-detail")
             }
         }
+    }
+
+    /// Whose cats these are, and the page where a person can meet them.
+    private func hostRow(_ host: PublicWindowHost) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Label {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(host.name).font(.headline)
+                    if let place = host.place {
+                        Text(place).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+            } icon: {
+                Image(systemName: "mappin.and.ellipse")
+            }
+            .padding(16)
+            .accessibilityElement(children: .combine)
+            Divider().padding(.leading, 16)
+            Link(destination: host.link) {
+                HStack {
+                    Text(host.linkTitle)
+                    Spacer()
+                    Image(systemName: "arrow.up.right").font(.footnote).foregroundStyle(.tertiary)
+                }
+                .frame(minHeight: 44)
+                .padding(.horizontal, 16)
+                .contentShape(Rectangle())
+            }
+            .accessibilityIdentifier("official-window-host-link")
+        }
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+        .accessibilityIdentifier("official-window-host")
     }
 
     /// The switch is the one place this window asks for notifications.
@@ -1257,7 +1296,7 @@ extension PublicWindowDefinition {
     /// configured: `.invalid` never resolves, and fixtures replace the network.
     static let blackCatsFixture = PublicWindowDefinition(
         id: "black-cats", displayName: "のわのまど", subtitle: "1日1枚、きょうののわ",
-        endpoint: URL(string: "https://official.invalid/windows/black-cats/catalog.json"))
+        endpoint: URL(string: "https://official.invalid/windows/black-cats/catalog.json"), hasPage: true)
 }
 
 /// Offline fixture uses the shipping store and screens, with only the public
