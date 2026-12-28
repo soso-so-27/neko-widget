@@ -26,11 +26,11 @@ header nav a:focus-visible{outline-offset:-4px}
 .hero{display:grid;grid-template-columns:42% 58%;grid-template-rows:1fr auto 1fr;padding:clamp(48px,5.6vw,78px) 0 clamp(42px,5vw,72px);align-items:center}
 .intro{grid-area:2/1;align-self:end;padding-bottom:31px}
 .kicker{color:var(--blue);font-weight:bold;font-size:15px;letter-spacing:.06em}
-h1{font-size:clamp(34px,3.95vw,50px);font-weight:800;line-height:1.4;letter-spacing:-.02em;margin:16px 0 25px;position:relative;isolation:isolate;width:9.3em;max-width:100%;text-spacing-trim:space-all}
+h1{font-size:clamp(34px,4.1vw,52px);font-weight:800;line-height:1.36;letter-spacing:-.02em;color:#16181d;margin:14px 0 20px;position:relative;isolation:isolate;width:9.3em;max-width:100%;text-spacing-trim:space-all}
 h1:after{content:"";position:absolute;bottom:4%;left:0;width:3.72em;border-radius:60% 4px 55% 20%;height:.19em;background:#acd4ff;transform:rotate(-2deg);z-index:-1}
 .lead{color:#434247;line-height:2;font-size:clamp(14px,1.25vw,17px)}
 .install{grid-area:3/1;align-self:start;gap:16px}
-.badge{display:block;width:158px;flex-shrink:0}
+.badge{display:block;width:180px;flex-shrink:0}
 .badge img{width:100%}
 .install p,.faq .next p{font-size:12px;color:var(--muted);line-height:1.8}
 .install strong{font-size:14px;color:var(--ink)}.install span{display:block}
@@ -41,84 +41,96 @@ h1:after{content:"";position:absolute;bottom:4%;left:0;width:3.72em;border-radiu
 .faq .next p{padding:0}
 summary{cursor:pointer;list-style:none}
 summary::-webkit-details-marker{display:none}
-.stage{grid-area:1/2/4/3;align-self:center;padding-left:5%}
-.shots{display:flex;gap:30px;align-items:flex-start}
-.shots figure{flex:1 1 0;min-width:0}
-.shots figure:nth-child(2){margin-top:34px}
-.shots figcaption{margin-top:11px;font-size:13px;line-height:1.6;text-align:center;color:#434247}
-.shots figcaption b{display:block;color:var(--blue);font-size:12px;letter-spacing:.04em}
+.stage{grid-area:1/2/4/3;align-self:center;padding-left:3%;--w:clamp(200px,24.5vw,320px)}
+.shots{display:flex;justify-content:center;align-items:flex-start}
+.shots figure{flex:none;width:calc(var(--w)*.66);margin-top:44px;filter:saturate(.9)}
+.shots .s1{order:2;z-index:2;width:var(--w);margin-top:0;filter:none}
+.shots .s2{order:1;margin-right:calc(var(--w)*-.1)}
+.shots .s3{order:3;margin-left:calc(var(--w)*-.1)}
+.shots .s2 figcaption{left:43%}.shots .s3 figcaption{left:57%}
 .shots:focus-visible{outline:3px solid var(--blue);outline-offset:4px}
-/* A light glass iPhone drawn by the page, with stickers floating around it, so something on screen is always moving.
-   The screen is text and photos, so it stays sharp on any display. Every length is in cqw (1% of the phone's width). */
-.shot{position:relative;container-type:inline-size;padding-top:13%}
-.shot:before{content:"";position:absolute;z-index:0;left:10cqw;right:10cqw;top:32cqw;height:62cqw;border-radius:16cqw;box-shadow:0 0 17cqw 7cqw #5f97ee4d}
-.cat{position:absolute;z-index:0;left:20%;top:0;width:30%;--d:10cqw;animation:peek 7s ease-in-out infinite}
-.cat.sit{left:17%;top:1.2%;width:12.5%;--d:9cqw;animation-delay:-2.4s}
-.cat.loaf{left:38%;top:1.4%;width:24%;--d:8cqw;animation-delay:-4.6s}
-@keyframes peek{0%,100%{translate:0 var(--d)}14%{translate:0 -1.2cqw}19%,84%{translate:0 0}}
-.ph{position:relative;z-index:1;aspect-ratio:100/122;border-radius:15cqw 15cqw 0 0;overflow:hidden;background:linear-gradient(180deg,#a5c6f7 0,#c2d1f4 42%,#ebdbea 76%,#fbeee6);box-shadow:inset 0 0 0 .8cqw #ffffffe6,inset 0 0 0 2.3cqw #ffffff4d;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic UI","Yu Gothic",Meiryo,sans-serif;line-height:1;-webkit-mask-image:linear-gradient(180deg,#000 76%,transparent);mask-image:linear-gradient(180deg,#000 76%,transparent)}
-.ph.app{background:linear-gradient(180deg,#eef2fb,#fff 36cqw);color:#1c1c1e}
-.ph>span,.ph span>*{position:absolute}
-.bar{left:11cqw;right:9.6cqw;top:6.6cqw;height:6cqw;display:flex;align-items:center;justify-content:space-between}
-.bar>*{position:static!important}
-.bar b{font-size:4.7cqw;font-weight:600;letter-spacing:-.01em}
-.bar svg{height:3.3cqw;fill:currentColor}.bar .o{opacity:.42;fill-rule:evenodd}
-.wd{left:8cqw;top:20cqw;width:84cqw;height:72cqw;border-radius:7cqw;overflow:hidden;background:#dfe6f2;box-shadow:0 2cqw 6cqw #2c4a8a33;animation:pop3 12s infinite}
-.fr{inset:0}
+/* An iPhone home screen drawn by the page: a small widget among app icons, which is how a widget looks in real use.
+   The other icons are plain glyphs, not any real app's artwork. Text and photos stay sharp on any display.
+   Every length inside is in cqw (1% of the phone's width). */
+.shot{position:relative;container-type:inline-size;padding-top:14.5%}
+.shot:before{content:"";position:absolute;z-index:0;left:6cqw;right:6cqw;top:18.5cqw;height:52cqw;border-radius:14cqw;box-shadow:0 5cqw 16cqw #1d58b947}
+.ph{position:relative;z-index:1;aspect-ratio:100/94;border-radius:15cqw 15cqw 0 0;overflow:hidden;background:linear-gradient(180deg,#fff7ec,#ffe9da 60%,#ffdcd6);box-shadow:inset 0 0 0 1cqw #fff;color:#1c1c1e;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic UI","Yu Gothic",Meiryo,sans-serif;line-height:1;-webkit-mask-image:linear-gradient(180deg,#000 72%,transparent);mask-image:linear-gradient(180deg,#000 72%,transparent)}
+.ph u{text-decoration:none}.ph i{font-style:normal}
+.bar{position:absolute;left:11cqw;right:10cqw;top:6.3cqw;height:6cqw;display:flex;align-items:center;justify-content:space-between}
+.bar b{font-size:4.6cqw;font-weight:600;letter-spacing:-.01em}
+.bar svg{height:3.2cqw;fill:currentColor}.bar .o{opacity:.42;fill-rule:evenodd}
+.hs{position:absolute;left:6cqw;top:19cqw;display:grid;grid-template-columns:repeat(4,18cqw);grid-auto-rows:18cqw;gap:5.6cqw 5.33cqw}
+.wd{position:relative;z-index:2;grid-area:1/1/3/3;border-radius:9cqw;overflow:hidden;background:#eadfd2;box-shadow:0 2cqw 6cqw #7a4a2a2e}
+.wl,.ap u{position:absolute;text-align:center;font-size:2.9cqw;font-weight:500;color:#3d3a3f;white-space:nowrap}
+.wl{left:0;width:41.33cqw;top:42.7cqw}
+.ap{position:relative;display:block}
+.ap u{left:5cqw;right:5cqw;top:20.2cqw;height:1.2cqw;border-radius:1cqw;background:#0000001a}
+.me u{left:-3cqw;right:-3cqw;top:19.1cqw;height:auto;background:none}
+.ap>i,.ap>img{position:relative;display:grid;place-items:center;width:18cqw;height:18cqw;border-radius:4.7cqw;background:#ffffffb8;overflow:hidden}
+.ap>img{box-shadow:0 .6cqw 2cqw #7a4a2a26}
+.ap svg{width:10cqw;height:10cqw;fill:none;stroke:#9aa3b5;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.c1>i{background:#b7a6f5}.c2>i{background:#ffb38a}.c3>i{background:#9ec5ff}.c4>i{background:#a8ddb5}
+.c1 svg,.c2 svg,.c3 svg,.c4 svg{stroke:#fff}
+.cal>i{background:#fff}
+.days{position:absolute;left:0;top:0;width:100%}
+.days b{display:grid;height:18cqw;place-content:center;justify-items:center;font-weight:300;font-size:8.8cqw;letter-spacing:-.03em}
+.days small{font-size:2.7cqw;font-weight:700;letter-spacing:0;color:#2f6fe4;margin-bottom:.7cqw}
+.reel{position:absolute;left:0;top:0;width:100%}
+.fr{position:relative;display:block;height:41.33cqw;overflow:hidden}
 .fr img{width:100%;height:100%;object-fit:cover}
-.fr:first-child img{object-position:62% 50%}
-.fr i{left:50%;bottom:4.6cqw;transform:translateX(-50%);padding:0 4.4cqw;height:8.6cqw;display:grid;place-items:center;border-radius:5cqw;background:#2b2622b8;color:#fff;font-style:normal;font-weight:600;font-size:4cqw;letter-spacing:.04em;white-space:nowrap}
-.fr u{left:5cqw;bottom:5.4cqw;color:#fff;text-decoration:none;font-weight:700;font-size:4.2cqw;text-shadow:0 0 1.6cqw #0009}
-.nm{left:0;right:0;top:93.8cqw;text-align:center;font-size:2.9cqw;font-weight:500}
-.ics{left:8cqw;right:8cqw;top:100cqw;display:flex;justify-content:space-between}
-.ics i{position:static!important;width:17.4cqw;height:17.4cqw;border-radius:4.6cqw;background:linear-gradient(180deg,#ffffffb8,#ffffff66)}
-/* Stickers: every one has a white edge and the same shadow, and bobs at its own pace. */
-.st{position:absolute;z-index:4;animation:bob 3.6s ease-in-out infinite alternate}
-@keyframes bob{from{translate:0 -1.3cqw}to{translate:0 1.5cqw}}
-.pic{width:23cqw;aspect-ratio:1;border:1.2cqw solid #fff;border-radius:6cqw;overflow:hidden;background:#fff;box-shadow:0 1.8cqw 4.6cqw #23448c38}
-.pic img{width:100%;height:100%;object-fit:cover}
-.p1{left:-9cqw;top:89cqw;rotate:-9deg;animation-duration:4.3s;animation-delay:-1.4s}
-.p3{right:-9cqw;top:66cqw;rotate:8deg;animation-duration:4.4s;animation-delay:-.8s}
-.tag{right:-7cqw;top:102cqw;rotate:8deg;height:10.6cqw;padding:0 4.2cqw;display:grid;place-items:center;border:1.1cqw solid #fff;border-radius:6cqw;background:#ffd23f;color:#33270a;font-family:var(--head);font-weight:800;font-size:4.7cqw;line-height:1;letter-spacing:.06em;white-space:nowrap;box-shadow:0 1.8cqw 4.6cqw #23448c38;animation-duration:3.1s;animation-delay:-2.2s}
-.t3{right:auto;left:-7cqw;top:101cqw;rotate:-7deg}
-.day{left:-5cqw;top:27cqw;width:24cqw;height:10.4cqw;rotate:-7deg;border-radius:5.4cqw;overflow:hidden;background:#fff;box-shadow:0 1.8cqw 4.6cqw #23448c38;animation-duration:3.9s;animation-delay:-.6s}
-.day b{position:absolute;inset:0;display:grid;place-items:center;background:#fff;color:var(--blue);font-family:var(--head);font-weight:800;font-size:4.4cqw;line-height:1;letter-spacing:.04em}
-.say{right:-6cqw;top:25cqw;rotate:3deg;height:12.6cqw;padding:0 4.8cqw;display:grid;place-items:center;border:1cqw solid #fff;border-radius:6.4cqw 6.4cqw 6.4cqw 1.6cqw;background:#2f7bf5;color:#fff;font-weight:700;font-size:4.5cqw;line-height:1;letter-spacing:.05em;white-space:nowrap;box-shadow:0 1.6cqw 4cqw #1b4fb540}
-.say.s3{right:-7cqw;top:82cqw;rotate:-2.5deg;height:auto;padding:3cqw 4.8cqw 3.4cqw;display:block;line-height:1.5;border-radius:6.4cqw 6.4cqw 1.6cqw 6.4cqw}
-.say small{display:block;font-size:3.3cqw;font-weight:500;letter-spacing:.06em;opacity:.92}
-.heart{right:2cqw;top:26cqw;width:12.4cqw;height:12.4cqw;display:grid;place-items:center;border-radius:50%;background:#fff;color:#ff5c7c;font-size:7.2cqw;line-height:1;box-shadow:0 1.8cqw 4.6cqw #23448c38;opacity:0;animation:heart 9s infinite}
-/* First phone: the widget shows a different photo each day. The photo, its tag and the day change together, with a small bounce. */
-.f2,.f3{opacity:0}
-.f2{animation:in2 12s infinite}.f3{animation:in3 12s infinite}
-.s1{animation:say1 12s infinite,bob 3.4s ease-in-out -1s infinite alternate}
-@keyframes in2{0%,31%{opacity:0}33%,97.5%{opacity:1}100%{opacity:0}}
-@keyframes in3{0%,64.5%{opacity:0}66.5%,97.5%{opacity:1}100%{opacity:0}}
-@keyframes pop3{0%,30.4%,37%,63.9%,70.5%,96.6%,100%{scale:1}31.6%,65.1%,98%{scale:.95}34%,67.5%{scale:1.03}}
-@keyframes say1{0%,27%{opacity:1;scale:1}30%,96.5%{opacity:0;scale:.8}98.8%{opacity:1;scale:1.07}100%{opacity:1;scale:1}}
-/* Second phone: a photo from the family flies into the widget, then the note and a heart pop up. */
-.w2{animation:pop2 9s infinite}
-.in{opacity:0;animation:in9 9s infinite}
-.fly{left:8cqw;top:33cqw;width:84cqw;height:72cqw;aspect-ratio:auto;animation:fly 9s infinite}
-.s3{opacity:0;animation:say9 9s infinite,bob 3.7s ease-in-out -2s infinite alternate}
-@keyframes in9{0%,45.5%{opacity:0}47.5%,93%{opacity:1}97%,100%{opacity:0}}
-@keyframes pop2{0%,45%,54%,100%{scale:1}47%{scale:.94}50.5%{scale:1.04}}
-@keyframes fly{0%{transform:translate(36cqw,-43cqw) rotate(9deg) scale(.1);border-width:3.8cqw;border-radius:19cqw;opacity:0}6%{transform:translate(36cqw,-43cqw) rotate(9deg) scale(.31);border-width:3.8cqw;border-radius:19cqw;opacity:1}20%{transform:translate(36cqw,-40cqw) rotate(5deg) scale(.3);border-width:3.8cqw;border-radius:19cqw;opacity:1}34%{transform:translate(36cqw,-43cqw) rotate(9deg) scale(.3);border-width:3.8cqw;border-radius:19cqw;opacity:1;animation-timing-function:cubic-bezier(.5,0,.3,1.2)}46%{transform:none;border-width:0;border-radius:7cqw;opacity:1}49%,100%{transform:none;border-width:0;border-radius:7cqw;opacity:0}}
-@keyframes say9{0%,50%{opacity:0;scale:.7}53.5%{opacity:1;scale:1.06}56%,92%{opacity:1;scale:1}96%,100%{opacity:0;scale:.9}}
-@keyframes heart{0%,49%{opacity:0;scale:.3;translate:0 0}52.5%{opacity:1;scale:1.18;translate:0 0}55%{opacity:1;scale:1;translate:0 0}90%{opacity:1;scale:1;translate:0 -3cqw}95%,100%{opacity:0;scale:.8;translate:0 -4cqw}}
-/* Third phone: the app's photo list, slowly scrolling. */
-.ttl{left:0;right:0;top:17.4cqw;text-align:center;font-weight:700;font-size:4.6cqw}
-.tabs{left:6cqw;right:6cqw;top:27.4cqw;height:8.8cqw;border-bottom:1px solid #dcdde4;display:flex;gap:6.4cqw;font-size:4cqw}
-.tabs>*,.flt>*{position:static!important;font-style:normal}
+.s1 .fr:first-child img,.s1 .fr:last-child img{object-position:38% 50%;scale:1.3;transform-origin:42% 40%}.s1 .fr:nth-child(5) img{scale:1.3;transform-origin:56% 30%}
+.fr i{position:absolute;left:50%;bottom:2.8cqw;translate:-50% 0;padding:0 3.4cqw;height:6.8cqw;display:grid;place-items:center;border-radius:3.4cqw;background:#2b2622b8;color:#fff;font-weight:600;font-size:3.4cqw;letter-spacing:.04em;white-space:nowrap}
+/* Nowa looks over the phone, and nods each time the photo changes. */
+.cat{position:absolute;z-index:0;left:60%;top:0;width:28%;rotate:4deg;animation:nod 16s ease-out -.7s infinite}
+.cat.sit{z-index:2;left:15%;top:1.4%;width:11.4%;rotate:none;animation:none}
+.cat.loaf{z-index:2;left:60%;top:3.4%;width:21.6%;rotate:none;animation:none}
+/* First phone. The day's photo is shown large, then drops into its place on the home screen.
+   After that the calendar turns to the next day and the next photo pushes in: one photo a day. */
+.s1 .wd{animation:land 1.5s both,pop 16s -.7s infinite}
+.s1 .ap,.s1 .wl{animation:icon .5s cubic-bezier(.34,1.56,.64,1) .95s both}
+.s1 .ap:nth-of-type(4n+1){animation-delay:1.01s}.s1 .ap:nth-of-type(4n+2){animation-delay:1.07s}.s1 .ap:nth-of-type(4n+3){animation-delay:1.13s}
+.s1 .reel{animation:reel 16s cubic-bezier(.22,1,.36,1) -.7s infinite}
+.s1 .days{animation:days 16s cubic-bezier(.34,1.56,.64,1) -.7s infinite}
+@keyframes land{0%{opacity:0;transform:translate(23cqw,7cqw) scale(1.62)}13%,60%{opacity:1;transform:translate(23cqw,7cqw) scale(1.62);animation-timing-function:cubic-bezier(.34,1.3,.64,1)}100%{transform:none}}
+@keyframes icon{from{opacity:0;scale:.8}}
+@keyframes reel{0%,17.4%{translate:0 0}20%,37.4%{translate:0 -41.33cqw}40%,57.4%{translate:0 -82.66cqw}60%,77.4%{translate:0 -124cqw}80%,97.4%{translate:0 -165.33cqw}100%{translate:0 -206.66cqw}}
+@keyframes days{0%,16.6%{translate:0 0}18.4%,36.6%{translate:0 -18cqw}38.4%,56.6%{translate:0 -36cqw}58.4%,76.6%{translate:0 -54cqw}78.4%,96.6%{translate:0 -72cqw}98.4%,100%{translate:0 -90cqw}}
+@keyframes pop{0%,20%,40%,60%,80%,100%{scale:1.09}1.4%,19%,21.4%,39%,41.4%,59%,61.4%,79%,81.4%,99%{scale:1}}
+@keyframes nod{0%,20.6%,40.6%,60.6%,80.6%,100%{translate:0 -5cqw}3.4%,19.6%,23.6%,39.6%,43.6%,59.6%,63.6%,79.6%,83.6%,99%{translate:0 0}}
+/* Second phone: the app's own notification drops in, then the photo that came covers the widget. */
+.new{position:absolute;inset:0;height:auto;animation:cover 8s cubic-bezier(.22,1,.36,1) infinite}
+.new:after{content:"";position:absolute;inset:55% 0 0;background:linear-gradient(#0000,#0009)}
+.new i{z-index:1;left:3.8cqw;bottom:3.2cqw;translate:none;padding:0;height:auto;background:none;font-size:3.6cqw;font-weight:700;letter-spacing:0}
+.s2 .wd{animation:pop2 8s infinite}
+.note{position:absolute;z-index:3;left:4cqw;right:4cqw;top:4cqw;height:19.6cqw;border-radius:6.6cqw;background:#fffdfb;box-shadow:0 2.4cqw 7cqw #5a3a2033;animation:note 8s cubic-bezier(.34,1.4,.64,1) infinite}
+.note>*{position:absolute}
+.note img{left:3.8cqw;top:4.6cqw;width:10.4cqw;height:10.4cqw;border-radius:2.5cqw}
+.note b{left:17.4cqw;top:4.5cqw;font-size:3.9cqw;font-weight:700}
+.note i{left:17.4cqw;top:10.4cqw;font-size:3.9cqw;white-space:nowrap}
+.note u{right:4.6cqw;top:4.7cqw;font-size:3.2cqw;color:#8a8a93}
+@keyframes note{0%,5%{translate:0 -30cqw}11.5%,82.5%{translate:0 0}86.5%,100%{translate:0 -30cqw}}
+@keyframes cover{0%,22.5%{translate:0 42cqw;opacity:1}27.75%,93.5%{translate:0 0;opacity:1}98.5%,100%{translate:0 0;opacity:0}}
+@keyframes pop2{0%,27%,31.6%,100%{scale:1}28.6%{scale:1.08}}
+/* Third phone: the app's photo list, moving up without a stop. The photos are listed twice, so the loop has no seam. */
+.ph.app{background:linear-gradient(180deg,#f3f5fb,#fff 36cqw);-webkit-mask-image:linear-gradient(180deg,#000 88%,transparent);mask-image:linear-gradient(180deg,#000 88%,transparent)}
+.ttl{position:absolute;left:0;right:0;top:15cqw;text-align:center;font-weight:700;font-size:4.6cqw}
+.tabs{position:absolute;left:6cqw;right:6cqw;top:22.6cqw;height:8.4cqw;border-bottom:1px solid #dcdde4;display:flex;gap:6.4cqw;font-size:4cqw}
 .tabs b{height:100%;box-shadow:0 2px 0 #1c1c1e}.tabs i{color:#8a8a93}
-.flt{left:6cqw;right:6cqw;top:38.6cqw;display:flex;gap:3cqw;align-items:baseline;font-size:3.9cqw}
+.flt{position:absolute;left:6cqw;right:6cqw;top:33.4cqw;display:flex;gap:3cqw;align-items:baseline;font-size:3.9cqw}
 .flt b{color:#2f6fe4;font-weight:600}.flt b:after{content:"";display:inline-block;width:1.6cqw;height:1.6cqw;margin:0 0 .9cqw 1.6cqw;border-right:.45cqw solid;border-bottom:.45cqw solid;transform:rotate(45deg)}
-.flt i{color:#8a8a93}.flt u{margin-left:auto;color:#2f6fe4;font-weight:600;text-decoration:none}
-.grid{left:0;right:0;top:46cqw;bottom:0;overflow:hidden}
-.roll{left:0;right:0;top:0;display:grid;grid-template-columns:repeat(3,1fr);gap:.6cqw;animation:roll 9s ease-in-out infinite alternate}
-.roll img{position:static!important;width:100%;aspect-ratio:1;object-fit:cover}
-@keyframes roll{0%,14%{translate:0 0}86%,100%{translate:0 -33.6cqw}}
-/* With reduced motion, photos still change, by fading only. Nothing floats, bounces or flies. */
-@media(prefers-reduced-motion:reduce){.st,.cat,.wd,.roll{animation:none}.s1{animation:say1 12s infinite}.s3{animation:say9 9s infinite}.fly,.heart{display:none}}
+.flt i{color:#8a8a93}.flt u{margin-left:auto;color:#2f6fe4;font-weight:600}
+.grid{position:absolute;left:0;right:0;top:40cqw;bottom:0;overflow:hidden}
+.roll{position:absolute;left:0;right:0;top:0;display:grid;grid-template-columns:repeat(3,1fr);gap:.6cqw;animation:roll 22s linear infinite}
+.roll img{width:100%;aspect-ratio:1;object-fit:cover}
+@keyframes roll{to{translate:0 calc(-50% - .3cqw)}}
+/* The second and third phones carry one short line each. The first needs none: the headline says it. */
+.shots figure{position:relative}
+.shots figcaption{position:absolute;z-index:3;left:50%;bottom:-13px;translate:-50% 0;padding:7px 15px;border-radius:99px;background:#fff;box-shadow:0 4px 14px #1d58b92b;font-size:13px;font-weight:700;line-height:1.4;white-space:nowrap}
+/* With reduced motion nothing moves. The photo, the day and the notification still change, by a plain cut. */
+@media(prefers-reduced-motion:reduce){
+ .s1 .wd,.s1 .ap,.s1 .wl,.cat,.roll,.s2 .wd,.shots figure,.hero:after{animation:none}
+ .s1 .reel,.s1 .days,.new,.note{animation-timing-function:step-end}
+}
 .features,.plans,.faq,.reads{padding-block:clamp(66px,7vw,96px)}
 .features h2,.plans h2{text-align:center;margin-bottom:36px}
 .pair,.prices,.faq,.stories,.policies{display:grid;gap:26px;grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -172,22 +184,23 @@ footer h2{font-size:17px;margin-bottom:6px}
 @media(max-width:1000px){
  .wrap{width:91%}.hero{grid-template-columns:44% 56%}.lead{font-size:14px}
  .feature{padding:29px 7% 0}.feature p{font-size:15px}.prices>div{padding-left:6%}
- .install{gap:10px}.install .badge{width:135px}.install strong{font-size:12px}.install p,.faq .next p{font-size:11px}
+ .install{gap:10px}.install .badge{width:150px}.install strong{font-size:12px}.install p,.faq .next p{font-size:11px}
  .stories{grid-template-columns:1fr 1fr;gap:30px}
 }
 @media(max-width:770px){
  .wrap{width:min(89%,540px)}.wide{display:none}
  header{padding:14px 0}.brand{font-size:18px;gap:5px}.brand img{width:30px}nav{gap:15px;font-size:13px}
  .hero{display:flex;flex-direction:column;gap:0;padding:4px 0 24px}.intro{align-self:auto;padding:0;text-align:center}
- .kicker,.lead,.shots figcaption,.hero .install span{display:none}
- h1{font-size:min(8.6vw,40px);line-height:1.3;letter-spacing:-.01em;margin:0 auto 16px;width:min-content;max-width:none;word-break:keep-all;overflow-wrap:normal}
+ .kicker,.lead,.hero .install span{display:none}
+ h1{font-size:min(8.3vw,38px);line-height:1.28;letter-spacing:-.01em;margin:0 auto 14px;width:min-content;max-width:none;word-break:keep-all;overflow-wrap:normal}
  h1:after{left:calc(50% - 2.28em);width:3.55em;bottom:5%}
- .stage{order:-1;align-self:stretch;padding:0;margin:0 calc(50% - 50vw) 16px;--w:clamp(176px,min(78vw,calc((100svh - 292px)/1.36)),340px)}
- .shots{gap:30px;overflow-x:auto;scroll-snap-type:x mandatory;padding:8px calc(50% - var(--w)/2) 4px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+ .stage{order:-1;align-self:stretch;padding:0;margin:-12px calc(50% - 50vw) 0;--w:clamp(196px,min(84vw,calc((100svh - 308px)/1.06)),380px);--pad:max(5vw,calc(50vw - var(--w)/2 - 5vw))}
+ .shots{justify-content:flex-start;gap:4vw;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-left:var(--pad);padding:0 calc(100vw - var(--w) - var(--pad)) 18px var(--pad);-webkit-overflow-scrolling:touch;scrollbar-width:none}
  .shots::-webkit-scrollbar{display:none}
- .shots figure{flex:0 0 var(--w);scroll-snap-align:center}.shots figure:nth-child(2){margin-top:0}
+ .shots figure,.shots .s1,.shots .s2,.shots .s3{order:0;flex:0 0 var(--w);width:auto;margin:0;scroll-snap-align:start;animation:nudge .7s ease-in-out 5.2s}.shots .s2 figcaption,.shots .s3 figcaption{left:50%}.shots figure{filter:none}
  .shots:focus-visible{outline-offset:-3px}
- .install{align-self:center;gap:14px;margin-top:18px}.hero .install{flex-direction:column;gap:8px;margin-top:0}.install .badge{width:150px}.install p,.faq .next p{font-size:11px}.install strong{font-size:12px}.hero .install strong{color:var(--muted);font-weight:400}
+ .install{align-self:center;gap:14px;margin-top:18px}.hero .install{flex-direction:column;gap:7px;margin-top:0}.install .badge{width:150px}.hero .install .badge{width:178px}.install p,.faq .next p{font-size:11px}.install strong{font-size:12px}.hero .install strong{color:var(--muted);font-weight:400;font-size:13px}
+ .hero:after{content:"";align-self:center;width:11px;height:11px;margin-top:9px;border-right:2.5px solid #9aa7bd;border-bottom:2.5px solid #9aa7bd;rotate:45deg;animation:chev 1.6s ease-in-out infinite}
  .features,.faq,.reads,.plans{padding-block:42px}
  h2{font-size:clamp(22px,5.9vw,29px);line-height:1.55;letter-spacing:0}.features h2,.plans h2{margin-bottom:22px}
  .faq,.prices,.policies{grid-template-columns:1fr;gap:18px}
@@ -210,7 +223,8 @@ footer h2{font-size:17px;margin-bottom:6px}
  .closing .badge{grid-column:1/-1;margin:7px auto 0}
  footer{padding:33px 0 21px}.policies{gap:16px;margin:20px 0 24px}.policies a{margin-bottom:2px}.credits{font-size:12px}
 }
-@media(min-width:771px) and (max-width:1000px){.stage{padding-left:2%}.shots{gap:10px}.shots figcaption{font-size:12px}}
+@keyframes nudge{50%{translate:-18px 0}}@keyframes chev{50%{translate:0 5px}}
+@media(min-width:771px) and (max-width:1000px){.stage{padding-left:1%}.shots figcaption{font-size:11px;padding:5px 11px}}
 @media(max-width:375px){.wrap{width:91%}.brand{font-size:16px}nav{font-size:12px;gap:11px}.install{gap:9px}.install strong{font-size:11px}.install p,.faq .next p{font-size:10px}.lead{font-size:12px}.feature{padding-inline:18px}.plans h2{font-size:20px}.prices h3{font-size:16px}.cost{font-size:11px}.cost strong{font-size:20px}}
 .feature h3,.features h2,.plans h2,.stories h3{text-wrap:balance}.feature h3{word-break:keep-all;overflow-wrap:anywhere}
 @media(min-width:771px) and (max-width:880px){.hero{grid-template-columns:45% 55%}.stage{align-self:center}.install{align-self:start}.lead{font-size:13px}.install .badge{width:128px}}
@@ -257,40 +271,50 @@ header.wrap{flex-wrap:wrap;gap:6px 10px}header .brand,header nav a{white-space:n
 }
 
 
-/* Boxes: the first view stays short; each box opens its details in place */
-.boxes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;padding-block:clamp(26px,3.6vw,52px) clamp(34px,4vw,60px)}
-.box{background:var(--tint);border-radius:28px;min-width:0;scroll-margin-top:12px}
+/* Boxes: the first view stays short; each box opens its details in place.
+   They wrap: a box left alone on its row grows to fill it, and an open box takes a whole row. */
+.boxes{display:flex;flex-wrap:wrap;gap:28px 16px;padding-block:clamp(30px,3.6vw,52px) clamp(34px,4vw,60px)}
+.box{flex:1 1 160px;min-width:0;border-radius:28px;background:var(--bx,#dceaff);scroll-margin-top:22px}
+#plans{--bx:#fff0bf}.box.tl{--bx:#ffe4dc}#faq{--bx:#e9ecf2}.box.slim{--bx:#eef3fb}
+.box.slim,.box[open]{flex-basis:100%}
 .box[open]{background:#fff;box-shadow:inset 0 0 0 1px #dde7f6}
-.box>summary{display:block;padding:10px 12px 18px;border-radius:28px;touch-action:manipulation}
-.box>summary b{display:flex;align-items:center;justify-content:space-between;font-family:var(--head);font-size:17px;line-height:1.5;margin:12px 4px 0}
-.box>summary b:after{content:"";flex:none;width:26px;height:26px;border-radius:50%;background:linear-gradient(var(--blue),var(--blue)) 50%/10px 2px no-repeat,linear-gradient(var(--blue),var(--blue)) 50%/2px 10px no-repeat,#fff}
-.box[open]>summary b:after{background:linear-gradient(var(--blue),var(--blue)) 50%/10px 2px no-repeat,#e6efff}
-.box>summary i{display:block;font-style:normal;font-size:12.5px;line-height:1.6;color:var(--muted);margin:1px 4px 0;word-break:keep-all;overflow-wrap:normal}
+.box>summary{display:block;padding:0 14px 18px;border-radius:28px;touch-action:manipulation;transition:scale .16s}
+.box>summary:active{scale:.97}
+.box>summary b{display:flex;align-items:center;justify-content:space-between;font-family:var(--head);font-size:18px;line-height:1.5;margin:8px 4px 0}
+.box>summary b:after{content:"";flex:none;width:28px;height:28px;border-radius:50%;transition:rotate .25s;background:linear-gradient(to top right,#0000 calc(50% - 1.2px),var(--blue) 0 calc(50% + 1.2px),#0000 0) calc(50% - 3.4px) 56%/7px 7px no-repeat,linear-gradient(to top left,#0000 calc(50% - 1.2px),var(--blue) 0 calc(50% + 1.2px),#0000 0) calc(50% + 3.4px) 56%/7px 7px no-repeat,#fff}
+.box[open]>summary b:after{rotate:180deg;background-color:#e6efff}
+.box>summary i{display:block;font-style:normal;font-size:13px;line-height:1.6;color:var(--muted);margin:1px 4px 0;word-break:keep-all;overflow-wrap:normal}
 .box>summary:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
-/* The picture on each box says what is inside. Lengths are in cqh (1% of the picture's height). */
-.tile{position:relative;display:block;container-type:size;aspect-ratio:1.25;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic UI",Meiryo,sans-serif;line-height:1;color:#1c1c1e}
+/* The picture on each box says what is inside, and stands a little above the box's top edge.
+   Lengths are in cqh (1% of the picture's height). */
+.tile{position:relative;display:block;container-type:size;height:clamp(140px,14vw,176px);margin-top:-12px;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic UI",Meiryo,sans-serif;line-height:1;color:#1c1c1e}
 .tile>*{position:absolute}
 .tile img{max-width:none;object-fit:cover}
-.t-do img{top:17cqh;left:50%;height:min(66cqh,37cqw);width:min(66cqh,37cqw);border:2.4cqh solid #fff;border-radius:10cqh;box-shadow:0 3cqh 9cqh #23448c2e}
-.t-do img:nth-child(1){transform:translateX(-128%) rotate(-7deg) scale(.86)}
-.t-do img:nth-child(2){transform:translateX(28%) rotate(7deg) scale(.86)}
+.t-do img{top:9cqh;left:50%;height:min(78cqh,50cqw);width:min(78cqh,50cqw);border:2.6cqh solid #fff;border-radius:12cqh;box-shadow:0 3cqh 9cqh #23448c2e}
+.t-do img:nth-child(1){transform:translateX(-112%) rotate(-7deg) scale(.82)}
+.t-do img:nth-child(2){transform:translateX(12%) rotate(7deg) scale(.82)}
 .t-do img:nth-child(3){transform:translateX(-50%)}
-.t-do em{left:50%;top:calc(17cqh + min(66cqh,37cqw)*.76);transform:translateX(-50%);padding:0 5cqh;height:10.5cqh;display:grid;place-items:center;border-radius:6cqh;background:#2b2622b8;color:#fff;font-style:normal;font-weight:600;font-size:5.2cqh;letter-spacing:.04em;white-space:nowrap}
-.t-tool img{top:10cqh;left:50%;height:86cqh;width:68.8cqh;transform:translateX(-50%) rotate(-5deg);border:2.4cqh solid #fff;border-radius:4cqh;box-shadow:0 3cqh 9cqh #23448c2e}
-.t-price{display:grid;place-content:center;justify-items:center;color:var(--blue)}
+.t-tool img{top:2cqh;left:50%;height:96cqh;width:76.8cqh;transform:translateX(-50%) rotate(-5deg);border:2.6cqh solid #fff;border-radius:4cqh;box-shadow:0 3cqh 9cqh #7a3a232e}
+.t-price{display:grid;place-content:center;justify-items:center;color:#6b5200}
 .t-price>*{position:static}
-.t-price small{font-size:7.6cqh;font-weight:700;letter-spacing:.04em;margin-top:5cqh}
-.t-price em{display:grid;grid-auto-flow:column;place-content:center;align-items:baseline;width:60cqh;height:60cqh;rotate:-8deg;border:2.6cqh solid #fff;border-radius:50%;background:#ffd23f;color:#33270a;font-style:normal;font-weight:800;font-size:31cqh;letter-spacing:-.02em;box-shadow:0 3cqh 9cqh #23448c2e}
-.t-price em small{font-size:12cqh;margin:0 0 0 1cqh;letter-spacing:0}
-.t-faq img{left:50%;bottom:8cqh;height:70cqh;width:auto;transform:translateX(-62%)}
-.t-faq em{left:50%;top:13cqh;margin-left:11cqh;width:27cqh;height:27cqh;display:grid;place-items:center;border:2.4cqh solid #fff;border-radius:50% 50% 50% 14%;background:#2f7bf5;box-shadow:0 3cqh 9cqh #23448c2e;color:#fff;font-style:normal;font-weight:800;font-size:16cqh}
-.t-read img{top:19cqh;left:50%;height:min(62cqh,46cqw);width:min(62cqh,46cqw);border:2.4cqh solid #fff;border-radius:10cqh;box-shadow:0 3cqh 9cqh #23448c2e}
+.t-price small{font-size:7.6cqh;font-weight:700;letter-spacing:.04em;margin-top:4cqh}
+.t-price em{display:grid;grid-auto-flow:column;place-content:center;align-items:baseline;width:68cqh;height:68cqh;rotate:-8deg;border:2.8cqh solid #fff;border-radius:50%;background:#ffd23f;color:#33270a;font-style:normal;font-weight:800;font-size:35cqh;letter-spacing:-.02em;box-shadow:0 3cqh 9cqh #6b520033}
+.t-price em small{font-size:13cqh;margin:0 0 0 1cqh;letter-spacing:0}
+.t-faq img{left:50%;bottom:2cqh;height:86cqh;width:auto;transform:translateX(-62%)}
+.t-faq em{left:50%;top:6cqh;margin-left:13cqh;width:31cqh;height:31cqh;display:grid;place-items:center;border:2.6cqh solid #fff;border-radius:50% 50% 50% 14%;background:#2f7bf5;box-shadow:0 3cqh 9cqh #23448c2e;color:#fff;font-style:normal;font-weight:800;font-size:18cqh}
+.t-read img{top:14cqh;left:50%;height:min(72cqh,50cqw);width:min(72cqh,50cqw);border:2.6cqh solid #fff;border-radius:12cqh;box-shadow:0 3cqh 9cqh #23448c2e}
 .t-read img:nth-child(1){transform:translateX(-88%) rotate(-6deg)}
 .t-read img:nth-child(2){transform:translateX(-14%) rotate(5deg)}
-.box[open]{grid-column:1/-1}
+/* 読みもの is a slim row across the page: small picture, words, arrow. */
+.box.slim:not([open])>summary{display:flex;align-items:center;gap:14px;padding:10px 14px 10px 12px}
+.box.slim .tile{flex:none;width:96px;height:68px;margin:0}
+.box.slim>summary>span:last-child{flex:1}.box.slim>summary b{margin-top:0}
 .box[open]>summary{display:flex;align-items:center;padding:16px 16px 16px 20px}
 .box[open]>summary .tile{display:none}.box[open]>summary>span:last-child{flex:1}
-.box[open]>summary b{margin:0}.box[open]>summary i{margin:0}.box[open]>summary i{display:none}
+.box[open]>summary b{margin:0}.box[open]>summary i{display:none}
+.box[open]>section{animation:rise .28s ease-out both}
+@keyframes rise{from{opacity:0;translate:0 8px}}
+@media(prefers-reduced-motion:reduce){.box[open]>section{animation:none}}
 .box>section,.box>section.features,.box>section.faq,.box>section.reads{width:auto;background:none;border:0;padding:8px 22px 28px;text-align:left}
 .box .wrap{width:auto}
 .box section>h2,.box .tools-head h2,.box .plans h2,.box .section-head h2{position:absolute;overflow:hidden;clip-path:inset(50%);width:1px;height:1px;white-space:nowrap}
@@ -300,15 +324,11 @@ header.wrap{flex-wrap:wrap;gap:6px 10px}header .brand,header nav a{white-space:n
 .box .toolrow{width:auto;margin:16px 0 0}
 .box .faq{display:block}
 .box .feature,.box .feature+.feature,.box .feature+.feature+.feature{background:var(--tint)}
-@media(max-width:1000px){.boxes{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(min-width:771px) and (max-width:1000px){.box:first-child:not([open]){grid-column:span 2}.box:not([open])>summary .tile{aspect-ratio:auto;height:clamp(150px,19.5vw,190px)}}
 @media(max-width:770px){
- .boxes{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding-block:8px 34px}
- .box{border-radius:24px}
- .box:first-child,.box:nth-child(2):not([open]):has(+.box[open]),.box[open]+.box:not([open]):has(+.box[open]),.box[open]+.box:last-child:not([open]),.box:nth-child(2):not([open])+.box:not([open])+.box:nth-child(4):not([open]):has(+.box[open]),.box:nth-child(2)[open]+.box:not([open])+.box:not([open])+.box:nth-child(5):not([open]){grid-column:1/-1}
- .box:first-child>summary .tile,.box:nth-child(2):not([open]):has(+.box[open])>summary .tile,.box[open]+.box:not([open]):has(+.box[open])>summary .tile,.box[open]+.box:last-child:not([open])>summary .tile,.box:nth-child(2):not([open])+.box:not([open])+.box:nth-child(4):not([open]):has(+.box[open])>summary .tile,.box:nth-child(2)[open]+.box:not([open])+.box:not([open])+.box:nth-child(5):not([open])>summary .tile{aspect-ratio:2.3}
- .box[open]>summary .tile{aspect-ratio:1}
- .box>summary b{font-size:16px;margin-top:10px}.box>summary i{font-size:12px}.box[open]>summary b{margin-top:0}
+ .boxes{gap:24px 12px;padding-block:22px 34px}
+ .box{flex-basis:calc(50% - 6px);border-radius:24px}.box>summary{border-radius:24px;padding-inline:12px}
+ .tile{height:clamp(104px,31vw,150px)}
+ .box>summary b{font-size:17px}.box>summary i{font-size:12.5px}
  .box>section,.box>section.features,.box>section.faq,.box>section.reads{padding:4px 14px 20px}
  .box .pair,.box .shelf,.box .toolrow{padding-inline:0;scroll-padding-inline:0}
  .box .features h2,.box .section-head{width:auto}
