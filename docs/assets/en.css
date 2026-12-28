@@ -75,3 +75,27 @@ footer strong{margin-right:auto;font-size:16px}
  .read h1{font-size:39px}
  .read p{font-size:16px}
 }
+/* 最初の画面：ホーム画面に置いた姿の見本（日本語のトップと同じ作り） */
+.visually{position:absolute;overflow:hidden;clip-path:inset(50%);width:1px;height:1px;white-space:nowrap}
+.hero figure{position:relative}
+.try{position:absolute;bottom:4%;right:-2%;width:37%;background:#1b1c21;padding:1.1%;border-radius:15%/11.5%;box-shadow:0 15px 44px #21192d33,0 2px 4px #27262e14;transform:rotate(3deg);container-type:inline-size}
+.try summary{position:relative;display:block;cursor:pointer;list-style:none;border-radius:13.5%/10%;overflow:hidden;background:linear-gradient(168deg,#f7efe2,#e9eef6 62%,#dfe9f5);padding:5% 8% 7%;touch-action:manipulation}
+.try summary::-webkit-details-marker{display:none}
+.bar{display:flex;justify-content:space-between;align-items:center;padding:0 5% 6%;font-size:9px;font-size:6.4cqw;line-height:1;color:#202126}
+.bar i{width:17%;height:.82em;border-radius:.3em;background:#202126;opacity:.82}
+.widget{position:relative;display:block}
+.glass{display:block;border-radius:22%;overflow:hidden;aspect-ratio:1;position:relative;background:#e0e9ef}
+.hero .glass img{width:100%;height:100%;aspect-ratio:auto;max-height:none;object-fit:cover;object-position:36% 40%;border-radius:0;filter:blur(10px);opacity:.57;transition:filter .48s,opacity .48s}
+.glass:after{content:"";position:absolute;inset:0;background:linear-gradient(145deg,#f0f7ff77,#f1efe63d 55%,#ecf8ff75);transition:opacity .45s}
+.hero .try[open] .glass img{filter:none;opacity:1}
+.try[open] .glass:after{opacity:0}
+.tag{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-5deg);line-height:1.35;background:#195ed6;color:#fff;font-weight:700;text-align:center;box-shadow:0 4px 12px #16335f26;padding:9px 12px;border-radius:12px;width:max-content;max-width:94%;text-wrap:balance;font-size:clamp(11px,1.2vw,15px)}
+.again,.try[open] .action{display:none}
+.try[open] .again{display:block}
+.try[open] .tag{top:7%;left:62%;transform:translate(-50%,-35%) rotate(-3deg);font-size:11px;padding:6px 10px}
+.wname{display:block;text-align:center;font-size:8px;font-size:5.4cqw;line-height:1;padding:4.5% 0 8%;color:#3c3d45;white-space:nowrap}
+.apps{display:grid;grid-template-columns:repeat(4,1fr);gap:9%}
+.apps i{aspect-ratio:1;border-radius:25%;background:#f0c9a6}
+.apps i:nth-child(2){background:#bcd2ec}.apps i:nth-child(3){background:#cbe0c4}.apps i:nth-child(4){background:#e3d4ec}
+@media(max-width:820px){.try{bottom:12%;right:-1%;width:36%}}
+@media(prefers-reduced-motion:reduce){.glass img,.glass:after{transition:none}}
