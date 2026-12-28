@@ -2,6 +2,7 @@ import ImageIO
 import CryptoKit
 import SwiftUI
 import UIKit
+import UserNotifications
 import WidgetKit
 
 private extension OfficialCatPhoto {
@@ -496,6 +497,8 @@ struct OfficialWindowView: View {
     @State private var confirmsStop = false
     @State private var stoppedHere = false
     @State private var offersWidgetSetup = false
+    @State private var arrivalNoticeOn = false
+    @State private var arrivalNoticeBlocked = false
     @State private var countedOpen = false
     @State private var showsOverview = false
     @State private var hasCheckedFeed = false
@@ -575,6 +578,12 @@ struct OfficialWindowView: View {
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
             await refresh()
+        }
+        .task {
+            // 12/28: this window's notices led here, so they are taken away.
+            arrivalNoticeOn = OfficialWindowArrivalNotice.preference(store.windowID) == true
+            if state.isSubscribed { OfficialWindowArrivalNotice.windowOpened(store.windowID) }
+            if arrivalNoticeOn { arrivalNoticeBlocked = await OfficialWindowArrivalNotice.isBlocked() }
         }
         .task(id: nextPhotoDeadline) {
             await observePhotoAvailability()
@@ -673,6 +682,10 @@ struct OfficialWindowView: View {
                 }
 
                 if state.isSubscribed {
+                    // 12/28: a photo is noticed without a Widget too. Right
+                    // after 「受け取る」 the offer below asks with a button;
+                    // from then on this switch is where it is changed.
+                    if !offersWidgetSetup || arrivalNoticeOn { arrivalNoticeRow }
                     widgetSetupOffer
 
                     if photos.count > 1 {
@@ -754,6 +767,17 @@ struct OfficialWindowView: View {
                 Label("受け取りを始めました", systemImage: "checkmark.circle")
                     .font(.subheadline)
                     .accessibilityIdentifier("official-window-subscription-confirmation")
+                // 12/28: the notice first: it needs no Home Screen change.
+                if !arrivalNoticeOn {
+                    Button {
+                        setArrivalNotice(true)
+                    } label: {
+                        Label("新しい写真を通知で知らせる", systemImage: "bell")
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("official-window-arrival-notice-start")
+                }
                 Button {
                     offersWidgetSetup = false
                     showsWidgetGuide = true
@@ -768,6 +792,35 @@ struct OfficialWindowView: View {
                     .accessibilityIdentifier("official-window-widget-later")
             }
             // No link here otherwise (11/7): the guide is in 設定 → ホーム画面.
+        }
+    }
+
+    private var arrivalNoticeRow: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle(isOn: Binding(get: { arrivalNoticeOn }, set: { setArrivalNotice($0) })) {
+                Label("新しい写真を通知で知らせる", systemImage: "bell")
+            }
+            .accessibilityIdentifier("official-window-arrival-notice")
+            if arrivalNoticeOn {
+                Text(arrivalNoticeBlocked
+                     ? NSLocalizedString("iPhoneの設定で通知を許可すると届きます。", comment: "")
+                     : NSLocalizedString("朝8時から夜9時のあいだに、1日1回まで届きます。", comment: ""))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("official-window-arrival-notice-detail")
+            }
+        }
+    }
+
+    /// The switch is the one place this window asks for notifications.
+    private func setArrivalNotice(_ on: Bool) {
+        arrivalNoticeOn = on
+        OfficialWindowArrivalNotice.setPreference(on, windowID: store.windowID)
+        let window = self.store
+        Task { @MainActor in
+            if on { arrivalNoticeBlocked = !(await OfficialWindowArrivalNotice.askIfNeeded()) }
+            await OfficialWindowArrivalNotice.sync(window)
         }
     }
 
@@ -835,6 +888,11 @@ struct OfficialWindowView: View {
             // This acknowledges the saved setting, not a successful image fetch.
             offersWidgetSetup = subscribed && state.isSubscribed
             WidgetCenter.shared.reloadTimelines(ofKind: "NekoWidget")
+            if !subscribed {
+                // 12/28: no notice for a window that is no longer received.
+                let window = self.store
+                Task { await OfficialWindowArrivalNotice.sync(window) }
+            }
             if subscribed {
                 UsageCounter.shared.count(.officialWindowStarted)  // Usage (11/7)
                 if isRefreshing { refreshAgain = true }
@@ -918,6 +976,8 @@ struct OfficialWindowView: View {
         displayDate = Date()
         dismissUnavailablePhoto()
         WidgetCenter.shared.reloadTimelines(ofKind: "NekoWidget")
+        // 12/28: the catalog just read lists the next photo: set its notice.
+        await OfficialWindowArrivalNotice.sync(store)
     }
 
     private func observePhotoAvailability() async {
@@ -1373,3 +1433,168 @@ struct OfficialWindowUIFixture: View {
     }
 }
 #endif
+
+/// A tapped 「◯◯に、新しい写真が届きました。」 waits here for the root view.
+@MainActor
+final class OfficialWindowOpenInbox: ObservableObject {
+    static let shared = OfficialWindowOpenInbox()
+    @Published var pending: OfficialWindowRoute?
+}
+
+/// 12/28: 「◯◯に、新しい写真が届きました。」 for an official window the person
+/// receives, so its photos are noticed without a Widget too. Off until the
+/// person turns it on in that window. Set on this iPhone from the catalog it
+/// already reads: no server learns who receives which window.
+/// At most one a day, never at night, and after three in a row that did not
+/// lead to the window, none until the window is opened again.
+enum OfficialWindowArrivalNotice {
+    static let userInfoKey = "officialWindowArrival"
+    static let restAfterUnopened = 3
+    /// The catalog lists today's photo and the next day's.
+    private static let slots = 2
+    private static let minimumRefreshInterval: TimeInterval = 6 * 60 * 60
+
+    private static func identifiers(_ windowID: String) -> [String] {
+        (0..<slots).map { "official-window.arrival." + windowID + ".\($0)" }
+    }
+    private static func preferenceKey(_ windowID: String) -> String { "officialWindow.arrivalNotice.v1." + windowID }
+    private static func pendingKey(_ windowID: String) -> String { "officialWindow.arrivalNotice.pending.v1." + windowID }
+    private static func unopenedKey(_ windowID: String) -> String { "officialWindow.arrivalNotice.unopened.v1." + windowID }
+
+    /// nil: the person has not chosen yet (shown as off).
+    static func preference(_ windowID: String, defaults: UserDefaults = .standard) -> Bool? {
+        defaults.object(forKey: preferenceKey(windowID)) as? Bool
+    }
+
+    static func setPreference(_ on: Bool, windowID: String, defaults: UserDefaults = .standard) {
+        defaults.set(on, forKey: preferenceKey(windowID))
+    }
+
+    /// Notices whose time has passed were shown: they count as unopened until
+    /// the window is opened. Three in a row rest this window's notices.
+    static func rests(windowID: String, now: Date = Date(), defaults: UserDefaults = .standard) -> Bool {
+        var unopened = defaults.array(forKey: unopenedKey(windowID)) as? [Double] ?? []
+        let pending = defaults.array(forKey: pendingKey(windowID)) as? [Double] ?? []
+        let shown = pending.filter { $0 <= now.timeIntervalSince1970 && !unopened.contains($0) }
+        if !shown.isEmpty {
+            unopened += shown
+            defaults.set(unopened, forKey: unopenedKey(windowID))
+        }
+        return unopened.count >= restAfterUnopened
+    }
+
+    /// The window is on screen: the notices that led here are taken away and
+    /// no longer count as unopened.
+    static func windowOpened(_ windowID: String, now: Date = Date(), defaults: UserDefaults = .standard) {
+        if defaults.object(forKey: unopenedKey(windowID)) != nil {
+            defaults.removeObject(forKey: unopenedKey(windowID))
+        }
+        if let pending = defaults.array(forKey: pendingKey(windowID)) as? [Double] {
+            let later = pending.filter { $0 > now.timeIntervalSince1970 }
+            if later.count != pending.count { defaults.set(later, forKey: pendingKey(windowID)) }
+        }
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: identifiers(windowID))
+    }
+
+    private static func isAllowed(_ center: UNUserNotificationCenter) async -> Bool {
+        let status = await center.notificationSettings().authorizationStatus
+        return [UNAuthorizationStatus.authorized, .provisional, .ephemeral].contains(status)
+    }
+
+    /// True when the switch is on but iOS will not show the notices.
+    static func isBlocked() async -> Bool {
+        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
+    }
+
+    /// From the window's own switch: ask once, there. True when notices can be shown.
+    static func askIfNeeded() async -> Bool {
+        let center = UNUserNotificationCenter.current()
+        if await center.notificationSettings().authorizationStatus == .notDetermined {
+            // The same options as the まど notices, so one answer covers both.
+            _ = try? await center.requestAuthorization(options: [.alert, .badge])
+        }
+        return await isAllowed(center)
+    }
+
+    /// iOS takes the file it is given into its own store, so it gets a copy.
+    private static func attachment(_ photo: OfficialCatPhoto, store: OfficialWindowStore,
+                                   identifier: String) -> UNNotificationAttachment? {
+        guard let source = store.imageURL(for: photo) else { return nil }
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("official-window-notice", isDirectory: true)
+        let copy = directory.appendingPathComponent(identifier + ".jpg")
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try? FileManager.default.removeItem(at: copy)
+            try FileManager.default.copyItem(at: source, to: copy)
+            return try UNNotificationAttachment(identifier: identifier, url: copy)
+        } catch {
+            return nil
+        }
+    }
+
+    /// Sets one window's notices from what its saved catalog lists now, and
+    /// takes away those that no longer apply. Safe to call often.
+    static func sync(_ store: OfficialWindowStore, now: Date = Date(), defaults: UserDefaults = .standard) async {
+        let center = UNUserNotificationCenter.current()
+        let windowID = store.windowID
+        let ids = identifiers(windowID)
+        let state = store.snapshot()
+        var wanted: [OfficialWindowArrival] = []
+        if state.isSubscribed, preference(windowID, defaults: defaults) == true, let catalog = state.catalog,
+           !rests(windowID: windowID, now: now, defaults: defaults) {
+            if await isAllowed(center) { wanted = Array(catalog.arrivals(after: now).prefix(slots)) }
+        }
+        // A request with the same identifier replaces the one set before.
+        let unused = Array(ids.dropFirst(wanted.count))
+        if !unused.isEmpty { center.removePendingNotificationRequests(withIdentifiers: unused) }
+        let times = wanted.map { $0.at.timeIntervalSince1970 }
+        if (defaults.array(forKey: pendingKey(windowID)) as? [Double] ?? []) != times {
+            defaults.set(times, forKey: pendingKey(windowID))
+        }
+        let body = String(format: NSLocalizedString("%@に、新しい写真が届きました。", comment: ""), store.displayName)
+        for (id, arrival) in zip(ids, wanted) {
+            let content = UNMutableNotificationContent()
+            content.title = NSLocalizedString("ねこのまど", comment: "")
+            content.body = body
+            content.userInfo = [userInfoKey: windowID]
+            // 12/28: the photo itself, when this iPhone already holds it (the
+            // next day's is fetched ahead for the Widget). The notice is then
+            // enough to see the cat; without the file it is the words alone.
+            if let photo = state.catalog?.photos.first(where: { $0.id == arrival.photoID }),
+               let picture = attachment(photo, store: store, identifier: id) {
+                content.attachments = [picture]
+            }
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = .autoupdatingCurrent
+            var parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: arrival.at)
+            parts.calendar = calendar
+            parts.timeZone = calendar.timeZone
+            try? await center.add(UNNotificationRequest(
+                identifier: id, content: content,
+                trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)))
+        }
+    }
+
+    /// The app came to the front, or iOS gave it time in the background: each
+    /// window whose notice is on has its catalog read again (at most every six
+    /// hours) and its notices set. Other windows are not read here.
+    static func refreshAll(now: Date = Date(), defaults: UserDefaults = .standard) async {
+        for definition in OfficialWindowConfiguration.definitions {
+            let store = OfficialWindowStore.forWindow(definition)
+            guard preference(store.windowID, defaults: defaults) == true else { continue }
+            let state = store.snapshot()
+            guard state.isSubscribed else { continue }
+            if now.timeIntervalSince(state.checkedAt ?? .distantPast) >= minimumRefreshInterval {
+                try? await OfficialWindowClient.shared.refresh(store: store, maximumImages: 1)
+            }
+            await sync(store, defaults: defaults)
+        }
+    }
+
+    /// The window a tapped notice opens; nil for any other notification.
+    static func route(_ userInfo: [AnyHashable: Any]) -> OfficialWindowRoute? {
+        guard let windowID = userInfo[userInfoKey] as? String, OfficialWindowCatalog.isIdentifier(windowID) else { return nil }
+        return OfficialWindowRoute(windowID: windowID)
+    }
+}

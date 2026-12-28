@@ -687,6 +687,30 @@ struct OfficialWindowChecks {
         try feed.validate(at: now, expectedChannelID: "black-cats")
         check(feed.availablePhotos(at: now) == [today], "Tomorrow's photo was shown before 00:00 JST")
         check(feed.nextPublication(after: now) == next, "Tomorrow's photo was not chosen for prefetch")
+        // 12/28: the arrival notice for a person without the Widget: 8:00 for
+        // a photo published at 00:00, one a day, never at night, never for a
+        // photo that is gone or a window that is off.
+        let eight = calendar.date(bySettingHour: 8, minute: 0, second: 0, of: day)!
+        let justAfterMidnight = day.addingTimeInterval(60)
+        let fromMidnight = feed.arrivals(after: justAfterMidnight, calendar: calendar)
+        check(fromMidnight.map(\.photoID) == ["nowa-today", "nowa-tomorrow"] && fromMidnight.first?.at == eight,
+              "The arrival notices were not set for 8:00 today and tomorrow")
+        check(feed.arrivals(after: eight, calendar: calendar).map(\.photoID) == ["nowa-tomorrow"],
+              "A notice was set for a time that has passed")
+        let night = calendar.date(bySettingHour: 21, minute: 30, second: 0, of: day)!
+        check(OfficialWindowCatalog.arrivalTime(for: night, calendar: calendar)
+              == calendar.date(bySettingHour: 8, minute: 0, second: 0, of: tomorrow),
+              "A photo published at night was told at night")
+        let noon = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: day)!
+        check(OfficialWindowCatalog.arrivalTime(for: noon, calendar: calendar) == noon,
+              "A photo published in the day was not told when it was published")
+        let twin = daily("nowa-twin", day, nextImage)
+        let two = OfficialWindowCatalog(schemaVersion: 1, channelID: "black-cats", enabled: true,
+            generatedAt: day, validUntil: day.addingTimeInterval(2 * 86400), photos: [today, twin])
+        check(two.arrivals(after: justAfterMidnight, calendar: calendar).count == 1, "Two notices were set for one day")
+        let off = OfficialWindowCatalog(schemaVersion: 1, channelID: "black-cats", enabled: false,
+            generatedAt: day, validUntil: day.addingTimeInterval(2 * 86400), photos: [today, next])
+        check(off.arrivals(after: justAfterMidnight, calendar: calendar).isEmpty, "A window that is off set a notice")
         check(feed.upcomingWidgetPhoto(after: now, blackCatDailyEnabled: true).map { $0.at == tomorrow && $0.photo == next } == true,
               "Widget did not plan the 00:00 JST switch")
         check(feed.upcomingWidgetPhoto(after: now, blackCatDailyEnabled: false) == nil, "Next-day plan escaped the 1.0 gate")

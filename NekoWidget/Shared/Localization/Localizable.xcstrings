@@ -239,6 +239,23 @@
         }
       }
     },
+    "%@に、新しい写真が届きました。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A new photo arrived in %@."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@に、新しい写真が届きました。"
+          }
+        }
+      }
+    },
     "猫の写真が1枚でも、翌月に作品がとどきます。": {
       "extractionState": "manual",
       "localizations": {
@@ -6746,6 +6763,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "iPhone %@台"
+          }
+        }
+      }
+    },
+    "iPhoneの設定で通知を許可すると届きます。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow notifications in iPhone Settings to get them."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhoneの設定で通知を許可すると届きます。"
           }
         }
       }
@@ -41872,6 +41906,23 @@
         }
       }
     },
+    "新しい写真を通知で知らせる": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notify me about new photos"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しい写真を通知で知らせる"
+          }
+        }
+      }
+    },
     "新しいアルバムを準備しています": {
       "extractionState": "manual",
       "localizations": {
@@ -44078,6 +44129,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "朝"
+          }
+        }
+      }
+    },
+    "朝8時から夜9時のあいだに、1日1回まで届きます。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up to once a day, between 8 AM and 9 PM."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "朝8時から夜9時のあいだに、1日1回まで届きます。"
           }
         }
       }
