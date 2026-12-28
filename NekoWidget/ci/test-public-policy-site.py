@@ -1,4 +1,5 @@
 import html.parser
+import json
 import pathlib
 import subprocess
 import textwrap
@@ -182,6 +183,10 @@ class PublicPolicySiteTests(unittest.TestCase):
                     self.assertIn(phrase, "".join(parsed.text))
 
     def test_internal_links_resolve(self):
+        # Each tool has its own address, built at packaging from tools/pages.json (invitation-assets.mjs).
+        # It has no file here, so a link to it must name a slug that file lists.
+        tools = json.loads((SITE / "tools" / "pages.json").read_text(encoding="utf-8"))
+        built = {(SITE / "tools" / tool["slug"] / "index.html").resolve() for tool in tools.values()}
         for page in PAGES:
             for href in self.parsed(page).links:
                 parsed = urllib.parse.urlparse(href)
@@ -190,7 +195,7 @@ class PublicPolicySiteTests(unittest.TestCase):
                 target = (page.parent / parsed.path).resolve()
                 if parsed.path.endswith("/") or target.is_dir():
                     target /= "index.html"
-                self.assertTrue(target.is_file(), f"{page}: {href} -> {target}")
+                self.assertTrue(target.is_file() or target in built, f"{page}: {href} -> {target}")
 
     def test_external_links_are_https(self):
         for page in PAGES:
