@@ -50,6 +50,22 @@ summary::-webkit-details-marker{display:none}
 .shots figcaption{margin-top:11px;font-size:13px;line-height:1.6;text-align:center;color:#434247}
 .shots b{display:block;color:var(--blue);font-size:12px;letter-spacing:.04em}
 .shots:focus-visible{outline:3px solid var(--blue);outline-offset:4px}
+.live{position:relative;container-type:inline-size;background:linear-gradient(180deg,#f4f5fb,#e8ecf7)}
+.ph{position:absolute;inset:13cqw 6cqw -30cqw;background:#17181c;border-radius:15cqw;padding:2.6cqw}
+.scr{display:block;height:100%;border-radius:12.6cqw;background:linear-gradient(172deg,#f7eee1,#e9eef6 60%,#dfe9f5);padding:5.2cqw 6.4cqw;position:relative;overflow:hidden}
+.sb{display:flex;justify-content:space-between;align-items:center;font-size:4.3cqw;line-height:1;color:#202126;padding:1cqw 3cqw 0}
+.shots .sb b{display:inline;margin:0;color:#202126;font-size:4.3cqw;letter-spacing:0}
+.sb:before{content:"";position:absolute;left:50%;top:3.6cqw;width:25cqw;height:7.2cqw;margin-left:-12.5cqw;border-radius:4cqw;background:#101114}
+.sb u{width:6.4cqw;height:3.2cqw;border-radius:1cqw;background:#202126;opacity:.85}
+.home{display:grid;grid-template-columns:repeat(4,1fr);gap:4.6cqw;margin-top:8.4cqw}
+.wd{grid-column:1/-1;aspect-ratio:1;position:relative;overflow:hidden;border-radius:11cqw;background:#e0e9ef;box-shadow:0 2cqw 6cqw #23304422}
+.shot.live .wd img{position:absolute;inset:0;width:100%;height:100%;margin:0;object-fit:cover;opacity:0;animation:swap 14s infinite}
+.shot.live .wd img:nth-child(2){animation-delay:3.5s}.shot.live .wd img:nth-child(3){animation-delay:7s}.shot.live .wd img:nth-child(4){animation-delay:10.5s}
+@keyframes swap{0%{opacity:0}5%,25%{opacity:1}30%,100%{opacity:0}}
+.home em{grid-column:1/-1;font-style:normal;text-align:center;font-size:3.5cqw;line-height:1;color:#3c3d45;margin:-2cqw 0 .6cqw}
+.home i{aspect-ratio:1;border-radius:24%;background:#f0c9a6}
+.home i:nth-of-type(4n+2){background:#bcd2ec}.home i:nth-of-type(4n+3){background:#cbe0c4}.home i:nth-of-type(4n){background:#e3d4ec}
+@media(prefers-reduced-motion:reduce){.shot.live .wd img{animation:none}.shot.live .wd img:first-child{opacity:1}}
 .features,.plans,.faq,.reads{padding-block:clamp(66px,7vw,96px)}
 .features h2,.plans h2{text-align:center;margin-bottom:36px}
 .pair,.prices,.faq,.stories,.policies{display:grid;gap:26px;grid-template-columns:repeat(2,minmax(0,1fr))}
