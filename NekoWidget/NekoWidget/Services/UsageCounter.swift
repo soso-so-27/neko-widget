@@ -2,13 +2,18 @@ import Foundation
 import Photos
 import WidgetKit
 
-/// Optional daily statistics, main app only. No collection before opt-in.
+/// Optional daily statistics, main app only. 12/27 (owner): a new install
+/// starts with sharing on; an install from before collects nothing until its
+/// person chooses. Off in Settings stops it at any time.
 /// Save on consent, day change and background, never per tap.
 final class UsageCounter: @unchecked Sendable {
     static let shared = UsageCounter(defaults: .standard, storageURL: fileURL())
     private let defaults: UserDefaults
     private let storageURL: URL?
     private static let consentKey = "usageReporting.consent.v1"
+    /// 12/27: "on" or "off" once it is settled (a new install's default, the
+    /// one-time question, or the Settings switch). Absent: not settled yet.
+    private static let choiceKey = "usageReporting.choice.v1"
     private let lock = NSLock()
     private var ledger: UsageLedger?
     private var permission: UsagePermission?
@@ -98,9 +103,40 @@ final class UsageCounter: @unchecked Sendable {
         }
     }
 
-    /// Only the dedicated settings toggle calls this. A failed save stays off.
+    /// 12/27 (owner): called once per opening, before anything is counted.
+    /// A new install starts on. Someone who chose on before stays on. Anyone
+    /// else from an earlier version stays off until they answer the question.
+    func settleInitialChoice(isNewInstall: Bool) {
+        lock.lock(); defer { lock.unlock() }
+        guard defaults.string(forKey: Self.choiceKey) == nil else { return }
+        if !enabled {
+            guard isNewInstall else { return }
+            turnLocked(true)
+            // A failed save stays unsettled, and is asked like an earlier install.
+            guard enabled else { return }
+        }
+        noteChoiceLocked()
+    }
+
+    /// An install from before 12/27 whose person has not chosen yet.
+    var awaitsChoice: Bool {
+        lock.lock(); defer { lock.unlock() }
+        return !enabled && defaults.string(forKey: Self.choiceKey) == nil
+    }
+
+    /// The Settings switch and the one-time question. A failed save stays off
+    /// and unsettled.
     func setEnabled(_ value: Bool) {
         lock.lock(); defer { lock.unlock() }
+        turnLocked(value)
+        if enabled == value { noteChoiceLocked() }
+    }
+
+    private func noteChoiceLocked() {
+        defaults.set(enabled ? "on" : "off", forKey: Self.choiceKey)
+    }
+
+    private func turnLocked(_ value: Bool) {
         guard value != enabled else { return }
         if value {
             let next = UsagePermission(revision: UUID())
