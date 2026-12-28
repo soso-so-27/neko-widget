@@ -6,6 +6,9 @@ import { fileURLToPath } from 'node:url';
 const repository = fileURLToPath(new URL('../../../', import.meta.url));
 export const applicationIdentifier = 'FF96XYPPH2.jp.nekowidget.app';
 export const invitationPaths = ['/join', '/family-join'];
+// 12/28 (お店・団体のまど): one page per public window, the link a shop posts.
+// A page, not a universal link: the site association stays as it is.
+export const windowPaths = ['/w/black-cats'];
 export const policyPaths = ['/', '/privacy/', '/support/', '/community/', '/guide/', '/tokushoho/'];
 // These pages live on the official static host only. Keep legacy GitHub redirects unchanged.
 export const readingPaths = ['/guide/first-week/', '/guide/vet-visit/', '/guide/first-apps/', '/guide/choosing-photos/', '/guide/cat-care-note/', '/guide/adoption-update/', '/guide/cat-id-photos/', '/guide/two-cats/', '/guide/family-meals/', '/guide/cat-documents/', '/guide/photo-widget/', '/guide/lost-cat-first-steps/', '/guide/cat-emergency-kit/', '/guide/cat-sitter-handover/', '/guide/cat-weight-record/'];
@@ -44,8 +47,22 @@ export async function preparePublicDocuments(output) {
     if (html.includes('apple-itunes-app')) throw Error('Smart App Banner would drop the invitation');
     return html.replace('<link rel="stylesheet" href="assets/site.css">', '<style>' + css + '</style>');
   }));
+  const windowPages = await Promise.all(windowPaths.map(async path => {
+    const id = /^\/w\/([a-z0-9-]{1,64})$/u.exec(path)?.[1];
+    if (!id) throw Error('Unexpected window path');
+    const html = (await readFile(join(repository, 'docs', path.slice(1)+'.html'), 'utf8')).replace(/\r\n/g, '\n');
+    if (!html.includes('<link rel="stylesheet" href="../assets/site.css">')) throw Error('Expected shared stylesheet');
+    if (/<(?:form|input|iframe|img)\b|<script[^>]+src|\bon\w+\s*=|\b(?:fetch|XMLHttpRequest|sendBeacon)\b/iu.test(html)) throw Error('Unexpected active content');
+    if (!html.includes('id="open-app" href="nekowidget://public-window?window=' + id + '"') || !html.includes('class="button primary" href="https://apps.apple.com/app/id6801962436"')) throw Error('Window target missing');
+    if (!html.includes('<link rel="canonical" href="https://nekonomado.com' + path + '">')) throw Error('Window page names another address');
+    return html.replace('<link rel="stylesheet" href="../assets/site.css">', '<style>' + css + '</style>');
+  }));
   const hash = text => "'sha256-" + createHash('sha256').update(text).digest('base64') + "'";
   let headers = baseHeaders;
+  for (let i = 0; i < windowPages.length; i++) {
+    const hashes = tag => [...windowPages[i].matchAll(new RegExp('<' + tag + '>([\\s\\S]*?)</' + tag + '>', 'g'))].map(m => hash(m[1])).join(' ');
+    headers += windowPaths[i] + "\n" + verifiedCache + "  Content-Type: text/html; charset=utf-8\n  ! Content-Security-Policy\n  Content-Security-Policy: default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; script-src " + hashes('script') + "; style-src 'self' " + hashes('style') + "\n";
+  }
   for (let i = 0; i < pages.length; i++) {
     const hashes = tag => [...pages[i].matchAll(new RegExp('<' + tag + '>([\\s\\S]*?)</' + tag + '>', 'g'))].map(m => hash(m[1])).join(' ');
     // Override, rather than append to, the restrictive wildcard CSP.
@@ -55,6 +72,8 @@ export async function preparePublicDocuments(output) {
   await mkdir(join(output, '.well-known'));
   await writeFile(join(output, '.well-known/apple-app-site-association'), aasa);
   for (let i=0;i<pages.length;i++) await writeFile(join(output, invitationPaths[i].slice(1)), pages[i]);
+  await mkdir(join(output, 'w'));
+  for (let i=0;i<windowPages.length;i++) await writeFile(join(output, windowPaths[i].slice(1)), windowPages[i]);
   let redirects = '';
   for (const path of [...policyPaths, ...readingPaths, pressPath, ...englishPaths]) {
     const home = path === '/' || path === '/en/';

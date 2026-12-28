@@ -278,6 +278,35 @@ struct OfficialWindowChecks {
         check(newRoute.url?.absoluteString == "nekowidget://public-window?window=dusk-cats&photo=test-photo", "Public URL changed")
         check(OfficialWindowRoute(url: newRoute.url!)?.windowID == definitionB.id && newRoute.id != oldRoute.id, "Routes conflate equal photo IDs")
         check(OfficialWindowRoute(url: URL(string: "nekowidget://public-window?window=unknown-cats")!)?.windowID == "unknown-cats", "Unknown route fell back")
+
+        // 12/28 (お店・団体のまど): the page link a shop posts opens its window.
+        let page = OfficialWindowRoute.pageURL(windowID: "dusk-cats")!
+        check(page.absoluteString == "https://nekonomado.com/w/dusk-cats", "Page link changed")
+        for raw in [page.absoluteString, "https://nekonomado.com/w/dusk-cats/", "https://NEKONOMADO.com/w/dusk-cats/",
+                    "https://nekonomado.com/w/dusk-cats/?fbclid=abc&utm_source=ig", "https://nekonomado.com/w/dusk-cats#top"] {
+            let route = OfficialWindowRoute(url: URL(string: raw)!)
+            check(route?.windowID == "dusk-cats" && route?.photoID == nil, "Page link did not open its window: " + raw)
+        }
+        for raw in ["http://nekonomado.com/w/dusk-cats/", "https://example.com/w/dusk-cats/", "https://nekonomado.com/w/",
+                    "https://nekonomado.com/w/Dusk/", "https://nekonomado.com/w/a/b", "https://nekonomado.com/w/..%2Fjoin/",
+                    "https://nekonomado.com/join", "https://user@nekonomado.com/w/dusk-cats/",
+                    "https://nekonomado.com:8443/w/dusk-cats/", "https://nekonomado.com/x/w/dusk-cats/"] {
+            check(OfficialWindowRoute(url: URL(string: raw)!) == nil, "Malformed page link accepted: " + raw)
+        }
+        check(OfficialWindowRoute.pageURL(windowID: "../join") == nil, "Page link made for a malformed ID")
+        check(definitionB.shareURL == nil && definitionB.host == nil, "A window without a page offers a link")
+        let host = PublicWindowHost(kind: .shop, name: "確認用のお店", place: "確認用の場所", link: "https://shop.example/cats")
+        let hosted = PublicWindowDefinition(id: "dusk-cats", displayName: "B", subtitle: "確認用", endpoint: endpointB,
+                                            host: host, hasPage: true)
+        check(hosted.shareURL == page && hosted.host?.link.absoluteString == "https://shop.example/cats", "Host or page link lost")
+        check(PublicWindowHost(kind: .shelter, name: "確認用の団体", link: "https://shelter.example/")?.place == nil, "Place is required")
+        for link in ["http://shop.example/", "nekowidget://join", "https://user@shop.example/", "https://shop.example:8443/", "shop"] {
+            check(PublicWindowHost(kind: .shop, name: "確認用のお店", link: link) == nil, "Unsafe host link accepted: " + link)
+        }
+        for name in ["", " 店", "店\n", String(repeating: "あ", count: 41)] {
+            check(PublicWindowHost(kind: .shop, name: name, link: "https://shop.example/") == nil, "Malformed host name accepted")
+            check(PublicWindowHost(kind: .shop, name: "確認用のお店", place: name, link: "https://shop.example/") == nil, "Malformed host place accepted")
+        }
         for raw in ["nekowidget://public-window", "nekowidget://public-window?photo=cat", "nekowidget://public-window?window=a&window=b",
                     "nekowidget://public-window?window=a&photo=x&photo=y", "nekowidget://public-window?window=a&extra=b",
                     "nekowidget://public-window?window=../cats", "nekowidget://public-window/path?window=a",
@@ -687,6 +716,30 @@ struct OfficialWindowChecks {
         try feed.validate(at: now, expectedChannelID: "black-cats")
         check(feed.availablePhotos(at: now) == [today], "Tomorrow's photo was shown before 00:00 JST")
         check(feed.nextPublication(after: now) == next, "Tomorrow's photo was not chosen for prefetch")
+        // 12/28: the arrival notice for a person without the Widget: 8:00 for
+        // a photo published at 00:00, one a day, never at night, never for a
+        // photo that is gone or a window that is off.
+        let eight = calendar.date(bySettingHour: 8, minute: 0, second: 0, of: day)!
+        let justAfterMidnight = day.addingTimeInterval(60)
+        let fromMidnight = feed.arrivals(after: justAfterMidnight, calendar: calendar)
+        check(fromMidnight.map(\.photoID) == ["nowa-today", "nowa-tomorrow"] && fromMidnight.first?.at == eight,
+              "The arrival notices were not set for 8:00 today and tomorrow")
+        check(feed.arrivals(after: eight, calendar: calendar).map(\.photoID) == ["nowa-tomorrow"],
+              "A notice was set for a time that has passed")
+        let night = calendar.date(bySettingHour: 21, minute: 30, second: 0, of: day)!
+        check(OfficialWindowCatalog.arrivalTime(for: night, calendar: calendar)
+              == calendar.date(bySettingHour: 8, minute: 0, second: 0, of: tomorrow),
+              "A photo published at night was told at night")
+        let noon = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: day)!
+        check(OfficialWindowCatalog.arrivalTime(for: noon, calendar: calendar) == noon,
+              "A photo published in the day was not told when it was published")
+        let twin = daily("nowa-twin", day, nextImage)
+        let two = OfficialWindowCatalog(schemaVersion: 1, channelID: "black-cats", enabled: true,
+            generatedAt: day, validUntil: day.addingTimeInterval(2 * 86400), photos: [today, twin])
+        check(two.arrivals(after: justAfterMidnight, calendar: calendar).count == 1, "Two notices were set for one day")
+        let off = OfficialWindowCatalog(schemaVersion: 1, channelID: "black-cats", enabled: false,
+            generatedAt: day, validUntil: day.addingTimeInterval(2 * 86400), photos: [today, next])
+        check(off.arrivals(after: justAfterMidnight, calendar: calendar).isEmpty, "A window that is off set a notice")
         check(feed.upcomingWidgetPhoto(after: now, blackCatDailyEnabled: true).map { $0.at == tomorrow && $0.photo == next } == true,
               "Widget did not plan the 00:00 JST switch")
         check(feed.upcomingWidgetPhoto(after: now, blackCatDailyEnabled: false) == nil, "Next-day plan escaped the 1.0 gate")

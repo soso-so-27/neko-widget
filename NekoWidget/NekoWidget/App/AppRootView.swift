@@ -191,6 +191,13 @@ struct AppRootView: View {
         .onReceive(GroupWindowOpenInbox.shared.$pendingWindowID) { windowID in
             if windowID != nil { officialWindowRoute = nil }
         }
+        .onReceive(OfficialWindowOpenInbox.shared.$pending) { route in
+            // 12/28: a tapped 「新しい写真が届きました」 opens its window, as a link does.
+            guard let route else { return }
+            OfficialWindowOpenInbox.shared.pending = nil
+            officialWindowPresentationID = UUID()
+            officialWindowRoute = route
+        }
         .onReceive(NotificationCenter.default.publisher(for: .onboardingPlusSheetClosed)) { _ in
             // A link opened while the Plus sheet was up could not be shown
             // over it; offer it now (11/7).
@@ -215,6 +222,8 @@ struct AppRootView: View {
             guard scenePhase == .active else { return }
             // SwiftUI uses scenes: app-delegate foreground callbacks alone are insufficient.
             await GroupAdmissionService.shared.refresh()
+            // 12/28: official windows whose arrival notice is on.
+            await OfficialWindowArrivalNotice.refreshAll()
         }
         .task(id: scenePhase) {
 #if DEBUG
