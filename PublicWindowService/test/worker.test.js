@@ -1,0 +1,248 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import worker, { inspectJPEG } from '../src/index.js';
+import { activeFiles } from '../../OfficialWindowService/src/index.js';
+
+// D1 と R2 の代わり。SQL は本物の SQLite で動かす。
+function setup(vars = {}) {
+  const sqlite = new DatabaseSync(':memory:');
+  sqlite.exec(readFileSync(new URL('../migrations/0001_public_windows.sql', import.meta.url), 'utf8'));
+  const prepare = sql => {
+    let args = [];
+    const statement = {
+      bind(...values) { args = values; return statement; },
+      async first() { return sqlite.prepare(sql).get(...args) ?? null; },
+      async all() { return { results: sqlite.prepare(sql).all(...args) }; },
+      async run() { const result = sqlite.prepare(sql).run(...args); return { meta: { changes: Number(result.changes) } }; },
+    };
+    return statement;
+  };
+  const objects = new Map();
+  const env = {
+    PUBLIC_WINDOWS_ENABLED: 'YES', OPERATOR_KEY: 'operator-key-for-tests-0123456789abcdef',
+    DB: { prepare, async batch(statements) { const out = []; for (const s of statements) out.push(await s.run()); return out; } },
+    PHOTOS: {
+      async put(key, bytes) { objects.set(key, Uint8Array.from(bytes)); },
+      async get(key) { const bytes = objects.get(key); return bytes ? { async arrayBuffer() { return bytes.buffer.slice(0); } } : null; },
+      async delete(key) { objects.delete(key); },
+    },
+    ...vars,
+  };
+  return { env, objects, sqlite };
+}
+const base = 'https://public.example';
+const call = (f, path, init = {}, now = Date.parse('2026-12-28T03:00:00Z')) => worker.fetch(new Request(base + path, init), f.env, {}, now);
+const json = (method, body, headers = {}) => ({ method, body: JSON.stringify(body), headers: { 'Content-Type': 'application/json', ...headers } });
+const token = letter => letter.repeat(43);
+
+// 付帯データのない最小の JPEG（幅・高さだけ本物の位置に入れる）。
+function jpeg(width = 640, height = 480, extra = []) {
+  const sof = [0xff, 0xc0, 0x00, 0x11, 0x08, height >> 8, height & 255, width >> 8, width & 255, 0x03, 1, 0x11, 0, 2, 0x11, 1, 3, 0x11, 1];
+  return Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46, ...extra, ...sof, 0xff, 0xda, 0x00, 0x02, 0x12, 0x34, 0xff, 0xd9]);
+}
+const photo = (key, bytes = jpeg(), meta = { catName: 'むぎ', caption: 'ひなたで寝ています' }) => ({
+  method: 'POST', body: bytes,
+  headers: { 'Content-Type': 'image/jpeg', Authorization: `Bearer ${key}`, 'X-Photo-Meta': encodeURIComponent(JSON.stringify(meta)) },
+});
+async function created(f, body = { name: 'むぎとあめのまど', subtitle: '1日1枚、きょうのふたり' }) {
+  const response = await call(f, '/v1/windows', json('POST', body));
+  assert.equal(response.status, 201);
+  return response.json();
+}
+
+test('the gate is closed unless it is switched on exactly', async () => {
+  for (const value of [undefined, 'NO', 'yes', 'true']) {
+    const f = setup({ PUBLIC_WINDOWS_ENABLED: value });
+    assert.equal((await call(f, '/v1/windows', json('POST', { name: 'a', subtitle: 'b' }))).status, 503);
+    assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS n FROM windows').get().n, 0);
+  }
+});
+
+test('an owner creates a window, posts a photo, and a receiver reads the same catalog shape as an official window', async () => {
+  const f = setup(), { windowID, ownerKey } = await created(f, { name: 'むぎとあめのまど', subtitle: 'きょうのふたり', place: '東京', link: 'https://www.instagram.com/example/' });
+  assert.match(windowID, /^w-[a-f0-9]{16}$/);
+  assert.match(ownerKey, /^[A-Za-z0-9_-]{43}$/);
+  assert.equal(f.sqlite.prepare('SELECT owner_key_hash FROM windows').get().owner_key_hash.includes(ownerKey), false);
+  const posted = await call(f, `/v1/windows/${windowID}/photos`, photo(ownerKey));
+  assert.equal(posted.status, 201);
+  const catalog = await (await call(f, `/windows/${windowID}/catalog.json`)).json();
+  assert.deepEqual(Object.keys(catalog), ['schemaVersion', 'channelID', 'enabled', 'generatedAt', 'validUntil', 'photos']);
+  assert.equal(catalog.channelID, windowID);
+  assert.equal(catalog.enabled, true);
+  assert.equal(Date.parse(catalog.validUntil) - Date.parse(catalog.generatedAt), 86400_000);
+  const [item] = catalog.photos;
+  assert.equal(item.catName, 'むぎ');
+  assert.equal(item.credit, 'むぎとあめのまど');
+  assert.equal(item.caption, 'ひなたで寝ています');
+  assert.equal(item.imageFilename, `${item.sha256}.jpg`);
+  assert.deepEqual([item.width, item.height], [640, 480]);
+  assert.equal(Date.parse(item.expiresAt) - Date.parse(item.publishedAt), 14 * 86400_000);
+  assert.match(item.catID, /^c-[a-f0-9]{12}$/);
+  const image = await call(f, `/windows/${windowID}/${item.imageFilename}`);
+  assert.equal(image.status, 200);
+  assert.equal(image.headers.get('Content-Type'), 'image/jpeg');
+  assert.deepEqual(new Uint8Array(await image.arrayBuffer()), jpeg());
+  const about = await (await call(f, `/windows/${windowID}/window.json`)).json();
+  assert.deepEqual(about, { schemaVersion: 1, windowID, name: 'むぎとあめのまど', subtitle: 'きょうのふたり', place: '東京', link: 'https://www.instagram.com/example/', verified: false, paused: false, receivers: 0, full: false });
+});
+
+test('the catalog passes the official window validator the app already trusts', async () => {
+  const f = setup(), { windowID, ownerKey } = await created(f);
+  const at = Date.parse('2026-12-28T03:00:00Z');
+  await call(f, `/v1/windows/${windowID}/photos`, photo(ownerKey), at);
+  await call(f, `/v1/windows/${windowID}/photos`, photo(ownerKey, jpeg(800, 600), { catName: 'あめ' }), at + 60_000);
+  const catalog = await (await call(f, `/windows/${windowID}/catalog.json`, {}, at + 120_000)).json();
+  const files = activeFiles(catalog, at + 120_000, windowID);
+  assert.equal(files.size, 2);
+  assert.deepEqual(catalog.photos.map(item => item.catName), ['あめ', 'むぎ']);
+  assert.equal('caption' in catalog.photos[0], false);
+  await call(f, `/v1/operator/windows/${windowID}`, json('POST', { status: 'paused' }, { Authorization: `Bearer ${f.env.OPERATOR_KEY}` }));
+  const paused = await (await call(f, `/windows/${windowID}/catalog.json`, {}, at + 180_000)).json();
+  assert.equal(activeFiles(paused, at + 180_000, windowID).size, 0);
+});
+
+test('only the owner key can post or withdraw, and a wrong key learns nothing', async () => {
+  const f = setup(), { windowID, ownerKey } = await created(f);
+  for (const key of [token('x'), 'short']) {
+    const response = await call(f, `/v1/windows/${windowID}/photos`, photo(key));
+    assert.equal(response.status, 404);
+  }
+  assert.equal((await call(f, `/v1/windows/w-0000000000000000/photos`, photo(ownerKey))).status, 404);
+  const { photoID } = await (await call(f, `/v1/windows/${windowID}/photos`, photo(ownerKey))).json();
+  assert.equal((await call(f, `/v1/windows/${windowID}/photos/${photoID}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token('x')}` } })).status, 404);
+  assert.equal(f.objects.size, 1);
+  assert.equal((await call(f, `/v1/windows/${windowID}/photos/${photoID}`, { method: 'DELETE', headers: { Authorization: `Bearer ${ownerKey}` } })).status, 200);
+  assert.equal(f.objects.size, 0);
+  const catalog = await (await call(f, `/windows/${windowID}/catalog.json`)).json();
+  assert.deepEqual(catalog.photos, []);
+});
+
+test('photos that carry location or camera data, or are not plain JPEG, are refused before storage', async () => {
+  const f = setup(), { windowID, ownerKey } = await created(f);
+  const exif = [0xff, 0xe1, 0x00, 0x08, 0x45, 0x78, 0x69, 0x66, 0x00, 0x00];
+  const cases = [
+    [jpeg(640, 480, exif), 422, 'image_has_metadata'],
+    [jpeg(4000, 3000), 422, 'invalid_image'],
+    [Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4]), 422, 'invalid_image'],
+    [new Uint8Array(1536 * 1024 + 1), 413, 'too_large'],
+  ];
+  for (const [bytes, status, code] of cases) {
+    const response = await call(f, `/v1/windows/${windowID}/photos`, photo(ownerKey, bytes));
+    assert.equal(response.status, status);
+    assert.equal((await response.json()).error, code);
+  }
+  const wrongType = photo(ownerKey); wrongType.headers['Content-Type'] = 'image/png';
+  assert.equal((await call(f, `/v1/windows/${windowID}/photos`, wrongType)).status, 415);
+  for (const meta of [{ catName: '' }, { catName: 'むぎ', caption: 'a\nb\nc\nd' }, { catName: 'むぎ', extra: 1 }, { catName: ' むぎ' }]) {
+    assert.equal((await call(f, `/v1/windows/${windowID}/photos`, photo(ownerKey, jpeg(), meta))).status, 422);
+  }
+  assert.equal(f.objects.size, 0);
+  assert.throws(() => inspectJPEG(Uint8Array.from([0xff, 0xd8, 0xff, 0xd9])));
+});
+
+test('a window takes three photos a day, counted on the Japan day', async () => {
+  const f = setup(), { windowID, ownerKey } = await created(f);
+  const at = Date.parse('2026-12-28T03:00:00Z');
+  for (let i = 0; i < 3; i += 1) assert.equal((await call(f, `/v1/windows/${windowID}/photos`, photo(ownerKey, jpeg(640 + i)), at + i * 1000)).status, 201);
+  const refused = await call(f, `/v1/windows/${windowID}/photos`, photo(ownerKey, jpeg(700)), at + 5000);
+  assert.equal(refused.status, 429);
+  // 日本の日付が変わったら（15:00Z）また出せる。
+  assert.equal((await call(f, `/v1/windows/${windowID}/photos`, photo(ownerKey, jpeg(701)), Date.parse('2026-12-28T15:00:01Z'))).status, 201);
+});
+
+test('a photo leaves the feed after fourteen days and its bytes stop being served', async () => {
+  const f = setup(), { windowID, ownerKey } = await created(f);
+  const at = Date.parse('2026-12-01T03:00:00Z');
+  await call(f, `/v1/windows/${windowID}/photos`, photo(ownerKey), at);
+  const [{ imageFilename }] = (await (await call(f, `/windows/${windowID}/catalog.json`, {}, at + 13 * 86400_000)).json()).photos;
+  const later = at + 14 * 86400_000 + 1000;
+  assert.deepEqual((await (await call(f, `/windows/${windowID}/catalog.json`, {}, later)).json()).photos, []);
+  assert.equal((await call(f, `/windows/${windowID}/${imageFilename}`, {}, later)).status, 404);
+});
+
+test('receivers are counted without identity and stop at the free limit', async () => {
+  const f = setup(), { windowID } = await created(f);
+  f.sqlite.prepare('UPDATE windows SET receiver_limit = 2').run();
+  const path = `/v1/windows/${windowID}/receivers`;
+  assert.equal((await call(f, path, json('POST', { token: token('a') }))).status, 201);
+  assert.equal((await call(f, path, json('POST', { token: token('a') }))).status, 200);
+  assert.equal((await call(f, path, json('POST', { token: token('b') }))).status, 201);
+  const full = await call(f, path, json('POST', { token: token('c') }));
+  assert.equal(full.status, 409);
+  assert.equal((await full.json()).error, 'window_full');
+  const stored = f.sqlite.prepare('SELECT token_hash FROM receivers').all().map(row => row.token_hash);
+  assert.equal(stored.some(hash => hash.includes('a'.repeat(10))), false);
+  let about = await (await call(f, `/windows/${windowID}/window.json`)).json();
+  assert.deepEqual([about.receivers, about.full], [2, true]);
+  assert.equal((await call(f, path, json('DELETE', { token: token('a') }))).status, 200);
+  assert.equal((await call(f, path, json('POST', { token: token('c') }))).status, 201);
+  assert.equal((await call(f, path, json('POST', { token: 'short' }))).status, 422);
+});
+
+test('new windows start with one hundred free receivers', async () => {
+  const f = setup(); await created(f);
+  assert.equal(f.sqlite.prepare('SELECT receiver_limit FROM windows').get().receiver_limit, 100);
+});
+
+test('three different reporters pause a window until the operator looks', async () => {
+  const f = setup(), { windowID, ownerKey } = await created(f);
+  await call(f, `/v1/windows/${windowID}/photos`, photo(ownerKey));
+  const path = `/v1/windows/${windowID}/reports`;
+  for (const letter of ['a', 'a', 'b']) assert.equal((await call(f, path, json('POST', { reason: 'inappropriate', token: token(letter) }))).status, 202);
+  assert.equal((await (await call(f, `/windows/${windowID}/catalog.json`)).json()).enabled, true);
+  assert.equal((await call(f, path, json('POST', { reason: 'bogus', token: token('c') }))).status, 422);
+  await call(f, path, json('POST', { reason: 'privacy', token: token('c') }));
+  const paused = await (await call(f, `/windows/${windowID}/catalog.json`)).json();
+  assert.deepEqual([paused.enabled, paused.photos], [false, []]);
+  assert.equal((await call(f, `/v1/windows/${windowID}/photos`, photo(ownerKey, jpeg(650)))).status, 409);
+  const operator = { Authorization: `Bearer ${f.env.OPERATOR_KEY}` };
+  assert.equal((await call(f, `/v1/operator/windows/${windowID}`, json('POST', { status: 'active' }, { Authorization: 'Bearer ' + 'z'.repeat(40) }))).status, 404);
+  const resumed = await call(f, `/v1/operator/windows/${windowID}`, json('POST', { status: 'active', resolveReports: true, verified: true, receiverLimit: 5000 }, operator));
+  assert.deepEqual(await resumed.json(), { status: 'active', verified: true, receiverLimit: 5000, openReports: 0 });
+  assert.equal((await (await call(f, `/windows/${windowID}/catalog.json`)).json()).photos.length, 1);
+});
+
+test('removing a window deletes its photos and receivers and it stops answering', async () => {
+  const f = setup(), { windowID, ownerKey } = await created(f);
+  await call(f, `/v1/windows/${windowID}/photos`, photo(ownerKey));
+  await call(f, `/v1/windows/${windowID}/receivers`, json('POST', { token: token('a') }));
+  await call(f, `/v1/operator/windows/${windowID}`, json('POST', { status: 'removed' }, { Authorization: `Bearer ${f.env.OPERATOR_KEY}` }));
+  assert.equal(f.objects.size, 0);
+  assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS n FROM receivers').get().n, 0);
+  assert.equal((await call(f, `/windows/${windowID}/catalog.json`)).status, 404);
+  assert.equal((await call(f, `/v1/windows/${windowID}/photos`, photo(ownerKey))).status, 404);
+});
+
+test('the operator door stays shut without a configured key', async () => {
+  const f = setup({ OPERATOR_KEY: undefined }), { windowID } = await created(f);
+  assert.equal((await call(f, `/v1/operator/windows/${windowID}`, json('POST', { status: 'paused' }, { Authorization: 'Bearer ' + 'k'.repeat(40) }))).status, 404);
+});
+
+test('window names and links are held to the same text rules, and creations stop at the daily limit', async () => {
+  const f = setup({ DAILY_CREATIONS: '2' });
+  for (const body of [
+    { name: '', subtitle: 'a' }, { name: 'a'.repeat(31), subtitle: 'a' }, { name: 'a', subtitle: 'a\nb' }, { name: 'a' },
+    { name: 'a', subtitle: 'b', link: 'http://example.com/' }, { name: 'a', subtitle: 'b', link: 'https://user:pw@example.com/' },
+    { name: 'a', subtitle: 'b', link: 'javascript:alert(1)' }, { name: 'a', subtitle: 'b', extra: true },
+  ]) {
+    const response = await call(f, '/v1/windows', json('POST', body));
+    assert.ok([400, 422].includes(response.status), JSON.stringify(body));
+  }
+  assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS n FROM windows').get().n, 0);
+  await created(f); await created(f);
+  assert.equal((await call(f, '/v1/windows', json('POST', { name: 'a', subtitle: 'b' }))).status, 429);
+  assert.equal((await call(f, '/v1/windows', json('POST', { name: 'a', subtitle: 'b' }), Date.parse('2026-12-29T03:00:00Z'))).status, 201);
+});
+
+test('unknown paths, query strings and wrong methods are refused', async () => {
+  const f = setup(), { windowID } = await created(f);
+  assert.equal((await call(f, `/windows/${windowID}/catalog.json?x=1`)).status, 404);
+  assert.equal((await call(f, `/windows/${windowID}/catalog.json`, { method: 'POST', body: 'x' })).status, 405);
+  assert.equal((await call(f, '/windows/black-cats/catalog.json')).status, 404);
+  assert.equal((await call(f, '/v1/windows', { method: 'GET' })).status, 404);
+  const head = await call(f, `/windows/${windowID}/window.json`, { method: 'HEAD' });
+  assert.equal(head.status, 200);
+  assert.equal(await head.text(), '');
+});
