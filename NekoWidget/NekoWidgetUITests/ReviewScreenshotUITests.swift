@@ -3633,6 +3633,58 @@ final class ReviewScreenshotUITests: XCTestCase {
         return nil
     }
 
+    /// 12/28: a public window with a host row (お店・団体のまど), and what
+    /// 「受け取る」 offers next: the notice first, then the Widget guide. A made-up
+    /// shop on the isolated window-list fixture; the notification prompt is the
+    /// real system one.
+    @MainActor
+    func test46PublicWindowHostAndNotice() {
+        continueAfterFailure = false
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for english in [false, true] {
+            let prefix = "locale_" + (english ? "en" : "ja") + "_shop_"
+            let app = launch(["--window-list-ui-fixture", "--window-list-shop-sample"], english: english)
+            let entry = app.buttons["public-window-entry-shop-sample"].firstMatch
+            guard entry.waitForExistence(timeout: 30) else { XCTFail("Missing the window entry " + prefix); return }
+            shot(prefix + "1_list", app) { nil }
+            entry.tap()
+            let overview = app.scrollViews["public-window-overview-shop-sample"]
+            let host = overview.descendants(matching: .any)["official-window-host-link"].firstMatch
+            let subscribe = overview.buttons["official-window-subscribe"]
+            shot(prefix + "2_before", app) {
+                subscribe.waitForExistence(timeout: 20) && host.exists ? nil : "No host row or 受け取る"
+            }
+            guard subscribe.exists else { XCTFail("Missing 受け取る " + prefix); return }
+            _ = reveal(subscribe, app)
+            subscribe.tap()
+            let start = overview.buttons["official-window-arrival-notice-start"]
+            shot(prefix + "3_received", app) {
+                start.waitForExistence(timeout: 20) && reveal(start, app) ? nil : "No notice button after 受け取る"
+            }
+            guard start.exists else { XCTFail("Missing the notice button " + prefix); return }
+            start.tap()
+            let alert = springboard.alerts.firstMatch
+            if alert.waitForExistence(timeout: 8) {
+                shot(prefix + "4_prompt", app) { nil }
+                let allow = alert.buttons.matching(NSPredicate(format: "label IN %@", ["Allow", "許可"])).firstMatch
+                if allow.exists { allow.tap() } else { note("no Allow button: " + alert.debugDescription) }
+            } else {
+                note("no notification prompt " + prefix)
+            }
+            let toggle = overview.descendants(matching: .any)["official-window-arrival-notice"].firstMatch
+            shot(prefix + "5_notice_on", app) {
+                toggle.waitForExistence(timeout: 10) && reveal(toggle, app) ? nil : "No notice switch"
+            }
+            let menu = app.buttons["official-window-manage"].firstMatch
+            shot(prefix + "6_menu", app) {
+                guard menu.waitForExistence(timeout: 5) else { return "No … menu" }
+                menu.tap()
+                return app.buttons["official-window-share"].firstMatch.waitForExistence(timeout: 5) ? nil : "No このまどを共有"
+            }
+            app.terminate()
+        }
+    }
+
     // MARK: - Helpers
 
     private var fixture: [String] {

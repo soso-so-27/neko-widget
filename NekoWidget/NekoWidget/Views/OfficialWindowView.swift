@@ -1297,6 +1297,14 @@ extension PublicWindowDefinition {
     static let blackCatsFixture = PublicWindowDefinition(
         id: "black-cats", displayName: "のわのまど", subtitle: "1日1枚、きょうののわ",
         endpoint: URL(string: "https://official.invalid/windows/black-cats/catalog.json"), hasPage: true)
+
+    /// 12/28 (お店・団体のまど): a made-up shop for the review captures. No
+    /// real shop, and `.invalid` never resolves.
+    static let shopSampleFixture = PublicWindowDefinition(
+        id: "shop-sample", displayName: "見本ねこカフェのまど", subtitle: "1日1枚、お店の猫",
+        endpoint: URL(string: "https://official.invalid/windows/shop-sample/catalog.json"),
+        host: PublicWindowHost(kind: .shop, name: "見本ねこカフェ", place: "東京都 見本町", link: "https://shop.invalid/"),
+        hasPage: true)
 }
 
 /// Offline fixture uses the shipping store and screens, with only the public
@@ -1317,7 +1325,8 @@ final class OfficialWindowFixtureModel: ObservableObject {
         let unavailable = CommandLine.arguments.contains("--official-window-unconfigured")
         store = OfficialWindowStore(
             directory: FileManager.default.temporaryDirectory.appendingPathComponent("official-fixture-" + UUID().uuidString),
-            definition: definition ?? (CommandLine.arguments.contains("--black-cat-daily") ? PublicWindowDefinition(
+            definition: definition ?? (CommandLine.arguments.contains("--window-list-shop-sample") ? PublicWindowDefinition.shopSampleFixture
+                : CommandLine.arguments.contains("--black-cat-daily") ? PublicWindowDefinition(
                 id: "black-cats", displayName: "のわのまど", subtitle: "1日1枚、きょうののわ",
                 endpoint: unavailable ? nil : URL(string: "https://official.invalid/windows/black-cats/catalog.json")) : PublicWindowDefinition(
                 id: OfficialWindowCatalog.sourceID, displayName: OfficialWindowCatalog.displayName,
@@ -1360,7 +1369,8 @@ final class OfficialWindowFixtureModel: ObservableObject {
             throw URLError(.notConnectedToInternet)
         }
         attempts += 1
-        try seedPhoto(failImage: attempts == 1 && !CommandLine.arguments.contains("--window-list-cat-window"))
+        try seedPhoto(failImage: attempts == 1 && !CommandLine.arguments.contains("--window-list-cat-window")
+                      && !CommandLine.arguments.contains("--window-list-shop-sample"))
     }
 
     private func seedPhoto(failImage: Bool) throws {

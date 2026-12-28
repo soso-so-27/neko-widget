@@ -299,6 +299,10 @@ def expected_screens(review_set: str, only: str = "", source: str | None = None)
         names += tuple(f"locale_{locale}_access_scan_{state}_{library}"
                        for locale in ("ja_jp", "en_us") for state in ("busy", "ready", "unavailable")
                        for library in ("partial", "empty"))
+    if "test46PublicWindowHostAndNotice" in methods:
+        # The system prompt (4_prompt) shows once per simulator, so it is not required.
+        names += tuple(f"locale_{language}_shop_{page}" for language in ("ja", "en")
+                       for page in ("1_list", "2_before", "3_received", "5_notice_on", "6_menu"))
     for method in ("testUSDetails", "testUSStoreAlbum", "testLocalizedBookExport"):
         if method in methods:
             names += tuple(by_method[method])
