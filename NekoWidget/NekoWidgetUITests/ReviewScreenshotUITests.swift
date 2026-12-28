@@ -3649,29 +3649,36 @@ final class ReviewScreenshotUITests: XCTestCase {
             shot(prefix + "1_list", app) { nil }
             entry.tap()
             let overview = app.scrollViews["public-window-overview-shop-sample"]
-            let host = overview.descendants(matching: .any)["official-window-host-link"].firstMatch
+            // The row's own identifier can replace the link's, so either one counts.
+            let host = overview.descendants(matching: .any)
+                .matching(NSPredicate(format: "identifier BEGINSWITH %@", "official-window-host")).firstMatch
             let subscribe = overview.buttons["official-window-subscribe"]
             shot(prefix + "2_before", app) {
-                subscribe.waitForExistence(timeout: 20) && host.exists ? nil : "No host row or 受け取る"
+                guard subscribe.waitForExistence(timeout: 20) else { return "No 受け取る" }
+                return host.exists ? nil : "No host row"
             }
             guard subscribe.exists else { XCTFail("Missing 受け取る " + prefix); return }
             _ = reveal(subscribe, app)
             subscribe.tap()
             let start = overview.buttons["official-window-arrival-notice-start"]
-            shot(prefix + "3_received", app) {
-                start.waitForExistence(timeout: 20) && reveal(start, app) ? nil : "No notice button after 受け取る"
-            }
-            guard start.exists else { XCTFail("Missing the notice button " + prefix); return }
-            start.tap()
-            let alert = springboard.alerts.firstMatch
-            if alert.waitForExistence(timeout: 8) {
-                shot(prefix + "4_prompt", app) { nil }
-                let allow = alert.buttons.matching(NSPredicate(format: "label IN %@", ["Allow", "許可"])).firstMatch
-                if allow.exists { allow.tap() } else { note("no Allow button: " + alert.debugDescription) }
-            } else {
-                note("no notification prompt " + prefix)
-            }
             let toggle = overview.descendants(matching: .any)["official-window-arrival-notice"].firstMatch
+            // Once the simulator has allowed notifications (the first language
+            // does), 「受け取る」 turns the notice on with no button to press.
+            shot(prefix + "3_received", app) {
+                if start.waitForExistence(timeout: 12) { return reveal(start, app) ? nil : "Notice button not on screen" }
+                return toggle.waitForExistence(timeout: 8) ? nil : "No notice button or switch after 受け取る"
+            }
+            if start.exists {
+                start.tap()
+                let alert = springboard.alerts.firstMatch
+                if alert.waitForExistence(timeout: 8) {
+                    shot(prefix + "4_prompt", app) { nil }
+                    let allow = alert.buttons.matching(NSPredicate(format: "label IN %@", ["Allow", "許可"])).firstMatch
+                    if allow.exists { allow.tap() } else { note("no Allow button: " + alert.debugDescription) }
+                } else {
+                    note("no notification prompt " + prefix)
+                }
+            }
             shot(prefix + "5_notice_on", app) {
                 toggle.waitForExistence(timeout: 10) && reveal(toggle, app) ? nil : "No notice switch"
             }
@@ -3680,6 +3687,23 @@ final class ReviewScreenshotUITests: XCTestCase {
                 guard menu.waitForExistence(timeout: 5) else { return "No … menu" }
                 menu.tap()
                 return app.buttons["official-window-share"].firstMatch.waitForExistence(timeout: 5) ? nil : "No このまどを共有"
+            }
+            app.terminate()
+        }
+        // A rescue group with no shop: the same screen, and the link says what it leads to.
+        for english in [false, true] {
+            let prefix = "locale_" + (english ? "en" : "ja") + "_shelter_"
+            let app = launch(["--window-list-ui-fixture", "--window-list-shop-sample", "--window-list-shelter-kind"], english: english)
+            let entry = app.buttons["public-window-entry-shelter-sample"].firstMatch
+            guard entry.waitForExistence(timeout: 30) else { XCTFail("Missing the window entry " + prefix); return }
+            entry.tap()
+            let overview = app.scrollViews["public-window-overview-shelter-sample"]
+            let subscribe = overview.buttons["official-window-subscribe"]
+            let words = english ? "Meet cats looking for a home" : "家族を募集中のページを見る"
+            shot(prefix + "2_before", app) {
+                guard subscribe.waitForExistence(timeout: 20) else { return "No 受け取る" }
+                return app.staticTexts[words].firstMatch.exists || app.links[words].firstMatch.exists
+                    || app.buttons[words].firstMatch.exists ? nil : "No link words: " + words
             }
             app.terminate()
         }

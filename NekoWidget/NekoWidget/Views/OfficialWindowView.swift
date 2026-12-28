@@ -1305,6 +1305,13 @@ extension PublicWindowDefinition {
         endpoint: URL(string: "https://official.invalid/windows/shop-sample/catalog.json"),
         host: PublicWindowHost(kind: .shop, name: "見本ねこカフェ", place: "東京都 見本町", link: "https://shop.invalid/"),
         hasPage: true)
+
+    /// The same sample as a rescue group with no shop: only the link's words differ.
+    static let shelterSampleFixture = PublicWindowDefinition(
+        id: "shelter-sample", displayName: "見本ねこの会のまど", subtitle: "1日1枚、家族を待つ猫",
+        endpoint: URL(string: "https://official.invalid/windows/shelter-sample/catalog.json"),
+        host: PublicWindowHost(kind: .shelter, name: "見本ねこの会", place: "東京都 見本町", link: "https://shelter.invalid/"),
+        hasPage: true)
 }
 
 /// Offline fixture uses the shipping store and screens, with only the public
@@ -1325,7 +1332,9 @@ final class OfficialWindowFixtureModel: ObservableObject {
         let unavailable = CommandLine.arguments.contains("--official-window-unconfigured")
         store = OfficialWindowStore(
             directory: FileManager.default.temporaryDirectory.appendingPathComponent("official-fixture-" + UUID().uuidString),
-            definition: definition ?? (CommandLine.arguments.contains("--window-list-shop-sample") ? PublicWindowDefinition.shopSampleFixture
+            definition: definition ?? (CommandLine.arguments.contains("--window-list-shop-sample")
+                ? (CommandLine.arguments.contains("--window-list-shelter-kind") ? PublicWindowDefinition.shelterSampleFixture
+                   : PublicWindowDefinition.shopSampleFixture)
                 : CommandLine.arguments.contains("--black-cat-daily") ? PublicWindowDefinition(
                 id: "black-cats", displayName: "のわのまど", subtitle: "1日1枚、きょうののわ",
                 endpoint: unavailable ? nil : URL(string: "https://official.invalid/windows/black-cats/catalog.json")) : PublicWindowDefinition(

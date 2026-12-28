@@ -303,6 +303,7 @@ def expected_screens(review_set: str, only: str = "", source: str | None = None)
         # The system prompt (4_prompt) shows once per simulator, so it is not required.
         names += tuple(f"locale_{language}_shop_{page}" for language in ("ja", "en")
                        for page in ("1_list", "2_before", "3_received", "5_notice_on", "6_menu"))
+        names += tuple(f"locale_{language}_shelter_2_before" for language in ("ja", "en"))
     for method in ("testUSDetails", "testUSStoreAlbum", "testLocalizedBookExport"):
         if method in methods:
             names += tuple(by_method[method])
