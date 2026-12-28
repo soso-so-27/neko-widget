@@ -246,17 +246,32 @@ async function readToolPage(assets, route, tool) {
 }
 
 async function writeInteractivePages(output, pages) {
+  const sharedPolicies = new Map();
   for (const {route, file, html, policy} of pages) {
     await mkdir(dirname(join(output, file)), {recursive:true});
     await writeFile(join(output, file), html);
     await appendFile(join(output, '_redirects'), route + ' /' + file + ' 200\n' + route.slice(0, -1) + ' ' + route + ' 301\n');
+    // Cloudflare accepts at most 100 header rules. The tool pages of one
+    // language share one policy and are the only files in their directory, so
+    // each directory takes one rule instead of two per page.
+    const shared = sharedHeaderDirectories.find(directory => route.startsWith(directory));
+    if (shared) {
+      if (!sharedPolicies.has(shared)) {
+        sharedPolicies.set(shared, policy);
+        await appendFile(join(output, '_headers'), shared + '*' + interactiveHeaders(policy));
+      } else if (sharedPolicies.get(shared) !== policy) throw Error('Tool pages need one shared policy: ' + route);
+      continue;
+    }
     for (const target of [route, '/' + file]) {
-      await appendFile(join(output, '_headers'), target + "\n  Content-Type: text/html; charset=utf-8\n"
-        + "  Cache-Control: public, max-age=0, must-revalidate, no-transform\n"
-        + "  ! Content-Security-Policy\n  Content-Security-Policy: " + policy + "\n");
+      await appendFile(join(output, '_headers'), target + interactiveHeaders(policy));
     }
   }
 }
+
+const sharedHeaderDirectories = ['/tools/', '/en/tools/'];
+const interactiveHeaders = policy => "\n  Content-Type: text/html; charset=utf-8\n"
+  + "  Cache-Control: public, max-age=0, must-revalidate, no-transform\n"
+  + "  ! Content-Security-Policy\n  Content-Security-Policy: " + policy + "\n";
 
 export async function prepareInvitationAssets(output, storeDirectory = join(repository, 'lp/images/store')) {
   const source = join(repository, 'docs/app');
@@ -298,6 +313,8 @@ export async function prepareInvitationAssets(output, storeDirectory = join(repo
       + "  Cache-Control: public, max-age=0, must-revalidate, no-transform\n"
       + "  ! Content-Security-Policy\n  Content-Security-Policy: " + csp + "\n");
   }
+  const rules = (await readFile(join(output, '_headers'), 'utf8')).split('\n').filter(line => /^\S/u.test(line));
+  if (rules.length > 100) throw Error('Cloudflare accepts at most 100 header rules; this package has ' + rules.length);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

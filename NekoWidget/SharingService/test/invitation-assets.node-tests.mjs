@@ -213,7 +213,12 @@ test('packages exactly the landing page resources, and requires its private expo
   assert.ok(routes.includes('/tools/ /tools/index.html 200\n/tools /tools/ 301\n'));
   assert.equal((tools.match(/type="file"/g) || []).length, 1);
   assert.doesNotMatch(tools, /<form\b|<iframe\b|<script\s|fetch\(|localStorage|sessionStorage|indexedDB|sendBeacon|document\.cookie/iu);
-  for (const url of ['/tools/', '/tools/index.html']) {
+  // 12/28: Cloudflare accepts at most 100 header rules, and the site had reached 100.
+  // The tool pages of one language share one policy, so each directory takes one rule.
+  assert.ok(rules.split('\n').filter(line => /^\S/u.test(line)).length <= 100);
+  assert.doesNotMatch(rules, /^\/(?:en\/)?tools\/(?!\*$).*$/mu);
+  assert.deepEqual((await readdir(join(out, 'en/tools'))).sort(), (await readdir(join(out, 'tools'))).sort());
+  for (const url of ['/tools/*']) {
     const block = rules.split('\n'+url+'\n')[1].split(/\n(?=\S)/)[0];
     assert.match(block, /connect-src 'none'; img-src data: blob:/);
     assert.doesNotMatch(block, /unsafe-inline|unsafe-eval/);
@@ -251,7 +256,7 @@ test('packages exactly the landing page resources, and requires its private expo
   // The U.S. release: the English page links to the store without a country, with its own campaign name.
   assert.ok(toolsEn.includes('href="https://apps.apple.com/app/apple-store/id6801962436?pt=129316169&amp;ct=web_tools_en&amp;mt=8"'));
   assert.equal((toolsEn.match(/type="file"/g) || []).length, 1);
-  for (const url of ['/en/tools/', '/en/tools/index.html']) {
+  for (const url of ['/en/tools/*']) {
     const block = rules.split('\n'+url+'\n')[1].split(/\n(?=\S)/)[0];
     assert.match(block, /connect-src 'none'; img-src data: blob:/);
   }
@@ -285,7 +290,7 @@ test('packages exactly the landing page resources, and requires its private expo
     // The list page links to this address, before and after the script runs.
     assert.ok(list.split('<script>')[0].includes('<a href="' + route + '"><div><b>'));
     if (lang === 'en') assert.doesNotMatch(page.split('<body>')[1].split('<script>')[0].replace('日本語', ''), /[\u3040-\u30ff\u4e00-\u9fff]/u);
-    for (const url of [route, route + 'index.html']) {
+    for (const url of [lang === 'en' ? '/en/tools/*' : '/tools/*']) {
       const block = rules.split('\n' + url + '\n')[1].split(/\n(?=\S)/)[0];
       assert.match(block, /Cache-Control: public, max-age=0, must-revalidate, no-transform/);
       assert.match(block, /connect-src 'none'; img-src data: blob:/);
