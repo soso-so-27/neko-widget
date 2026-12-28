@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import { access, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { preparePublicDocuments, prepareInvitationAssets, applicationIdentifier, policyPaths, readingPaths, englishPaths, policyFile, readToolWords } from '../scripts/invitation-assets.mjs';
+import { preparePublicDocuments, prepareInvitationAssets, applicationIdentifier, windowPaths, policyPaths, readingPaths, englishPaths, policyFile, readToolWords } from '../scripts/invitation-assets.mjs';
 
 test('packs both exact invitation paths from docs with hash-scoped active content and unchanged AASA', async () => {
   const parent = await mkdtemp(join(tmpdir(), 'neko-invitation-'));
   const out=join(parent,'assets');
   await preparePublicDocuments(out);
-  assert.deepEqual((await readdir(out)).sort(), ['.well-known','_headers','_redirects','assets','community','en','family-join','guide','index.html','join','press','privacy','robots.txt','sitemap.xml','support','tokushoho']);
+  assert.deepEqual((await readdir(out)).sort(), ['.well-known','_headers','_redirects','assets','community','en','family-join','guide','index.html','join','press','privacy','robots.txt','sitemap.xml','support','tokushoho','w']);
   for (const path of [...policyPaths, ...englishPaths]) {
     const file = policyFile(path);
     const html = await readFile(join(out,file),'utf8');
@@ -63,6 +63,23 @@ test('packs both exact invitation paths from docs with hash-scoped active conten
     const source = (await readFile(new URL('../../../docs/' + path + '.html', import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
     const css = (await readFile(new URL('../../../docs/assets/site.css', import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
     assert.equal(html, source.replace('<link rel="stylesheet" href="assets/site.css">', '<style>' + css + '</style>'));
+  }
+  // 12/28 (お店・団体のまど): a window's page, packed like an invitation page.
+  // It is a page with a button, not a universal link: the association above is unchanged.
+  assert.deepEqual(windowPaths, ['/w/black-cats']);
+  assert.deepEqual(await readdir(join(out,'w')), ['black-cats']);
+  for (const path of windowPaths) {
+    const html=await readFile(join(out,path.slice(1)),'utf8');
+    const source = (await readFile(new URL('../../../docs' + path + '.html', import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
+    const css = (await readFile(new URL('../../../docs/assets/site.css', import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
+    assert.equal(html, source.replace('<link rel="stylesheet" href="../assets/site.css">', '<style>' + css + '</style>'));
+    assert.match(html, /<meta name="referrer" content="no-referrer">/u);
+    assert.ok(html.includes('id="open-app" href="nekowidget://public-window?window=' + path.slice(3) + '"'));
+    assert.match(html, /class="button primary" href="https:\/\/apps\.apple\.com\/app\/id6801962436"/u);
+    assert.deepEqual([...html.matchAll(/<link rel="canonical" href="([^"]+)"/gu)].map(m => m[1]), ['https://nekonomado.com' + path]);
+    assert.doesNotMatch(html, /<form|<iframe|<img|fetch\(|XMLHttpRequest|sendBeacon|<link rel="stylesheet"|apple-itunes-app/u);
+    const block = new RegExp('\\n' + path + "\\n  Cache-Control: public, max-age=0, must-revalidate, no-transform\\n  Content-Type: text/html; charset=utf-8\\n  ! Content-Security-Policy\\n  Content-Security-Policy: default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; script-src 'sha256-[A-Za-z0-9+/=]+'; style-src 'self' 'sha256-[A-Za-z0-9+/=]+' 'sha256-[A-Za-z0-9+/=]+'\\n", 'u');
+    assert.match(await readFile(join(out,'_headers'),'utf8'), block);
   }
   const h=await readFile(join(out,'_headers'),'utf8');
   // The deployed rules map orders the path-only root before the wildcard.

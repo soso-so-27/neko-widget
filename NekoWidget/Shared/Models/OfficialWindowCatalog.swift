@@ -27,6 +27,41 @@ enum Version1 {
     }
 }
 
+/// 12/28 (お店・団体のまど): whose cats a window shows and where to meet them.
+/// Entered once per window in the build-owned registry and never read from
+/// the feed, so a feed cannot send a person to a page the build did not name.
+struct PublicWindowHost: Hashable, Sendable {
+    enum Kind: Hashable, Sendable { case shop, shelter }
+    let kind: Kind
+    let name: String
+    let place: String?
+    let link: URL
+
+    init?(kind: Kind, name: String, place: String? = nil, link: String) {
+        guard let url = URL(string: link), let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              parts.scheme == "https", let host = parts.host, !host.isEmpty,
+              parts.user == nil, parts.password == nil, parts.port == nil,
+              Self.isLine(name), place.map(Self.isLine) ?? true else { return nil }
+        self.kind = kind
+        self.name = name
+        self.place = place
+        self.link = url
+    }
+
+    /// One short line: the row has room for a name and a place, not a notice.
+    private static func isLine(_ text: String) -> Bool {
+        (1...40).contains(text.count) && text == text.trimmingCharacters(in: .whitespacesAndNewlines)
+            && !text.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) })
+    }
+
+    var linkTitle: String {
+        switch kind {
+        case .shop: return NSLocalizedString("お店のページを見る", comment: "")
+        case .shelter: return NSLocalizedString("家族を募集中のページを見る", comment: "")
+        }
+    }
+}
+
 /// The build-owned registry defines which public windows the app offers.
 /// Unknown but well-formed source IDs remain identifiable without falling back
 /// to the legacy feed; discovery does not create definitions from remote data.
@@ -36,14 +71,23 @@ struct PublicWindowDefinition: Identifiable, Hashable, Sendable {
     let subtitle: String
     let endpoint: URL?
     let catID: String?
+    let host: PublicWindowHost?
+    /// True when `nekonomado.com/w/<id>` is published for this window.
+    let hasPage: Bool
 
-    init(id: String, displayName: String, subtitle: String, endpoint: URL?, catID: String? = nil) {
+    init(id: String, displayName: String, subtitle: String, endpoint: URL?, catID: String? = nil,
+         host: PublicWindowHost? = nil, hasPage: Bool = false) {
         self.id = id
         self.displayName = NSLocalizedString(displayName, comment: "Official window name")
         self.subtitle = NSLocalizedString(subtitle, comment: "Official window description")
         self.endpoint = endpoint
         self.catID = catID
+        self.host = host
+        self.hasPage = hasPage
     }
+
+    /// The link a shop puts on its own SNS, and the one 「このまどを共有」 hands over.
+    var shareURL: URL? { hasPage ? OfficialWindowRoute.pageURL(windowID: id) : nil }
 
     var widgetSourceID: String { Self.widgetSourceID(forWindowID: id) }
 
@@ -262,7 +306,34 @@ struct OfficialWindowRoute: Identifiable {
         self.photoID = photoID
     }
 
+    /// 12/28: `https://nekonomado.com/w/<window>`, a page with 「アプリで開く」
+    /// and the App Store button. The site association does not list it yet, so
+    /// iOS hands the app this address only once that is added; reading it from
+    /// this version on means no installed app is then left unable to open it.
+    static let pageHost = "nekonomado.com"
+
+    static func pageURL(windowID: String) -> URL? {
+        guard OfficialWindowCatalog.isIdentifier(windowID) else { return nil }
+        return URL(string: "https://" + pageHost + "/w/" + windowID)
+    }
+
+    /// Only the path is read: apps that open links add query items of their own.
+    private static func pageWindowID(_ url: URL) -> String? {
+        guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              parts.scheme == "https", parts.host?.lowercased() == pageHost,
+              parts.user == nil, parts.password == nil, parts.port == nil else { return nil }
+        let names = parts.path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        guard names.count == 3 || (names.count == 4 && names[3].isEmpty), names[0].isEmpty, names[1] == "w",
+              OfficialWindowCatalog.isIdentifier(names[2]) else { return nil }
+        return names[2]
+    }
+
     init?(url: URL) {
+        if let id = Self.pageWindowID(url) {
+            windowID = id
+            photoID = nil
+            return
+        }
         guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
               parts.scheme == "nekowidget",
               parts.path.isEmpty, parts.fragment == nil, parts.user == nil,
