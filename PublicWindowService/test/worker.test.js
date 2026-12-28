@@ -85,7 +85,11 @@ test('an owner creates a window, posts a photo, and a receiver reads the same ca
   assert.equal(image.headers.get('Content-Type'), 'image/jpeg');
   assert.deepEqual(new Uint8Array(await image.arrayBuffer()), jpeg());
   const about = await (await call(f, `/windows/${windowID}/window.json`)).json();
-  assert.deepEqual(about, { schemaVersion: 1, windowID, name: 'むぎとあめのまど', subtitle: 'きょうのふたり', place: '東京', link: 'https://www.instagram.com/example/', verified: false, paused: false, receivers: 0, full: false });
+  // リンクは、運営が確認済みにするまで外に出ない。
+  assert.deepEqual(about, { schemaVersion: 1, windowID, name: 'むぎとあめのまど', subtitle: 'きょうのふたり', place: '東京', verified: false, paused: false, receivers: 0, full: false });
+  await call(f, `/v1/operator/windows/${windowID}`, json('POST', { verified: true }, { Authorization: `Bearer ${f.env.OPERATOR_KEY}` }));
+  const checked = await (await call(f, `/windows/${windowID}/window.json`)).json();
+  assert.deepEqual([checked.verified, checked.link], [true, 'https://www.instagram.com/example/']);
 });
 
 test('the catalog passes the official window validator the app already trusts', async () => {

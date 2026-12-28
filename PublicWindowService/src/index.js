@@ -184,7 +184,10 @@ async function publicRead(env, id, file, head, now) {
     const receivers = await receiverCount(env, id);
     return reply({
       schemaVersion: 1, windowID: id, name: row.name, subtitle: row.subtitle,
-      ...(row.place === null ? {} : { place: row.place }), ...(row.link === null ? {} : { link: row.link }),
+      ...(row.place === null ? {} : { place: row.place }),
+      // 作った人が入れたリンクは、運営が見て確認済みにするまで外に出さない
+      // （まどを開いた人を、誰も確かめていないページへ送らないため）。
+      ...(row.link === null || row.verified !== 1 ? {} : { link: row.link }),
       verified: row.verified === 1, paused: row.status !== 'active', receivers, full: receivers >= row.receiver_limit,
     }, 200, undefined, head);
   }
