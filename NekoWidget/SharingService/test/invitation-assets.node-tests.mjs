@@ -77,8 +77,12 @@ test('packs both exact invitation paths from docs with hash-scoped active conten
     assert.ok(html.includes('id="open-app" href="nekowidget://public-window?window=' + path.slice(3) + '"'));
     assert.match(html, /class="button primary" href="https:\/\/apps\.apple\.com\/app\/id6801962436"/u);
     assert.deepEqual([...html.matchAll(/<link rel="canonical" href="([^"]+)"/gu)].map(m => m[1]), ['https://nekonomado.com' + path]);
-    assert.doesNotMatch(html, /<form|<iframe|<img|fetch\(|XMLHttpRequest|sendBeacon|<link rel="stylesheet"|apple-itunes-app/u);
-    const block = new RegExp('\\n' + path + "\\n  Cache-Control: public, max-age=0, must-revalidate, no-transform\\n  Content-Type: text/html; charset=utf-8\\n  ! Content-Security-Policy\\n  Content-Security-Policy: default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; script-src 'sha256-[A-Za-z0-9+/=]+'; style-src 'self' 'sha256-[A-Za-z0-9+/=]+' 'sha256-[A-Za-z0-9+/=]+'\\n", 'u');
+    assert.doesNotMatch(html, /<form|<iframe|fetch\(|XMLHttpRequest|sendBeacon|<link rel="stylesheet"|apple-itunes-app|<svg|ホーム画面|Home Screen/u);
+    // 12/28: one picture of what the window delivers, in place of a drawing. Nothing says a widget is needed.
+    assert.deepEqual([...html.matchAll(/<img\b[^>]*>/gu)].map(m => m[0].split('"')[1]), ['/w/images/' + path.slice(3) + '.jpg']);
+    assert.ok(html.includes('<meta property="og:image" content="https://nekonomado.com/w/images/' + path.slice(3) + '.jpg">'));
+    assert.ok(html.includes('<p>こんな1枚が届きます</p>') && html.includes('One like this arrives each day'));
+    const block = new RegExp('\\n' + path + "\\n  Cache-Control: public, max-age=0, must-revalidate, no-transform\\n  Content-Type: text/html; charset=utf-8\\n  ! Content-Security-Policy\\n  Content-Security-Policy: default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; img-src 'self'; script-src 'sha256-[A-Za-z0-9+/=]+'; style-src 'self' 'sha256-[A-Za-z0-9+/=]+' 'sha256-[A-Za-z0-9+/=]+'\\n", 'u');
     assert.match(await readFile(join(out,'_headers'),'utf8'), block);
   }
   const h=await readFile(join(out,'_headers'),'utf8');
@@ -174,6 +178,12 @@ test('packages exactly the landing page resources, and requires its private expo
   await assert.rejects(prepareInvitationAssets(out, store), {code: 'ENOENT'});
   await assert.rejects(access(out), {code: 'ENOENT'});
   for (const name of pressNames) await writeFile(join(store, 'press', name), name);
+  // 12/28: the window's picture comes from the same place, and must be a plain JPEG.
+  await assert.rejects(prepareInvitationAssets(out, store), {code: 'ENOENT'});
+  await mkdir(join(store, 'windows'));
+  const picture = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xdb]), Buffer.from('window picture')]);
+  await writeFile(join(store, 'windows', 'black-cats.jpg'), picture);
+  await writeFile(join(store, 'windows', 'unused.jpg'), 'private');
   const play = join(store, 'play-white');
   await mkdir(play);
   const fixture = Buffer.from('RIFF....WEBPtest');
@@ -185,7 +195,13 @@ test('packages exactly the landing page resources, and requires its private expo
   await assert.rejects(prepareInvitationAssets(out,store), /Invalid quiz export/);
   await assert.rejects(access(out), {code: 'ENOENT'});
   await writeFile(join(play, 'fur1.webp'), fixture);
+  await writeFile(join(store, 'windows', 'black-cats.jpg'), Buffer.concat([picture, Buffer.from('Exif')]));
+  await assert.rejects(prepareInvitationAssets(out, store), /Invalid window picture/);
+  await assert.rejects(access(out), {code: 'ENOENT'});
+  await writeFile(join(store, 'windows', 'black-cats.jpg'), picture);
   await prepareInvitationAssets(out, store);
+  assert.deepEqual(await readdir(join(out, 'w/images')), ['black-cats.jpg']);
+  assert.deepEqual(await readFile(join(out, 'w/images/black-cats.jpg')), picture);
   const routes = await readFile(join(out, '_redirects'), 'utf8');
   const rules = await readFile(join(out, '_headers'), 'utf8');
   const {createHash} = await import('node:crypto');

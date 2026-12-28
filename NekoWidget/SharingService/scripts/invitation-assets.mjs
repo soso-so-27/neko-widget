@@ -52,7 +52,12 @@ export async function preparePublicDocuments(output) {
     if (!id) throw Error('Unexpected window path');
     const html = (await readFile(join(repository, 'docs', path.slice(1)+'.html'), 'utf8')).replace(/\r\n/g, '\n');
     if (!html.includes('<link rel="stylesheet" href="../assets/site.css">')) throw Error('Expected shared stylesheet');
-    if (/<(?:form|input|iframe|img)\b|<script[^>]+src|\bon\w+\s*=|\b(?:fetch|XMLHttpRequest|sendBeacon)\b/iu.test(html)) throw Error('Unexpected active content');
+    if (/<(?:form|input|iframe)\b|<script[^>]+src|\bon\w+\s*=|\b(?:fetch|XMLHttpRequest|sendBeacon)\b/iu.test(html)) throw Error('Unexpected active content');
+    // One picture of what the window delivers, from this site only.
+    const pictures = [...html.matchAll(/<img\b[^>]*>/giu)].map(m => m[0]);
+    if (pictures.length !== 1 || !/^<img src="\/w\/images\/[a-z0-9-]+\.jpg" alt="[^"<>]+" width="720" height="720">$/u.test(pictures[0])
+        || !pictures[0].startsWith('<img src="/w/images/' + id + '.jpg"')
+        || !html.includes('<meta property="og:image" content="https://nekonomado.com/w/images/' + id + '.jpg">')) throw Error('Unapproved window picture');
     if (!html.includes('id="open-app" href="nekowidget://public-window?window=' + id + '"') || !html.includes('class="button primary" href="https://apps.apple.com/app/id6801962436"')) throw Error('Window target missing');
     if (!html.includes('<link rel="canonical" href="https://nekonomado.com' + path + '">')) throw Error('Window page names another address');
     return html.replace('<link rel="stylesheet" href="../assets/site.css">', '<style>' + css + '</style>');
@@ -61,7 +66,7 @@ export async function preparePublicDocuments(output) {
   let headers = baseHeaders;
   for (let i = 0; i < windowPages.length; i++) {
     const hashes = tag => [...windowPages[i].matchAll(new RegExp('<' + tag + '>([\\s\\S]*?)</' + tag + '>', 'g'))].map(m => hash(m[1])).join(' ');
-    headers += windowPaths[i] + "\n" + verifiedCache + "  Content-Type: text/html; charset=utf-8\n  ! Content-Security-Policy\n  Content-Security-Policy: default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; script-src " + hashes('script') + "; style-src 'self' " + hashes('style') + "\n";
+    headers += windowPaths[i] + "\n" + verifiedCache + "  Content-Type: text/html; charset=utf-8\n  ! Content-Security-Policy\n  Content-Security-Policy: default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; img-src 'self'; script-src " + hashes('script') + "; style-src 'self' " + hashes('style') + "\n";
   }
   for (let i = 0; i < pages.length; i++) {
     const hashes = tag => [...pages[i].matchAll(new RegExp('<' + tag + '>([\\s\\S]*?)</' + tag + '>', 'g'))].map(m => hash(m[1])).join(' ');
@@ -292,6 +297,13 @@ export async function prepareInvitationAssets(output, storeDirectory = join(repo
   ]);
   const press = await Promise.all(pressImages.map(async name =>
     [name, await readFile(join(storeDirectory, 'press', name))]));
+  const windowPictures = await Promise.all(windowPaths.map(async path => {
+    const name = path.slice(3) + '.jpg';
+    const picture = await readFile(join(storeDirectory, 'windows', name));
+    // A plain JPEG without the camera's or an editor's record.
+    if (picture.length > 200000 || picture.readUInt16BE(0) !== 0xffd8 || picture.includes('Exif') || picture.includes('http://ns.adobe.com')) throw Error('Invalid window picture ' + name);
+    return [name, picture];
+  }));
   const play = await readPlayPages(storeDirectory);
   const tools = await Promise.all([
     ...['/report/', '/tools/', '/en/tools/'].map(route => readToolPage(new Map(assets), route)),
@@ -299,6 +311,8 @@ export async function prepareInvitationAssets(output, storeDirectory = join(repo
   ]);
   await preparePublicDocuments(output);
   await writeInteractivePages(output, [...play, ...tools]);
+  await mkdir(join(output, 'w/images'));
+  for (const [name, content] of windowPictures) await writeFile(join(output, 'w/images', name), content);
   const pressDir = join(output, 'press/images');
   await mkdir(pressDir);
   for (const [name, content] of press) await writeFile(join(pressDir, name), content);
