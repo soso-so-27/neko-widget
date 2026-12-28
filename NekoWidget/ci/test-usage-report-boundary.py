@@ -119,7 +119,8 @@ class UsageReportBoundaryTests(unittest.TestCase):
         counter = source(COUNTER)
         defaults_writes = re.findall(r"\bdefaults\.set\(([^\n]+)\)", counter)
         self.assertEqual(set(defaults_writes), {"true, forKey: key", "records, forKey: Self.pendingPhotoSources",
-                                               "next.revision.uuidString, forKey: Self.consentKey"})
+                                               "next.revision.uuidString, forKey: Self.consentKey",
+                                               'enabled ? "on" : "off", forKey: Self.choiceKey'})
         self.assertIn('let key = "usageReporting.first." + event.name', counter)
         self.assertNotIn("UserDefaults.standard.set(", counter)
         self.assertNotIn("defaults.dictionaryRepresentation()", counter)
@@ -154,7 +155,22 @@ class UsageReportBoundaryTests(unittest.TestCase):
         self.assertEqual(counter.count('"usageReporting.enabled"'), 1)
         self.assertIn('removeObject(forKey: "usageReporting.enabled")', counter)
         self.assertIn('UsageConsentRecord.restore(preference:', counter)
-        toggle = block(counter, "    func setEnabled(_ value: Bool) {")
+        # 12/27: the switch and the one-time question record the choice; a
+        # new install starts on, an earlier one stays off until it answers.
+        switch = block(counter, "    func setEnabled(_ value: Bool) {")
+        self.assertIn("turnLocked(value)", switch)
+        self.assertIn("if enabled == value { noteChoiceLocked() }", switch)
+        settle = block(counter, "    func settleInitialChoice(isNewInstall: Bool) {")
+        self.assertIn("guard defaults.string(forKey: Self.choiceKey) == nil else { return }", settle)
+        self.assertIn("guard isNewInstall else { return }", settle)
+        self.assertNotIn("Self.choiceKey", block(counter, "    private func clearLocalUsage() {"))
+        app = source("NekoWidget/App/NekoWidgetApp.swift")
+        self.assertEqual(app.count("UsageCounter.shared.settleInitialChoice(isNewInstall: firstOpen)"), 1)
+        self.assertLess(app.index("UsageCounter.shared.settleInitialChoice(isNewInstall: firstOpen)"),
+                        app.index("UsageCounter.shared.countFirstTime(.firstOpen)"))
+        self.assertIn("UsageChoicePresenter.shared.isOn = repairsRecords", app)
+        self.assertIn("guard isOn, window == nil, UsageCounter.shared.awaitsChoice,", app)
+        toggle = block(counter, "    private func turnLocked(_ value: Bool) {")
         for required in ('permission?.revoke()', 'permission = nil', 'ledger = nil', 'clearLocalUsage()',
                          'guard save(UsageConsentRecord(', 'let next = UsagePermission(revision: UUID())'):
             self.assertIn(required, toggle)

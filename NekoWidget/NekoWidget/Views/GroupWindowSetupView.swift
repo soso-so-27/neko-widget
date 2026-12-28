@@ -1859,6 +1859,66 @@ struct LegacyWindowMembersScreen: View {
     }
 }
 
+// MARK: - Joining with a copied invitation (12/27)
+
+/// 12/27: someone invited before installing copies the invitation on its web
+/// page, installs, and joins with one tap, instead of going back to the
+/// message to open the link again. The clipboard is only asked whether it
+/// probably holds a link (that shows no system notice). Its content is read
+/// only when the person presses the system's paste button. The link goes to
+/// the same inbox as an opened link, and is never logged or saved
+/// (`InvitationPaste`, beside the link's own checks).
+/// Whether the paste row is offered. Refreshed when the app becomes active.
+@MainActor
+final class InvitationClipboard: ObservableObject {
+    static let shared = InvitationClipboard()
+    @Published fileprivate(set) var mayHoldLink = false
+
+    func refresh() async {
+        guard GroupWindowClientProvider.ui != nil else { return }
+        let wanted: Set<PartialKeyPath<UIPasteboard.DetectedValues>> = [\.probableWebURL]
+        let found = try? await UIPasteboard.general.detectedPatterns(for: wanted)
+        mayHoldLink = found?.isEmpty == false
+    }
+}
+
+/// Nothing at all unless the clipboard probably holds a link.
+struct InvitationPasteRow: View {
+    @ObservedObject private var clipboard = InvitationClipboard.shared
+    @State private var notFound = false
+
+    var body: some View {
+        if clipboard.mayHoldLink {
+            VStack(spacing: 8) {
+                Text("招待リンクをコピーしてある方は、ペーストで参加できます。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                PasteButton(payloadType: String.self) { strings in
+                    let link = strings.lazy.compactMap { InvitationPaste.invitation(in: $0) }.first
+                    Task { @MainActor in
+                        guard let link else { notFound = true; return }
+                        notFound = false
+                        clipboard.mayHoldLink = false
+                        GroupInvitationInbox.shared.receive(link)
+                    }
+                }
+                .buttonBorderShape(.capsule)
+                .accessibilityIdentifier("invitation-paste")
+                if notFound {
+                    Text("コピーした内容に、招待リンクが見つかりませんでした。届いたリンクをもう一度開いてください。")
+                        .font(.footnote)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("invitation-paste-not-found")
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+}
+
 // MARK: - Opening an invitation link
 
 /// The invitation link that was opened, held in memory only, until the join

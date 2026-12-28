@@ -90,6 +90,17 @@ struct VerifyGroupInvitationLink {
         for (name, url) in rejected {
             try check(GroupInvitationLink(url: url) == nil, "rejects \(name)")
         }
+        // 12/27: a copied invitation, alone or inside a message.
+        let copied = good.absoluteString
+        try check(InvitationPaste.invitation(in: copied) == parsed, "pasted link alone")
+        try check(InvitationPaste.invitation(in: "まどに招待します。\(copied)\nよろしくね") == parsed, "pasted link inside a message")
+        try check(InvitationPaste.invitation(in: "nekowidget://join#\(goodFragment)") == parsed, "pasted app link")
+        try check(InvitationPaste.invitation(in: "https://nekonomado.com/join#garbage 次の行 \(copied)") == parsed,
+                  "a malformed link before a valid one is skipped")
+        for other in ["", "こんにちは", "https://example.com/join#\(goodFragment)", "https://nekonomado.com/join",
+                      "https://nekonomado.com/family-join#\(goodFragment)", "http://nekonomado.com/join#\(goodFragment)"] {
+            try check(InvitationPaste.invitation(in: other) == nil, "pasted text without an invitation: \(other.prefix(24))")
+        }
         print("Group invitation link checks passed")
     }
 }

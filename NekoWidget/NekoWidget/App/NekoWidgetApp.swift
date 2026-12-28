@@ -57,6 +57,9 @@ struct NekoWidgetApp: App {
         // 12/25: the age range Apple shares where a law has the app check it
         // (nothing is asked elsewhere). Test launches keep their fixtures.
         if repairsRecords { AgeAssurancePresenter.shared.start() }
+        // 12/27: the one-time question about usage statistics, for an install
+        // from before sharing became the default. Test launches are not asked.
+        UsageChoicePresenter.shared.isOn = repairsRecords
         ShowcaseAppShortcuts.updateAppShortcutParameters()
 #if DEBUG
         if CommandLine.arguments.contains("--personal-archive-ui-fixture") {
@@ -273,9 +276,18 @@ struct ProductionAppRootView: View {
 #if !DEBUG && !INTERNAL_PRESENTATION
                 AppleInstallAttribution.shared.startIfNeeded(defaults: defaults, firstOpen: firstOpen)
 #endif
+                // 12/27 (owner): a new install shares usage statistics from
+                // the start; an install from before is asked once, after its
+                // first run is over.
+                UsageCounter.shared.settleInitialChoice(isNewInstall: firstOpen)
                 if firstOpen {
                     UsageCounter.shared.countFirstTime(.firstOpen)
+                } else if defaults.integer(forKey: OnboardingPresentationPersistence.completedVersionKey) != 0 {
+                    UsageChoicePresenter.shared.askIfNeeded()
                 }
+                // 12/27: whether a copied invitation can be offered (asks only
+                // if the clipboard probably holds a link; reads nothing).
+                Task { await InvitationClipboard.shared.refresh() }
                 // One small write at most once a day, for the review prompt's 3 days.
                 ReviewPromptPolicy.noteActive()
                 await UsageCounter.shared.appBecameActive(viewModel: viewModel,
@@ -319,6 +331,52 @@ private struct SharingRuntimeSelfTestRootView: View {
 }
 #endif
 
+
+/// 12/27 (owner): someone who installed before usage statistics became the
+/// default chooses once. Its own window, so it does not depend on whichever
+/// sheet or photo is open. Closing the app without answering asks again at
+/// the next opening; nothing is collected until an answer.
+@MainActor
+final class UsageChoicePresenter {
+    static let shared = UsageChoicePresenter()
+    var isOn = false
+    private var window: UIWindow?
+
+    func askIfNeeded() {
+        guard isOn, window == nil, UsageCounter.shared.awaitsChoice,
+              let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
+                  .first(where: { $0.activationState == .foregroundActive }) else { return }
+        let host = UIViewController()
+        host.view.backgroundColor = .clear
+        let overlay = UIWindow(windowScene: scene)
+        overlay.windowLevel = .alert
+        overlay.rootViewController = host
+        overlay.makeKeyAndVisible()
+        window = overlay
+        let alert = UIAlertController(
+            title: NSLocalizedString("利用統計を送ってもよいですか？", comment: ""),
+            message: NSLocalizedString("アプリの改善のために、機能ごとの利用回数などの統計を送ります。写真、猫の名前、メモの内容は送りません。設定の「利用統計の共有」でいつでも変えられます。", comment: ""),
+            preferredStyle: .alert)
+        for (title, share) in [(NSLocalizedString("送らない", comment: ""), false),
+                               (NSLocalizedString("送る", comment: ""), true)] {
+            let action = UIAlertAction(title: title, style: .default) { [weak self] _ in
+                UsageCounter.shared.setEnabled(share)
+                self?.close()
+            }
+            action.accessibilityIdentifier = share ? "usage-choice-share" : "usage-choice-decline"
+            alert.addAction(action)
+        }
+        alert.preferredAction = alert.actions.last
+        // The new window's controller is in the hierarchy by the next turn.
+        DispatchQueue.main.async { host.present(alert, animated: true) }
+    }
+
+    private func close() {
+        window?.isHidden = true
+        window?.windowScene?.windows.first { $0.windowLevel == .normal && !$0.isHidden }?.makeKey()
+        window = nil
+    }
+}
 
 /// Independent of navigation/sheet state; ordinary errors keep their current UI.
 /// 11/21: shown once per launch and closable. Only server requests stop
