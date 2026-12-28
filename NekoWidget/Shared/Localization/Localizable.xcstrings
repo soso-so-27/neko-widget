@@ -35,23 +35,6 @@
         }
       }
     },
-    "アプリの改善に協力する場合だけオンにしてください。オフでもすべての機能を使えます。": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You can help improve the app by sharing usage data. All features work with sharing off."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "アプリの改善に協力する場合だけオンにしてください。オフでもすべての機能を使えます。"
-          }
-        }
-      }
-    },
     "送る内容": {
       "extractionState": "manual",
       "localizations": {
@@ -59412,6 +59395,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "写真ギャラリー"
+          }
+        }
+      }
+    },
+    "利用統計を送ってもよいですか？": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send usage data?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "利用統計を送ってもよいですか？"
+          }
+        }
+      }
+    },
+    "アプリの改善のために、機能ごとの利用回数などの統計を送ります。写真、猫の名前、メモの内容は送りません。設定の「利用統計の共有」でいつでも変えられます。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To help improve the app, it sends statistics such as how often each feature is used. Usage data never includes photos, cat names, or the contents of notes. You can change this anytime under Share Usage Data in Settings."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリの改善のために、機能ごとの利用回数などの統計を送ります。写真、猫の名前、メモの内容は送りません。設定の「利用統計の共有」でいつでも変えられます。"
+          }
+        }
+      }
+    },
+    "送らない": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Don't Send"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "送らない"
+          }
+        }
+      }
+    },
+    "アプリの改善のための統計です。オフでもすべての機能を使えます。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usage data helps improve the app. All features work with sharing off."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリの改善のための統計です。オフでもすべての機能を使えます。"
           }
         }
       }
