@@ -21,6 +21,21 @@ enum InvitationAppLink {
     }
 }
 
+/// 12/27: the first valid invitation in pasted text (a message can carry
+/// words around the link). Anything else is nil; nothing is logged or kept.
+enum InvitationPaste {
+    static func invitation(in text: String) -> GroupInvitationLink? {
+        guard let pattern = try? NSRegularExpression(
+            pattern: #"(?:https://nekonomado\.com/join|nekowidget://join)#[A-Za-z0-9=&%._~+\-]+"#) else { return nil }
+        for match in pattern.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+            guard let found = Range(match.range, in: text), let raw = URL(string: String(text[found])) else { continue }
+            let url = InvitationAppLink.universal(from: raw) ?? raw
+            if GroupInvitationLink.isCandidate(url), let link = GroupInvitationLink(url: url) { return link }
+        }
+        return nil
+    }
+}
+
 /// An invitation link opened on this iPhone:
 /// `https://nekonomado.com/join#v=3&w=<window>&i=<invitation>&s=<invite key>&o=<owner key>`.
 /// Both keys live only in the fragment, which a browser never sends to the

@@ -4240,6 +4240,8 @@ struct WindowEntryCard<Destination: View>: View {
                 .buttonStyle(.borderedProminent)
                 .buttonBorderShape(typeSize.isAccessibilitySize ? .roundedRectangle(radius: 16) : .capsule)
                 .accessibilityIdentifier("group-window-empty-create")
+                // 12/27: invited before installing: join with the copied link.
+                InvitationPasteRow()
             }
             .padding(16)
         }
@@ -5032,6 +5034,8 @@ struct GroupWindowListSection: View {
                             }
                             .accessibilityIdentifier("group-window-empty-create")
                         }
+                        // 12/27: invited before installing: join with the copied link.
+                        InvitationPasteRow()
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 20)
