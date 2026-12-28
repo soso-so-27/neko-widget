@@ -3721,7 +3721,14 @@ private struct WindowListView: View {
     @State private var guidedPublicWindow: PublicWindowPresentationSource?
     /// The official windows were read once since this list was made.
     @State private var refreshedPublicWindows = false
-    let publicWindows: [PublicWindowPresentationSource]
+    /// The windows this build offers (or the ones a preview handed in).
+    private let offeredPublicWindows: [PublicWindowPresentationSource]
+    /// 12/29 (みんなに公開するまど): the windows people made that this iPhone
+    /// receives. Read again whenever the list reloads, so one received from a
+    /// link is in the list as soon as its screen closes.
+    @State private var receivedPublicWindows: [PublicWindowPresentationSource]
+    private let listsReceivedPublicWindows: Bool
+    private var publicWindows: [PublicWindowPresentationSource] { offeredPublicWindows + receivedPublicWindows }
     let tabVisit: UUID?
     let usageVisit: UUID?
     let entryPhotos: () -> [PlusOfferPhoto]
@@ -3734,13 +3741,22 @@ private struct WindowListView: View {
         self.entryPhotos = entryPhotos
         self.usageVisit = usageVisit
         self.tabVisit = tabVisit
-        let sources = publicWindows ?? OfficialWindowConfiguration.definitions.map { definition in
+        let offered = publicWindows ?? OfficialWindowConfiguration.definitions(baseFeedURL: OfficialWindowConfiguration.feedURL).map { definition in
             definition.id == officialStore.windowID
                 ? PublicWindowPresentationSource(store: officialStore, refresh: refreshOfficialFeed, preview: previewOfficialFeed)
                 : PublicWindowPresentationSource(store: .forWindow(definition))
         }
-        self.publicWindows = sources
-        _publicStates = State(initialValue: Dictionary(uniqueKeysWithValues: sources.map { ($0.id, $0.store.snapshot()) }))
+        offeredPublicWindows = offered
+        listsReceivedPublicWindows = publicWindows == nil
+        let received = publicWindows == nil ? Self.receivedSources() : []
+        _receivedPublicWindows = State(initialValue: received)
+        _publicStates = State(initialValue: Dictionary((offered + received).map { ($0.id, $0.store.snapshot()) },
+                                                       uniquingKeysWith: { first, _ in first }))
+    }
+
+    private static func receivedSources() -> [PublicWindowPresentationSource] {
+        PublicWindowRegistry.definitions(baseFeedURL: OfficialWindowConfiguration.feedURL)
+            .map { PublicWindowPresentationSource(store: .forWindow($0)) }
     }
 
     @ViewBuilder private var groupSection: some View {
@@ -3881,7 +3897,10 @@ private struct WindowListView: View {
     @State private var publicNewWindowIDs: Set<String> = []
 
     private func reloadPublicStates() {
-        let states = Dictionary(uniqueKeysWithValues: publicWindows.map { ($0.id, $0.store.snapshot()) })
+        let received = listsReceivedPublicWindows ? Self.receivedSources() : []
+        if received.map(\.id) != receivedPublicWindows.map(\.id) { receivedPublicWindows = received }
+        let publicWindows = offeredPublicWindows + received
+        let states = Dictionary(publicWindows.map { ($0.id, $0.store.snapshot()) }, uniquingKeysWith: { first, _ in first })
         publicStates = states
         publicNewWindowIDs = Set(publicWindows.filter { source in
             guard let state = states[source.id], state.isSubscribed else { return false }

@@ -86,6 +86,19 @@ struct PublicWindowDefinition: Identifiable, Hashable, Sendable {
         self.hasPage = hasPage
     }
 
+    /// 12/29 (みんなに公開するまど): a window a person made. Its name is theirs,
+    /// so it is shown as written and never looked up as a translation key.
+    /// No host and no page: a link somebody typed is not shown by this build.
+    init(receivedID id: String, name: String, subtitle: String, endpoint: URL?) {
+        self.id = id
+        self.displayName = name
+        self.subtitle = subtitle
+        self.endpoint = endpoint
+        self.catID = nil
+        self.host = nil
+        self.hasPage = false
+    }
+
     /// The link a shop puts on its own SNS, and the one 「このまどを共有」 hands over.
     var shareURL: URL? { hasPage ? OfficialWindowRoute.pageURL(windowID: id) : nil }
 

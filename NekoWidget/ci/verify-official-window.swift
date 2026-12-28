@@ -209,6 +209,58 @@ struct OfficialWindowChecks {
             check(invalid.endpoint == nil, "Unpinned endpoint shape accepted")
             rejects("invalid endpoint subscription") { try invalid.setSubscribed(true) }
         }
+        // 12/29 (みんなに公開するまど): windows people made are listed on the
+        // device exactly while they are received, and stay on the feed origin.
+        let made = "w-0123456789abcdef"
+        for bad in ["w-0123456789abcde", "w-0123456789abcdef0", "w-0123456789ABCDEF", "x-0123456789abcdef",
+                    "w_0123456789abcdef", "black-cats", "official-cats", ""] {
+            check(!PublicWindowRegistry.isMadeByPerson(bad), "A build-owned or malformed ID passed as a person's window")
+        }
+        check(PublicWindowRegistry.isMadeByPerson(made), "A person's window ID was refused")
+        check(ReceivedPublicWindow(id: "black-cats", name: "のわのまど", subtitle: "x") == nil
+              && ReceivedPublicWindow(id: made, name: "", subtitle: "x") == nil
+              && ReceivedPublicWindow(id: made, name: " むぎ", subtitle: "x") == nil
+              && ReceivedPublicWindow(id: made, name: "むぎ\nあめ", subtitle: "x") == nil
+              && ReceivedPublicWindow(id: made, name: String(repeating: "あ", count: 31), subtitle: "x") == nil
+              && ReceivedPublicWindow(id: made, name: "むぎ", subtitle: String(repeating: "あ", count: 61)) == nil,
+              "A window card outside its limits was accepted")
+        let madeRoot = root.appendingPathComponent("made-" + UUID().uuidString, isDirectory: true)
+        let feed = URL(string: "https://official.invalid/catalog.json")!
+        check(PublicWindowRegistry.all(containerURL: madeRoot).isEmpty
+              && PublicWindowRegistry.definition(for: made, baseFeedURL: feed, containerURL: madeRoot) == nil,
+              "A window nobody received was listed")
+        let madeDefinition = PublicWindowRegistry.definition(
+            ReceivedPublicWindow(id: made, name: "むぎとあめのまど", subtitle: "毎日1枚")!, baseFeedURL: feed)
+        check(madeDefinition.endpoint?.absoluteString == "https://official.invalid/windows/" + made + "/catalog.json"
+              && madeDefinition.displayName == "むぎとあめのまど" && madeDefinition.host == nil
+              && madeDefinition.shareURL == nil && madeDefinition.catID == nil,
+              "A person's window left the feed origin or gained a link")
+        let madeStore = OfficialWindowStore.forWindow(madeDefinition, containerURL: madeRoot)
+        try madeStore.setSubscribed(true)
+        check(madeStore.snapshot().isSubscribed
+              && PublicWindowRegistry.all(containerURL: madeRoot).map(\.id) == [made]
+              && PublicWindowRegistry.definition(for: made, baseFeedURL: feed, containerURL: madeRoot) == madeDefinition,
+              "A received window was not listed")
+        try madeStore.setSubscribed(true)
+        check(PublicWindowRegistry.all(containerURL: madeRoot).count == 1, "Receiving twice listed a window twice")
+        try madeStore.setSubscribed(false)
+        check(!madeStore.snapshot().isSubscribed && PublicWindowRegistry.all(containerURL: madeRoot).isEmpty,
+              "A stopped window stayed listed")
+        let unreachable = OfficialWindowStore.forWindow(
+            PublicWindowRegistry.definition(ReceivedPublicWindow(id: made, name: "A", subtitle: "B")!, baseFeedURL: nil),
+            containerURL: madeRoot)
+        rejects("a person's window without a configured feed") { try unreachable.setSubscribed(true) }
+        check(PublicWindowRegistry.all(containerURL: madeRoot).isEmpty, "An unreachable window was listed")
+        func cardJSON(_ fields: String) -> Data { Data(("{" + fields + "}").utf8) }
+        let goodCard = "\"schemaVersion\":1,\"windowID\":\"" + made + "\",\"name\":\"むぎ\",\"subtitle\":\"毎日\",\"verified\":false,\"paused\":false,\"receivers\":3,\"full\":false"
+        check((try? PublicWindowRegistry.card(from: cardJSON(goodCard), expectedID: made))?.name == "むぎ", "A valid window card was refused")
+        for badCard in [goodCard.replacingOccurrences(of: "\"paused\":false", with: "\"paused\":true"),
+                        goodCard.replacingOccurrences(of: made, with: "w-fedcba9876543210"),
+                        goodCard.replacingOccurrences(of: "\"schemaVersion\":1", with: "\"schemaVersion\":2"),
+                        goodCard.replacingOccurrences(of: "\"name\":\"むぎ\"", with: "\"name\":\"\"")] {
+            rejects("window card") { _ = try PublicWindowRegistry.card(from: cardJSON(badCard), expectedID: made) }
+        }
+        check(OfficialWindowConfiguration.definition(for: made) == nil, "An unreceived window resolved without a container")
         let productionDefinitions = OfficialWindowConfiguration.definitions(baseFeedURL: OfficialWindowConfiguration.feedURL, blackCatDailyEnabled: true)
         check(productionDefinitions.map(\.id) == ["black-cats"], "Unavailable public windows appeared in discovery")
         check(OfficialWindowConfiguration.definitions(baseFeedURL: endpoint, blackCatDailyEnabled: false).map(\.id)

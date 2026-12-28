@@ -59619,6 +59619,142 @@
           }
         }
       }
+    },
+    "時間をおいて、もう一度リンクを開いてください。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wait a little, then open the link again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "時間をおいて、もう一度リンクを開いてください。"
+          }
+        }
+      }
+    },
+    "このまどは、ねこのまどを使っている人が作りました。写真は、作った人が出しています。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A person who uses Whisker Window made this window. Its photos are posted by the person who made it."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このまどは、ねこのまどを使っている人が作りました。写真は、作った人が出しています。"
+          }
+        }
+      }
+    },
+    "このまどを通報": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Report this window"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このまどを通報"
+          }
+        }
+      }
+    },
+    "猫の写真ではない": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not a cat photo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "猫の写真ではない"
+          }
+        }
+      }
+    },
+    "人や個人の情報が写っている": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows a person or personal information"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "人や個人の情報が写っている"
+          }
+        }
+      }
+    },
+    "通報を受け付けました。運営が確認します。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Report received. We’ll look into it."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通報を受け付けました。運営が確認します。"
+          }
+        }
+      }
+    },
+    "送れませんでした。時間をおいて、もう一度お試しください。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t send it. Wait a little, then try again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "送れませんでした。時間をおいて、もう一度お試しください。"
+          }
+        }
+      }
+    },
+    "このまどは、受け取れる人数がいっぱいです。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This window can’t take any more people right now."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このまどは、受け取れる人数がいっぱいです。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
