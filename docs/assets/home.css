@@ -70,7 +70,7 @@ summary::-webkit-details-marker{display:none}
 .fr i{left:50%;bottom:4.4cqw;transform:translateX(-50%);padding:0 4.4cqw;height:8.4cqw;display:grid;place-items:center;border-radius:5cqw;background:#2b2622b8;color:#fff;font-style:normal;font-weight:600;font-size:3.9cqw;letter-spacing:.04em;white-space:nowrap}
 .fr u{left:5cqw;bottom:5.4cqw;color:#fff;text-decoration:none;font-weight:700;font-size:3.9cqw;text-shadow:0 0 1.6cqw #0009}
 .say{z-index:4;right:-3.4cqw;top:11.4cqw;height:12.2cqw;padding:0 4.8cqw;display:grid;place-items:center;border-radius:3.8cqw;background:#2f7bf5;color:#fff;font-weight:700;font-size:4.6cqw;letter-spacing:.05em;white-space:nowrap;transform:rotate(3.2deg);box-shadow:0 1.4cqw 3.4cqw #1b4fb533}
-.say.s3{top:82cqw;height:auto;padding:3.1cqw 4.8cqw 3.5cqw;display:block;line-height:1.5;transform:rotate(-2.6deg)}
+.say.s3{top:77cqw;height:auto;padding:3.1cqw 4.8cqw 3.5cqw;display:block;line-height:1.5;transform:rotate(-2.6deg)}
 .say small{position:static!important;display:block;font-size:3.3cqw;font-weight:500;letter-spacing:.06em;opacity:.92}
 .app{left:0;right:0;top:103.6cqw;text-align:center;font-size:2.9cqw;color:#6f655b}
 /* A three-step story inside the widget: 3 years ago today, today's one, one from the family. */
@@ -260,8 +260,8 @@ header.wrap{flex-wrap:wrap;gap:6px 10px}header .brand,header nav a{white-space:n
 .t-read img:nth-child(1){transform:translateX(-88%) rotate(-6deg)}
 .t-read img:nth-child(2){transform:translateX(-14%) rotate(5deg)}
 .box[open]{grid-column:1/-1}
-.box[open]>summary{display:flex;align-items:center;gap:14px;padding:12px 14px 12px 12px}
-.box[open]>summary .tile{width:60px;aspect-ratio:1;flex:none}.box[open]>summary>span:last-child{flex:1}
+.box[open]>summary{display:flex;align-items:center;padding:16px 16px 16px 20px}
+.box[open]>summary .tile{display:none}.box[open]>summary>span:last-child{flex:1}
 .box[open]>summary b{margin:0}.box[open]>summary i{margin:0}.box[open]>summary i{display:none}
 .box>section,.box>section.features,.box>section.faq,.box>section.reads{width:auto;background:none;border:0;padding:8px 22px 28px;text-align:left}
 .box .wrap{width:auto}
