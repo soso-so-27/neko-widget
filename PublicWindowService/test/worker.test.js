@@ -250,3 +250,70 @@ test('unknown paths, query strings and wrong methods are refused', async () => {
   assert.equal(head.status, 200);
   assert.equal(await head.text(), '');
 });
+
+const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Version/26.0 Mobile/15E148 Safari/604.1';
+const browse = (agent, language = 'ja-JP') => ({ headers: { 'User-Agent': agent, 'Accept-Language': language } });
+
+test('the link opens a page with the window name, its latest photo, and both ways into the app', async () => {
+  const f = setup(), { windowID, ownerKey } = await created(f, { name: 'むぎ<と>あめ', subtitle: 'きょうの"ふたり"' });
+  const at = Date.parse('2026-12-28T03:00:00Z');
+  await call(f, `/v1/windows/${windowID}/photos`, photo(ownerKey), at);
+  await call(f, `/v1/windows/${windowID}/photos`, photo(ownerKey, jpeg(800, 600), { catName: 'あめ' }), at + 60_000);
+  // リンクを開くアプリが足す ?… があっても開く。
+  const response = await call(f, `/w/${windowID}?fbclid=abc`, browse(iphone), at + 120_000);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('Content-Type'), 'text/html; charset=utf-8');
+  assert.match(response.headers.get('Content-Security-Policy'), /^default-src 'none'/);
+  const html = await response.text();
+  assert.equal(html.includes('<script'), false);
+  assert.ok(html.includes('<h1>むぎ&lt;と&gt;あめ</h1>'));
+  assert.ok(html.includes('きょうの&quot;ふたり&quot;'));
+  assert.equal(html.includes('むぎ<と>'), false);
+  assert.ok(html.includes(`<meta property="og:image" content="${base}/w/${windowID}/photo.jpg">`));
+  assert.ok(html.includes(`href="nekowidget://public-window?window=${windowID}"`));
+  assert.ok(html.includes('href="https://apps.apple.com/app/id6801962436"'));
+  assert.ok(html.includes('alt="あめの写真" width="800" height="600"'));
+  for (const word of ['無料', '有料', 'お試し', '円']) assert.equal(html.includes(word), false);
+  const image = await call(f, `/w/${windowID}/photo.jpg`, {}, at + 120_000);
+  assert.equal(image.headers.get('Content-Type'), 'image/jpeg');
+  assert.deepEqual(new Uint8Array(await image.arrayBuffer()), jpeg(800, 600));
+  assert.equal((await call(f, `/w/${windowID}`, { method: 'POST' })).status, 405);
+  const head = await call(f, `/w/${windowID}`, { method: 'HEAD' });
+  assert.deepEqual([head.status, await head.text()], [200, '']);
+});
+
+test('the page speaks English to an English browser and tells other devices where it works', async () => {
+  const f = setup(), { windowID } = await created(f);
+  const english = await (await call(f, `/w/${windowID}`, browse(iphone, 'en-US,en;q=0.9'))).text();
+  assert.ok(english.includes('<html lang="en">'));
+  assert.ok(english.includes('Open in Whisker Window'));
+  assert.ok(english.includes('href="/en/privacy/"'));
+  // 写真がまだないまどは、見出し画像も写真の枠も出さない。
+  assert.equal(english.includes('og:image'), false);
+  assert.equal(english.includes('<img'), false);
+  assert.equal((await call(f, `/w/${windowID}/photo.jpg`)).status, 404);
+  const android = await (await call(f, `/w/${windowID}`, browse('Mozilla/5.0 (Linux; Android 16; Pixel 10)'))).text();
+  assert.ok(android.includes('いまはiPhoneだけで使えます'));
+  assert.equal(android.includes('nekowidget://'), false);
+  const desktop = await (await call(f, `/w/${windowID}`, browse('Mozilla/5.0 (Windows NT 10.0; Win64; x64)'))).text();
+  assert.ok(desktop.includes('iPhoneでこのページを開いてください'));
+  const line = await (await call(f, `/w/${windowID}`, browse(iphone + ' Line/15.0.0'))).text();
+  assert.ok(line.includes('Safariで開く'));
+  assert.ok(line.includes('nekowidget://'));
+});
+
+test('a paused, removed or unknown window shows neither its name nor its photo', async () => {
+  const f = setup(), { windowID, ownerKey } = await created(f);
+  await call(f, `/v1/windows/${windowID}/photos`, photo(ownerKey));
+  await call(f, `/v1/operator/windows/${windowID}`, json('POST', { status: 'paused' }, { Authorization: `Bearer ${f.env.OPERATOR_KEY}` }));
+  for (const id of [windowID, 'w-0000000000000000']) {
+    const response = await call(f, `/w/${id}`, browse(iphone));
+    assert.equal(response.status, 404);
+    const html = await response.text();
+    assert.ok(html.includes('このまどは、いま開けません。'));
+    assert.equal(html.includes('むぎとあめのまど'), false);
+    assert.equal((await call(f, `/w/${id}/photo.jpg`)).status, 404);
+  }
+  assert.equal((await call(setup({ PUBLIC_WINDOWS_ENABLED: 'NO' }), `/w/${windowID}`)).status, 503);
+  assert.equal((await call(f, '/w/black-cats')).status, 404);
+});

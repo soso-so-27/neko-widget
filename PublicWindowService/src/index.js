@@ -200,6 +200,85 @@ async function publicRead(env, id, file, head, now) {
   return reply(bytes, 200, 'image/jpeg', head);
 }
 
+// 12/29: リンクや QR コードを開いた人が見るページ。アプリを入れていない人には入れ方を、
+// 入れてある人には「アプリで開く」を出す。スクリプトは使わず、言語と端末はここで見分ける。
+// 止まっているまど・消えたまどは、名前も写真も出さない。
+const HTML = 'text/html; charset=utf-8';
+const PAGE_HEADERS = {
+  'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  Vary: 'User-Agent, Accept-Language',
+};
+const esc = value => value.replace(/[&<>"']/g, mark => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[mark]);
+const WORDS = {
+  ja: {
+    app: 'ねこのまど', privacy: ['/privacy/', 'プライバシーポリシー'], sample: 'こんな1枚が届きます',
+    lead: name => `「${name}」の写真が、ねこのまどに届きます。`,
+    maker: 'このまどは、ねこのまどを使っている人が作りました。',
+    android: 'ねこのまどは、いまはiPhoneだけで使えます。', desktop: 'iPhoneでこのページを開いてください。',
+    store: 'App Store で入れる', after: '入れたら、このページをもう一度開いて「アプリで開く」を押してください。',
+    between: '入れてあるときは', open: 'アプリで開く',
+    inApp: 'うまく開かないときは、右上のメニューから「Safariで開く」を選んでください。',
+    gone: 'このまどは、いま開けません。', photoOf: cat => `${cat}の写真`,
+  },
+  en: {
+    app: 'Whisker Window', privacy: ['/en/privacy/', 'Privacy Policy'], sample: 'One like this arrives',
+    lead: name => `Photos from “${name}” arrive in Whisker Window.`,
+    maker: 'This window was made by a person who uses Whisker Window.',
+    android: 'Whisker Window is available on iPhone only.', desktop: 'Open this page on your iPhone.',
+    store: 'Get it on the App Store', after: 'After installing Whisker Window, open this page again and tap Open in Whisker Window.',
+    between: 'Already installed?', open: 'Open in Whisker Window',
+    inApp: 'If the app doesn’t open, choose Open in Safari from the browser menu.',
+    gone: 'This window can’t be opened right now.', photoOf: cat => `A photo of ${cat}`,
+  },
+};
+const PAGE_STYLE = `[hidden]{display:none!important}.stage{background:var(--bg);border-radius:22px;padding:28px 16px 18px;text-align:center;margin-bottom:24px}`
+  + `.stage img{width:min(300px,100%);height:auto;display:block;margin:0 auto;border-radius:24px}.stage p{margin:14px auto 0;color:var(--muted);font-size:.92rem}`
+  + `.button{display:block;text-align:center;text-decoration:none;font-weight:600;border-radius:14px;padding:14px 18px;border:1px solid var(--border);margin-top:8px}`
+  + `.button.primary{background:var(--accent);color:#fff;border-color:var(--accent);margin-top:20px}.between{text-align:center;margin:14px 0 0}`;
+
+function shell(language, words, title, head, main) {
+  return `<!doctype html>\n<html lang="${language}">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n`
+    + `<meta name="referrer" content="no-referrer">\n<meta name="robots" content="noindex">\n${head}<title>${title}</title>\n`
+    + `<link rel="stylesheet" href="/assets/site.css">\n<style>${PAGE_STYLE}</style>\n</head>\n<body>\n<header><p class="eyebrow">${words.app}</p></header>\n`
+    + `<main>\n${main}<p class="updated"><a href="${words.privacy[0]}">${words.privacy[1]}</a></p>\n</main>\n</body>\n</html>\n`;
+}
+
+async function page(request, env, id, head, now) {
+  const language = /^\s*en\b/i.test(request.headers.get('Accept-Language') ?? '') ? 'en' : 'ja', words = WORDS[language];
+  const row = await env.DB.prepare('SELECT * FROM windows WHERE id = ?').bind(id).first();
+  if (!row || row.status !== 'active') {
+    return reply(shell(language, words, esc(words.app), '', `<h1>${esc(words.gone)}</h1>\n`), 404, HTML, head, PAGE_HEADERS);
+  }
+  const origin = new URL(request.url).origin, address = `${origin}/w/${id}`, name = esc(row.name), lead = esc(words.lead(row.name));
+  const [latest] = await activePhotos(env, id, now);
+  const agent = request.headers.get('User-Agent') ?? '';
+  const device = /Android/i.test(agent) ? 'android' : !/iPhone|iPad|iPod/.test(agent) ? 'desktop'
+    : /\bLine\/|Instagram|FBAN|FBAV|FB_IAB|MicroMessenger/.test(agent) ? 'in-app' : 'iphone';
+  const meta = `<meta name="description" content="${lead}">\n<link rel="canonical" href="${address}">\n<meta property="og:type" content="website">\n`
+    + `<meta property="og:site_name" content="${words.app}">\n<meta property="og:url" content="${address}">\n<meta property="og:title" content="${name}">\n`
+    + `<meta property="og:description" content="${lead}">\n` + (latest ? `<meta property="og:image" content="${address}/photo.jpg">\n` : '');
+  const stage = latest
+    ? `<div class="stage"><img src="/w/${id}/photo.jpg" alt="${esc(words.photoOf(latest.cat_name))}" width="${latest.width}" height="${latest.height}"><p>${words.sample}</p></div>\n` : '';
+  const steps = device === 'android' ? `<p class="updated">${words.android}</p>\n`
+    : device === 'desktop' ? `<p>${words.desktop}</p>\n`
+      : `<div id="steps"><a class="button primary" href="https://apps.apple.com/app/id6801962436">${words.store}</a>\n<p class="updated">${esc(words.after)}</p>\n`
+        + `<p class="updated between">${words.between}</p>\n<a class="button" id="open-app" href="nekowidget://public-window?window=${id}">${words.open}</a></div>\n`
+        + (device === 'in-app' ? `<p class="updated">${esc(words.inApp)}</p>\n` : '');
+  const main = `${stage}<h1>${name}</h1>\n<p id="lead">${esc(row.subtitle)}</p>\n<p class="updated">${lead}</p>\n${steps}<p class="updated">${esc(words.maker)}</p>\n`;
+  return reply(shell(language, words, `${name} — ${words.app}`, meta, main), 200, HTML, head, PAGE_HEADERS);
+}
+
+// ページとリンクの見出し画像に使う、いちばん新しい1枚。
+async function pagePhoto(env, id, head, now) {
+  const row = await env.DB.prepare('SELECT status FROM windows WHERE id = ?').bind(id).first();
+  const [latest] = row?.status === 'active' ? await activePhotos(env, id, now) : [];
+  const object = latest ? await env.PHOTOS.get(`windows/${id}/${latest.sha256}.jpg`) : null;
+  if (!object) return reply('Not found', 404, 'text/plain; charset=utf-8', head);
+  const bytes = new Uint8Array(await object.arrayBuffer());
+  if (await digest(bytes) !== latest.sha256) return reply('Feed temporarily unavailable', 503, 'text/plain; charset=utf-8', head);
+  return reply(bytes, 200, 'image/jpeg', head);
+}
+
 async function receive(request, env, id, now) {
   const { token } = await readJSON(request, ['token']);
   if (typeof token !== 'string' || !KEY.test(token)) refuse(422, 'invalid_token');
@@ -270,8 +349,14 @@ export default {
     // 入口の門。持ち主が開けると決めるまで、何も受け取らず、何も返さない。
     if (env.PUBLIC_WINDOWS_ENABLED !== 'YES') return reply('Public windows are closed', 503, 'text/plain; charset=utf-8', head);
     const url = new URL(request.url), method = request.method;
-    if (url.search) return reply('Not found', 404, 'text/plain; charset=utf-8', head);
     try {
+      // ページだけは、リンクを開くアプリが足す ?… を読まずに通す。
+      const shown = /^\/w\/(w-[a-f0-9]{16})(\/photo\.jpg)?\/?$/.exec(url.pathname);
+      if (shown && !(shown[2] && url.pathname.endsWith('/'))) {
+        if (method !== 'GET' && !head) return reply('Method not allowed', 405, 'text/plain; charset=utf-8', false, { Allow: 'GET, HEAD' });
+        return shown[2] ? await pagePhoto(env, shown[1], head, now) : await page(request, env, shown[1], head, now);
+      }
+      if (url.search) return reply('Not found', 404, 'text/plain; charset=utf-8', head);
       const read = /^\/windows\/(w-[a-f0-9]{16})\/(catalog\.json|window\.json|[a-f0-9]{64}\.jpg)$/.exec(url.pathname);
       if (read) {
         if (method !== 'GET' && !head) return reply('Method not allowed', 405, 'text/plain; charset=utf-8', false, { Allow: 'GET, HEAD' });
