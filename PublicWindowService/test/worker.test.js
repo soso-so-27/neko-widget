@@ -269,6 +269,32 @@ test('removing a window deletes its photos and receivers and it stops answering'
   assert.equal((await call(f, `/v1/windows/${windowID}/photos`, photo(ownerKey))).status, 404);
 });
 
+test('the operator screen holds no data, runs only its own script, and builds what it shows as text', async () => {
+  const f = setup();
+  await created(f, { name: '<img src=x onerror=alert(1)>', subtitle: 'ひとこと' }, false);
+  const shown = await call(f, '/operator');
+  assert.equal(shown.status, 200);
+  const policy = shown.headers.get('Content-Security-Policy');
+  assert.match(policy, /default-src 'none'/);
+  assert.match(policy, /script-src 'self'(;|$)/);
+  assert.match(policy, /frame-ancestors 'none'/);
+  assert.equal(shown.headers.get('Cache-Control'), 'no-store');
+  const html = await shown.text();
+  assert.match(html, /<script src="\/operator\.js"><\/script>/);
+  assert.doesNotMatch(html, /onerror|w-[a-f0-9]{16}|operator-key/);
+  const script = await call(f, '/operator.js');
+  assert.equal(script.headers.get('Content-Type'), 'text/javascript; charset=utf-8');
+  const code = await script.text();
+  assert.doesNotMatch(code, /innerHTML|insertAdjacentHTML|document\.write|localStorage|sessionStorage|cookie|eval\(/);
+  assert.match(code, /\/v1\/operator\/windows/);
+  new Function(code.replace("'use strict';", "'use strict'; return;"));
+  assert.equal((await call(f, '/operator?x=1')).status, 404);
+  assert.equal((await call(f, '/operator', { method: 'POST' })).status, 404);
+  const shut = setup({ OPERATOR_KEY: undefined });
+  assert.equal((await call(shut, '/operator')).status, 404);
+  assert.equal((await call(shut, '/operator.js')).status, 404);
+});
+
 test('the operator door stays shut without a configured key', async () => {
   const f = setup({ OPERATOR_KEY: undefined }), { windowID } = await created(f);
   assert.equal((await call(f, `/v1/operator/windows/${windowID}`, json('POST', { status: 'paused' }, { Authorization: 'Bearer ' + 'k'.repeat(40) }))).status, 404);

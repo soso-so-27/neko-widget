@@ -379,6 +379,94 @@ async function operate(request, env, id, now) {
   return reply({ status: row.status, verified: row.verified === 1, receiverLimit: row.receiver_limit, photoLimit: row.photo_limit, openReports: open.n });
 }
 
+// 運営が申し込みを見て通す画面。画面そのものは何も持たず、鍵を入れたあとに上の API を呼ぶ。
+// 鍵は入力欄にあるあいだだけ使い、保存しない。運営の鍵を設定していないあいだは、画面も出さない。
+const OPERATOR_HEADERS = {
+  'Content-Security-Policy': "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  'X-Frame-Options': 'DENY', 'X-Robots-Tag': 'noindex',
+};
+const OPERATOR_PAGE = `<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>公開のまどの申し込み</title>
+<style>
+body{font:16px/1.6 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;margin:0;padding:20px 16px 48px;background:#f2f2f7;color:#1c1c1e}
+main{max-width:560px;margin:0 auto}h1{font-size:20px;margin:0 0 16px}
+form{display:flex;gap:8px}input{flex:1;min-width:0;font:inherit;padding:12px;border:1px solid #c7c7cc;border-radius:12px}
+button{font:inherit;font-weight:600;padding:12px 16px;border-radius:12px;border:1px solid #c7c7cc;background:#fff;color:#1c1c1e}
+button.go{background:#007aff;border-color:#007aff;color:#fff}button:disabled{opacity:.4}
+#note{color:#636366;margin:14px 2px}
+article{background:#fff;border-radius:16px;padding:16px;margin:12px 0}article h2{font-size:17px;margin:0}
+article p{margin:4px 0;color:#3a3a3c;overflow-wrap:anywhere}article small{color:#8e8e93}
+article div{display:flex;gap:8px;margin-top:12px}article div button{flex:1}
+</style>
+</head>
+<body>
+<main>
+<h1>公開のまどの申し込み</h1>
+<form id="door"><input id="key" type="password" autocomplete="off" placeholder="運営の鍵" aria-label="運営の鍵"><button class="go">見る</button></form>
+<p id="note" role="status"></p>
+<div id="list"></div>
+</main>
+<script src="/operator.js"></script>
+</body>
+</html>
+`;
+const OPERATOR_SCRIPT = `'use strict';
+const door = document.getElementById('door'), field = document.getElementById('key');
+const note = document.getElementById('note'), list = document.getElementById('list');
+const element = (name, text, parent) => { const made = document.createElement(name); if (text) made.textContent = text; parent.append(made); return made; };
+async function ask(path, body) {
+  const answer = await fetch(path, {
+    method: body ? 'POST' : 'GET', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer',
+    headers: { Authorization: 'Bearer ' + field.value, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!answer.ok) throw new Error(String(answer.status));
+  return answer.json();
+}
+async function show() {
+  list.replaceChildren();
+  note.textContent = '読み込んでいます。';
+  let found;
+  try { found = (await ask('/v1/operator/windows')).applications; }
+  catch { note.textContent = '開けませんでした。鍵を確かめてください。'; return; }
+  note.textContent = found.length ? '申し込みは ' + found.length + ' 件です。リンクを開いて、猫の写真を公開している場所かを見てください。' : 'いま、申し込みはありません。';
+  for (const item of found) {
+    const card = element('article', '', list);
+    element('h2', item.name, card);
+    element('p', item.subtitle, card);
+    const line = element('p', '', card);
+    if (/^https:\\/\\//.test(item.link)) {
+      const anchor = element('a', item.link, line);
+      anchor.href = item.link; anchor.target = '_blank'; anchor.rel = 'noopener noreferrer';
+    } else line.textContent = item.link;
+    element('small', '申し込み ' + new Date(item.appliedAt).toLocaleString('ja-JP'), card);
+    const row = element('div', '', card);
+    const pass = element('button', '通す', row), decline = element('button', '断る', row);
+    pass.className = 'go';
+    const settle = (status, done) => async () => {
+      if (status === 'removed' && !confirm('「' + item.name + '」を断ります。元には戻せません。')) return;
+      pass.disabled = decline.disabled = true;
+      try { await ask('/v1/operator/windows/' + item.windowID, status === 'active' ? { status, verified: true } : { status }); row.replaceChildren(); element('small', done, row); }
+      catch { pass.disabled = decline.disabled = false; note.textContent = '変更できませんでした。もう一度お試しください。'; }
+    };
+    pass.addEventListener('click', settle('active', '通しました。'));
+    decline.addEventListener('click', settle('removed', '断りました。'));
+  }
+}
+door.addEventListener('submit', event => { event.preventDefault(); if (field.value.length >= 32) show(); else note.textContent = '鍵を入れてください。'; });
+`;
+function operatorScreen(env, path, head) {
+  if (typeof env.OPERATOR_KEY !== 'string' || env.OPERATOR_KEY.length < 32) return reply('Not found', 404, 'text/plain; charset=utf-8', head);
+  return path === '/operator' ? reply(OPERATOR_PAGE, 200, HTML, head, OPERATOR_HEADERS)
+    : reply(OPERATOR_SCRIPT, 200, 'text/javascript; charset=utf-8', head, { 'X-Robots-Tag': 'noindex' });
+}
+
 export default {
   async fetch(request, env, _context, now = Date.now()) {
     const head = request.method === 'HEAD';
@@ -407,6 +495,7 @@ export default {
         if (kind === 'receivers' && !photoID && (method === 'POST' || method === 'DELETE')) return await receive(request, env, id, now);
         if (kind === 'reports' && !photoID && method === 'POST') return await report(request, env, id, now);
       }
+      if ((url.pathname === '/operator' || url.pathname === '/operator.js') && (method === 'GET' || head)) return operatorScreen(env, url.pathname, head);
       if (url.pathname === '/v1/operator/windows' && method === 'GET') return await applications(request, env);
       const operated = /^\/v1\/operator\/windows\/(w-[a-f0-9]{16})$/.exec(url.pathname);
       if (operated && method === 'POST') return await operate(request, env, operated[1], now);
