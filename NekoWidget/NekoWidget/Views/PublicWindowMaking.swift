@@ -83,14 +83,16 @@ enum PublicWindowShare {
     }
 }
 
-/// The key that lets this iPhone post to a window it made. It stays in this
-/// device's Keychain; the service keeps only a digest of it.
+/// The key that lets its maker post to a window. It is kept in the Keychain
+/// and travels with iCloud Keychain, so a new iPhone can still post to the
+/// window; the service keeps only a digest of it.
 enum PublicWindowOwnerStore {
     private static let service = "jp.nekowidget.public-window.owner.v1"
 
     private static func item(_ windowID: String?) -> [String: Any] {
         var attributes: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
-                                         kSecAttrService as String: service]
+                                         kSecAttrService as String: service,
+                                         kSecAttrSynchronizable as String: kSecAttrSynchronizableAny]
         if let windowID { attributes[kSecAttrAccount as String] = windowID }
         return attributes
     }
@@ -115,8 +117,26 @@ enum PublicWindowOwnerStore {
         var query = item(windowID)
         SecItemDelete(query as CFDictionary)
         query[kSecValueData as String] = Data(key.utf8)
-        query[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        query[kSecAttrSynchronizable as String] = true
+        query[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
         guard SecItemAdd(query as CFDictionary, nil) == errSecSuccess else { throw PublicWindowMakerError.refused }
+        markListed(windowID)
+    }
+
+    /// Windows this iPhone has already put in its list once. A key that
+    /// arrives for any other window came from the maker's earlier iPhone.
+    private static let listedKey = "publicWindow.ownedListed.v1"
+
+    static func markListed(_ windowID: String) {
+        var listed = UserDefaults.standard.stringArray(forKey: listedKey) ?? []
+        guard !listed.contains(windowID) else { return }
+        listed.append(windowID)
+        UserDefaults.standard.set(listed, forKey: listedKey)
+    }
+
+    static func arrivedWindowIDs() -> [String] {
+        let listed = Set(UserDefaults.standard.stringArray(forKey: listedKey) ?? [])
+        return ownedWindowIDs().filter { !listed.contains($0) }
     }
 
     static func ownedWindowIDs() -> [String] {
@@ -259,6 +279,36 @@ enum PublicWindowMakerClient {
 
     /// How many iPhones receive the window (a number only; nobody is
     /// named), and whether its application is still being looked at.
+    /// On a new iPhone the keys arrive through iCloud Keychain, but the list
+    /// of windows does not. This puts each such window back in the list, once;
+    /// after that the maker can take it out of the list like anyone else.
+    static func restoreArrived() async -> Bool {
+        var restored = false
+        for windowID in PublicWindowOwnerStore.arrivedWindowIDs() {
+            guard let catalog = OfficialWindowConfiguration.publicEndpoint(windowID, baseFeedURL: OfficialWindowConfiguration.feedURL)
+            else { continue }
+            let url = catalog.deletingLastPathComponent().appendingPathComponent("window.json")
+            struct Card: Decodable {
+                let windowID: String
+                let name: String
+                let subtitle: String
+            }
+            guard let answer = try? await send(call(url, "GET")) else { continue }
+            if answer.1 == 404 {
+                // The window is gone; there is nothing to bring back.
+                PublicWindowOwnerStore.markListed(windowID)
+                continue
+            }
+            guard answer.1 == 200, let card = try? JSONDecoder().decode(Card.self, from: answer.0), card.windowID == windowID,
+                  let window = ReceivedPublicWindow(id: windowID, name: card.name, subtitle: card.subtitle) else { continue }
+            let definition = PublicWindowRegistry.definition(window, baseFeedURL: OfficialWindowConfiguration.feedURL)
+            guard (try? OfficialWindowStore.forWindow(definition).setSubscribed(true)) != nil else { continue }
+            PublicWindowOwnerStore.markListed(windowID)
+            restored = true
+        }
+        return restored
+    }
+
     static func state(of windowID: String) async -> (receivers: Int, pending: Bool)? {
         guard let catalog = OfficialWindowConfiguration.publicEndpoint(windowID, baseFeedURL: OfficialWindowConfiguration.feedURL)
         else { return nil }

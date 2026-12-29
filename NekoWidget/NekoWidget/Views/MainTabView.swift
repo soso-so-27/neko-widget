@@ -3800,6 +3800,12 @@ private struct WindowListView: View {
             await reload()
         }
         .onAppear { reloadPublicStates() }
+        .task {
+            // A maker's new iPhone: the keys came with iCloud Keychain; put their windows back in the list.
+            guard PublicWindowMaking.isOn, await PublicWindowMakerClient.restoreArrived() else { return }
+            WidgetCenter.shared.reloadTimelines(ofKind: "NekoWidget")
+            reloadPublicStates()
+        }
         .onReceive(NotificationCenter.default.publisher(for: .officialWindowPresentationDidChange)) { _ in
             reloadPublicStates()
         }
