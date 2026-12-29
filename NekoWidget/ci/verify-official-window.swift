@@ -217,6 +217,8 @@ struct OfficialWindowChecks {
             check(!PublicWindowRegistry.isMadeByPerson(bad), "A build-owned or malformed ID passed as a person's window")
         }
         check(PublicWindowRegistry.isMadeByPerson(made), "A person's window ID was refused")
+        check(OfficialWindowCatalog.isPersonWindowID(made) && !OfficialWindowCatalog.isPersonWindowID("official-cats")
+              && !OfficialWindowCatalog.isPersonWindowID("w-0123456789ABCDEF"), "The feed check and the registry disagree on a person's window ID")
         // 12/30: a person's window keeps its newest photos by count, not by days,
         // so its feed carries a far date. Build-owned feeds stay at fourteen days.
         let keptPhoto = OfficialCatPhoto(id: photo.id, catID: photo.catID, catName: photo.catName, credit: photo.credit,
