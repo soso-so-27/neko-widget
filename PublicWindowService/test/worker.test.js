@@ -191,6 +191,10 @@ test('a new window is an application: it cannot post until the operator has look
   const f = setup(), operator = { Authorization: `Bearer ${f.env.OPERATOR_KEY}` };
   const missing = await call(f, '/v1/windows', json('POST', { name: 'a', subtitle: 'b' }));
   assert.equal(missing.status, 400);
+  // 手で打った形（末尾の / なし、大文字のホスト名）は受け取り、整えた形で持つ。
+  const typed = await created(f, { name: 'a', subtitle: 'b', link: 'https://Example.com' }, false);
+  assert.equal(f.sqlite.prepare('SELECT link FROM windows WHERE id = ?').get(typed.windowID).link, 'https://example.com/');
+  f.sqlite.prepare('DELETE FROM windows').run();
   const made = await created(f, { name: 'ねこカフェ ひなた', subtitle: 'きょうの店番', place: '東京' }, false);
   assert.equal(made.status, 'pending');
   const refused = await call(f, `/v1/windows/${made.windowID}/photos`, photo(made.ownerKey));

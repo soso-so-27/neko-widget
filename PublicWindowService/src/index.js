@@ -35,12 +35,14 @@ function text(value, maximum, lines = 1) {
     && value.trim() === value && !/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u2028\u2029\ud800-\udfff]/u.test(value)
     && value.split('\n').length <= lines;
 }
+// 12/30: 人が手で打つので、末尾の / の有無や大文字のホスト名は受け取り、整えた形で持つ。
 function link(value) {
-  if (typeof value !== 'string' || value.length > 200) return false;
+  if (typeof value !== 'string' || value.length > 200) return null;
   try {
     const url = new URL(value);
-    return url.protocol === 'https:' && !url.username && !url.password && url.href === value && /^[a-z0-9.-]+\.[a-z]{2,}$/.test(url.hostname);
-  } catch { return false; }
+    return url.protocol === 'https:' && !url.username && !url.password && url.href.length <= 200
+      && /^[a-z0-9.-]+\.[a-z]{2,}$/.test(url.hostname) && /^https:\/\//i.test(value) ? url.href : null;
+  } catch { return null; }
 }
 const stamp = at => new Date(Math.floor(at / 1000) * 1000).toISOString().replace('.000Z', 'Z');
 const hex = bytes => [...new Uint8Array(bytes)].map(byte => byte.toString(16).padStart(2, '0')).join('');
@@ -119,6 +121,7 @@ async function createWindow(request, env, now) {
   const body = await readJSON(request, ['name', 'subtitle', 'link'], ['place']);
   if (!text(body.name, 30) || !text(body.subtitle, 60)
       || (body.place !== undefined && !text(body.place, 40)) || !link(body.link)) refuse(422, 'invalid_window');
+  const place = link(body.link);
   const day = stamp(dayStart(now)).slice(0, 10), limit = Number(env.DAILY_CREATIONS ?? '20');
   const counted = await env.DB.prepare(
     'INSERT INTO creations (day, count) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET count = count + 1 WHERE count < ? RETURNING count',
@@ -127,7 +130,7 @@ async function createWindow(request, env, now) {
   const id = 'w-' + hex(crypto.getRandomValues(new Uint8Array(8))), ownerKey = random(32);
   await env.DB.prepare(
     'INSERT INTO windows (id, owner_key_hash, name, subtitle, place, link, status, verified, receiver_limit, photo_limit, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)',
-  ).bind(id, await digest(ownerKey), body.name, body.subtitle, body.place ?? null, body.link, 'pending', FREE_RECEIVERS, FREE_PHOTOS, now).run();
+  ).bind(id, await digest(ownerKey), body.name, body.subtitle, body.place ?? null, place, 'pending', FREE_RECEIVERS, FREE_PHOTOS, now).run();
   return reply({ windowID: id, ownerKey, status: 'pending' }, 201);
 }
 
