@@ -33,7 +33,9 @@ test('packs both exact invitation paths from docs with hash-scoped active conten
   for (const route of englishPaths) {
     const html = await readFile(join(out,policyFile(route)),'utf8');
     assert.match(html, /<html lang="en-US">/u);
-    assert.ok(html.includes('href="/assets/en.css"'));
+    // 12/29: the English home has the same shape as the Japanese one, and its stylesheet.
+    assert.ok(html.includes(route === '/en/' ? 'href="/assets/home.css"' : 'href="/assets/en.css"'));
+    assert.equal(html.includes('href="/assets/en.css"'), route !== '/en/');
     assert.doesNotMatch(html, /<script|<iframe|<form|US draft|working translation|Neko no Mado/iu);
     for (const url of [route, '/'+policyFile(route)]) {
       const rule = headers.split('\n'+url+'\n')[1].split(/\n(?=\S)/u)[0];
