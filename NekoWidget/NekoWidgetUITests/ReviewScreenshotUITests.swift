@@ -3637,6 +3637,39 @@ final class ReviewScreenshotUITests: XCTestCase {
     /// 「受け取る」 offers next: the notice first, then the Widget guide. A made-up
     /// shop on the isolated window-list fixture; the notification prompt is the
     /// real system one.
+    /// 12/30 (みんなに公開するまど): the two kinds, then the application form
+    /// with its link field, in both languages. The service is not deployed,
+    /// so nothing is sent; the screens are captured before the button.
+    @MainActor
+    func testUSPublicWindowApply() {
+        continueAfterFailure = false
+        for english in [false, true] {
+            let prefix = "locale_" + (english ? "en" : "ja") + "_public_"
+            let app = launch(["--window-list-ui-fixture", "--public-window-making"], english: english)
+            let create = app.buttons["public-window-create"].firstMatch
+            guard create.waitForExistence(timeout: 30), reveal(create, app, maximumSwipes: 15) else {
+                shot(prefix + "1_kinds", app) { "No 「みんなに公開するまどを作る」 on the window list" }
+                XCTFail("Missing the create button " + prefix); return
+            }
+            create.tap()
+            let open = app.buttons["public-window-kind-public"].firstMatch
+            shot(prefix + "1_kinds", app) {
+                open.waitForExistence(timeout: 15) && app.buttons["public-window-kind-family"].exists ? nil : "No kinds"
+            }
+            guard open.exists else { XCTFail("Missing the kinds " + prefix); return }
+            open.tap()
+            let place = app.textFields["public-window-create-place"].firstMatch
+            let confirm = app.buttons["public-window-create-confirm"].firstMatch
+            shot(prefix + "2_apply", app) {
+                guard place.waitForExistence(timeout: 15), confirm.exists else { return "No link field or button" }
+                // Nothing is filled in, so there is nothing to apply with yet.
+                return confirm.isEnabled ? "申し込む is enabled with empty fields" : nil
+            }
+            XCTAssertTrue(place.exists && confirm.exists && !confirm.isEnabled, prefix)
+            app.terminate()
+        }
+    }
+
     @MainActor
     func test46PublicWindowHostAndNotice() {
         continueAfterFailure = false
