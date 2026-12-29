@@ -198,7 +198,7 @@ footer h2{font-size:17px;margin-bottom:6px}
  header{padding:14px 0}.brand{font-size:18px;gap:5px}.brand img{width:30px}nav{gap:15px;font-size:13px}
  .hero{display:flex;flex-direction:column;gap:0;padding:4px 0 24px}.intro{align-self:auto;padding:0;text-align:center}
  .kicker,.lead,.hero .install span{display:none}
- h1{font-size:min(8.3vw,38px);line-height:1.28;letter-spacing:-.01em;margin:0 auto 12px;width:min-content;max-width:none;word-break:keep-all;overflow-wrap:normal}
+ h1{font-size:min(8.3vw,38px);line-height:1.28;letter-spacing:-.01em;margin:0 auto 12px;width:9.3em;max-width:100%;text-align:center}
  h1:after{left:calc(50% - 2.28em);width:3.55em;bottom:5%}
  .stage{order:-1;align-self:stretch;padding:0;margin:-30px calc(50% - 50vw) 0;--w:clamp(204px,min(88vw,calc((100svh - 300px)/1.05)),392px);--pad:max(4vw,calc(50vw - var(--w)/2 - 4vw))}
  .shots{justify-content:flex-start;gap:3vw;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-left:var(--pad);padding:18px calc(100vw - var(--w) - var(--pad)) 24px var(--pad);-webkit-overflow-scrolling:touch;scrollbar-width:none}
