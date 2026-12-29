@@ -205,16 +205,15 @@ private struct UsageReportVerifier {
         require(ReviewPromptPolicy.adding("2026-11-08", to: ["2026-11-07"]) == ["2026-11-07", "2026-11-08"], "a new day is kept")
         let three = ["2026-11-01", "2026-11-03", "2026-11-07"]
         require(ReviewPromptPolicy.adding("2026-11-09", to: three) == nil, "nothing is written after 3 days")
-        func may(_ days: [String], widget: Bool = true, onboarding: Bool = true, photo: Bool = false,
+        func may(_ days: [String], onboarding: Bool = true, photo: Bool = false,
                  book: Bool = false, session: Bool = false) -> Bool {
-            ReviewPromptPolicy.mayAskAfterPhoto(usedDays: days, widgetPlaced: widget, onboardingDone: onboarding,
+            ReviewPromptPolicy.mayAskAfterPhoto(usedDays: days, onboardingDone: onboarding,
                                                 askedAfterPhoto: photo, askedAfterMonthlyBook: book,
                                                 askedThisSession: session)
         }
-        require(may(three), "3 days, a widget: may ask")
+        require(may(three), "3 days: may ask (12/29: with or without a Widget)")
         require(!may(Array(three.prefix(2))), "2 days: not yet")
         require(!may(["2026-11-07", "2026-11-07", "2026-11-07"]), "one day three times is one day")
-        require(!may(three, widget: false), "no widget: no prompt")
         require(!may(three, onboarding: false), "never during onboarding")
         require(!may(three, photo: true), "asked after a photo once, ever")
         require(!may(three, book: true), "the monthly book already asked")

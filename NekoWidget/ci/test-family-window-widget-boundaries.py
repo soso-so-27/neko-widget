@@ -3171,7 +3171,7 @@ try MomentSharingStateStore.verifyPrivateAlias()
                         main.index(".environment(\\.plusOfferPhoto, bestShowcaseCandidate.map {"),
                         "the first offer must show the person's own cat")
         review = section(main, "private func askForReviewAfterPhotoIfDue() async {", "@ViewBuilder")
-        self.assertIn("askedThisSession: !firstThisSession || FirstPlusOfferPolicy.promptedThisLaunch", review)
+        self.assertIn("askedThisSession: !firstToday || FirstPlusOfferPolicy.promptedThisLaunch", review)
         self.assertIn("FirstPlusOfferPolicy.promptedThisLaunch = true", review)
         # A resumed first-run Plus page also shows the person's own cat.
         self.assertIn(".environment(\\.plusOfferPhoto, hasPhotoAccess ? viewModel.catAssets.first.map {", app_root)

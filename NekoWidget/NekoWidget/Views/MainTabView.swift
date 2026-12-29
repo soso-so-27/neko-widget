@@ -317,8 +317,9 @@ struct MainTabView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.requestReview) private var requestReview
-    /// Only the first cat photo of a launch may bring the review prompt.
-    @MainActor private static var reviewPhotoOpenedThisSession = false
+    /// The day ("2026-12-29") a cat photo last had its chance to bring the
+    /// review prompt: the first one of each day (12/29; was: of each launch).
+    @MainActor private static var reviewPhotoCheckedDay: String?
     @Environment(\.photoMemoStore) private var memoStore
 
     let currentPhoto: PhotoPresentation?
@@ -2060,18 +2061,19 @@ struct MainTabView: View {
     }
 
     /// A cat photo opened (not during onboarding, not with an offer or an
-    /// error on screen): Apple's review prompt once the widget is set up and
-    /// the app was used on 3 days (ReviewPromptPolicy). Reads only, until it asks.
+    /// error on screen): Apple's review prompt once the app was used on 3 days
+    /// (ReviewPromptPolicy), with or without a Widget. Reads only, until it asks.
     @MainActor
     private func askForReviewAfterPhotoIfDue() async {
         let defaults = UserDefaults.standard
-        let firstThisSession = !Self.reviewPhotoOpenedThisSession
-        Self.reviewPhotoOpenedThisSession = true
+        let today = ReviewPromptPolicy.dayKey(Date())
+        let firstToday = Self.reviewPhotoCheckedDay != today
+        Self.reviewPhotoCheckedDay = today
         var usedDays = defaults.stringArray(forKey: ReviewPromptPolicy.usedDaysKey) ?? []
         // 12/25: a day the cloudy window was cleared in the Widget counts too
-        // (that tap does not open the app). Read once a launch at most, and
+        // (that tap does not open the app). Read once a day at most, and
         // only while the app's own days are short and nothing was asked yet.
-        if Version1.isOn, firstThisSession, Set(usedDays).count < ReviewPromptPolicy.requiredDays,
+        if Version1.isOn, firstToday, Set(usedDays).count < ReviewPromptPolicy.requiredDays,
            !defaults.bool(forKey: ReviewPromptPolicy.askedAfterPhotoKey),
            !defaults.bool(forKey: ReviewPromptPolicy.askedAfterMonthlyBookKey) {
             let cleared = await Task.detached(priority: .utility) {
@@ -2082,14 +2084,13 @@ struct MainTabView: View {
         guard Version1.isOn,
               ReviewPromptPolicy.mayAskAfterPhoto(
                 usedDays: usedDays,
-                widgetPlaced: true,  // WidgetKit is asked last, only when the rest holds.
                 onboardingDone: !OnboardingPresentationPersistence.requiresPresentation(
                     completedVersion: defaults.integer(forKey: OnboardingPresentationPersistence.completedVersionKey)),
                 askedAfterPhoto: defaults.bool(forKey: ReviewPromptPolicy.askedAfterPhotoKey),
                 askedAfterMonthlyBook: defaults.bool(forKey: ReviewPromptPolicy.askedAfterMonthlyBookKey),
                 // The first Plus offer and the review never share a launch (11/10).
-                askedThisSession: !firstThisSession || FirstPlusOfferPolicy.promptedThisLaunch),
-              await UsageCounter.anyWidgetPlaced() == true else { return }
+                askedThisSession: !firstToday || FirstPlusOfferPolicy.promptedThisLaunch)
+        else { return }
         // Let the photo be seen first; leaving it within that time asks nothing.
         try? await Task.sleep(for: .seconds(2))
         guard !Task.isCancelled, !FirstPlusOfferPolicy.promptedThisLaunch else { return }

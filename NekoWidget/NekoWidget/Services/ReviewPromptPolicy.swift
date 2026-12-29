@@ -6,6 +6,9 @@ import Foundation
 /// up and the app has been used on 3 different days. Apple's own prompt, no
 /// text of ours; Apple still decides whether it shows. Asked once from here, ever.
 /// 12/25: a day the cloudy window was cleared in the Widget is a used day too.
+/// 12/29: with or without a Widget (the app is enough on its own), and the
+/// first photo of each day has the chance, not only the first of a launch:
+/// the app stays alive for days behind a Widget, so that was close to never.
 enum ReviewPromptPolicy {
     /// Up to `requiredDays` 西暦 days ("2026-11-10") the app became active on.
     static let usedDaysKey = "review.usedDays.v1"
@@ -35,10 +38,10 @@ enum ReviewPromptPolicy {
         days + times.map { dayKey($0, calendar: calendar) }
     }
 
-    static func mayAskAfterPhoto(usedDays: [String], widgetPlaced: Bool, onboardingDone: Bool,
+    static func mayAskAfterPhoto(usedDays: [String], onboardingDone: Bool,
                                  askedAfterPhoto: Bool, askedAfterMonthlyBook: Bool,
                                  askedThisSession: Bool) -> Bool {
-        onboardingDone && widgetPlaced && Set(usedDays).count >= requiredDays
+        onboardingDone && Set(usedDays).count >= requiredDays
             && !askedAfterPhoto && !askedAfterMonthlyBook && !askedThisSession
     }
 
