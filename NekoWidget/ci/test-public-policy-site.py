@@ -134,12 +134,14 @@ class PublicPolicySiteTests(unittest.TestCase):
     def test_usage_choice_is_separate_from_earlier_versions(self):
         for lang, page, current, legacy in [
             ("ja", SITE / "privacy" / "index.html", (
-                "この設定がない版から更新したときも、共有はオフです", "利用統計を送る",
+                "1.0.11以降を新しく入れた場合、「利用統計を送る」は最初からオンです", "「送る」を選ぶまで集計も送信もしません",
+                "1.0.7〜1.0.10では、ご自身でオンにするまでオフです", "利用統計を送る",
                 "過去7日分", "未送信の統計を削除します", "すでに届いた統計は取り消せません",
                 "Metaの広告計測用SDKを組み込んでいません",
             ), ("1.0.6にはこの統計を止める設定はありません", "1.0.4（452）", "この別集計を送りません")),
             ("en", SITE / "en" / "privacy" / "index.html", (
-                "Sharing is off when you first install the app or update", "Send usage data",
+                "If you first installed version 1.0.11 or later", "counts and sends nothing until you choose Send",
+                "In versions 1.0.7 to 1.0.10, sharing is off until you turn it on", "Send usage data",
                 "past seven days", "deletes unsent reports", "Reports already received cannot be recalled",
                 "do not include the Meta advertising SDK",
             ), ("Version 1.0.6 has no in-app switch for this reporting", "build 452", "sends this separate report")),
@@ -165,7 +167,7 @@ class PublicPolicySiteTests(unittest.TestCase):
                 "すべて止まるわけではありません", "Metaへの送信を止める設定はありません",
             )),
             ("en", SITE / "en" / "privacy" / "index.html", (
-                "December 25, 2026", "Automatic purchase measurement is on", "App Store receipt",
+                "December 29, 2026", "Automatic purchase measurement is on", "App Store receipt",
                 "Activity from other businesses", "Choose not to allow",
                 "does not stop all data sharing", "no in-app switch to stop sending events to Meta",
             )),
@@ -247,7 +249,7 @@ class PublicPolicySiteTests(unittest.TestCase):
         visible_revision = f"最終更新日：{year}年{month}月{day}日"
         for page in PAGES[1:]:
             # 11/19: the privacy page describes the family notebook's representative photo.
-            pinned = {"privacy": "最終更新日：2026年12月25日", "support": "最終更新日：2026年11月22日", "guide": "最終更新日：2026年11月22日"}
+            pinned = {"privacy": "最終更新日：2026年12月29日", "support": "最終更新日：2026年11月22日", "guide": "最終更新日：2026年11月22日"}
             expected = pinned.get(page.parent.name, visible_revision)
             self.assertIn(expected, "".join(self.parsed(page).text), page)
 
