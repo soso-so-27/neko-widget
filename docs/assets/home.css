@@ -311,9 +311,10 @@ header.wrap{flex-wrap:wrap;gap:6px 10px}header .brand,header nav a{white-space:n
 .t-read img:nth-child(1){transform:translateX(-88%) rotate(-6deg)}
 .t-read img:nth-child(2){transform:translateX(-14%) rotate(5deg)}
 /* 読みもの is a slim row across the page: small picture, words, arrow. */
-.box.slim:not([open])>summary{display:flex;align-items:center;gap:14px;padding:10px 14px 10px 12px}
-.box.slim .tile{flex:none;width:96px;height:68px;margin:0}
-.box.slim>summary>span:last-child{flex:1}.box.slim>summary b{margin-top:0}
+.box:is(.slim,#features:has(+.tl[open]),#plans[open]+#faq):not([open])>summary{display:flex;align-items:center;gap:14px;padding:10px 14px 10px 12px}
+.box:is(.slim,#features:has(+.tl[open]),#plans[open]+#faq):not([open]) .tile{flex:none;width:96px;height:68px;margin:0}
+.box:is(.slim,#features:has(+.tl[open]),#plans[open]+#faq):not([open])>summary>span:last-child{flex:1}.box:is(.slim,#features:has(+.tl[open]),#plans[open]+#faq):not([open])>summary b{margin-top:0}
+/* When a neighbour opens, a closed box can be left alone on its row. It then lies down as a slim row too, instead of stretching. */
 .box[open]>summary{display:flex;align-items:center;padding:16px 16px 16px 20px}
 .box[open]>summary .tile{display:none}.box[open]>summary>span:last-child{flex:1}
 .box[open]>summary b{margin:0}.box[open]>summary i{display:none}
@@ -341,4 +342,7 @@ header.wrap{flex-wrap:wrap;gap:6px 10px}header .brand,header nav a{white-space:n
  .box .features h2,.box .section-head{width:auto}
 }
 @media(max-width:770px){.box .stories a{flex-basis:min(60%,230px)}}
-@media(max-width:350px){.box>summary{padding-inline:10px}.box>summary b{font-size:15px;margin-inline:2px}.box>summary b:after{width:24px;height:24px}.box>summary i{font-size:11.5px;margin-inline:2px}.closing{grid-template-columns:48px auto;padding-inline:14px}.closing p{font-size:12px;white-space:nowrap}}
+@media(max-width:350px){.box>summary{padding-inline:10px}.box>summary b{font-size:15px;margin-inline:2px}.box>summary b:after{width:24px;height:24px}.closing{grid-template-columns:48px auto;padding-inline:14px}.closing p{font-size:12px;white-space:nowrap}}
+@media(max-width:770px){.box:is(#features[open]~#faq,#plans:has(+#faq[open])):not([open])>summary{display:flex;align-items:center;gap:14px;padding:10px 14px 10px 12px}.box:is(#features[open]~#faq,#plans:has(+#faq[open])):not([open]) .tile{flex:none;width:96px;height:68px;margin:0}.box:is(#features[open]~#faq,#plans:has(+#faq[open])):not([open])>summary>span:last-child{flex:1}.box:is(#features[open]~#faq,#plans:has(+#faq[open])):not([open])>summary b{margin-top:0}.box>summary i{font-size:clamp(11.5px,3.1vw,12.5px);margin-right:-8px}.box .install{flex-wrap:wrap;gap:10px 12px}.box .install p{white-space:nowrap}}
+@media(max-width:770px){#plans:has(+#faq[open]) .t-price{padding:0}#plans:has(+#faq[open]) .t-price u{display:none}}
+@media(max-width:350px){.box>summary i{font-size:10.5px;margin-inline:2px -8px}}
