@@ -114,7 +114,7 @@ test('packs both exact invitation paths from docs with hash-scoped active conten
   await access(join(out, 'assets/home.css'));
   assert.match(home, /href="assets\/home\.css"/);
   assert.ok(home.includes('href="#tools"'));
-  assert.match(home, /<section id="tools"[^>]*>[\s\S]*?href="report\/"/u);
+  assert.match(home, /<details class="box tl" id="tools">[\s\S]*?href="report\/"/u);
   assert.doesNotMatch(home, /<script|<iframe|<form|noindex/iu);
   for (const target of ['https://nekonomado.com/', '/index.html']) {
     const rules = h.split('\n' + target + '\n')[1].split(/\n(?=\S)/)[0];
@@ -167,6 +167,13 @@ test('packages exactly the landing page resources, and requires its private expo
   // CI uses labelled bytes. Real photos stay outside the repository.
   for (const file of references) {
     if (!file.startsWith('images/store/')) continue;
+    const dest = join(store, file.slice('images/store/'.length));
+    await mkdir(dirname(dest), {recursive: true});
+    await writeFile(dest, file);
+  }
+  // The top page has drawings of its own (a phone body, icons, Nowa). They come from the same directory.
+  const top = await readFile(new URL('../../../docs/index.html', import.meta.url), 'utf8');
+  for (const [, file] of top.matchAll(/src="\/app\/(images\/store\/[^"]+)"/g)) {
     const dest = join(store, file.slice('images/store/'.length));
     await mkdir(dirname(dest), {recursive: true});
     await writeFile(dest, file);
