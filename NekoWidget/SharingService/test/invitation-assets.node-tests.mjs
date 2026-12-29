@@ -114,7 +114,7 @@ test('packs both exact invitation paths from docs with hash-scoped active conten
   await access(join(out, 'assets/home.css'));
   assert.match(home, /href="assets\/home\.css"/);
   assert.ok(home.includes('href="#tools"'));
-  assert.match(home, /<section id="tools"[^>]*>[\s\S]*?href="report\/"/u);
+  assert.match(home, /<details class="box tl" id="tools">[\s\S]*?href="report\/"/u);
   assert.doesNotMatch(home, /<script|<iframe|<form|noindex/iu);
   for (const target of ['https://nekonomado.com/', '/index.html']) {
     const rules = h.split('\n' + target + '\n')[1].split(/\n(?=\S)/)[0];
