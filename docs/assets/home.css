@@ -346,3 +346,14 @@ header.wrap{flex-wrap:wrap;gap:6px 10px}header .brand,header nav a{white-space:n
 @media(max-width:770px){.box:is(#features[open]~#faq,#plans:has(+#faq[open])):not([open])>summary{display:flex;align-items:center;gap:14px;padding:10px 14px 10px 12px}.box:is(#features[open]~#faq,#plans:has(+#faq[open])):not([open]) .tile{flex:none;width:96px;height:68px;margin:0}.box:is(#features[open]~#faq,#plans:has(+#faq[open])):not([open])>summary>span:last-child{flex:1}.box:is(#features[open]~#faq,#plans:has(+#faq[open])):not([open])>summary b{margin-top:0}.box>summary i{font-size:clamp(11.5px,3.1vw,12.5px);margin-right:-8px}.box .install{flex-wrap:wrap;gap:10px 12px}.box .install p{white-space:nowrap}}
 @media(max-width:770px){#plans:has(+#faq[open]) .t-price{padding:0}#plans:has(+#faq[open]) .t-price u{display:none}}
 @media(max-width:350px){.box>summary i{font-size:10.5px;margin-inline:2px -8px}}
+.skip{position:absolute;left:-9999px}.skip:focus{left:12px;top:12px;z-index:9;padding:8px 12px;border-radius:8px;background:#fff}
+.en .install .badge.cta,.en .closing .badge.cta{width:auto}
+@media(min-width:771px){.en .hero .install{flex-wrap:wrap;gap:10px 16px}.en .install .badge.cta{flex:none}.en .hero .install p{white-space:nowrap}}
+.badge.cta{display:grid;place-items:center;padding:14px 24px;border-radius:999px;background:var(--blue);color:#fff;font-weight:700;font-size:15px;line-height:1.2;letter-spacing:0;text-decoration:none;white-space:nowrap;box-shadow:var(--float)}
+.en{--head:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,system-ui,sans-serif;line-height:1.6}
+.en .lead,.en .feature p,.en .fine{line-height:1.6}.en .kicker{letter-spacing:.02em}
+.poster{top:2cqh;left:50%;height:96cqh;width:76.8cqh;box-sizing:border-box;transform:translateX(-50%) rotate(-5deg);border:2.6cqh solid #fff;border-radius:4cqh;box-shadow:var(--float);background:#fff;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr auto auto auto;gap:3cqh 2.4cqh;padding:0 3cqh 5cqh;overflow:hidden}
+.poster strong{grid-column:1/-1;margin:0 -3cqh;padding:3.6cqh 0;background:#b3261e;color:#fff;font:800 8.4cqh/1 var(--head);text-align:center;letter-spacing:.08em;white-space:nowrap}
+.poster img{width:100%;height:100%;min-height:0;border-radius:1.6cqh}.poster u{grid-column:1/-1;height:3cqh;border-radius:2cqh;background:#e3e5ea}.poster u:last-child{width:60%}
+.en h1{width:auto;white-space:nowrap}.en h1:after{width:4.75em}
+@media(max-width:770px){.en .hero .kicker{display:block;font-size:13px;margin:0 0 6px;text-align:center}.en h1{width:fit-content}.en h1:after{left:calc(50% - 2.45em);width:4.9em}}
