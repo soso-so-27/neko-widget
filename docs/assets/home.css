@@ -287,7 +287,7 @@ header.wrap{flex-wrap:wrap;gap:6px 10px}header .brand,header nav a{white-space:n
 .box>summary b{display:flex;align-items:center;justify-content:space-between;font-family:var(--head);font-size:18px;line-height:1.5;margin:8px 4px 0}
 .box>summary b:after{content:"";flex:none;width:28px;height:28px;border-radius:50%;transition:rotate .25s;background:linear-gradient(to top right,#0000 calc(50% - 1.2px),var(--blue) 0 calc(50% + 1.2px),#0000 0) calc(50% - 3.4px) 56%/7px 7px no-repeat,linear-gradient(to top left,#0000 calc(50% - 1.2px),var(--blue) 0 calc(50% + 1.2px),#0000 0) calc(50% + 3.4px) 56%/7px 7px no-repeat,var(--sky)}
 .box[open]>summary b:after{rotate:180deg}
-.box>summary i{display:block;font-style:normal;font-size:13px;line-height:1.6;color:var(--muted);margin:1px 4px 0;word-break:keep-all;overflow-wrap:normal}
+.box>summary i{display:block;font-style:normal;font-size:13px;line-height:1.6;color:var(--muted);margin:1px 4px 0;word-break:keep-all;overflow-wrap:anywhere}
 .box>summary:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 /* The picture on each box says what is inside, and stands a little above the box's top edge.
    Lengths are in cqh (1% of the picture's height). */
