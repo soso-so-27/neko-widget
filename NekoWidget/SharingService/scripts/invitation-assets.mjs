@@ -140,6 +140,9 @@ const storeImages = [
   'flyer.webp', 'konoko_full.webp', 'og.png', 'months/m10.webp', 'months/p2.webp',
   'nowa_peek_wink.png', 'nowa_loaf.webp', 'nowa_sit_up.webp',
   'device/iphone16pro_black.webp', 'device/paper_tile.webp',
+  // 12/29: the top page's home screen. Drawings made for this site (a phone body, six icons, three more poses of Nowa), not photos.
+  'device/iphone_silver.webp', 'nowa_peek_down.webp', 'nowa_joy.webp', 'nowa_point_down.webp',
+  ...['clock', 'notes', 'messages', 'music', 'camera', 'weather'].map(name => 'home/' + name + '.webp'),
   ...Array.from({length: 28}, (_, i) => 'wall/w' + String(i + 1).padStart(2, '0') + '.webp'),
 ];
 
