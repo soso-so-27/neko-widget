@@ -7,10 +7,14 @@ const KEY = /^[A-Za-z0-9_-]{43}$/;
 const IMAGE_BYTES = 1536 * 1024;
 const JSON_BYTES = 8 * 1024;
 const DAY = 86400_000;
-const PHOTO_LIFETIME = 14 * DAY;
+// 12/30: 写真は日数では消さない。新しい順に、まどごとの枚数（無料は30枚）まで残す。
+// catalog の expiresAt は形のために要るので、遠い先の日付を入れる。
+const PHOTO_LIFETIME = 3650 * DAY;
+const FREE_PHOTOS = 30;
+const CATALOG_PHOTOS = 60;
 const POSTS_PER_DAY = 3;
 const REPORTERS_TO_PAUSE = 3;
-const FREE_RECEIVERS = 100;
+const FREE_RECEIVERS = 50;
 const REASONS = new Set(['not-cat', 'inappropriate', 'privacy', 'other']);
 
 class Refusal extends Error {
@@ -110,9 +114,11 @@ const receiverCount = async (env, id) => (await env.DB.prepare('SELECT COUNT(*) 
 const dayStart = now => Math.floor((now + 9 * 3600_000) / DAY) * DAY - 9 * 3600_000;
 
 async function createWindow(request, env, now) {
-  const body = await readJSON(request, ['name', 'subtitle'], ['place', 'link']);
+  // 12/30: 作るときは申し込み。公開している場所のリンクを1つ入れてもらい、運営が1回見て通す。
+  // 通るまでは写真を出せない（家族に送るだけの人が、こちらを選ばないようにするため）。
+  const body = await readJSON(request, ['name', 'subtitle', 'link'], ['place']);
   if (!text(body.name, 30) || !text(body.subtitle, 60)
-      || (body.place !== undefined && !text(body.place, 40)) || (body.link !== undefined && !link(body.link))) refuse(422, 'invalid_window');
+      || (body.place !== undefined && !text(body.place, 40)) || !link(body.link)) refuse(422, 'invalid_window');
   const day = stamp(dayStart(now)).slice(0, 10), limit = Number(env.DAILY_CREATIONS ?? '20');
   const counted = await env.DB.prepare(
     'INSERT INTO creations (day, count) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET count = count + 1 WHERE count < ? RETURNING count',
@@ -120,14 +126,14 @@ async function createWindow(request, env, now) {
   if (!counted) refuse(429, 'try_tomorrow');
   const id = 'w-' + hex(crypto.getRandomValues(new Uint8Array(8))), ownerKey = random(32);
   await env.DB.prepare(
-    'INSERT INTO windows (id, owner_key_hash, name, subtitle, place, link, status, verified, receiver_limit, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)',
-  ).bind(id, await digest(ownerKey), body.name, body.subtitle, body.place ?? null, body.link ?? null, 'active', FREE_RECEIVERS, now).run();
-  return reply({ windowID: id, ownerKey }, 201);
+    'INSERT INTO windows (id, owner_key_hash, name, subtitle, place, link, status, verified, receiver_limit, photo_limit, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)',
+  ).bind(id, await digest(ownerKey), body.name, body.subtitle, body.place ?? null, body.link, 'pending', FREE_RECEIVERS, FREE_PHOTOS, now).run();
+  return reply({ windowID: id, ownerKey, status: 'pending' }, 201);
 }
 
 async function postPhoto(request, env, id, now) {
   const row = await ownedWindow(env, id, request);
-  if (row.status !== 'active') refuse(409, 'window_paused');
+  if (row.status !== 'active') refuse(409, row.status === 'pending' ? 'window_pending' : 'window_paused');
   if (request.headers.get('Content-Type') !== 'image/jpeg') refuse(415, 'jpeg_only');
   let meta;
   try { meta = JSON.parse(decodeURIComponent(request.headers.get('X-Photo-Meta') ?? '')); } catch { refuse(400, 'invalid_meta'); }
@@ -141,6 +147,15 @@ async function postPhoto(request, env, id, now) {
   await env.DB.prepare(
     'INSERT INTO photos (window_id, id, sha256, width, height, cat_name, caption, published_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
   ).bind(id, photoID, sha256, size.width, size.height, meta.catName, meta.caption ?? null, now).run();
+  // 枚数を超えた古い写真は、配信から外し、画像の実体も消す。
+  const old = await env.DB.prepare(
+    'SELECT id, sha256 FROM photos WHERE window_id = ? AND withdrawn_at IS NULL ORDER BY published_at DESC, id LIMIT -1 OFFSET ?',
+  ).bind(id, row.photo_limit).all();
+  for (const gone of old.results) {
+    await env.DB.prepare('UPDATE photos SET withdrawn_at = ? WHERE window_id = ? AND id = ?').bind(now, id, gone.id).run();
+    const stillUsed = await env.DB.prepare('SELECT 1 AS used FROM photos WHERE window_id = ? AND sha256 = ? AND withdrawn_at IS NULL').bind(id, gone.sha256).first();
+    if (!stillUsed) await env.PHOTOS.delete(`windows/${id}/${gone.sha256}.jpg`);
+  }
   return reply({ photoID }, 201);
 }
 
@@ -154,10 +169,10 @@ async function withdrawPhoto(request, env, id, photoID, now) {
   return reply({ withdrawn: true });
 }
 
-async function activePhotos(env, id, now) {
+async function activePhotos(env, id) {
   const rows = await env.DB.prepare(
-    'SELECT * FROM photos WHERE window_id = ? AND withdrawn_at IS NULL AND published_at > ? ORDER BY published_at DESC, id LIMIT 60',
-  ).bind(id, now - PHOTO_LIFETIME).all();
+    'SELECT * FROM photos WHERE window_id = ? AND withdrawn_at IS NULL ORDER BY published_at DESC, id LIMIT ?',
+  ).bind(id, CATALOG_PHOTOS).all();
   return rows.results;
 }
 
@@ -165,7 +180,7 @@ async function activePhotos(env, id, now) {
 // 端末に残った写真を消させる。
 async function catalog(env, row, now) {
   const active = row.status === 'active', photos = [];
-  for (const photo of active ? await activePhotos(env, row.id, now) : []) {
+  for (const photo of active ? await activePhotos(env, row.id) : []) {
     photos.push({
       id: photo.id, catID: 'c-' + (await digest(photo.cat_name)).slice(0, 12), catName: photo.cat_name, credit: row.name,
       ...(photo.caption === null ? {} : { caption: photo.caption }),
@@ -188,11 +203,12 @@ async function publicRead(env, id, file, head, now) {
       // 作った人が入れたリンクは、運営が見て確認済みにするまで外に出さない
       // （まどを開いた人を、誰も確かめていないページへ送らないため）。
       ...(row.link === null || row.verified !== 1 ? {} : { link: row.link }),
-      verified: row.verified === 1, paused: row.status !== 'active', receivers, full: receivers >= row.receiver_limit,
+      verified: row.verified === 1, paused: row.status !== 'active', pending: row.status === 'pending',
+      receivers, receiverLimit: row.receiver_limit, photoLimit: row.photo_limit, full: receivers >= row.receiver_limit,
     }, 200, undefined, head);
   }
   const sha256 = file.slice(0, 64);
-  const listed = row.status === 'active' && (await activePhotos(env, id, now)).some(photo => photo.sha256 === sha256);
+  const listed = row.status === 'active' && (await activePhotos(env, id)).some(photo => photo.sha256 === sha256);
   const object = listed ? await env.PHOTOS.get(`windows/${id}/${sha256}.jpg`) : null;
   if (!object) return reply('Not found', 404, 'text/plain; charset=utf-8', head);
   const bytes = new Uint8Array(await object.arrayBuffer());
@@ -250,7 +266,7 @@ async function page(request, env, id, head, now) {
     return reply(shell(language, words, esc(words.app), '', `<h1>${esc(words.gone)}</h1>\n`), 404, HTML, head, PAGE_HEADERS);
   }
   const origin = new URL(request.url).origin, address = `${origin}/w/${id}`, name = esc(row.name), lead = esc(words.lead(row.name));
-  const [latest] = await activePhotos(env, id, now);
+  const [latest] = await activePhotos(env, id);
   const agent = request.headers.get('User-Agent') ?? '';
   const device = /Android/i.test(agent) ? 'android' : !/iPhone|iPad|iPod/.test(agent) ? 'desktop'
     : /\bLine\/|Instagram|FBAN|FBAV|FB_IAB|MicroMessenger/.test(agent) ? 'in-app' : 'iphone';
@@ -271,7 +287,7 @@ async function page(request, env, id, head, now) {
 // ページとリンクの見出し画像に使う、いちばん新しい1枚。
 async function pagePhoto(env, id, head, now) {
   const row = await env.DB.prepare('SELECT status FROM windows WHERE id = ?').bind(id).first();
-  const [latest] = row?.status === 'active' ? await activePhotos(env, id, now) : [];
+  const [latest] = row?.status === 'active' ? await activePhotos(env, id) : [];
   const object = latest ? await env.PHOTOS.get(`windows/${id}/${latest.sha256}.jpg`) : null;
   if (!object) return reply('Not found', 404, 'text/plain; charset=utf-8', head);
   const bytes = new Uint8Array(await object.arrayBuffer());
@@ -316,20 +332,37 @@ async function report(request, env, id, now) {
   return reply({ received: true }, 202);
 }
 
-async function operate(request, env, id, now) {
+async function operator(request, env) {
   const key = typeof env.OPERATOR_KEY === 'string' && env.OPERATOR_KEY.length >= 32 ? env.OPERATOR_KEY : null;
   const given = /^Bearer (.{32,200})$/.exec(request.headers.get('Authorization') ?? '');
   if (!key || !given || await digest(given[1]) !== await digest(key)) refuse(404, 'not_found');
-  const body = await readJSON(request, [], ['status', 'verified', 'receiverLimit', 'resolveReports']);
+}
+
+// 運営が見る、申し込みの一覧（古い順）。通すときは、まどごとの操作で status を active にする。
+async function applications(request, env) {
+  await operator(request, env);
+  const rows = await env.DB.prepare(
+    "SELECT id, name, subtitle, place, link, created_at FROM windows WHERE status = 'pending' ORDER BY created_at, id LIMIT 100",
+  ).all();
+  return reply({ applications: rows.results.map(row => ({
+    windowID: row.id, name: row.name, subtitle: row.subtitle, ...(row.place === null ? {} : { place: row.place }), link: row.link, appliedAt: stamp(row.created_at),
+  })) });
+}
+
+async function operate(request, env, id, now) {
+  await operator(request, env);
+  const body = await readJSON(request, [], ['status', 'verified', 'receiverLimit', 'photoLimit', 'resolveReports']);
   if ((body.status !== undefined && !['active', 'paused', 'removed'].includes(body.status))
       || (body.verified !== undefined && typeof body.verified !== 'boolean')
       || (body.receiverLimit !== undefined && (!Number.isInteger(body.receiverLimit) || body.receiverLimit < 1 || body.receiverLimit > 1_000_000))
+      || (body.photoLimit !== undefined && (!Number.isInteger(body.photoLimit) || body.photoLimit < 1 || body.photoLimit > 1_000_000))
       || (body.resolveReports !== undefined && body.resolveReports !== true)) refuse(422, 'invalid_change');
   if (!await env.DB.prepare('SELECT 1 AS found FROM windows WHERE id = ?').bind(id).first()) refuse(404, 'not_found');
   if (body.resolveReports) await env.DB.prepare('UPDATE reports SET resolved_at = ? WHERE window_id = ? AND resolved_at IS NULL').bind(now, id).run();
   if (body.status !== undefined) await env.DB.prepare('UPDATE windows SET status = ? WHERE id = ?').bind(body.status, id).run();
   if (body.verified !== undefined) await env.DB.prepare('UPDATE windows SET verified = ? WHERE id = ?').bind(body.verified ? 1 : 0, id).run();
   if (body.receiverLimit !== undefined) await env.DB.prepare('UPDATE windows SET receiver_limit = ? WHERE id = ?').bind(body.receiverLimit, id).run();
+  if (body.photoLimit !== undefined) await env.DB.prepare('UPDATE windows SET photo_limit = ? WHERE id = ?').bind(body.photoLimit, id).run();
   if (body.status === 'removed') {
     const photos = await env.DB.prepare('SELECT DISTINCT sha256 FROM photos WHERE window_id = ?').bind(id).all();
     for (const photo of photos.results) await env.PHOTOS.delete(`windows/${id}/${photo.sha256}.jpg`);
@@ -338,9 +371,9 @@ async function operate(request, env, id, now) {
       env.DB.prepare('DELETE FROM receivers WHERE window_id = ?').bind(id),
     ]);
   }
-  const row = await env.DB.prepare('SELECT status, verified, receiver_limit FROM windows WHERE id = ?').bind(id).first();
+  const row = await env.DB.prepare('SELECT status, verified, receiver_limit, photo_limit FROM windows WHERE id = ?').bind(id).first();
   const open = await env.DB.prepare('SELECT COUNT(*) AS n FROM reports WHERE window_id = ? AND resolved_at IS NULL').bind(id).first();
-  return reply({ status: row.status, verified: row.verified === 1, receiverLimit: row.receiver_limit, openReports: open.n });
+  return reply({ status: row.status, verified: row.verified === 1, receiverLimit: row.receiver_limit, photoLimit: row.photo_limit, openReports: open.n });
 }
 
 export default {
@@ -371,8 +404,9 @@ export default {
         if (kind === 'receivers' && !photoID && (method === 'POST' || method === 'DELETE')) return await receive(request, env, id, now);
         if (kind === 'reports' && !photoID && method === 'POST') return await report(request, env, id, now);
       }
-      const operator = /^\/v1\/operator\/windows\/(w-[a-f0-9]{16})$/.exec(url.pathname);
-      if (operator && method === 'POST') return await operate(request, env, operator[1], now);
+      if (url.pathname === '/v1/operator/windows' && method === 'GET') return await applications(request, env);
+      const operated = /^\/v1\/operator\/windows\/(w-[a-f0-9]{16})$/.exec(url.pathname);
+      if (operated && method === 'POST') return await operate(request, env, operated[1], now);
       return reply('Not found', 404, 'text/plain; charset=utf-8', head);
     } catch (error) {
       if (error instanceof Refusal) return reply({ error: error.code }, error.status);

@@ -6,9 +6,10 @@ CREATE TABLE windows (
   subtitle TEXT NOT NULL,
   place TEXT,
   link TEXT,
-  status TEXT NOT NULL CHECK (status IN ('active', 'paused', 'removed')),
+  status TEXT NOT NULL CHECK (status IN ('pending', 'active', 'paused', 'removed')),
   verified INTEGER NOT NULL DEFAULT 0 CHECK (verified IN (0, 1)),
   receiver_limit INTEGER NOT NULL CHECK (receiver_limit >= 1),
+  photo_limit INTEGER NOT NULL CHECK (photo_limit >= 1),
   created_at INTEGER NOT NULL
 );
 CREATE TABLE photos (
