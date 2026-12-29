@@ -27,6 +27,8 @@ header nav a:focus-visible{outline-offset:-4px}
 .intro{grid-area:2/1;align-self:end;padding-bottom:31px}
 .kicker{color:var(--blue);font-weight:bold;font-size:15px;letter-spacing:.06em}
 h1{font-size:clamp(34px,4.1vw,52px);font-weight:800;line-height:1.36;letter-spacing:-.02em;color:#16181d;margin:14px 0 20px;position:relative;isolation:isolate;width:9.3em;max-width:100%;text-spacing-trim:space-all}
+/* 12/29: each half stays whole and the line breaks between them in every browser (Safari kept it on one line and cut 「う」 off). */
+h1 span{display:inline-block;white-space:nowrap}
 h1:after{content:"";position:absolute;bottom:4%;left:0;width:3.72em;border-radius:60% 4px 55% 20%;height:.19em;background:#acd4ff;transform:rotate(-2deg);z-index:-1}
 .lead{color:#434247;line-height:2;font-size:clamp(14px,1.25vw,17px)}
 .install{grid-area:3/1;align-self:start;gap:16px}
