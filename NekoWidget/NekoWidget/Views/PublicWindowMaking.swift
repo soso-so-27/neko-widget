@@ -257,6 +257,7 @@ struct PublicWindowCreateView: View {
     @State private var subtitle = ""
     @State private var isMaking = false
     @State private var message: String?
+    @State private var chosePublic = false
 
     private var canMake: Bool {
         !isMaking && ReceivedPublicWindow.isLine(PublicWindowMaking.trimmed(name), limit: PublicWindowMaking.nameLimit)
@@ -265,35 +266,79 @@ struct PublicWindowCreateView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    TextField("まどの名前", text: $name)
-                        .accessibilityIdentifier("public-window-create-name")
-                    TextField("ひとこと", text: $subtitle)
-                        .accessibilityIdentifier("public-window-create-subtitle")
-                } footer: {
-                    Text("名前は30文字まで、ひとことは60文字までです。")
-                }
-                Section {
-                    Text("このまどは、リンクを知っている人なら誰でも受け取れます。家族だけで見たいときは、家族のまどを作ってください。")
-                        .font(.footnote).foregroundStyle(.secondary)
-                    if let message {
-                        Text(message).font(.footnote).foregroundStyle(.secondary)
-                            .accessibilityIdentifier("public-window-create-message")
-                    }
-                }
-                Section {
-                    Button { make() } label: {
-                        Text("まどを作る").frame(maxWidth: .infinity, minHeight: 44)
-                    }
-                    .disabled(!canMake)
-                    .accessibilityIdentifier("public-window-create-confirm")
-                }
+            Group {
+                if chosePublic { form } else { kinds }
             }
-            .navigationTitle("みんなに公開するまど")
+            .navigationTitle(chosePublic ? LocalizedStringKey("みんなに公開するまど") : LocalizedStringKey("まどを作る"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("閉じる") { dismiss() } }
+            }
+        }
+    }
+
+    /// 12/29: the two kinds side by side before anything is made, so a
+    /// family does not open its photos to everyone by mistake.
+    private var kinds: some View {
+        Form {
+            Section {
+                Button {
+                    dismiss()
+                    GroupWindowOpenInbox.shared.showCreateFromShare()
+                } label: {
+                    kind("家族や友だちと", "招待した人だけが見られます。", "person.2")
+                }
+                .accessibilityIdentifier("public-window-kind-family")
+                Button { chosePublic = true } label: {
+                    kind("みんなに公開", "リンクを知っている人なら誰でも受け取れます。写真を出せるのは、作った人だけです。", "globe")
+                }
+                .accessibilityIdentifier("public-window-kind-public")
+            } header: {
+                Text("どちらのまどを作りますか？")
+            } footer: {
+                Text("家族や家の中が写った写真は、「家族や友だちと」のまどに出してください。")
+            }
+        }
+    }
+
+    private func kind(_ title: LocalizedStringKey, _ detail: LocalizedStringKey, _ symbol: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol).font(.title3).frame(width: 32).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.headline).foregroundStyle(.primary)
+                Text(detail).font(.footnote).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.tertiary).accessibilityHidden(true)
+        }
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+    }
+
+    private var form: some View {
+        Form {
+            Section {
+                TextField("まどの名前", text: $name)
+                    .accessibilityIdentifier("public-window-create-name")
+                TextField("ひとこと", text: $subtitle)
+                    .accessibilityIdentifier("public-window-create-subtitle")
+            } footer: {
+                Text("名前は30文字まで、ひとことは60文字までです。")
+            }
+            Section {
+                Text("このまどは、リンクを知っている人なら誰でも受け取れます。家族だけで見たいときは、家族のまどを作ってください。")
+                    .font(.footnote).foregroundStyle(.secondary)
+                if let message {
+                    Text(message).font(.footnote).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("public-window-create-message")
+                }
+            }
+            Section {
+                Button { make() } label: {
+                    Text("まどを作る").frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .disabled(!canMake)
+                .accessibilityIdentifier("public-window-create-confirm")
             }
         }
     }

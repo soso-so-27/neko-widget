@@ -59892,6 +59892,108 @@
         }
       }
     },
+    "どちらのまどを作りますか？": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Which kind of window?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "どちらのまどを作りますか？"
+          }
+        }
+      }
+    },
+    "家族や友だちと": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With family and friends"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "家族や友だちと"
+          }
+        }
+      }
+    },
+    "招待した人だけが見られます。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the people you invite can see it."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "招待した人だけが見られます。"
+          }
+        }
+      }
+    },
+    "みんなに公開": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open to everyone"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "みんなに公開"
+          }
+        }
+      }
+    },
+    "リンクを知っている人なら誰でも受け取れます。写真を出せるのは、作った人だけです。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anyone with the link can receive it. Only the person who made it can post photos."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リンクを知っている人なら誰でも受け取れます。写真を出せるのは、作った人だけです。"
+          }
+        }
+      }
+    },
+    "家族や家の中が写った写真は、「家族や友だちと」のまどに出してください。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos that show your family or your home belong in a window with family and friends."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "家族や家の中が写った写真は、「家族や友だちと」のまどに出してください。"
+          }
+        }
+      }
+    },
     "みんなに公開するまどを作る": {
       "extractionState": "manual",
       "localizations": {
