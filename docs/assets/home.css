@@ -17,7 +17,7 @@ a.more:hover:after{transform:translateX(3px)}
 .wrap{width:min(1110px,88%);margin-inline:auto}
 .visually{position:absolute;overflow:hidden;clip-path:inset(50%);width:1px;height:1px;white-space:nowrap}
 header,.brand,nav,.install,.closing,.section-head,.credits{display:flex;align-items:center}
-header{justify-content:space-between;padding:23px 0}
+header{justify-content:space-between;padding:23px 0;position:relative;z-index:5}
 .brand{gap:8px;font-size:23px;letter-spacing:.02em}
 .brand img{border-radius:23%;box-shadow:0 1px 6px #201d1920}
 nav{gap:clamp(18px,3vw,38px);font-size:14px;font-weight:bold}
@@ -41,49 +41,49 @@ h1:after{content:"";position:absolute;bottom:4%;left:0;width:3.72em;border-radiu
 .faq .next p{padding:0}
 summary{cursor:pointer;list-style:none}
 summary::-webkit-details-marker{display:none}
-.stage{grid-area:1/2/4/3;align-self:center;--w:clamp(186px,23.4vw,300px)}
+.stage{grid-area:1/2/4/3;align-self:center;--w:clamp(180px,22.2vw,284px)}
 .shots{display:flex;justify-content:flex-end;align-items:flex-start}
-.shots figure{flex:none;width:calc(var(--w)*.6);margin-top:44px;filter:saturate(.9)}
+.shots figure{flex:none;width:calc(var(--w)*.74);margin-top:calc(var(--w)*.13);filter:saturate(.92)}
 .shots .s1{order:2;z-index:2;width:var(--w);margin-top:0;filter:none}
-.shots .s2{order:1;margin-right:calc(var(--w)*-.1)}
-.shots .s3{order:3;margin-left:8px}
-.shots .s2 figcaption{left:43%}
+.shots .s2{order:1;margin-right:calc(var(--w)*-.2)}
+.shots .s3{order:3;margin-left:calc(var(--w)*-.066)}
+.shots .s2 figcaption{left:37%}.shots .s3 figcaption{left:54%}
 .shots:focus-visible{outline:3px solid var(--blue);outline-offset:4px}
-/* An iPhone home screen drawn by the page: a small widget among app icons, which is how a widget looks in real use.
-   The other icons are plain glyphs, not any real app's artwork. Text and photos stay sharp on any display.
-   Every length inside is in cqw (1% of the phone's width). */
-.shot{position:relative;container-type:inline-size;padding-top:14.5%}
-.shot:before{content:"";position:absolute;z-index:0;left:6cqw;right:6cqw;top:18.5cqw;height:52cqw;border-radius:14cqw;box-shadow:0 5cqw 16cqw #1d58b947}
-.ph{position:relative;z-index:1;aspect-ratio:100/94;border-radius:15cqw 15cqw 0 0;overflow:hidden;background:linear-gradient(180deg,#fff7ec,#ffe9da 60%,#ffdcd6);box-shadow:inset 0 0 0 1cqw #fff;color:#1c1c1e;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic UI","Yu Gothic",Meiryo,sans-serif;line-height:1;-webkit-mask-image:linear-gradient(180deg,#000 72%,transparent);mask-image:linear-gradient(180deg,#000 72%,transparent)}
+/* An iPhone with its home screen: a small widget among app icons, which is how a widget looks in real use.
+   The body, the icons and Nowa are pictures made for this site; the icons copy no real app.
+   The screen itself is text and photos laid out by the page, so it stays sharp and can move.
+   Lengths inside the screen are in cqw of the screen (.ph); the body and Nowa use cqw of the whole phone (.shot). */
+.shot{position:relative;container-type:inline-size;padding-top:15%}
+.shot:before{content:"";position:absolute;z-index:0;left:7cqw;right:7cqw;top:20cqw;height:46cqw;border-radius:14cqw;box-shadow:0 5cqw 16cqw #1d58b952}
+.dev{position:relative;z-index:1;aspect-ratio:100/90;overflow:hidden;-webkit-mask-image:linear-gradient(180deg,#000 74%,transparent);mask-image:linear-gradient(180deg,#000 74%,transparent)}
+.frm{position:absolute;z-index:2;left:0;top:0;width:100%;max-width:none;pointer-events:none}
+.ph{position:absolute;left:4.2%;right:4.2%;top:3.9cqw;bottom:0;container-type:inline-size;border-radius:13cqw 13cqw 0 0;overflow:hidden;background:linear-gradient(180deg,#fff7ec,#ffe9da 60%,#ffdcd6);color:#1c1c1e;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic UI","Yu Gothic",Meiryo,sans-serif;line-height:1}
 .ph u{text-decoration:none}.ph i{font-style:normal}
 .bar{position:absolute;left:11cqw;right:10cqw;top:6.3cqw;height:6cqw;display:flex;align-items:center;justify-content:space-between}
 .bar b{font-size:4.6cqw;font-weight:600;letter-spacing:-.01em}
 .bar svg{height:3.2cqw;fill:currentColor}.bar .o{opacity:.42;fill-rule:evenodd}
 .hs{position:absolute;left:6cqw;top:19cqw;display:grid;grid-template-columns:repeat(4,18cqw);grid-auto-rows:18cqw;gap:5.6cqw 5.33cqw}
-.wd{position:relative;z-index:2;grid-area:1/1/3/3;border-radius:9cqw;overflow:hidden;background:#eadfd2;box-shadow:0 2cqw 6cqw #7a4a2a2e}
+.wd{position:relative;z-index:2;grid-area:1/1/3/3;border-radius:9cqw;overflow:hidden;background:#eadfd2;box-shadow:0 2.5cqw 7cqw #5a3a2040}
 .wl,.ap u{position:absolute;text-align:center;font-size:2.9cqw;font-weight:500;color:#3d3a3f;white-space:nowrap}
 .wl{left:0;width:41.33cqw;top:42.7cqw}
 .ap{position:relative;display:block}
 .ap u{left:5cqw;right:5cqw;top:20.2cqw;height:1.2cqw;border-radius:1cqw;background:#0000001a}
 .me u{left:-3cqw;right:-3cqw;top:19.1cqw;height:auto;background:none}
-.ap>i,.ap>img{position:relative;display:grid;place-items:center;width:18cqw;height:18cqw;border-radius:4.7cqw;background:#ffffffb8;overflow:hidden}
-.ap>img{box-shadow:0 .6cqw 2cqw #7a4a2a26}
-.ap svg{width:10cqw;height:10cqw;fill:none;stroke:#9aa3b5;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.c1>i{background:#b7a6f5}.c2>i{background:#ffb38a}.c3>i{background:#9ec5ff}.c4>i{background:#a8ddb5}
-.c1 svg,.c2 svg,.c3 svg,.c4 svg{stroke:#fff}
-.cal>i{background:#fff}
+.ap>i,.ap>img{position:relative;display:grid;place-items:center;width:18cqw;height:18cqw;border-radius:4.7cqw;overflow:hidden}
+.ap>img{opacity:.82;filter:saturate(.7)}.me>img{opacity:1;filter:drop-shadow(0 1cqw 2cqw #7a4a2a26)}
+.cal>i{background:#f6efe3;color:#2e4a7a;box-shadow:inset 0 -1.2cqw 1.6cqw #0000000f,inset 0 .8cqw 1cqw #fff,0 1cqw 2cqw #7a4a2a26}
 .days{position:absolute;left:0;top:0;width:100%}
-.days b{display:grid;height:18cqw;place-content:center;justify-items:center;font-weight:300;font-size:8.8cqw;letter-spacing:-.03em}
-.days small{font-size:2.7cqw;font-weight:700;letter-spacing:0;color:#2f6fe4;margin-bottom:.7cqw}
+.days b{display:grid;height:18cqw;place-content:center;justify-items:center;font-weight:500;font-size:8.4cqw;letter-spacing:-.03em}
+.days small{font-size:2.7cqw;font-weight:700;letter-spacing:0;color:#e0703a;margin-bottom:.7cqw}
 .reel{position:absolute;left:0;top:0;width:100%;will-change:translate}
 .fr{position:relative;display:block;height:41.33cqw;overflow:hidden}
 .fr img{width:100%;height:100%;object-fit:cover}
 .s1 .fr:first-child img,.s1 .fr:last-child img{object-position:38% 50%;scale:1.3;transform-origin:42% 40%}.s1 .fr:nth-child(5) img{scale:1.3;transform-origin:56% 30%}
 .fr i{position:absolute;left:50%;bottom:2.8cqw;translate:-50% 0;padding:0 3.4cqw;height:6.8cqw;display:grid;place-items:center;border-radius:3.4cqw;background:#2b2622b8;color:#fff;font-weight:600;font-size:3.4cqw;letter-spacing:.04em;white-space:nowrap}
-/* Nowa looks over the phone, and nods each time the photo changes. */
-.cat{position:absolute;z-index:0;left:60%;top:0;width:28%;rotate:4deg;animation:nod 16s ease-out -.7s infinite}
-.cat.sit{z-index:2;left:15%;top:1.4%;width:11.4%;rotate:none;animation:none}
-.cat.loaf{z-index:2;left:60%;top:3.4%;width:21.6%;rotate:none;animation:none}
+/* Nowa hangs on the top of the phone and looks down at the widget, and hops a little each time the photo changes. */
+.cat{position:absolute;z-index:3;left:35%;top:.6%;width:30%;transform-origin:50% 86%;animation:nod 16s ease-out -.7s infinite}
+.cat.joy{z-index:0;left:41%;top:.6cqw;width:20%;transform-origin:50% 100%;animation:hop 8s ease-out infinite}
+.cat.pt{left:44%;top:-2.9cqw;width:26%;animation:none}
 /* First phone. The day's photo is shown large, then drops into its place on the home screen.
    After that the calendar turns to the next day and the next photo pushes in: one photo a day. */
 .s1 .wd{animation:land 1.5s both,pop 16s -.7s infinite}
@@ -96,7 +96,7 @@ summary::-webkit-details-marker{display:none}
 @keyframes reel{0%,17.4%{translate:0 0}20%,37.4%{translate:0 -41.33cqw}40%,57.4%{translate:0 -82.66cqw}60%,77.4%{translate:0 -124cqw}80%,97.4%{translate:0 -165.33cqw}100%{translate:0 -206.66cqw}}
 @keyframes days{0%,16.6%{translate:0 0}18.4%,36.6%{translate:0 -18cqw}38.4%,56.6%{translate:0 -36cqw}58.4%,76.6%{translate:0 -54cqw}78.4%,96.6%{translate:0 -72cqw}98.4%,100%{translate:0 -90cqw}}
 @keyframes pop{0%,20%,40%,60%,80%,100%{scale:1.09}1.4%,19%,21.4%,39%,41.4%,59%,61.4%,79%,81.4%,99%{scale:1}}
-@keyframes nod{0%,20.6%,40.6%,60.6%,80.6%,100%{translate:0 -5cqw}3.4%,19.6%,23.6%,39.6%,43.6%,59.6%,63.6%,79.6%,83.6%,99%{translate:0 0}}
+@keyframes nod{0%,20.6%,40.6%,60.6%,80.6%,100%{rotate:-5deg}3.4%,19.6%,23.6%,39.6%,43.6%,59.6%,63.6%,79.6%,83.6%,99%{rotate:0deg}}
 /* Second phone: the app's own notification drops in, then the photo that came covers the widget. */
 .new{position:absolute;inset:0;height:auto;animation:cover 8s cubic-bezier(.22,1,.36,1) infinite}
 .new:after{content:"";position:absolute;inset:55% 0 0;background:linear-gradient(#0000,#0009)}
@@ -110,9 +110,11 @@ summary::-webkit-details-marker{display:none}
 .note u{right:4.4cqw;top:3.6cqw;font-size:3.1cqw;color:#8a8a93}
 @keyframes note{0%,5%{translate:0 -30cqw}11.5%,82.5%{translate:0 0}86.5%,100%{translate:0 -30cqw}}
 @keyframes cover{0%,22.5%{translate:0 42cqw;opacity:1}27.75%,93.5%{translate:0 0;opacity:1}98.5%,100%{translate:0 0;opacity:0}}
+@keyframes hop{0%,27.4%,35%,100%{translate:0 0}30.2%{translate:0 -6.4cqw}32.8%{translate:0 .6cqw}}
 @keyframes pop2{0%,27%,31.6%,100%{scale:1}28.6%{scale:1.08}}
 /* Third phone: the app's photo list, moving up without a stop. The photos are listed twice, so the loop has no seam. */
-.ph.app{background:linear-gradient(180deg,#f3f5fb,#fff 36cqw);-webkit-mask-image:linear-gradient(180deg,#000 88%,transparent);mask-image:linear-gradient(180deg,#000 88%,transparent)}
+.ph.app{background:linear-gradient(180deg,#f3f5fb,#fff 36cqw)}
+.s3 .dev{-webkit-mask-image:linear-gradient(180deg,#000 88%,transparent);mask-image:linear-gradient(180deg,#000 88%,transparent)}
 .ttl{position:absolute;left:0;right:0;top:15cqw;text-align:center;font-weight:700;font-size:4.6cqw}
 .tabs{position:absolute;left:6cqw;right:6cqw;top:22.6cqw;height:8.4cqw;border-bottom:1px solid #dcdde4;display:flex;gap:6.4cqw;font-size:4cqw}
 .tabs b{height:100%;box-shadow:0 2px 0 #1c1c1e}.tabs i{color:#8a8a93}
@@ -128,7 +130,7 @@ summary::-webkit-details-marker{display:none}
 .shots figcaption{position:absolute;z-index:3;left:50%;bottom:-6px;translate:-50% 0;padding:7px 15px;border-radius:99px;background:#fff;box-shadow:0 4px 14px #1d58b92b;font-size:13px;font-weight:700;line-height:1.4;white-space:nowrap}
 /* With reduced motion nothing moves. The photo, the day and the notification still change, by a plain cut. */
 @media(prefers-reduced-motion:reduce){
- .s1 .wd,.s1 .ap,.s1 .wl,.cat,.roll,.s2 .wd,.shots figure,.hero:after{animation:none}
+ .s1 .wd,.s1 .ap,.s1 .wl,.cat,.cat.joy,.roll,.s2 .wd,.shots figure,.hero:after{animation:none}
  .s1 .reel,.s1 .days,.new,.note{animation-timing-function:step-end}
 }
 .features,.plans,.faq,.reads{padding-block:clamp(66px,7vw,96px)}
@@ -194,10 +196,10 @@ footer h2{font-size:17px;margin-bottom:6px}
  .kicker,.lead,.hero .install span{display:none}
  h1{font-size:min(8.3vw,38px);line-height:1.28;letter-spacing:-.01em;margin:0 auto 12px;width:min-content;max-width:none;word-break:keep-all;overflow-wrap:normal}
  h1:after{left:calc(50% - 2.28em);width:3.55em;bottom:5%}
- .stage{order:-1;align-self:stretch;padding:0;margin:-12px calc(50% - 50vw) 0;--w:clamp(196px,min(84vw,calc((100svh - 308px)/1.06)),380px);--pad:max(5vw,calc(50vw - var(--w)/2 - 5vw))}
- .shots{justify-content:flex-start;gap:4vw;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-left:var(--pad);padding:0 calc(100vw - var(--w) - var(--pad)) 24px var(--pad);-webkit-overflow-scrolling:touch;scrollbar-width:none}
+ .stage{order:-1;align-self:stretch;padding:0;margin:-30px calc(50% - 50vw) 0;--w:clamp(204px,min(88vw,calc((100svh - 300px)/1.05)),392px);--pad:max(4vw,calc(50vw - var(--w)/2 - 4vw))}
+ .shots{justify-content:flex-start;gap:3vw;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-left:var(--pad);padding:18px calc(100vw - var(--w) - var(--pad)) 24px var(--pad);-webkit-overflow-scrolling:touch;scrollbar-width:none}
  .shots::-webkit-scrollbar{display:none}
- .shots figure,.shots .s1,.shots .s2,.shots .s3{order:0;flex:0 0 var(--w);width:auto;margin:0;scroll-snap-align:start;animation:nudge .7s ease-in-out 5.2s}.shots .s2 figcaption{left:50%}.shots figure{filter:none}
+ .shots figure,.shots .s1,.shots .s2,.shots .s3{order:0;flex:0 0 var(--w);width:auto;margin:0;scroll-snap-align:start;animation:nudge .7s ease-in-out 5.2s}.shots .s2 figcaption,.shots .s3 figcaption{left:50%}.shots figure{filter:none}
  .shots:focus-visible{outline-offset:-3px}
  .install{align-self:center;gap:14px;margin-top:18px}.hero .install{flex-direction:column;gap:7px;margin-top:0}.install .badge{width:150px}.hero .install .badge{width:178px}.install p,.faq .next p{font-size:11px}.install strong{font-size:12px}.hero .install strong{color:var(--muted);font-weight:400;font-size:13px}
  .hero:after{content:"";align-self:center;width:11px;height:11px;margin-top:9px;border-right:2.5px solid #9aa7bd;border-bottom:2.5px solid #9aa7bd;rotate:45deg;animation:chev 1.6s ease-in-out infinite}

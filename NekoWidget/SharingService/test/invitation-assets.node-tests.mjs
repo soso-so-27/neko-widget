@@ -171,6 +171,13 @@ test('packages exactly the landing page resources, and requires its private expo
     await mkdir(dirname(dest), {recursive: true});
     await writeFile(dest, file);
   }
+  // The top page has drawings of its own (a phone body, icons, Nowa). They come from the same directory.
+  const top = await readFile(new URL('../../../docs/index.html', import.meta.url), 'utf8');
+  for (const [, file] of top.matchAll(/src="\/app\/(images\/store\/[^"]+)"/g)) {
+    const dest = join(store, file.slice('images/store/'.length));
+    await mkdir(dirname(dest), {recursive: true});
+    await writeFile(dest, file);
+  }
   await writeFile(join(store, 'unused.webp'), 'private');
   const pressNames = ['nekonomado-family.jpg', 'nekonomado-icon.png', 'nekonomado-photos.jpg', 'nekonomado-widget.jpg'];
   await mkdir(join(store, 'press'));
