@@ -217,6 +217,22 @@ struct OfficialWindowChecks {
             check(!PublicWindowRegistry.isMadeByPerson(bad), "A build-owned or malformed ID passed as a person's window")
         }
         check(PublicWindowRegistry.isMadeByPerson(made), "A person's window ID was refused")
+        // 12/30: a person's window keeps its newest photos by count, not by days,
+        // so its feed carries a far date. Build-owned feeds stay at fourteen days.
+        let keptPhoto = OfficialCatPhoto(id: photo.id, catID: photo.catID, catName: photo.catName, credit: photo.credit,
+                                         caption: nil, photographedOn: nil, publishedAt: photo.publishedAt,
+                                         expiresAt: photo.publishedAt.addingTimeInterval(3650 * 86400),
+                                         imageFilename: photo.imageFilename, sha256: photo.sha256,
+                                         width: photo.width, height: photo.height)
+        func kept(_ channel: String) -> OfficialWindowCatalog {
+            OfficialWindowCatalog(schemaVersion: 1, channelID: channel, enabled: true, generatedAt: catalog.generatedAt,
+                                  validUntil: catalog.validUntil, photos: [keptPhoto])
+        }
+        let checkedAt = catalog.generatedAt.addingTimeInterval(1)
+        do { try kept(made).validate(at: checkedAt, expectedChannelID: made) } catch {
+            check(false, "A person's window feed with a far photo date was refused")
+        }
+        rejects("a build-owned feed with a far photo date") { try kept("official-cats").validate(at: checkedAt) }
         check(ReceivedPublicWindow(id: "black-cats", name: "のわのまど", subtitle: "x") == nil
               && ReceivedPublicWindow(id: made, name: "", subtitle: "x") == nil
               && ReceivedPublicWindow(id: made, name: " むぎ", subtitle: "x") == nil

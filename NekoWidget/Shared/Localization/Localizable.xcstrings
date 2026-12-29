@@ -59892,6 +59892,74 @@
         }
       }
     },
+    "公開している場所のリンク": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link to your public page"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "公開している場所のリンク"
+          }
+        }
+      }
+    },
+    "お店のページや Instagram など、あなたが公開している場所のリンクを1つ入れてください。確認が済むと、写真を出せるようになります。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add one link to a page you run in public, such as your shop’s site or Instagram. Once we’ve checked it, you can post photos."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "お店のページや Instagram など、あなたが公開している場所のリンクを1つ入れてください。確認が済むと、写真を出せるようになります。"
+          }
+        }
+      }
+    },
+    "申し込みを確認しています。確認が済むと、写真を出せるようになります。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We’re checking your application. Once that’s done, you can post photos."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "申し込みを確認しています。確認が済むと、写真を出せるようになります。"
+          }
+        }
+      }
+    },
+    "申し込む": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apply"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "申し込む"
+          }
+        }
+      }
+    },
     "どちらのまどを作りますか？": {
       "extractionState": "manual",
       "localizations": {

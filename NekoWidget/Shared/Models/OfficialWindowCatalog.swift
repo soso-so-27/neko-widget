@@ -267,7 +267,10 @@ struct OfficialWindowCatalog: Codable, Equatable, Sendable {
                   photo.photographedOn.map(Self.isCalendarDate) ?? true,
                   photo.publishedAt <= generatedAt.addingTimeInterval(Self.prefetchWindow),
                   photo.expiresAt > photo.publishedAt,
-                  photo.expiresAt.timeIntervalSince(photo.publishedAt) <= 14 * 24 * 60 * 60,
+                  // 12/30: a window a person made keeps its newest photos by count, not by
+                  // days, so its service writes a far date here. Build-owned windows stay at 14 days.
+                  photo.expiresAt.timeIntervalSince(photo.publishedAt)
+                      <= Double(PublicWindowRegistry.isMadeByPerson(channelID) ? 3650 : 14) * 24 * 60 * 60,
                   (1...2048).contains(photo.width), (1...2048).contains(photo.height),
                   Self.isSHA256(photo.sha256), photo.imageFilename == photo.sha256 + ".jpg"
             else { throw OfficialWindowError.invalidCatalog }

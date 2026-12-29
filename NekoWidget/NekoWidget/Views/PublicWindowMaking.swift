@@ -23,6 +23,20 @@ enum PublicWindowMaking {
     static let nameLimit = 30
     static let subtitleLimit = 60
     static let captionLimit = 100
+    static let placeLimit = 200
+
+    /// 12/30: the link to the public place the maker runs (a shop's page,
+    /// an Instagram account). We look at it once before the window can
+    /// post. A bare address gets https in front; nothing else is changed.
+    static func place(_ text: String) -> String? {
+        var address = trimmed(text)
+        if !address.contains("://") { address = "https://" + address }
+        guard address.utf8.count <= placeLimit, !address.contains(where: \.isWhitespace),
+              let parts = URLComponents(string: address), parts.scheme?.lowercased() == "https",
+              parts.user == nil, parts.password == nil,
+              let host = parts.host, host.contains("."), !host.hasPrefix("."), !host.hasSuffix(".") else { return nil }
+        return address
+    }
 
     static func trimmed(_ text: String) -> String {
         text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -118,7 +132,7 @@ enum PublicWindowOwnerStore {
 }
 
 enum PublicWindowMakerError: Error {
-    case notConfigured, tryTomorrow, dailyLimit, paused, refused, unreachable
+    case notConfigured, tryTomorrow, dailyLimit, paused, pending, refused, unreachable
 
     static func text(_ error: Error) -> String {
         switch error as? PublicWindowMakerError {
@@ -128,6 +142,8 @@ enum PublicWindowMakerError: Error {
             return NSLocalizedString("きょう出せるのは3枚までです。あした、また出せます。", comment: "")
         case .paused?:
             return NSLocalizedString("このまどは、いま止まっています。", comment: "")
+        case .pending?:
+            return NSLocalizedString("申し込みを確認しています。確認が済むと、写真を出せるようになります。", comment: "")
         case .unreachable?:
             return NSLocalizedString("つながりませんでした。電波のよいところで、もう一度お試しください。", comment: "")
         default:
@@ -187,13 +203,13 @@ enum PublicWindowMakerClient {
         return request
     }
 
-    /// Makes the window and keeps its key on this iPhone. The name and line
-    /// are the only things sent.
-    static func create(name: String, subtitle: String) async throws -> ReceivedPublicWindow {
+    /// Applies for the window and keeps its key on this iPhone. The name,
+    /// the line and the link to the maker's public place are all that is sent.
+    static func create(name: String, subtitle: String, place: String) async throws -> ReceivedPublicWindow {
         guard let url = endpoint([]) else { throw PublicWindowMakerError.notConfigured }
         var request = call(url, "POST")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONEncoder().encode(["name": name, "subtitle": subtitle])
+        request.httpBody = try JSONEncoder().encode(["name": name, "subtitle": subtitle, "link": place])
         let (data, status) = try await send(request)
         if status == 429 { throw PublicWindowMakerError.tryTomorrow }
         struct Made: Decodable {
@@ -221,11 +237,14 @@ enum PublicWindowMakerClient {
         request.setValue("image/jpeg", forHTTPHeaderField: "Content-Type")
         request.setValue(header, forHTTPHeaderField: "X-Photo-Meta")
         request.httpBody = jpeg
-        let (_, status) = try await send(request)
+        let (data, status) = try await send(request)
+        struct Refusal: Decodable { let error: String }
         switch status {
         case 201: return
         case 429: throw PublicWindowMakerError.dailyLimit
-        case 409: throw PublicWindowMakerError.paused
+        case 409:
+            let code = (try? JSONDecoder().decode(Refusal.self, from: data))?.error
+            throw code == "window_pending" ? PublicWindowMakerError.pending : PublicWindowMakerError.paused
         default: throw PublicWindowMakerError.refused
         }
     }
@@ -238,23 +257,29 @@ enum PublicWindowMakerClient {
         guard status == 200 || status == 404 else { throw PublicWindowMakerError.refused }
     }
 
-    /// How many iPhones receive the window. A number only; nobody is named.
-    static func receivers(of windowID: String) async -> Int? {
+    /// How many iPhones receive the window (a number only; nobody is
+    /// named), and whether its application is still being looked at.
+    static func state(of windowID: String) async -> (receivers: Int, pending: Bool)? {
         guard let catalog = OfficialWindowConfiguration.publicEndpoint(windowID, baseFeedURL: OfficialWindowConfiguration.feedURL)
         else { return nil }
         let url = catalog.deletingLastPathComponent().appendingPathComponent("window.json")
-        struct Card: Decodable { let receivers: Int }
+        struct Card: Decodable {
+            let receivers: Int
+            let pending: Bool?
+        }
         guard let answer = try? await send(call(url, "GET")), answer.1 == 200,
               let card = try? JSONDecoder().decode(Card.self, from: answer.0), card.receivers >= 0 else { return nil }
-        return card.receivers
+        return (card.receivers, card.pending ?? false)
     }
 }
 
-/// 「みんなに公開するまどを作る」: a name and one line, then the window exists.
+/// 「みんなに公開するまどを作る」: a name, one line and a link to the maker's
+/// public place. That is an application; the window posts once we have looked.
 struct PublicWindowCreateView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var subtitle = ""
+    @State private var place = ""
     @State private var isMaking = false
     @State private var message: String?
     @State private var chosePublic = false
@@ -262,6 +287,7 @@ struct PublicWindowCreateView: View {
     private var canMake: Bool {
         !isMaking && ReceivedPublicWindow.isLine(PublicWindowMaking.trimmed(name), limit: PublicWindowMaking.nameLimit)
             && ReceivedPublicWindow.isLine(PublicWindowMaking.trimmed(subtitle), limit: PublicWindowMaking.subtitleLimit)
+            && PublicWindowMaking.place(place) != nil
     }
 
     var body: some View {
@@ -326,6 +352,16 @@ struct PublicWindowCreateView: View {
                 Text("名前は30文字まで、ひとことは60文字までです。")
             }
             Section {
+                TextField("公開している場所のリンク", text: $place)
+                    .keyboardType(.URL)
+                    .textContentType(.URL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .accessibilityIdentifier("public-window-create-place")
+            } footer: {
+                Text("お店のページや Instagram など、あなたが公開している場所のリンクを1つ入れてください。確認が済むと、写真を出せるようになります。")
+            }
+            Section {
                 Text("このまどは、リンクを知っている人なら誰でも受け取れます。家族だけで見たいときは、家族のまどを作ってください。")
                     .font(.footnote).foregroundStyle(.secondary)
                 if let message {
@@ -335,7 +371,7 @@ struct PublicWindowCreateView: View {
             }
             Section {
                 Button { make() } label: {
-                    Text("まどを作る").frame(maxWidth: .infinity, minHeight: 44)
+                    Text("申し込む").frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .disabled(!canMake)
                 .accessibilityIdentifier("public-window-create-confirm")
@@ -347,9 +383,13 @@ struct PublicWindowCreateView: View {
         isMaking = true
         message = nil
         let newName = PublicWindowMaking.trimmed(name), newLine = PublicWindowMaking.trimmed(subtitle)
+        guard let newPlace = PublicWindowMaking.place(place) else {
+            isMaking = false
+            return
+        }
         Task {
             do {
-                let window = try await PublicWindowMakerClient.create(name: newName, subtitle: newLine)
+                let window = try await PublicWindowMakerClient.create(name: newName, subtitle: newLine, place: newPlace)
                 let definition = PublicWindowRegistry.definition(window, baseFeedURL: OfficialWindowConfiguration.feedURL)
                 // The maker sees the window as everyone else does.
                 try OfficialWindowStore.forWindow(definition).setSubscribed(true)
@@ -372,6 +412,7 @@ struct PublicWindowMakerPanel: View {
     let changed: () -> Void
     @State private var isOwner = false
     @State private var receivers: Int?
+    @State private var isPending = false
     @State private var showsPost = false
     @State private var showsQR = false
     @State private var withdrawing: OfficialCatPhoto?
@@ -381,6 +422,12 @@ struct PublicWindowMakerPanel: View {
         VStack(alignment: .leading, spacing: 12) {
             if isOwner {
                 Text("あなたが作ったまどです").font(.subheadline.weight(.semibold))
+                if isPending {
+                    // 12/30: applied, not yet looked at. Nothing to post to or share yet.
+                    Text("申し込みを確認しています。確認が済むと、写真を出せるようになります。")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("public-window-pending")
+                } else {
                 if let receivers {
                     Text(String(format: NSLocalizedString("受け取っている人：%lld人", comment: ""), receivers))
                         .font(.subheadline).foregroundStyle(.secondary)
@@ -417,13 +464,17 @@ struct PublicWindowMakerPanel: View {
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("public-window-withdraw")
                 }
+                }
                 if let message { Text(message).font(.footnote).foregroundStyle(.secondary) }
             }
         }
         .task(id: photos.count) {
             isOwner = PublicWindowOwnerStore.isOwner(windowID)
             guard isOwner else { return }
-            if let count = await PublicWindowMakerClient.receivers(of: windowID) { receivers = count }
+            if let state = await PublicWindowMakerClient.state(of: windowID) {
+                receivers = state.receivers
+                isPending = state.pending
+            }
         }
         .sheet(isPresented: $showsPost) {
             PublicWindowPostView(windowID: windowID) {
