@@ -1,3 +1,4 @@
+import CoreImage
 import ImageIO
 import PhotosUI
 import Security
@@ -45,6 +46,26 @@ enum PublicWindowMaking {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
         return try? MomentCanonicalPreviewBuilder.build(image: UIImage(cgImage: image)).jpeg
+    }
+}
+
+/// 12/29 (3/3): how a window reaches people. The link is the window's page,
+/// and the QR code is that same link, for a counter or a printed card.
+enum PublicWindowShare {
+    static func url(for windowID: String) -> URL? {
+        PublicWindowRegistry.isMadeByPerson(windowID) ? OfficialWindowRoute.pageURL(windowID: windowID) : nil
+    }
+
+    /// Black on white, whole modules only, so it scans when printed small.
+    static func qr(_ url: URL, side: CGFloat = 720) -> UIImage? {
+        guard let filter = CIFilter(name: "CIQRCodeGenerator") else { return nil }
+        filter.setValue(Data(url.absoluteString.utf8), forKey: "inputMessage")
+        filter.setValue("M", forKey: "inputCorrectionLevel")
+        guard let code = filter.outputImage, code.extent.width > 0 else { return nil }
+        let scale = max(1, (side / code.extent.width).rounded(.down))
+        let scaled = code.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        guard let image = CIContext().createCGImage(scaled, from: scaled.extent) else { return nil }
+        return UIImage(cgImage: image)
     }
 }
 
@@ -307,6 +328,7 @@ struct PublicWindowMakerPanel: View {
     @State private var isOwner = false
     @State private var receivers: Int?
     @State private var showsPost = false
+    @State private var showsQR = false
     @State private var withdrawing: OfficialCatPhoto?
     @State private var message: String?
 
@@ -324,6 +346,19 @@ struct PublicWindowMakerPanel: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .accessibilityIdentifier("public-window-post")
+                if let url = PublicWindowShare.url(for: windowID) {
+                    ShareLink(item: url) {
+                        Label("このまどのリンクを送る", systemImage: "square.and.arrow.up")
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("public-window-share-link")
+                    Button { showsQR = true } label: {
+                        Label("QR コードを見せる", systemImage: "qrcode").frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("public-window-share-qr")
+                }
                 if !photos.isEmpty {
                     Menu {
                         ForEach(photos) { photo in
@@ -351,6 +386,9 @@ struct PublicWindowMakerPanel: View {
                 changed()
             }
         }
+        .sheet(isPresented: $showsQR) {
+            if let url = PublicWindowShare.url(for: windowID) { PublicWindowQRView(url: url) }
+        }
         .confirmationDialog("この写真を取り消しますか？",
                             isPresented: Binding(get: { withdrawing != nil }, set: { if !$0 { withdrawing = nil } }),
                             titleVisibility: .visible) {
@@ -371,6 +409,49 @@ struct PublicWindowMakerPanel: View {
             } catch {
                 message = PublicWindowMakerError.text(error)
             }
+        }
+    }
+}
+
+/// 「QR コードを見せる」: held up to another phone, or sent as an image to print.
+struct PublicWindowQRView: View {
+    let url: URL
+    @Environment(\.dismiss) private var dismiss
+    @State private var code: UIImage?
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 20) {
+                if let code {
+                    Image(uiImage: code).interpolation(.none).resizable().scaledToFit()
+                        .padding(16)
+                        .background(Color.white, in: RoundedRectangle(cornerRadius: 16))
+                        .frame(maxWidth: 320)
+                        .accessibilityLabel("QR コード")
+                        .accessibilityIdentifier("public-window-qr-image")
+                    Text("iPhone のカメラで読み取ると、このまどを開けます。")
+                        .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    ShareLink(item: Image(uiImage: code),
+                              preview: SharePreview(NSLocalizedString("このまどの QR コード", comment: ""),
+                                                    image: Image(uiImage: code))) {
+                        Label("QR コードを画像で送る", systemImage: "square.and.arrow.up")
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("public-window-qr-share")
+                } else {
+                    ProgressView()
+                }
+            }
+            .padding(24)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(.systemGroupedBackground))
+            .navigationTitle("このまどの QR コード")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("閉じる") { dismiss() } }
+            }
+            .task { code = PublicWindowShare.qr(url) }
         }
     }
 }
