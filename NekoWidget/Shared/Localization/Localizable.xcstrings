@@ -60419,40 +60419,6 @@
         }
       }
     },
-    "写真に保存": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Save to Photos"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "写真に保存"
-          }
-        }
-      }
-    },
-    "保存しました": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Saved"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "保存しました"
-          }
-        }
-      }
-    },
     "「ねこのまど」を探し、横にめくって「猫おみくじ」を追加": {
       "extractionState": "manual",
       "localizations": {

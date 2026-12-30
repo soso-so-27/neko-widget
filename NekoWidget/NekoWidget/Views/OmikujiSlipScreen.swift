@@ -1,5 +1,4 @@
 import ImageIO
-import Photos
 import SwiftUI
 import UIKit
 import WidgetKit
@@ -109,29 +108,6 @@ enum OmikujiSlipReceiver {
     }
 }
 
-/// 1/1 (「写真に保存」): the kept slip's own JPEG, added to the photo library.
-/// Asks for adding only; nothing in the library is read.
-enum OmikujiSlipPhotoSave {
-    enum Outcome: Equatable { case saved, notAllowed, failed }
-
-    static func save(_ id: OmikujiSlipID, from store: OmikujiSlipStore? = OmikujiSlipStore.shared) async -> Outcome {
-        guard let store, let data = try? Data(contentsOf: store.imageURL(for: id)),
-              OmikujiSlipImage.isAcceptable(data) else { return .failed }
-        var status = PHPhotoLibrary.authorizationStatus(for: .addOnly)
-        if status == .notDetermined { status = await PHPhotoLibrary.requestAuthorization(for: .addOnly) }
-        guard status == .authorized || status == .limited else { return .notAllowed }
-        return await withCheckedContinuation { (continuation: CheckedContinuation<Outcome, Never>) in
-            PHPhotoLibrary.shared().performChanges {
-                let request = PHAssetCreationRequest.forAsset()
-                request.creationDate = Date()
-                request.addResource(with: .photo, data: data, options: nil)
-            } completionHandler: { success, _ in
-                continuation.resume(returning: success ? .saved : .failed)
-            }
-        }
-    }
-}
-
 /// 1/1: where 設定 shows its 「猫おみくじ」 row: only once a slip is kept.
 enum OmikujiSlipShelf {
     static func isShown(enabled: Bool = OmikujiInlet.isEnabled,
@@ -184,17 +160,14 @@ struct OmikujiSlipScreen: View {
 }
 
 /// 1/1: the slip and its two buttons: 「ホーム画面に置く」 (this slip becomes
-/// the Widget's, then the app's own guide for placing a Widget) and
-/// 「写真に保存」.
+/// the Widget's, then the app's own guide for placing a Widget) and 「共有」
+/// (the iOS share sheet with the slip as a picture; the app itself asks for
+/// no access to the photo library here).
 @MainActor
 struct OmikujiSlipPage: View {
-    private enum SaveState { case idle, saving, saved }
-
     let slip: OmikujiReceivedSlip
     var topPadding: CGFloat = 12
     @State private var showsWidgetGuide = false
-    @State private var saveState = SaveState.idle
-    @State private var saveFailure: OmikujiSlipPhotoSave.Outcome?
 
     var body: some View {
         Image(uiImage: slip.image)
@@ -221,51 +194,19 @@ struct OmikujiSlipPage: View {
                     .controlSize(.large)
                     .accessibilityIdentifier("omikuji-slip-place-widget")
 
-                    Button(action: save) {
-                        Text(saveTitle)
+                    ShareLink(item: Image(uiImage: slip.image),
+                              preview: SharePreview(NSLocalizedString("猫おみくじ", comment: ""),
+                                                    image: Image(uiImage: slip.image))) {
+                        Text("共有")
                     }
                     .buttonStyle(GuideSecondaryButtonStyle())
-                    .disabled(saveState != .idle)
-                    .accessibilityIdentifier("omikuji-slip-save-photo")
+                    .accessibilityIdentifier("omikuji-slip-share")
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 12)
                 .background(Color(.systemBackground))
             }
             .sheet(isPresented: $showsWidgetGuide) { OmikujiWidgetGuide() }
-            .alert("保存できませんでした", isPresented: Binding(
-                get: { saveFailure != nil },
-                set: { if !$0 { saveFailure = nil } }
-            )) {
-                if saveFailure == .notAllowed {
-                    Button("設定を開く") {
-                        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-                    }
-                }
-                Button("閉じる", role: .cancel) {}
-            }
-    }
-
-    private var saveTitle: String {
-        switch saveState {
-        case .idle: NSLocalizedString("写真に保存", comment: "")
-        case .saving: NSLocalizedString("保存しています…", comment: "")
-        case .saved: NSLocalizedString("保存しました", comment: "")
-        }
-    }
-
-    private func save() {
-        guard saveState == .idle else { return }
-        saveState = .saving
-        Task { @MainActor in
-            let outcome = await OmikujiSlipPhotoSave.save(slip.id)
-            if outcome == .saved {
-                saveState = .saved
-            } else {
-                saveState = .idle
-                saveFailure = outcome
-            }
-        }
     }
 }
 
