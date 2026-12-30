@@ -202,6 +202,7 @@ final class OmikujiInletTests: XCTestCase {
         XCTAssertEqual(store.ids(), [one])
     }
 
+    @MainActor
     func testLookingAtAKeptSlipKeepsTheNewestAsItIs() throws {
         let store = temporaryStore()
         let one = try id(first), two = try id(second)
