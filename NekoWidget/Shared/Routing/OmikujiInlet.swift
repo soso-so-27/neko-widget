@@ -181,6 +181,21 @@ struct OmikujiSlipStore {
         return write(order: [id] + current.filter { $0 != id }, now: now, newest: id)
     }
 
+    /// 12/31 (設定 → 「アカウントとデータを消す」): every kept slip and the list of
+    /// them. Returns false when something is still there afterwards.
+    @discardableResult
+    func removeAll() -> Bool {
+        let files = FileManager.default
+        guard files.fileExists(atPath: directory.path) else { return true }
+        try? files.removeItem(at: directory)
+        if !files.fileExists(atPath: directory.path) { return true }
+        // The folder could not go at once: the pictures and the list, one by one.
+        for file in (try? files.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? [] {
+            try? files.removeItem(at: file)
+        }
+        return ((try? files.contentsOfDirectory(atPath: directory.path)) ?? []).isEmpty
+    }
+
     private func readManifest() -> Manifest {
         guard let size = try? manifestURL.resourceValues(forKeys: [.fileSizeKey]).fileSize,
               size <= Self.maximumManifestByteCount,

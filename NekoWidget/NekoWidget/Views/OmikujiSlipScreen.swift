@@ -46,6 +46,18 @@ private final class OmikujiNoRedirect: NSObject, URLSessionTaskDelegate, @unchec
     }
 }
 
+/// 12/31: 設定 → 「アカウントとデータを消す」 takes the kept slips off this
+/// iPhone too, and the 猫おみくじ Widget goes back to its empty face.
+enum OmikujiSlipRemoval {
+    @discardableResult
+    static func removeAll(from store: OmikujiSlipStore? = OmikujiSlipStore.shared) -> Bool {
+        guard let store else { return false }
+        let removed = store.removeAll()
+        WidgetCenter.shared.reloadTimelines(ofKind: OmikujiInlet.widgetKind)
+        return removed
+    }
+}
+
 @MainActor
 enum OmikujiSlipReceiver {
     /// The picture to show for this link, or nil when there is none: the way

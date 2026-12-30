@@ -6110,6 +6110,8 @@ struct GroupIdentityDeletionView: View {
             // 11/20: accepted: the rest of the sharing state on this iPhone.
             await GroupIdentityDeletionLocalData.resumeIfNeeded()
             for windowID in windowIDs { try? GroupWidgetCache.remove(windowID: windowID) }
+            // 12/31: the 猫おみくじ slips kept on this iPhone go with it.
+            OmikujiSlipRemoval.removeAll()
             // The まど tab under this sheet: no page of a left window, and a fresh list.
             GroupWindowListNavigation.shared.returnToList()
             NotificationCenter.default.post(name: .groupWindowListNeedsReload, object: nil)

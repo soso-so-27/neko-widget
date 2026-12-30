@@ -183,6 +183,25 @@ final class OmikujiInletTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: store.imageURL(for: all[0]).path))
     }
 
+    func testRemovingAllLeavesNoSlipAndNoFile() throws {
+        let store = temporaryStore()
+        // Nothing kept yet: nothing to remove, and that is not a failure.
+        XCTAssertTrue(store.removeAll())
+        let one = try id(first), two = try id(second)
+        XCTAssertTrue(store.save(one, jpeg: jpeg()))
+        XCTAssertTrue(store.save(two, jpeg: jpeg()))
+        XCTAssertTrue(OmikujiSlipRemoval.removeAll(from: store))
+        XCTAssertEqual(store.ids(), [])
+        XCTAssertNil(store.latest)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: store.imageURL(for: one).path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: store.imageURL(for: two).path))
+        XCTAssertFalse(FileManager.default.fileExists(
+            atPath: store.directory.appendingPathComponent("slips.json").path))
+        // A slip received afterwards is kept as usual.
+        XCTAssertTrue(store.save(one, jpeg: jpeg()))
+        XCTAssertEqual(store.ids(), [one])
+    }
+
     func testWayInIsOffInThisBuild() {
         // Public and test builds: the slip link opens nothing.
         XCTAssertFalse(OmikujiInlet.isEnabled)
