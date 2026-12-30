@@ -447,6 +447,10 @@ struct PublicWindowCreateView: View {
                 }
                 .disabled(!canMake)
                 .accessibilityIdentifier("public-window-create-confirm")
+            } footer: {
+                // 12/31: the same agreement as making a family window (1.2):
+                // said before the press, with the standards one tap away.
+                GroupWindowStandardsAgreement(action: NSLocalizedString("申し込む", comment: ""))
             }
         }
     }
