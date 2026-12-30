@@ -1414,8 +1414,11 @@ enum PublicWindowAttendance {
     /// Count this iPhone among the window's receivers. `full` is the one answer
     /// that means the window cannot be received now; anything else is tried
     /// again the next time the app comes to the front.
-    static func join(_ windowID: String, defaults: UserDefaults = .standard) async -> Outcome {
+    static func join(_ windowID: String, defaults: UserDefaults = .standard,
+                     owned: Set<String> = PublicWindowOwnership.ownedIDs()) async -> Outcome {
         guard PublicWindowRegistry.isMadeByPerson(windowID) else { return .joined }
+        // 12/30: the maker's own iPhone is not one of the people who receive it.
+        guard !owned.contains(windowID) else { return .joined }
         mark(leavingKey, windowID, false, defaults)
         if list(joinedKey, defaults).contains(windowID) { return .joined }
         let status = try? await OfficialWindowClient.shared.send(
@@ -1443,10 +1446,23 @@ enum PublicWindowAttendance {
 
     /// The app came to the front: finish what could not be sent earlier.
     static func settle(defaults: UserDefaults = .standard) async {
+        let owned = PublicWindowOwnership.ownedIDs()
+        // 12/30: a maker's iPhone counted before this build takes itself out.
+        for windowID in ownJoined(owned: owned, defaults: defaults) { mark(leavingKey, windowID, true, defaults) }
         for windowID in list(leavingKey, defaults) { await leave(windowID, defaults: defaults) }
         for window in PublicWindowRegistry.all() where !list(joinedKey, defaults).contains(window.id) {
-            _ = await join(window.id, defaults: defaults)
+            _ = await join(window.id, defaults: defaults, owned: owned)
         }
+    }
+
+    /// The maker's own windows this iPhone is still marked as receiving.
+    static func ownJoined(owned: Set<String>, defaults: UserDefaults = .standard) -> [String] {
+        list(joinedKey, defaults).filter { owned.contains($0) }
+    }
+
+    /// The service may still count this iPhone: joined, or a leave not yet sent.
+    static func isCounted(_ windowID: String, defaults: UserDefaults = .standard) -> Bool {
+        list(joinedKey, defaults).contains(windowID) || list(leavingKey, defaults).contains(windowID)
     }
 
     static func report(_ windowID: String, reason: String, defaults: UserDefaults = .standard) async -> Bool {
