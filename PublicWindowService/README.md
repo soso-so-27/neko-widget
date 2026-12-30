@@ -1,6 +1,6 @@
 # みんなに公開するまど（下書き）
 
-**まだどこにも配置していません。** 入口の門（`PUBLIC_WINDOWS_ENABLED`）は `NO` です。アプリ側の画面もまだありません。
+**2026-12-30 に本番へ置きました**（`wrangler.production.jsonc`。プログラム `neko-public-windows-production`、D1 `neko-public-windows-production`、R2 `neko-public-windows-production-photos`、運営の鍵は秘密の値 `OPERATOR_KEY`）。外からの道は Cloudflare の画面で付けます：`official.nekonomado.com` の `/v1/*`・`/windows/w-*`・`/operator*` と、`nekonomado.com` の `/w/w-*`。止めるときは `PUBLIC_WINDOWS_ENABLED` を `NO` にします。`wrangler.jsonc` は下書き用のままです。
 
 ## 何をするものか
 
@@ -31,7 +31,8 @@
 - **写真の中身を、サーバーは見ていない。** 出す前の確認はアプリ側（家族のまどで使っている端末内の判定）に置く予定。
 - **人数の上限は、受け取るボタンの所で効く。** 配信の URL そのものは、リンクを知っていれば読める。
 - **鍵をなくしたときの復旧、スタッフの追加、料金の受け取り**は未実装。
-- 機種変更で鍵を引き継ぐ方法は未定。
+- 機種変更では、鍵を iCloud キーチェーンで引き継ぐ（アプリ側）。iCloud キーチェーンを使っていない人の復旧は無い。
+- 申し込みが来たことを運営に知らせる仕組みは無い（運営の画面を見に行く）。
 
 ## 手元で試す
 
