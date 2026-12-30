@@ -1,0 +1,21 @@
+{
+  // 本番（2026-12-30 に置いた）。門（PUBLIC_WINDOWS_ENABLED）で全体を開け閉めする。
+  // 道は Cloudflare の画面で付ける：official.nekonomado.com の /v1/*・/windows/w-*・/operator*、nekonomado.com の /w/w-*。
+  "name": "neko-public-windows-production",
+  "account_id": "829a34ef925a39d81b0e9e08800d7c7f",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-04",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "vars": {
+    "PUBLIC_WINDOWS_ENABLED": "YES",
+    "DAILY_CREATIONS": "20"
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "neko-public-windows-production", "database_id": "d52cc3d2-cf4a-4127-8990-9adc1c55badb", "migrations_dir": "migrations" }
+  ],
+  "r2_buckets": [
+    { "binding": "PHOTOS", "bucket_name": "neko-public-windows-production-photos" }
+  ]
+}
