@@ -470,7 +470,21 @@ class PublicPolicySiteTests(unittest.TestCase):
         self.assertIn("まど・あなた・作った人の識別子", privacy)
         self.assertIn("本番用かどうかの区分", privacy)
         self.assertNotIn("まどを作ったときと入ったときに", privacy)
-        self.assertNotIn("iCloudキーチェーン", privacy)
+        # 12/30: the owner proof still does not travel by iCloud Keychain. The
+        # key of a みんなに公開するまど does (PublicWindowOwnerStore), and the
+        # policy says so in its own section only.
+        proof = privacy.partition("<h3>まどの管理者の証明</h3>")[2].split("<h2", 1)[0]
+        self.assertNotIn("iCloudキーチェーン", proof)
+        public = privacy.partition('<h2 id="public-windows">')[2].split("<h2", 1)[0]
+        self.assertEqual(privacy.count("iCloudキーチェーン"), public.count("iCloudキーチェーン"))
+        for phrase in ("エンドツーエンド暗号化をしません", "リンクを知っている人はだれでも見られ", "運営者も見られます",
+                       "新しいものから30枚まで", "50人まで", "1日3枚まで", "サーバーに残すのは鍵のハッシュだけです"):
+            self.assertIn(phrase, public)
+        english = (SITE / "en" / "privacy" / "index.html").read_text(encoding="utf-8")
+        english_public = english.partition('<h2 id="public-windows">')[2].split("<h2", 1)[0]
+        for phrase in ("not end-to-end encrypted", "Anyone who has the link can see them", "newest 30 photos",
+                       "Up to 50 people", "three photos a day", "keeps only a hash"):
+            self.assertIn(phrase, english_public)
         lp = ROOT / "lp" / "index.html"
         if lp.is_file():
             landing = lp.read_text(encoding="utf-8")
