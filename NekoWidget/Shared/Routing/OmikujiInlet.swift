@@ -8,14 +8,17 @@ import ImageIO
 /// Widget shows the newest one. Nothing here reads the photo library, a cat
 /// profile, an account or a membership.
 enum OmikujiInlet {
-    /// Off in every public build. On only in the owner's internal build (the
-    /// same selector as `InternalBuildPresentationAvailability`, without
-    /// DEBUG so simulator checks and the Widget Gallery pages stay as they are).
+    /// On in Release builds from 474 (the owner's TestFlight candidate reads the
+    /// production servers, so a media-staging build is not the place to try it
+    /// on an iPhone that holds real records). Off in DEBUG so simulator checks
+    /// and the Widget Gallery pages stay as they are. Before an App Store
+    /// submission, decide again whether this stays on (the web's button and the
+    /// privacy policy go with it).
     static var isEnabled: Bool {
-#if INTERNAL_PRESENTATION
-        (Bundle.main.object(forInfoDictionaryKey: "SharingReleaseMode") as? String) == "media-staging"
-#else
+#if DEBUG
         false
+#else
+        true
 #endif
     }
 
