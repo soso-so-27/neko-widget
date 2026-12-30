@@ -397,6 +397,12 @@ struct OfficialWindowEntryCard: View {
         }
     }
 
+    /// 12/30: a window this iPhone made and holds the key to.
+    private var isMakersOwn: Bool {
+        PublicWindowMaking.isOn && PublicWindowRegistry.isMadeByPerson(store.windowID)
+            && PublicWindowOwnerStore.isOwner(store.windowID)
+    }
+
     @ViewBuilder
     private func cover(photo: OfficialCatPhoto?, status: OfficialWindowStatusPresentation) -> some View {
         if let photo {
@@ -426,7 +432,7 @@ struct OfficialWindowEntryCard: View {
                         .frame(width: 58, height: 58).accessibilityHidden(true)
                 }
                 if !compact {
-                    Text(status.title)
+                    Text(isMakersOwn ? NSLocalizedString("あなたが作ったまどです", comment: "") : status.title)
                         .font(.caption).foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                 }
@@ -665,7 +671,9 @@ struct OfficialWindowView: View {
             VStack(alignment: .leading, spacing: 24) {
                 if let latest = photos.first {
                     photoButton(latest, latest: true)
-                } else {
+                } else if !isMakersOwn {
+                    // 12/30: the person who made the window is not waiting for
+                    // photos to arrive; the maker's panel below says where it stands.
                     introduction
                 }
 
@@ -744,7 +752,7 @@ struct OfficialWindowView: View {
                     }
                     Button("このまどについて") { showsAbout = true }
                         .accessibilityIdentifier("official-window-about")
-                    if state.isSubscribed {
+                    if state.isSubscribed, !isMakersOwn {
                         Button("受け取りをやめる", role: .destructive) { confirmsStop = true }
                             .accessibilityIdentifier("official-window-stop")
                     }
@@ -872,6 +880,12 @@ struct OfficialWindowView: View {
             if on { arrivalNoticeBlocked = !(await OfficialWindowArrivalNotice.askIfNeeded()) }
             await OfficialWindowArrivalNotice.sync(window)
         }
+    }
+
+    /// 12/30: a window this iPhone made and holds the key to.
+    private var isMakersOwn: Bool {
+        PublicWindowMaking.isOn && PublicWindowRegistry.isMadeByPerson(store.windowID)
+            && PublicWindowOwnerStore.isOwner(store.windowID)
     }
 
     private var introduction: some View {
