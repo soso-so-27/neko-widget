@@ -10,13 +10,14 @@ import WidgetKit
 /// receive, and posting photos to it. The person makes it in the app, alone;
 /// nothing is handed to us and nothing is set up by us.
 enum PublicWindowMaking {
-    /// The service is not deployed, so no shipped build offers this. The
-    /// release that opens the service turns it on here.
+    /// 12/30: the service is deployed, so builds that know where it is
+    /// offer this. Test runs still ask for it by argument, so the screens
+    /// that do not expect it stay as they were.
     static var isOn: Bool {
         #if DEBUG
         return CommandLine.arguments.contains("--public-window-making")
         #else
-        return false
+        return OfficialWindowConfiguration.feedURL != nil
         #endif
     }
 
