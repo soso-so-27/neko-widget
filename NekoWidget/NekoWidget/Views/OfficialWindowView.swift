@@ -397,13 +397,13 @@ struct OfficialWindowEntryCard: View {
         }
     }
 
-    @ViewBuilder
     /// 12/30: a window this iPhone made and holds the key to.
     private var isMakersOwn: Bool {
         PublicWindowMaking.isOn && PublicWindowRegistry.isMadeByPerson(store.windowID)
             && PublicWindowOwnerStore.isOwner(store.windowID)
     }
 
+    @ViewBuilder
     private func cover(photo: OfficialCatPhoto?, status: OfficialWindowStatusPresentation) -> some View {
         if let photo {
             OfficialPhotoImage(photo: photo, maximumPixelSize: 650, store: store,
