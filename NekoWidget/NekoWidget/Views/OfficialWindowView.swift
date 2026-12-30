@@ -494,6 +494,8 @@ struct OfficialWindowView: View {
     @State private var selectedPhoto: OfficialCatPhoto?
     @State private var showsWidgetGuide = false
     @State private var showsAbout = false
+    @State private var isReporting = false
+    @State private var reportMessage: String?
     @State private var confirmsStop = false
     @State private var stoppedHere = false
     @State private var offersWidgetSetup = false
@@ -684,6 +686,13 @@ struct OfficialWindowView: View {
                 // 12/28 (お店・団体のまど): the one part a のわのまど does not have.
                 if let host = store.definition.host { hostRow(host) }
 
+                // 12/29 (みんなに公開するまど): for the iPhone that made this window.
+                if PublicWindowMaking.isOn, PublicWindowRegistry.isMadeByPerson(store.windowID) {
+                    PublicWindowMakerPanel(windowID: store.windowID, photos: state.photos) {
+                        Task { await refresh(interactive: true) }
+                    }
+                }
+
                 if state.isSubscribed {
                     // 12/28: a photo is noticed without a Widget too. Right
                     // after 「受け取る」 the offer below asks with a button;
@@ -756,6 +765,8 @@ struct OfficialWindowView: View {
                     Text(store.windowID == "black-cats"
                          ? NSLocalizedString("のわは、ねこのまどの黒猫です。毎日、現地の0時に新しい1枚に変わります。", comment: "")
                          : store.definition.subtitle)
+                    // 12/29: a window a person made says so, and can be reported.
+                    if PublicWindowRegistry.isMadeByPerson(store.windowID) { madeByPersonNote }
                 }
                 .padding(24)
             }
@@ -931,6 +942,11 @@ struct OfficialWindowView: View {
                 // 12/28: no notice for a window that is no longer received.
                 let window = self.store
                 Task { await OfficialWindowArrivalNotice.sync(window) }
+                Task { await PublicWindowAttendance.leave(window.windowID) }
+            } else if PublicWindowRegistry.isMadeByPerson(store.windowID) {
+                // 12/29: a window a person made takes a set number of people.
+                // Only a plain 「いっぱい」 undoes what was just started.
+                Task { await settlePublicWindowJoin() }
             }
             if subscribed {
                 UsageCounter.shared.count(.officialWindowStarted)  // Usage (11/7)
@@ -949,6 +965,52 @@ struct OfficialWindowView: View {
             } else {
                 setFeedback(NSLocalizedString("うまく切り替えられませんでした。もう一度お試しください。", comment: ""))
             }
+        }
+    }
+
+    /// 12/29 (みんなに公開するまど): whose photos these are, and the one place
+    /// to tell us about a window that should not be here.
+    @ViewBuilder private var madeByPersonNote: some View {
+        Text("このまどは、ねこのまどを使っている人が作りました。写真は、作った人が出しています。")
+            .font(.subheadline).foregroundStyle(.secondary)
+        Menu {
+            ForEach(PublicWindowAttendance.reasons, id: \.self) { reason in
+                Button(PublicWindowAttendance.label(reason)) { reportPublicWindow(reason) }
+            }
+        } label: {
+            Label("このまどを通報", systemImage: "exclamationmark.bubble")
+                .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .buttonStyle(.bordered)
+        .disabled(isReporting)
+        .accessibilityIdentifier("public-window-report")
+        if let reportMessage {
+            Text(reportMessage).font(.footnote).foregroundStyle(.secondary)
+                .accessibilityIdentifier("public-window-report-result")
+        }
+    }
+
+    private func settlePublicWindowJoin() async {
+        guard await PublicWindowAttendance.join(store.windowID) == .full, state.isSubscribed else { return }
+        try? store.setSubscribed(false)
+        state = store.snapshot()
+        guard !state.isSubscribed else { return }
+        selectedPhoto = nil
+        offersWidgetSetup = false
+        preview.clear()
+        WidgetCenter.shared.reloadTimelines(ofKind: "NekoWidget")
+        setFeedback(NSLocalizedString("このまどは、受け取れる人数がいっぱいです。", comment: ""))
+    }
+
+    private func reportPublicWindow(_ reason: String) {
+        reportMessage = nil
+        isReporting = true
+        let windowID = store.windowID
+        Task {
+            let sent = await PublicWindowAttendance.report(windowID, reason: reason)
+            isReporting = false
+            reportMessage = sent ? NSLocalizedString("通報を受け付けました。運営が確認します。", comment: "")
+                : NSLocalizedString("送れませんでした。時間をおいて、もう一度お試しください。", comment: "")
         }
     }
 
@@ -1286,6 +1348,131 @@ private struct OfficialPhotoImage: View {
             }
             image = UIImage(cgImage: cgImage)
             loadedImageFilename = photo.imageFilename
+        }
+    }
+}
+
+/// 12/29 (みんなに公開するまど): the service counts how many iPhones receive
+/// a window a person made, and takes reports about it. It is told with a
+/// random word made on this iPhone for that one window, so nothing ties one
+/// window's receivers to another window, to an account, or to a person.
+enum PublicWindowAttendance {
+    enum Outcome { case joined, full, later }
+
+    private static let tokensKey = "publicWindow.tokens.v1"
+    private static let joinedKey = "publicWindow.joined.v1"
+    private static let leavingKey = "publicWindow.leaving.v1"
+
+    /// The words the service knows for why a window is reported.
+    static let reasons = ["not-cat", "inappropriate", "privacy", "other"]
+
+    static func label(_ reason: String) -> String {
+        switch reason {
+        case "not-cat": return NSLocalizedString("猫の写真ではない", comment: "")
+        case "inappropriate": return NSLocalizedString("不適切な内容", comment: "")
+        case "privacy": return NSLocalizedString("人や個人の情報が写っている", comment: "")
+        default: return NSLocalizedString("そのほか", comment: "")
+        }
+    }
+
+    static func token(for windowID: String, defaults: UserDefaults = .standard) -> String {
+        var tokens = defaults.dictionary(forKey: tokensKey) as? [String: String] ?? [:]
+        if let saved = tokens[windowID], saved.utf8.count == 43 { return saved }
+        var generator = SystemRandomNumberGenerator()
+        let bytes = (0..<32).map { _ in UInt8.random(in: .min ... .max, using: &generator) }
+        let token = Data(bytes).base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+        tokens[windowID] = token
+        defaults.set(tokens, forKey: tokensKey)
+        return token
+    }
+
+    private static func list(_ key: String, _ defaults: UserDefaults) -> [String] {
+        defaults.stringArray(forKey: key) ?? []
+    }
+
+    private static func mark(_ key: String, _ windowID: String, _ on: Bool, _ defaults: UserDefaults) {
+        let others = list(key, defaults).filter { $0 != windowID }
+        defaults.set(on ? others + [windowID] : others, forKey: key)
+    }
+
+    /// Count this iPhone among the window's receivers. `full` is the one answer
+    /// that means the window cannot be received now; anything else is tried
+    /// again the next time the app comes to the front.
+    static func join(_ windowID: String, defaults: UserDefaults = .standard) async -> Outcome {
+        guard PublicWindowRegistry.isMadeByPerson(windowID) else { return .joined }
+        mark(leavingKey, windowID, false, defaults)
+        if list(joinedKey, defaults).contains(windowID) { return .joined }
+        let status = try? await OfficialWindowClient.shared.send(
+            "POST", windowID: windowID, action: "receivers", body: ["token": token(for: windowID, defaults: defaults)])
+        switch status ?? 0 {
+        case 200, 201:
+            mark(joinedKey, windowID, true, defaults)
+            return .joined
+        case 409:
+            return .full
+        default:
+            return .later
+        }
+    }
+
+    static func leave(_ windowID: String, defaults: UserDefaults = .standard) async {
+        guard PublicWindowRegistry.isMadeByPerson(windowID) else { return }
+        mark(joinedKey, windowID, false, defaults)
+        mark(leavingKey, windowID, true, defaults)
+        let status = try? await OfficialWindowClient.shared.send(
+            "DELETE", windowID: windowID, action: "receivers", body: ["token": token(for: windowID, defaults: defaults)])
+        // 404: the window itself is gone, so nobody is counted for it.
+        if status == 200 || status == 404 { mark(leavingKey, windowID, false, defaults) }
+    }
+
+    /// The app came to the front: finish what could not be sent earlier.
+    static func settle(defaults: UserDefaults = .standard) async {
+        for windowID in list(leavingKey, defaults) { await leave(windowID, defaults: defaults) }
+        for window in PublicWindowRegistry.all() where !list(joinedKey, defaults).contains(window.id) {
+            _ = await join(window.id, defaults: defaults)
+        }
+    }
+
+    static func report(_ windowID: String, reason: String, defaults: UserDefaults = .standard) async -> Bool {
+        guard PublicWindowRegistry.isMadeByPerson(windowID), reasons.contains(reason) else { return false }
+        let status = try? await OfficialWindowClient.shared.send(
+            "POST", windowID: windowID, action: "reports",
+            body: ["reason": reason, "token": token(for: windowID, defaults: defaults)])
+        return status == 202
+    }
+}
+
+/// 12/29 (みんなに公開するまど): a link to a window somebody made, which this
+/// iPhone does not receive yet. Its name and line are read once, then the
+/// same screen as every other window is shown. Nothing is kept unless the
+/// person chooses to receive it.
+struct PublicWindowLinkView: View {
+    let route: OfficialWindowRoute
+    @State private var definition: PublicWindowDefinition?
+    @State private var failed = false
+
+    var body: some View {
+        Group {
+            if let definition {
+                OfficialWindowView(initialPhotoID: route.photoID, store: .forWindow(definition))
+            } else if failed {
+                ContentUnavailableView("このまどは開けません", systemImage: "rectangle.slash",
+                                       description: Text("時間をおいて、もう一度リンクを開いてください。"))
+            } else {
+                ProgressView("まどを読み込んでいます")
+            }
+        }
+        .task(id: route.id) {
+            guard definition == nil else { return }
+            do {
+                let window = try await OfficialWindowClient.shared.card(windowID: route.windowID)
+                definition = PublicWindowRegistry.definition(window, baseFeedURL: OfficialWindowConfiguration.feedURL)
+            } catch is CancellationError {
+            } catch {
+                failed = true
+            }
         }
     }
 }
@@ -1638,6 +1825,7 @@ enum OfficialWindowArrivalNotice {
     /// window whose notice is on has its catalog read again (at most every six
     /// hours) and its notices set. Other windows are not read here.
     static func refreshAll(now: Date = Date(), defaults: UserDefaults = .standard) async {
+        await PublicWindowAttendance.settle()
         for definition in OfficialWindowConfiguration.definitions {
             let store = OfficialWindowStore.forWindow(definition)
             guard preference(store.windowID, defaults: defaults) == true else { continue }
