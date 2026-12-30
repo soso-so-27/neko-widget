@@ -67,6 +67,12 @@ final class PublicWindowOwnershipTests: XCTestCase {
         XCTAssertFalse(PublicWindowAttendance.isReported(theirs, defaults: defaults))
     }
 
+    func testOnlyAKeyOfAWindowAPersonMadeCanBeLetGo() {
+        // Closing is for windows people made; nothing is looked up for any other id.
+        XCTAssertThrowsError(try PublicWindowOwnerStore.remove("official-cats"))
+        XCTAssertThrowsError(try PublicWindowOwnerStore.remove("w-short"))
+    }
+
     func testTheMakersIPhoneDoesNotJoinItsOwnWindow() async {
         // Answered before anything is sent or marked.
         let outcome = await PublicWindowAttendance.join(mine, defaults: defaults, owned: [mine])

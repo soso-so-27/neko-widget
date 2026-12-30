@@ -490,6 +490,7 @@ struct OfficialWindowWidgetGuide: View {
 struct OfficialWindowView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.dismiss) private var dismiss
     @State private var state: OfficialWindowState
     @State private var isRefreshing = false
     @State private var refreshAgain = false
@@ -504,6 +505,9 @@ struct OfficialWindowView: View {
     @State private var reportMessage: String?
     @State private var confirmsStop = false
     @State private var stoppedHere = false
+    @State private var confirmsClose = false
+    @State private var isClosing = false
+    @State private var closeFailure: String?
     @State private var offersWidgetSetup = false
     @State private var arrivalNoticeOn = false
     @State private var arrivalNoticeBlocked = false
@@ -703,6 +707,10 @@ struct OfficialWindowView: View {
                     PublicWindowMakerPanel(windowID: store.windowID, photos: state.photos) {
                         Task { await refresh(interactive: true) }
                     }
+                    if let closeFailure {
+                        Text(closeFailure).font(.footnote).foregroundStyle(.secondary)
+                            .accessibilityIdentifier("public-window-close-failure")
+                    }
                 }
 
                 if state.isSubscribed {
@@ -760,10 +768,25 @@ struct OfficialWindowView: View {
                         Button("受け取りをやめる", role: .destructive) { confirmsStop = true }
                             .accessibilityIdentifier("official-window-stop")
                     }
+                    // 12/31 (5.1.1(v)): what a person made here, they can close here.
+                    if isMakersOwn {
+                        Button("このまどを閉じる", role: .destructive) { confirmsClose = true }
+                            .disabled(isClosing)
+                            .accessibilityIdentifier("public-window-close")
+                    }
                 } label: { Image(systemName: "ellipsis").frame(minWidth: 44, minHeight: 44) }
                 .accessibilityLabel("その他")
                 .accessibilityIdentifier("official-window-manage")
             }
+        }
+        // It cannot be undone, so it is asked once.
+        .alert("このまどを閉じますか？", isPresented: $confirmsClose) {
+            Button("このまどを閉じる", role: .destructive) { closeOwnWindow() }
+                .accessibilityIdentifier("public-window-close-confirm")
+            Button("キャンセル", role: .cancel) {}
+                .accessibilityIdentifier("public-window-close-cancel")
+        } message: {
+            Text("受け取っている人には届かなくなります。")
         }
     }
 
@@ -985,6 +1008,29 @@ struct OfficialWindowView: View {
             } else {
                 setFeedback(NSLocalizedString("うまく切り替えられませんでした。もう一度お試しください。", comment: ""))
             }
+        }
+    }
+
+    /// 12/31: the maker closes their own window. Once the service has closed
+    /// it and the key is gone, it leaves this iPhone the way 「受け取りをやめる」
+    /// does (list, Widget, notices), and the list offers making a window again.
+    private func closeOwnWindow() {
+        guard !isClosing else { return }
+        isClosing = true
+        closeFailure = nil
+        let windowID = store.windowID
+        Task {
+            do {
+                try await PublicWindowMakerClient.close(windowID)
+            } catch {
+                closeFailure = PublicWindowMakerError.text(error)
+                isClosing = false
+                return
+            }
+            changeSubscription(false)
+            isClosing = false
+            NotificationCenter.default.post(name: .officialWindowPresentationDidChange, object: nil)
+            dismiss()
         }
     }
 
