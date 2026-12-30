@@ -60350,6 +60350,23 @@
           }
         }
       }
+    },
+    "猫おみくじ": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cat Fortune"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "猫おみくじ"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

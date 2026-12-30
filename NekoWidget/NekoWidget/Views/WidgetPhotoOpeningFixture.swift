@@ -157,6 +157,7 @@ private struct WidgetPhotoOpeningFixtureDetail: View {
         case let .personal(identifier, _): return "personal|\(identifier)"
         case let .family(window, digest): return "family|\(window)|\(digest)"
         case let .official(route): return "official|\(route.id)"
+        case .omikuji: return "omikuji"
         }
     }
 
@@ -195,6 +196,8 @@ private struct WidgetPhotoOpeningFixtureDetail: View {
     @ViewBuilder
     private var resolvedPhoto: some View {
         switch opening.destination {
+        case let .omikuji(link):
+            OmikujiSlipScreen(link: link, close: close)
         case let .personal(identifier, shownAt):
             if AppStoreScreenshotFixture.isFixtureIdentifier(identifier) {
                 AppStoreScreenshotFixtureRootView(
