@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import ImageIO
 
@@ -111,6 +112,63 @@ enum OmikujiSlipImage {
               height >= 1, height <= maximumPixelDimension
         else { return false }
         return true
+    }
+}
+
+/// 1/1: where things are on the web's slip, for the Widget. The web draws
+/// every slip, Japanese and English, on one 1080 x 1620 sheet: the heading
+/// down to y 150, the photo (x 62-652, y 176-860, a little turned) beside the
+/// fortune (x 688-1010, y 190-838), one line at y 906, a rule at y 958, then
+/// the three sayings. A picture of another shape is shown whole.
+enum OmikujiSlipLayout {
+    static let sheetWidth: CGFloat = 1_080
+    static let sheetHeight: CGFloat = 1_620
+    /// The sheet's own ground (#fbf7ee), for the room around a slip.
+    static let paper: (red: Double, green: Double, blue: Double) = (0.984, 0.969, 0.933)
+    static let ink: (red: Double, green: Double, blue: Double) = (0.165, 0.141, 0.125)
+
+    enum Part: Equatable {
+        /// The whole sheet.
+        case whole
+        /// A square frame: the heading, the photo and the fortune, and the one line.
+        case photoAndFortuneWithHeading
+        /// A wide frame: the photo and the fortune alone.
+        case photoAndFortune
+    }
+
+    /// The part's place on the 1080 x 1620 sheet.
+    static func sheetRect(for part: Part) -> CGRect {
+        switch part {
+        case .whole: CGRect(x: 0, y: 0, width: sheetWidth, height: sheetHeight)
+        case .photoAndFortuneWithHeading: CGRect(x: 60, y: 54, width: 952, height: 932)
+        case .photoAndFortune: CGRect(x: 60, y: 168, width: 952, height: 704)
+        }
+    }
+
+    /// A plain spot of the sheet's ground: in the heading's band, between
+    /// the year and the title (no word, and no gold flake is drawn there).
+    /// A 大吉 sheet's ground is a little more golden than `paper`.
+    static let groundSpot = CGRect(x: 292, y: 122, width: 12, height: 12)
+
+    /// The part's place in a decoded picture of this size, in whole pixels;
+    /// nil when the picture is not the slip's 2:3 sheet (or is the whole).
+    static func crop(for part: Part, pixelWidth: Int, pixelHeight: Int) -> CGRect? {
+        part == .whole ? nil : pixelRect(sheetRect(for: part), pixelWidth: pixelWidth, pixelHeight: pixelHeight)
+    }
+
+    /// A place on the sheet, in a decoded picture of this size; nil when the
+    /// picture is not the slip's 2:3 sheet.
+    static func pixelRect(_ rect: CGRect, pixelWidth: Int, pixelHeight: Int) -> CGRect? {
+        guard pixelWidth >= 90, pixelHeight >= 135,
+              abs(CGFloat(pixelWidth) * sheetHeight - CGFloat(pixelHeight) * sheetWidth)
+                <= 0.01 * CGFloat(pixelHeight) * sheetWidth
+        else { return nil }
+        let scale = CGFloat(pixelWidth) / sheetWidth
+        let placed = CGRect(x: (rect.minX * scale).rounded(), y: (rect.minY * scale).rounded(),
+                            width: max(1, (rect.width * scale).rounded()),
+                            height: max(1, (rect.height * scale).rounded()))
+            .intersection(CGRect(x: 0, y: 0, width: pixelWidth, height: pixelHeight))
+        return placed.isEmpty ? nil : placed
     }
 }
 

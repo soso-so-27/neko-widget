@@ -202,6 +202,78 @@ final class OmikujiInletTests: XCTestCase {
         XCTAssertEqual(store.ids(), [one])
     }
 
+    func testLookingAtAKeptSlipKeepsTheNewestAsItIs() throws {
+        let store = temporaryStore()
+        let one = try id(first), two = try id(second)
+        XCTAssertTrue(store.save(one, jpeg: jpeg()))
+        XCTAssertTrue(store.save(two, jpeg: jpeg()))
+        // 設定 → 「猫おみくじ」: opening the older slip does not change the Widget's.
+        XCTAssertEqual(OmikujiSlipReceiver.kept(one, in: store)?.id, one)
+        XCTAssertEqual(store.ids(), [two, one])
+        // 「ホーム画面に置く」 on it: that slip becomes the Widget's.
+        XCTAssertTrue(OmikujiSlipReceiver.showOnWidget(one, in: store))
+        XCTAssertEqual(store.ids(), [one, two])
+        // A slip that is not kept is neither shown nor made the newest.
+        XCTAssertTrue(store.removeAll())
+        XCTAssertNil(OmikujiSlipReceiver.kept(one, in: store))
+        XCTAssertFalse(OmikujiSlipReceiver.showOnWidget(one, in: store))
+    }
+
+    func testSettingsRowShowsOnlyOnceASlipIsKept() throws {
+        let store = temporaryStore()
+        XCTAssertFalse(OmikujiSlipShelf.isShown(enabled: true, store: store))
+        XCTAssertTrue(store.save(try id(first), jpeg: jpeg()))
+        XCTAssertTrue(OmikujiSlipShelf.isShown(enabled: true, store: store))
+        XCTAssertFalse(OmikujiSlipShelf.isShown(enabled: false, store: store))
+        XCTAssertFalse(OmikujiSlipShelf.isShown(enabled: true, store: nil))
+        XCTAssertTrue(store.removeAll())
+        XCTAssertFalse(OmikujiSlipShelf.isShown(enabled: true, store: store))
+    }
+
+    func testWidgetPartsStayInsideTheSheetAndHoldThePhotoAndTheFortune() throws {
+        // The web's sheet (src.html draw()): the photo card and the fortune.
+        let photo = CGRect(x: 63, y: 176, width: 589, height: 684)
+        let fortune = CGRect(x: 690, y: 192, width: 318, height: 644)
+        let sheet = OmikujiSlipLayout.sheetRect(for: .whole)
+        XCTAssertEqual(sheet, CGRect(x: 0, y: 0, width: 1_080, height: 1_620))
+        for part in [OmikujiSlipLayout.Part.photoAndFortuneWithHeading, .photoAndFortune] {
+            let rect = OmikujiSlipLayout.sheetRect(for: part)
+            XCTAssertTrue(sheet.contains(rect))
+            XCTAssertTrue(rect.contains(photo))
+            XCTAssertTrue(rect.contains(fortune))
+            // Above the three sayings (their first stroke is at y 986).
+            XCTAssertLessThanOrEqual(rect.maxY, 986)
+        }
+        // The square part holds the heading (y 108) and the one line (y 906).
+        let square = OmikujiSlipLayout.sheetRect(for: .photoAndFortuneWithHeading)
+        XCTAssertLessThan(square.minY, 85)
+        XCTAssertGreaterThan(square.maxY, 930)
+        // The wide part starts under the heading's rule (y 150) and ends above the one line.
+        let wide = OmikujiSlipLayout.sheetRect(for: .photoAndFortune)
+        XCTAssertGreaterThan(wide.minY, 152)
+        XCTAssertLessThan(wide.maxY, 884)
+    }
+
+    func testWidgetCropFollowsTheDecodedSizeAndLeavesOtherShapesWhole() throws {
+        XCTAssertEqual(OmikujiSlipLayout.crop(for: .photoAndFortune, pixelWidth: 1_080, pixelHeight: 1_620),
+                       CGRect(x: 60, y: 168, width: 952, height: 704))
+        // The Widget decodes to 1100 on the long side: 733 x 1100.
+        let small = try XCTUnwrap(OmikujiSlipLayout.crop(for: .photoAndFortuneWithHeading,
+                                                         pixelWidth: 733, pixelHeight: 1_100))
+        XCTAssertTrue(CGRect(x: 0, y: 0, width: 733, height: 1_100).contains(small))
+        XCTAssertEqual(small.width / small.height, 952.0 / 932.0, accuracy: 0.01)
+        XCTAssertNil(OmikujiSlipLayout.crop(for: .whole, pixelWidth: 1_080, pixelHeight: 1_620))
+        // Not the 2:3 sheet (a 4:5 picture, a square, nothing): shown whole.
+        XCTAssertNil(OmikujiSlipLayout.crop(for: .photoAndFortune, pixelWidth: 1_080, pixelHeight: 1_350))
+        XCTAssertNil(OmikujiSlipLayout.crop(for: .photoAndFortune, pixelWidth: 8, pixelHeight: 8))
+        XCTAssertNil(OmikujiSlipLayout.crop(for: .photoAndFortune, pixelWidth: 0, pixelHeight: 0))
+        // The spot the ground's colour is read from is in the heading's band, clear of its words.
+        let spot = try XCTUnwrap(OmikujiSlipLayout.pixelRect(OmikujiSlipLayout.groundSpot,
+                                                             pixelWidth: 733, pixelHeight: 1_100))
+        XCTAssertGreaterThanOrEqual(spot.width, 1)
+        XCTAssertTrue(CGRect(x: 240, y: 70, width: 130, height: 76).contains(OmikujiSlipLayout.groundSpot))
+    }
+
     func testWayInIsOffInThisBuild() {
         // Public and test builds: the slip link opens nothing.
         XCTAssertFalse(OmikujiInlet.isEnabled)
