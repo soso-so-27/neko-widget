@@ -478,6 +478,8 @@ struct MainTabView: View {
         arrivalRefreshSequence &+= 1
         let sequence = arrivalRefreshSequence
         let countsPrivateWindows = GroupWindowClientProvider.ui == nil
+        // 12/30: photos the maker posted to their own window are not arrivals.
+        let madeHere = PublicWindowOwnership.ownedIDs()
         let result = await Task.detached(priority: .utility) { () -> [String: [Date]]? in
             try? SharingLifecycleGate.withExclusive {
                 let catalog = try PrivateWindowCatalogStore.load()
@@ -493,7 +495,8 @@ struct MainTabView: View {
                         return item.receivedAt
                     }
                 }
-                for definition in OfficialWindowConfiguration.definitions where definition.endpoint != nil {
+                for definition in OfficialWindowConfiguration.definitions where definition.endpoint != nil
+                    && PublicWindowOwnership.countsArrivals(definition.id, owned: madeHere) {
                     // The existing store validates subscription, channel, cat,
                     // expiry and the build-owned endpoint. No feed is fetched.
                     let state = OfficialWindowStore.forWindow(definition).snapshot()
@@ -3912,8 +3915,11 @@ private struct WindowListView: View {
         let publicWindows = offeredPublicWindows + received
         let states = Dictionary(publicWindows.map { ($0.id, $0.store.snapshot()) }, uniquingKeysWith: { first, _ in first })
         publicStates = states
+        // 12/30: no 「新着」 on the maker's own window for what they posted.
+        let madeHere = PublicWindowOwnership.ownedIDs()
         publicNewWindowIDs = Set(publicWindows.filter { source in
-            guard let state = states[source.id], state.isSubscribed else { return false }
+            guard let state = states[source.id], state.isSubscribed,
+                  PublicWindowOwnership.countsArrivals(source.id, owned: madeHere) else { return false }
             let seen = UserDefaults.standard.double(forKey: "navigation.madoVisited.v1.official:\(source.id)")
             return state.photos.contains { $0.publishedAt.timeIntervalSince1970 > seen }
         }.map(\.id))

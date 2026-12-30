@@ -152,6 +152,27 @@ enum PublicWindowOwnerStore {
     }
 }
 
+/// 12/30: on the iPhone that made a window (it holds the window's key), the
+/// window is the maker's own: what they post is not an arrival, and the
+/// maker is not one of the people who receive it.
+enum PublicWindowOwnership {
+    static func ownedIDs() -> Set<String> {
+        PublicWindowMaking.isOn ? Set(PublicWindowOwnerStore.ownedWindowIDs()) : []
+    }
+
+    /// Only windows people made can be owned; build-owned windows and
+    /// windows received from somebody else count arrivals as before.
+    static func countsArrivals(_ windowID: String, owned: Set<String>) -> Bool {
+        !(PublicWindowRegistry.isMadeByPerson(windowID) && owned.contains(windowID))
+    }
+
+    /// The service's number, without this iPhone while the service still
+    /// counts it (it was counted before 12/30, until its leave is sent).
+    static func receiversShown(_ count: Int, thisIPhoneIsCounted: Bool) -> Int {
+        max(0, count - (thisIPhoneIsCounted ? 1 : 0))
+    }
+}
+
 enum PublicWindowMakerError: Error {
     case notConfigured, tryTomorrow, dailyLimit, paused, pending, refused, unreachable
 
@@ -523,7 +544,8 @@ struct PublicWindowMakerPanel: View {
             isOwner = PublicWindowOwnerStore.isOwner(windowID)
             guard isOwner else { return }
             if let state = await PublicWindowMakerClient.state(of: windowID) {
-                receivers = state.receivers
+                receivers = PublicWindowOwnership.receiversShown(
+                    state.receivers, thisIPhoneIsCounted: PublicWindowAttendance.isCounted(windowID))
                 isPending = state.pending
             }
         }
