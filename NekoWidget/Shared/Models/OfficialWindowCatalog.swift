@@ -86,6 +86,19 @@ struct PublicWindowDefinition: Identifiable, Hashable, Sendable {
         self.hasPage = hasPage
     }
 
+    /// 12/29 (みんなに公開するまど): a window a person made. Its name is theirs,
+    /// so it is shown as written and never looked up as a translation key.
+    /// No host and no page: a link somebody typed is not shown by this build.
+    init(receivedID id: String, name: String, subtitle: String, endpoint: URL?) {
+        self.id = id
+        self.displayName = name
+        self.subtitle = subtitle
+        self.endpoint = endpoint
+        self.catID = nil
+        self.host = nil
+        self.hasPage = false
+    }
+
     /// The link a shop puts on its own SNS, and the one 「このまどを共有」 hands over.
     var shareURL: URL? { hasPage ? OfficialWindowRoute.pageURL(windowID: id) : nil }
 
@@ -254,11 +267,23 @@ struct OfficialWindowCatalog: Codable, Equatable, Sendable {
                   photo.photographedOn.map(Self.isCalendarDate) ?? true,
                   photo.publishedAt <= generatedAt.addingTimeInterval(Self.prefetchWindow),
                   photo.expiresAt > photo.publishedAt,
-                  photo.expiresAt.timeIntervalSince(photo.publishedAt) <= 14 * 24 * 60 * 60,
+                  // 12/30: a window a person made keeps its newest photos by count, not by
+                  // days, so its service writes a far date here. Build-owned windows stay at 14 days.
+                  photo.expiresAt.timeIntervalSince(photo.publishedAt)
+                      <= Double(Self.isPersonWindowID(channelID) ? 3650 : 14) * 24 * 60 * 60,
                   (1...2048).contains(photo.width), (1...2048).contains(photo.height),
                   Self.isSHA256(photo.sha256), photo.imageFilename == photo.sha256 + ".jpg"
             else { throw OfficialWindowError.invalidCatalog }
         }
+    }
+
+    /// `w-` and sixteen lowercase hex digits: a window a person made. The same
+    /// shape as `PublicWindowRegistry.isMadeByPerson`, kept here so this file
+    /// still stands alone where it is compiled without the store.
+    static func isPersonWindowID(_ value: String) -> Bool {
+        let bytes = Array(value.utf8)
+        return bytes.count == 18 && bytes[0] == 119 && bytes[1] == 45
+            && bytes.dropFirst(2).allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
     }
 
     static func isIdentifier(_ value: String) -> Bool {

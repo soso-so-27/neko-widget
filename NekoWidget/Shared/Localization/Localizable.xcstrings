@@ -59619,6 +59619,737 @@
           }
         }
       }
+    },
+    "時間をおいて、もう一度リンクを開いてください。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wait a little, then open the link again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "時間をおいて、もう一度リンクを開いてください。"
+          }
+        }
+      }
+    },
+    "このまどは、ねこのまどを使っている人が作りました。写真は、作った人が出しています。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A person who uses Whisker Window made this window. Its photos are posted by the person who made it."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このまどは、ねこのまどを使っている人が作りました。写真は、作った人が出しています。"
+          }
+        }
+      }
+    },
+    "このまどを通報": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Report this window"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このまどを通報"
+          }
+        }
+      }
+    },
+    "猫の写真ではない": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not a cat photo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "猫の写真ではない"
+          }
+        }
+      }
+    },
+    "人や個人の情報が写っている": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows a person or personal information"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "人や個人の情報が写っている"
+          }
+        }
+      }
+    },
+    "通報を受け付けました。運営が確認します。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Report received. We’ll look into it."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通報を受け付けました。運営が確認します。"
+          }
+        }
+      }
+    },
+    "送れませんでした。時間をおいて、もう一度お試しください。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t send it. Wait a little, then try again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "送れませんでした。時間をおいて、もう一度お試しください。"
+          }
+        }
+      }
+    },
+    "このまどは、受け取れる人数がいっぱいです。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This window can’t take any more people right now."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このまどは、受け取れる人数がいっぱいです。"
+          }
+        }
+      }
+    },
+    "きょうは、新しいまどを作れる数に達しました。あした、もう一度お試しください。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No more new windows can be made today. Please try again tomorrow."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "きょうは、新しいまどを作れる数に達しました。あした、もう一度お試しください。"
+          }
+        }
+      }
+    },
+    "きょう出せるのは3枚までです。あした、また出せます。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can post up to 3 photos a day. You can post again tomorrow."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "きょう出せるのは3枚までです。あした、また出せます。"
+          }
+        }
+      }
+    },
+    "このまどは、いま止まっています。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This window is paused right now."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このまどは、いま止まっています。"
+          }
+        }
+      }
+    },
+    "つながりませんでした。電波のよいところで、もう一度お試しください。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t connect. Try again where the signal is better."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "つながりませんでした。電波のよいところで、もう一度お試しください。"
+          }
+        }
+      }
+    },
+    "うまくいきませんでした。時間をおいて、もう一度お試しください。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That didn’t work. Wait a little, then try again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "うまくいきませんでした。時間をおいて、もう一度お試しください。"
+          }
+        }
+      }
+    },
+    "名前は30文字まで、ひとことは60文字までです。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The name can be up to 30 characters, and the note up to 60."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名前は30文字まで、ひとことは60文字までです。"
+          }
+        }
+      }
+    },
+    "このまどは、リンクを知っている人なら誰でも受け取れます。家族だけで見たいときは、家族のまどを作ってください。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anyone who has the link can receive this window. To keep photos within your family, create a family window instead."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このまどは、リンクを知っている人なら誰でも受け取れます。家族だけで見たいときは、家族のまどを作ってください。"
+          }
+        }
+      }
+    },
+    "みんなに公開するまど": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A window for everyone"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "みんなに公開するまど"
+          }
+        }
+      }
+    },
+    "公開している場所のリンク": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link to your public page"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "公開している場所のリンク"
+          }
+        }
+      }
+    },
+    "お店のページや Instagram など、あなたが公開している場所のリンクを1つ入れてください。確認が済むと、写真を出せるようになります。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add one link to a page you run in public, such as your shop’s site or Instagram. Once we’ve checked it, you can post photos."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "お店のページや Instagram など、あなたが公開している場所のリンクを1つ入れてください。確認が済むと、写真を出せるようになります。"
+          }
+        }
+      }
+    },
+    "申し込みを確認しています。確認が済むと、写真を出せるようになります。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We’re checking your application. Once that’s done, you can post photos."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "申し込みを確認しています。確認が済むと、写真を出せるようになります。"
+          }
+        }
+      }
+    },
+    "申し込む": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apply"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "申し込む"
+          }
+        }
+      }
+    },
+    "どちらのまどを作りますか？": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Which kind of window?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "どちらのまどを作りますか？"
+          }
+        }
+      }
+    },
+    "家族や友だちと": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With family and friends"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "家族や友だちと"
+          }
+        }
+      }
+    },
+    "招待した人だけが見られます。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the people you invite can see it."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "招待した人だけが見られます。"
+          }
+        }
+      }
+    },
+    "みんなに公開": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open to everyone"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "みんなに公開"
+          }
+        }
+      }
+    },
+    "リンクを知っている人なら誰でも受け取れます。写真を出せるのは、作った人だけです。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anyone with the link can receive it. Only the person who made it can post photos."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リンクを知っている人なら誰でも受け取れます。写真を出せるのは、作った人だけです。"
+          }
+        }
+      }
+    },
+    "家族や家の中が写った写真は、「家族や友だちと」のまどに出してください。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos that show your family or your home belong in a window with family and friends."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "家族や家の中が写った写真は、「家族や友だちと」のまどに出してください。"
+          }
+        }
+      }
+    },
+    "みんなに公開するまどを作る": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create a window for everyone"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "みんなに公開するまどを作る"
+          }
+        }
+      }
+    },
+    "あなたが作ったまどです": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You made this window"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あなたが作ったまどです"
+          }
+        }
+      }
+    },
+    "受け取っている人：%lld人": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People receiving it: %lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "受け取っている人：%lld人"
+          }
+        }
+      }
+    },
+    "写真を出す": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Post a photo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真を出す"
+          }
+        }
+      }
+    },
+    "出した写真を取り消す": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take back a photo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "出した写真を取り消す"
+          }
+        }
+      }
+    },
+    "このまどのリンクを送る": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send this window's link"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このまどのリンクを送る"
+          }
+        }
+      }
+    },
+    "QR コードを見せる": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show the QR code"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QR コードを見せる"
+          }
+        }
+      }
+    },
+    "QR コード": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QR code"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QR コード"
+          }
+        }
+      }
+    },
+    "このまどの QR コード": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This window's QR code"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このまどの QR コード"
+          }
+        }
+      }
+    },
+    "QR コードを画像で送る": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send the QR code as an image"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QR コードを画像で送る"
+          }
+        }
+      }
+    },
+    "iPhone のカメラで読み取ると、このまどを開けます。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan it with an iPhone camera to open this window."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhone のカメラで読み取ると、このまどを開けます。"
+          }
+        }
+      }
+    },
+    "この写真を取り消しますか？": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take back this photo?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この写真を取り消しますか？"
+          }
+        }
+      }
+    },
+    "写真を取り消す": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take back the photo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真を取り消す"
+          }
+        }
+      }
+    },
+    "受け取っている人のまどからも、順に消えます。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It will also disappear from the windows of the people who receive it."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "受け取っている人のまどからも、順に消えます。"
+          }
+        }
+      }
+    },
+    "ひとこと（なくてもよい）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A note (optional)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ひとこと（なくてもよい）"
+          }
+        }
+      }
+    },
+    "出した写真は、このまどを受け取っている人みんなに届きます。位置などの付帯データは外して送ります。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your photo goes to everyone who receives this window. Location and other attached data are removed before it is sent."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "出した写真は、このまどを受け取っている人みんなに届きます。位置などの付帯データは外して送ります。"
+          }
+        }
+      }
+    },
+    "出す": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Post"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "出す"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

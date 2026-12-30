@@ -11,8 +11,20 @@ enum OfficialWindowConfiguration {
         return validatedEndpoint(url)
     }
 
+    /// The windows this build offers, then the windows this iPhone receives
+    /// from people who made their own (12/29). The second part is empty until
+    /// a person opens such a window's link and chooses to receive it.
     static var definitions: [PublicWindowDefinition] {
-        definitions(baseFeedURL: feedURL)
+        definitions(baseFeedURL: feedURL) + PublicWindowRegistry.definitions(baseFeedURL: feedURL)
+    }
+
+    /// Public feeds stay on the configured origin, below its catalog directory.
+    static func publicEndpoint(_ id: String, baseFeedURL: URL?) -> URL? {
+        guard OfficialWindowCatalog.isIdentifier(id) else { return nil }
+        return validatedEndpoint(validatedEndpoint(baseFeedURL)?.deletingLastPathComponent()
+            .appendingPathComponent("windows", isDirectory: true)
+            .appendingPathComponent(id, isDirectory: true)
+            .appendingPathComponent("catalog.json"))
     }
 
     static func definitions(baseFeedURL: URL?,
@@ -66,7 +78,8 @@ enum OfficialWindowConfiguration {
     }
 
     static func definition(for windowID: String) -> PublicWindowDefinition? {
-        (definitions + legacyDefinitions).first { $0.id == windowID }
+        (definitions(baseFeedURL: feedURL) + legacyDefinitions).first { $0.id == windowID }
+            ?? PublicWindowRegistry.definition(for: windowID, baseFeedURL: feedURL)
     }
 
     static func definition(forCatID catID: String) -> PublicWindowDefinition? {
@@ -80,6 +93,122 @@ enum OfficialWindowConfiguration {
               parts.query == nil, parts.fragment == nil,
               parts.path.hasSuffix("/catalog.json") else { return nil }
         return parts.url
+    }
+}
+
+/// 12/29 (みんなに公開するまど): the name and one line of a window somebody
+/// made, as this iPhone remembers it. Nothing here identifies who made it or
+/// who receives it.
+struct ReceivedPublicWindow: Codable, Equatable, Sendable {
+    let id: String
+    let name: String
+    let subtitle: String
+
+    init?(id: String, name: String, subtitle: String) {
+        guard PublicWindowRegistry.isMadeByPerson(id), Self.isLine(name, limit: 30),
+              Self.isLine(subtitle, limit: 60) else { return nil }
+        self.id = id
+        self.name = name
+        self.subtitle = subtitle
+    }
+
+    private enum CodingKeys: String, CodingKey { case id, name, subtitle }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        let id = try values.decode(String.self, forKey: .id)
+        let name = try values.decode(String.self, forKey: .name)
+        let subtitle = try values.decode(String.self, forKey: .subtitle)
+        guard let window = ReceivedPublicWindow(id: id, name: name, subtitle: subtitle) else {
+            throw OfficialWindowError.invalidCatalog
+        }
+        self = window
+    }
+
+    /// One line as its maker wrote it: no control characters, no edge spaces.
+    static func isLine(_ text: String, limit: Int) -> Bool {
+        !text.isEmpty && text.count <= limit
+            && text == text.trimmingCharacters(in: .whitespacesAndNewlines)
+            && !text.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) })
+    }
+}
+
+/// The windows made by people that this iPhone receives. The app writes the
+/// list when a person starts or stops receiving one; the Widget only reads it.
+enum PublicWindowRegistry {
+    static let maximumWindows = 50
+
+    /// `w-` and sixteen lowercase hex digits: the only IDs the service gives
+    /// to windows people make. Build-owned windows never use this shape.
+    static func isMadeByPerson(_ id: String) -> Bool {
+        let bytes = Array(id.utf8)
+        return bytes.count == 18 && bytes[0] == 119 && bytes[1] == 45
+            && bytes.dropFirst(2).allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
+    }
+
+    private static func fileURL(_ containerURL: URL?) -> URL? {
+        containerURL?.appendingPathComponent("public-windows.v1", isDirectory: true)
+            .appendingPathComponent("received.json")
+    }
+
+    static func all(containerURL: URL? = SharedContainer.containerURL) -> [ReceivedPublicWindow] {
+        // Most iPhones have no such file: one failed lookup and nothing is read.
+        guard let url = fileURL(containerURL), FileManager.default.fileExists(atPath: url.path),
+              let data = try? Data(contentsOf: url), data.count <= 64 * 1024,
+              let windows = try? JSONDecoder().decode([ReceivedPublicWindow].self, from: data),
+              windows.count <= maximumWindows, Set(windows.map(\.id)).count == windows.count else { return [] }
+        return windows
+    }
+
+    static func remember(_ window: ReceivedPublicWindow, containerURL: URL? = SharedContainer.containerURL) throws {
+        var windows = all(containerURL: containerURL).filter { $0.id != window.id }
+        guard windows.count < maximumWindows else { throw OfficialWindowError.unavailableStorage }
+        windows.append(window)
+        try write(windows, containerURL: containerURL)
+    }
+
+    static func forget(_ id: String, containerURL: URL? = SharedContainer.containerURL) throws {
+        let windows = all(containerURL: containerURL)
+        guard windows.contains(where: { $0.id == id }) else { return }
+        try write(windows.filter { $0.id != id }, containerURL: containerURL)
+    }
+
+    private static func write(_ windows: [ReceivedPublicWindow], containerURL: URL?) throws {
+        guard let url = fileURL(containerURL) else { throw OfficialWindowError.unavailableStorage }
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(windows).write(to: url, options: .atomic)
+    }
+
+    static func definition(_ window: ReceivedPublicWindow, baseFeedURL: URL?) -> PublicWindowDefinition {
+        PublicWindowDefinition(receivedID: window.id, name: window.name, subtitle: window.subtitle,
+                               endpoint: OfficialWindowConfiguration.publicEndpoint(window.id, baseFeedURL: baseFeedURL))
+    }
+
+    static func definitions(baseFeedURL: URL?, containerURL: URL? = SharedContainer.containerURL) -> [PublicWindowDefinition] {
+        all(containerURL: containerURL).map { definition($0, baseFeedURL: baseFeedURL) }
+    }
+
+    static func definition(for id: String, baseFeedURL: URL?,
+                           containerURL: URL? = SharedContainer.containerURL) -> PublicWindowDefinition? {
+        guard isMadeByPerson(id) else { return nil }
+        return all(containerURL: containerURL).first { $0.id == id }.map { definition($0, baseFeedURL: baseFeedURL) }
+    }
+
+    /// The card the service shows for one window. Only its name and line are
+    /// kept; a paused or mismatched card is not a window to offer.
+    static func card(from data: Data, expectedID: String) throws -> ReceivedPublicWindow {
+        struct Card: Decodable {
+            let schemaVersion: Int
+            let windowID: String
+            let name: String
+            let subtitle: String
+            let paused: Bool
+        }
+        guard data.count <= 8 * 1024, let card = try? JSONDecoder().decode(Card.self, from: data),
+              card.schemaVersion == 1, card.windowID == expectedID, !card.paused,
+              let window = ReceivedPublicWindow(id: card.windowID, name: card.name, subtitle: card.subtitle)
+        else { throw OfficialWindowError.invalidResponse }
+        return window
     }
 }
 
@@ -194,12 +323,32 @@ struct OfficialWindowStore: Sendable {
 
     func setSubscribed(_ subscribed: Bool) throws {
         guard !subscribed || endpoint != nil else { throw OfficialWindowError.notConfigured }
-        try locked { root in
-            let state = OfficialWindowState(windowID: windowID, subscriptionID: subscribed ? UUID() : nil, endpoint: endpoint)
-            try SuspensionSafeFileLock.checkExpiration()
-            try AtomicJSON.write(state, to: root.appendingPathComponent("state.json"))
-            try purgeImages(in: root, keeping: [])
+        // 12/29: a window a person made is listed on this iPhone exactly while
+        // it is received. Listed first, so a received window is never unnamed;
+        // unlisted last, so a stopped one is never left receiving.
+        let container = PublicWindowRegistry.isMadeByPerson(windowID)
+            ? directory?.deletingLastPathComponent().deletingLastPathComponent() : nil
+        if subscribed, PublicWindowRegistry.isMadeByPerson(windowID) {
+            guard let container, let window = ReceivedPublicWindow(id: windowID, name: definition.displayName,
+                                                                   subtitle: definition.subtitle) else {
+                throw OfficialWindowError.notConfigured
+            }
+            try PublicWindowRegistry.remember(window, containerURL: container)
         }
+        do {
+            try locked { root in
+                let state = OfficialWindowState(windowID: windowID, subscriptionID: subscribed ? UUID() : nil, endpoint: endpoint)
+                try SuspensionSafeFileLock.checkExpiration()
+                try AtomicJSON.write(state, to: root.appendingPathComponent("state.json"))
+                try purgeImages(in: root, keeping: [])
+            }
+        } catch {
+            if subscribed, let container, snapshot().isSubscribed == false {
+                try? PublicWindowRegistry.forget(windowID, containerURL: container)
+            }
+            throw error
+        }
+        if !subscribed, let container { try PublicWindowRegistry.forget(windowID, containerURL: container) }
     }
 
     func imageURL(for photo: OfficialCatPhoto) -> URL? {
@@ -510,6 +659,46 @@ actor OfficialWindowClient {
             try catalog.validate(at: Date(), expectedChannelID: store.windowID, expectedCatID: store.definition.catID)
             return OfficialWindowPreview(catalog: catalog, photo: nil, imageData: nil)
         }
+    }
+
+    /// 12/29 (みんなに公開するまど): read the name and line of a window a person
+    /// made, from the configured origin only. Nothing is stored and nothing
+    /// about this iPhone is sent; the window is kept only once it is received.
+    func card(windowID: String, baseFeedURL: URL? = OfficialWindowConfiguration.feedURL) async throws -> ReceivedPublicWindow {
+        guard PublicWindowRegistry.isMadeByPerson(windowID),
+              let catalog = OfficialWindowConfiguration.publicEndpoint(windowID, baseFeedURL: baseFeedURL) else {
+            throw OfficialWindowError.notConfigured
+        }
+        let session = makeSession()
+        defer { session.invalidateAndCancel() }
+        let data = try await fetch(catalog.deletingLastPathComponent().appendingPathComponent("window.json"),
+                                   session: session, limit: 8 * 1024, contentType: "application/json")
+        return try PublicWindowRegistry.card(from: data, expectedID: windowID)
+    }
+
+    /// 12/29 (みんなに公開するまど): tell the service that this iPhone starts
+    /// or stops receiving a window a person made, or reports it. The body is
+    /// only what the caller hands in; the answer's status is all that is read.
+    func send(_ method: String, windowID: String, action: String, body: [String: String],
+              baseFeedURL: URL? = OfficialWindowConfiguration.feedURL) async throws -> Int {
+        guard PublicWindowRegistry.isMadeByPerson(windowID), action == "receivers" || action == "reports",
+              method == "POST" || (method == "DELETE" && action == "receivers"),
+              let catalog = OfficialWindowConfiguration.publicEndpoint(windowID, baseFeedURL: baseFeedURL) else {
+            throw OfficialWindowError.notConfigured
+        }
+        // <base>/windows/<id>/catalog.json → <base>/v1/windows/<id>/<action>
+        let url = catalog.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("v1").appendingPathComponent("windows")
+            .appendingPathComponent(windowID).appendingPathComponent(action)
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
+        request.httpMethod = method
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(body)
+        let session = makeSession()
+        defer { session.invalidateAndCancel() }
+        let (_, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse, http.url == url else { throw OfficialWindowError.invalidResponse }
+        return http.statusCode
     }
 
     private func fetchCatalog(_ endpoint: URL, expectedChannelID: String, expectedCatID: String?, session: URLSession) async throws -> OfficialWindowCatalog {

@@ -368,6 +368,8 @@ struct AppRootView: View {
                 Group {
                     if let definition = OfficialWindowConfiguration.definition(for: route.windowID) {
                         OfficialWindowView(initialPhotoID: route.photoID, store: .forWindow(definition))
+                    } else if PublicWindowRegistry.isMadeByPerson(route.windowID) {
+                        PublicWindowLinkView(route: route)
                     } else {
                         ContentUnavailableView("このまどは開けません", systemImage: "rectangle.slash",
                                                description: Text("「まど」タブから、ほかのまどを選べます。"))
@@ -455,6 +457,8 @@ struct AppRootView: View {
                 Group {
                     if let definition = OfficialWindowConfiguration.definition(for: route.windowID) {
                         OfficialWindowView(initialPhotoID: route.photoID, store: .forWindow(definition))
+                    } else if PublicWindowRegistry.isMadeByPerson(route.windowID) {
+                        PublicWindowLinkView(route: route)
                     } else {
                         ContentUnavailableView("このまどは開けません", systemImage: "rectangle.slash")
                     }

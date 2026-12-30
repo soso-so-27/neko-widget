@@ -1,0 +1,13 @@
+{
+  // 下書き。まだどこにも配置していない。DB と写真置き場の id は、配置を決めたときに入れる。
+  "name": "neko-public-windows-preview",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-04",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "vars": {
+    "PUBLIC_WINDOWS_ENABLED": "NO",
+    "DAILY_CREATIONS": "20"
+  }
+}
