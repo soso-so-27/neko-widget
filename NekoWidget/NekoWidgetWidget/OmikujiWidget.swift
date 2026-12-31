@@ -38,7 +38,7 @@ struct OmikujiWidgetView: View {
                         Image(uiImage: item.image)
                             .resizable()
                             .interpolation(.high)
-                            .scaledToFit()
+                            .aspectRatio(item.fillsCell ? item.cell.size : item.image.size, contentMode: .fit)
                             .frame(width: item.cell.width, height: item.cell.height)
                             .offset(x: item.cell.minX, y: item.cell.minY)
                     }
@@ -112,6 +112,8 @@ struct OmikujiWidgetFace {
         let id: Int
         let image: UIImage
         let cell: CGRect
+        /// Drawn to the cell's own shape (the square Widget's one piece).
+        let fillsCell: Bool
     }
 
     let size: OmikujiSlipLayout.WidgetSize
@@ -122,7 +124,9 @@ struct OmikujiWidgetFace {
 
     func placed(in frame: CGSize) -> [Placed] {
         size.cells(in: frame).enumerated().compactMap { index, placement in
-            pieces[placement.piece].map { Placed(id: index, image: $0, cell: placement.cell) }
+            pieces[placement.piece].map {
+                Placed(id: index, image: $0, cell: placement.cell, fillsCell: placement.piece.fillsCell)
+            }
         }
     }
 }
@@ -206,6 +210,21 @@ enum OmikujiSlipPieces {
                     bytes[at] = UInt8(red * amount / 255)
                     bytes[at + 1] = UInt8(green * amount / 255)
                     bytes[at + 2] = UInt8(blue * amount / 255)
+                    bytes[at + 3] = UInt8(amount)
+                }
+            }
+        } else if piece.keepsMarksOnly {
+            let paper = (Int(ground.red), Int(ground.green), Int(ground.blue))
+            for row in 0..<height {
+                for column in 0..<width {
+                    let at = row * rowBytes + column * 4
+                    let difference = max(abs(Int(bytes[at]) - paper.0),
+                                         max(abs(Int(bytes[at + 1]) - paper.1), abs(Int(bytes[at + 2]) - paper.2)))
+                    let amount = OmikujiSlipLayout.markAmount(difference: difference)
+                    if amount >= 255 { continue }
+                    bytes[at] = UInt8(Int(bytes[at]) * amount / 255)
+                    bytes[at + 1] = UInt8(Int(bytes[at + 1]) * amount / 255)
+                    bytes[at + 2] = UInt8(Int(bytes[at + 2]) * amount / 255)
                     bytes[at + 3] = UInt8(amount)
                 }
             }

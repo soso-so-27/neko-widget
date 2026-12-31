@@ -350,6 +350,9 @@ final class OmikujiInletTests: XCTestCase {
                 let source = placement.piece.sheetRect.size
                 let scale = min(placement.cell.width / source.width, placement.cell.height / source.height)
                 let fitted = CGSize(width: source.width * scale, height: source.height * scale)
+                // Marks only, or faded at the edges, never both; a piece that reaches
+                // the Widget's edge is neither.
+                XCTAssertFalse(placement.piece.keepsMarksOnly && placement.piece.fade > 0)
                 // The cell has the piece's own shape: no room left over inside it.
                 XCTAssertEqual(fitted.width, placement.cell.width, accuracy: placement.cell.width * 0.03)
                 XCTAssertEqual(fitted.height, placement.cell.height, accuracy: placement.cell.height * 0.03)
@@ -436,6 +439,17 @@ final class OmikujiInletTests: XCTestCase {
         XCTAssertEqual(OmikujiSlipLayout.inkAmount(luminance: 214), 0)
         XCTAssertEqual(OmikujiSlipLayout.inkAmount(luminance: 155), 0)
         XCTAssertEqual(OmikujiSlipLayout.inkAmount(luminance: 105), 128)
+        // What is drawn on the paper: the grain (within 10 of the ground) is let
+        // through, a rule between the sayings (36 away) and a stroke are kept.
+        XCTAssertEqual(OmikujiSlipLayout.markAmount(difference: 0), 0)
+        XCTAssertEqual(OmikujiSlipLayout.markAmount(difference: 10), 0)
+        XCTAssertEqual(OmikujiSlipLayout.markAmount(difference: 11), 0)
+        XCTAssertEqual(OmikujiSlipLayout.markAmount(difference: 18), 127)
+        XCTAssertEqual(OmikujiSlipLayout.markAmount(difference: 25), 255)
+        XCTAssertEqual(OmikujiSlipLayout.markAmount(difference: 36), 255)
+        XCTAssertEqual(OmikujiSlipLayout.markAmount(difference: 200), 255)
+        XCTAssertTrue(OmikujiSlipLayout.Piece.sayings.keepsMarksOnly)
+        XCTAssertEqual(OmikujiSlipLayout.Piece.allCases.filter(\.fillsCell), [.upperPart])
         // A faded edge: nothing at the edge, whole from `fade` pixels in, the same at both ends.
         XCTAssertEqual(OmikujiSlipLayout.fadeAmount(at: 0, length: 100, fade: 8), 0.0625, accuracy: 0.0001)
         XCTAssertEqual(OmikujiSlipLayout.fadeAmount(at: 99, length: 100, fade: 8), 0.0625, accuracy: 0.0001)

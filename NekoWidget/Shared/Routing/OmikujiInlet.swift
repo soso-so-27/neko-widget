@@ -183,14 +183,24 @@ enum OmikujiSlipLayout {
         var fade: CGFloat {
             switch self {
             case .photo: 8
-            case .sayings: 12
-            case .upperPart, .fortune, .line: 0
+            case .upperPart, .fortune, .line, .sayings: 0
             }
         }
 
         /// The one line lies in the photo card's shadow, so only its strokes
         /// are kept (as ink on the ground), not the paper under them.
         var isInkOnly: Bool { self == .line }
+
+        /// 1/2: the sayings showed on an iPhone as a square a little lighter
+        /// than the ground around it (the paper's grain against one colour).
+        /// Only what is drawn on the paper is kept: the words, the thin rules
+        /// between them, the gold flakes. The paper itself is let through.
+        var keepsMarksOnly: Bool { self == .sayings }
+
+        /// 1/2: the square Widget's piece is 2% wider than tall. It is drawn
+        /// to the cell's own shape, so no strip of plain ground is left
+        /// above and below it.
+        var fillsCell: Bool { self == .upperPart }
     }
 
     struct Placement: Equatable {
@@ -275,6 +285,14 @@ enum OmikujiSlipLayout {
     /// (0...255) is. The paper, the card's shadow on it and a gold flake are none.
     static func inkAmount(luminance: Int) -> Int {
         max(0, min(255, ((150 - luminance) * 255 + 45) / 90))
+    }
+
+    /// What is drawn on the paper: how much of a pixel is kept (0...255),
+    /// by how far its colour is from the sheet's ground (the largest of the
+    /// three channels' differences). The paper's grain is within 10 of the
+    /// ground; a rule between the sayings is 20 to 36 away, a stroke 200.
+    static func markAmount(difference: Int) -> Int {
+        max(0, min(255, (difference - 11) * 255 / 14))
     }
 
     /// How much of a piece is left at this pixel of a row or column of
