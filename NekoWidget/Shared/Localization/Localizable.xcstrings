@@ -60435,6 +60435,23 @@
           }
         }
       }
+    },
+    "ホーム画面に、猫おみくじを。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cat Omikuji on your Home Screen."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ホーム画面に、猫おみくじを。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

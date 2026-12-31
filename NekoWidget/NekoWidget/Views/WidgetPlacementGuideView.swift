@@ -58,7 +58,11 @@ struct WidgetPlacementGuideView: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            Text(OnboardingPresentationCopy.widgetTitleLines.joined(separator: NekoDisplayLocale.usesEnglish ? " " : ""))
+            // 1/1: the 猫おみくじ Widget's guide has its own title; the photo
+            // Widget's is as it was.
+            Text(ownWidgetStep == nil
+                 ? OnboardingPresentationCopy.widgetTitleLines.joined(separator: NekoDisplayLocale.usesEnglish ? " " : "")
+                 : NSLocalizedString("ホーム画面に、猫おみくじを。", comment: ""))
                 .font(.title2.bold())
                 .multilineTextAlignment(.center)
                 .padding(.top, 18)
