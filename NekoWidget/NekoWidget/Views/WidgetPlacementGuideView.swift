@@ -21,9 +21,6 @@ struct WidgetPlacementGuideView: View {
     /// the Widget (11/7: one guide for every place, not a second one).
     var windowName: String? = nil
     var countsOpening = true
-    /// 1/1: another Widget of this app (猫おみくじ). The last placing step is
-    /// this line, and the steps about the photo Widget's sources are left out.
-    var ownWidgetStep: String? = nil
     @State private var page = 0
 
     /// One picture per step: the iOS screens the person will see, in order.
@@ -31,11 +28,6 @@ struct WidgetPlacementGuideView: View {
     /// grey note under the pages). 11/12: every step is a drawn Home Screen
     /// (the screenshots showed a test app, a keyboard and a black wallpaper).
     private var steps: [(image: String, text: String)] {
-        if let ownWidgetStep {
-            var own = placementSteps
-            own[own.count - 1].text = ownWidgetStep
-            return own
-        }
         let cloudy: [(image: String, text: String)] = windowName == nil
             ? [(image: "onboarding-widget-cloudy", text: OnboardingPresentationCopy.widgetCloudyStep)] : []
         // 11/12: from 設定, the last step says how to change what it shows.

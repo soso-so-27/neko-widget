@@ -29,6 +29,8 @@ struct NekoWidgetTimelineProvider: AppIntentTimelineProvider {
         return AppStoreWidgetPreviewFixture.entry(at: now, variant: variant)
 #endif
         let source = configuration.photoSource ?? .personalLibrary
+        // 1/2: 猫おみくじ, before every other source's rules.
+        if source.id == OmikujiInlet.widgetSourceID { return .omikuji(at: now, imageVariant: variant) }
         if let cloudy = cloudyTimeline(sourceID: source.id, now: now, variant: variant) {
             return cloudy.entries.first ?? .empty(at: now, imageVariant: variant)
         }
@@ -136,6 +138,10 @@ struct NekoWidgetTimelineProvider: AppIntentTimelineProvider {
 #endif
 #endif
         let source = configuration.photoSource ?? .personalLibrary
+        // 1/2: 猫おみくじ: one entry; the app reloads the Widget when the slips change.
+        if source.id == OmikujiInlet.widgetSourceID {
+            return Timeline(entries: [.omikuji(at: now, imageVariant: variant)], policy: .never)
+        }
         if let cloudy = cloudyTimeline(sourceID: source.id, now: now, variant: variant) { return cloudy }
         if let groupWindowID = GroupWidgetCache.windowID(fromSourceID: source.id) {
             let refresh = now.addingTimeInterval(6 * 60 * 60)

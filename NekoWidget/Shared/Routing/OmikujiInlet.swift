@@ -23,7 +23,20 @@ enum OmikujiInlet {
 #endif
     }
 
-    static let widgetKind = "jp.nekowidget.omikuji"
+    /// 1/2: 猫おみくじ is one of the まど. The photo Widget shows the newest
+    /// slip when its 「表示する写真」 is this id (it was a Widget of its own,
+    /// which nobody looked for). The id is kept by every placed Widget that
+    /// chose it, so it never changes.
+    static let widgetSourceID = "omikuji-slips"
+    /// The photo Widget's kind, reloaded when the slips change.
+    static let photoWidgetKind = "NekoWidget"
+
+    /// The newest kept slip, when the way in is on: the one test for showing
+    /// the まど tab's card, listing the source in the Widget, and resolving it.
+    static func newestSlip(enabled: Bool = isEnabled,
+                           store: OmikujiSlipStore? = OmikujiSlipStore.shared) -> OmikujiSlipID? {
+        enabled ? store?.latest : nil
+    }
 }
 
 /// The web's slip id: 22 URL-safe characters today. Letters, digits, `-` and
@@ -127,34 +140,155 @@ enum OmikujiSlipLayout {
     static let paper: (red: Double, green: Double, blue: Double) = (0.984, 0.969, 0.933)
     static let ink: (red: Double, green: Double, blue: Double) = (0.165, 0.141, 0.125)
 
-    enum Part: Equatable {
-        /// The whole sheet.
-        case whole
-        /// A square frame: the heading, the photo and the fortune, and the one line.
-        case photoAndFortuneWithHeading
-        /// A wide frame: the photo and the fortune alone.
-        case photoAndFortune
+    /// 1/1: the pieces of the sheet the Widget sets out again, each size in
+    /// its own way (the tall sheet whole left the sides of every size empty).
+    enum Piece: Equatable, CaseIterable {
+        /// The heading, the photo beside the fortune, and the one line: the
+        /// sheet's upper part as it is, nearly square.
+        case upperPart
+        /// The photo card (a little turned) with its shadow.
+        case photo
+        /// The fortune's box, to its outer rule.
+        case fortune
+        /// The one line under them.
+        case line
+        /// The three sayings: columns on a Japanese sheet, rows on an English one.
+        case sayings
+
+        /// The piece's place on the 1080 x 1620 sheet.
+        var sheetRect: CGRect {
+            switch self {
+            case .upperPart: CGRect(x: 60, y: 54, width: 952, height: 932)
+            case .photo: CGRect(x: 56, y: 164, width: 612, height: 720)
+            case .fortune: CGRect(x: 688, y: 190, width: 322, height: 648)
+            case .line: CGRect(x: 90, y: 882, width: 900, height: 50)
+            case .sayings: CGRect(x: 96, y: 980, width: 888, height: 558)
+            }
+        }
+
+        /// Places on the sheet painted over with the ground before the piece
+        /// is shown: the year and the number beside the title (a Widget's
+        /// round corners cut them), and the corner ornaments of a 大吉 sheet
+        /// that reach into the sayings.
+        var coveredRects: [CGRect] {
+            switch self {
+            case .upperPart: [CGRect(x: 60, y: 54, width: 310, height: 92), CGRect(x: 710, y: 54, width: 302, height: 92)]
+            case .sayings: [CGRect(x: 96, y: 1_496, width: 26, height: 42), CGRect(x: 958, y: 1_496, width: 26, height: 42)]
+            case .photo, .fortune, .line: []
+            }
+        }
+
+        /// How far in from its edges the piece fades into the ground, in
+        /// sheet pixels: the sheet's paper has a grain, the ground is one colour.
+        var fade: CGFloat {
+            switch self {
+            case .photo: 8
+            case .sayings: 12
+            case .upperPart, .fortune, .line: 0
+            }
+        }
+
+        /// The one line lies in the photo card's shadow, so only its strokes
+        /// are kept (as ink on the ground), not the paper under them.
+        var isInkOnly: Bool { self == .line }
     }
 
-    /// The part's place on the 1080 x 1620 sheet.
-    static func sheetRect(for part: Part) -> CGRect {
-        switch part {
-        case .whole: CGRect(x: 0, y: 0, width: sheetWidth, height: sheetHeight)
-        case .photoAndFortuneWithHeading: CGRect(x: 60, y: 54, width: 952, height: 932)
-        case .photoAndFortune: CGRect(x: 60, y: 168, width: 952, height: 704)
+    struct Placement: Equatable {
+        let piece: Piece
+        let cell: CGRect
+    }
+
+    enum WidgetSize: Equatable, CaseIterable {
+        case small, medium, large
+
+        /// The size the cells below are measured on, in points. Another
+        /// iPhone's Widget has nearly the same shape; the cells scale with it.
+        var reference: CGSize {
+            switch self {
+            case .small: CGSize(width: 170, height: 170)
+            case .medium: CGSize(width: 364, height: 170)
+            case .large: CGSize(width: 364, height: 382)
+            }
         }
+
+        /// Where each piece goes, on `reference`. A piece is fitted inside its
+        /// cell and centred. Small: the upper part fills the square. Medium:
+        /// the photo and the fortune at full height, with equal room left,
+        /// between and right. Large: the same pair, the one line, the sayings.
+        var cells: [Placement] {
+            switch self {
+            case .small:
+                [Placement(piece: .upperPart, cell: CGRect(x: 0, y: 0, width: 170, height: 170))]
+            case .medium:
+                [Placement(piece: .photo, cell: CGRect(x: 54, y: 10, width: 127.5, height: 150)),
+                 Placement(piece: .fortune, cell: CGRect(x: 235.5, y: 10, width: 74.5, height: 150))]
+            case .large:
+                [Placement(piece: .photo, cell: CGRect(x: 46, y: 13, width: 141.1, height: 166)),
+                 Placement(piece: .fortune, cell: CGRect(x: 235, y: 13, width: 82.5, height: 166)),
+                 Placement(piece: .line, cell: CGRect(x: 77, y: 184.5, width: 210, height: 11.7)),
+                 Placement(piece: .sayings, cell: CGRect(x: 50, y: 203, width: 264, height: 166))]
+            }
+        }
+
+        /// A rule along the Widget's edge, this far in (the sheet's own outer
+        /// rule is not among the pieces); nil where the piece reaches the edge.
+        var ruleInset: CGFloat? {
+            switch self {
+            case .small: nil
+            case .medium: 5
+            case .large: 6
+            }
+        }
+
+        /// The cells in a Widget of this size.
+        func cells(in size: CGSize) -> [Placement] {
+            let x = size.width / reference.width, y = size.height / reference.height
+            return cells.map { item in
+                Placement(piece: item.piece,
+                          cell: CGRect(x: item.cell.minX * x, y: item.cell.minY * y,
+                                       width: item.cell.width * x, height: item.cell.height * y))
+            }
+        }
+    }
+
+    /// 1/2: the まど tab's card (16:10, drawn 960 x 600): the photo itself
+    /// (inside its white card, clear of the name written under it, where the
+    /// card's own title goes) fills the left square, the fortune the rest.
+    static let windowCardSize = CGSize(width: 960, height: 600)
+    static let windowCardPhoto = CGRect(x: 124, y: 232, width: 474, height: 474)
+    static let windowCardPhotoCell = CGRect(x: 0, y: 0, width: 600, height: 600)
+    static let windowCardFortune = CGRect(x: 668, y: 216, width: 356, height: 596)
+    static let windowCardFortuneCell = CGRect(x: 600, y: 0, width: 360, height: 600)
+
+    static let ruleWidth: CGFloat = 1.5
+    static let ruleGold: (red: Double, green: Double, blue: Double) = (0.788, 0.600, 0.184)
+    static let ruleRed: (red: Double, green: Double, blue: Double) = (0.749, 0.165, 0.122)
+    /// A spot on the sheet's outer rule (top, middle): gold on a 大吉 or 猫吉
+    /// sheet, red on the others.
+    static let ruleSpot = CGRect(x: 536, y: 24, width: 8, height: 5)
+
+    static func ruleIsGold(red: UInt8, green: UInt8) -> Bool {
+        Int(green) * 2 > Int(red)
+    }
+
+    /// The one line's ink: how much of a stroke a pixel of this brightness
+    /// (0...255) is. The paper, the card's shadow on it and a gold flake are none.
+    static func inkAmount(luminance: Int) -> Int {
+        max(0, min(255, ((150 - luminance) * 255 + 45) / 90))
+    }
+
+    /// How much of a piece is left at this pixel of a row or column of
+    /// `length` pixels, fading over `fade` pixels at both ends (0...1).
+    static func fadeAmount(at index: Int, length: Int, fade: CGFloat) -> CGFloat {
+        guard fade > 0 else { return 1 }
+        let fromEdge = CGFloat(min(index, length - 1 - index)) + 0.5
+        return max(0, min(1, fromEdge / fade))
     }
 
     /// A plain spot of the sheet's ground: in the heading's band, between
     /// the year and the title (no word, and no gold flake is drawn there).
     /// A 大吉 sheet's ground is a little more golden than `paper`.
     static let groundSpot = CGRect(x: 292, y: 122, width: 12, height: 12)
-
-    /// The part's place in a decoded picture of this size, in whole pixels;
-    /// nil when the picture is not the slip's 2:3 sheet (or is the whole).
-    static func crop(for part: Part, pixelWidth: Int, pixelHeight: Int) -> CGRect? {
-        part == .whole ? nil : pixelRect(sheetRect(for: part), pixelWidth: pixelWidth, pixelHeight: pixelHeight)
-    }
 
     /// A place on the sheet, in a decoded picture of this size; nil when the
     /// picture is not the slip's 2:3 sheet.
@@ -239,6 +373,22 @@ struct OmikujiSlipStore {
         return write(order: [id] + current.filter { $0 != id }, now: now, newest: id)
     }
 
+    /// 1/2: one slip, taken off this iPhone (its picture and its line in the
+    /// list). The others keep their order. False when it was not kept or is
+    /// still there afterwards.
+    @discardableResult
+    func remove(_ id: OmikujiSlipID, now: Date = Date()) -> Bool {
+        let current = ids()
+        guard current.contains(id) else { return false }
+        let rest = current.filter { $0 != id }
+        if rest.isEmpty { return removeAll() }
+        // The list first: a picture without a line is never shown again, a
+        // line without its picture is left out by `ids()`.
+        guard let newest = rest.first, write(order: rest, now: now, newest: newest, keepsDates: true) else { return false }
+        try? FileManager.default.removeItem(at: imageURL(for: id))
+        return !FileManager.default.fileExists(atPath: imageURL(for: id).path)
+    }
+
     /// 12/31 (設定 → 「アカウントとデータを消す」): every kept slip and the list of
     /// them. Returns false when something is still there afterwards.
     @discardableResult
@@ -267,13 +417,13 @@ struct OmikujiSlipStore {
     }
 
     /// Writes the new order, then removes the pictures past the limit.
-    private func write(order: [OmikujiSlipID], now: Date, newest: OmikujiSlipID) -> Bool {
+    private func write(order: [OmikujiSlipID], now: Date, newest: OmikujiSlipID, keepsDates: Bool = false) -> Bool {
         let previous = Dictionary(readManifest().slips.map { ($0.id, $0.receivedAt) },
                                   uniquingKeysWith: { first, _ in first })
         let kept = Array(order.prefix(Self.maximumCount))
         let manifest = Manifest(slips: kept.map { id in
             Manifest.Slip(id: id.rawValue,
-                          receivedAt: id == newest ? now : (previous[id.rawValue] ?? now))
+                          receivedAt: id == newest && !keepsDates ? now : (previous[id.rawValue] ?? now))
         })
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
