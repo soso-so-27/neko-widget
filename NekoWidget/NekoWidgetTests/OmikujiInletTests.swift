@@ -421,15 +421,15 @@ final class OmikujiInletTests: XCTestCase {
             // What is painted over lies inside the piece.
             for covered in piece.coveredRects { XCTAssertTrue(piece.sheetRect.contains(covered), "\(piece)") }
         }
-        XCTAssertTrue(Piece.upperPart.sheetRect.contains(card))
-        XCTAssertTrue(Piece.upperPart.sheetRect.contains(box))
-        XCTAssertTrue(Piece.upperPart.sheetRect.contains(strokes))
-        // The title (x 380-700, y 85-131) is not painted over; the year and the number are.
+        // The title (x 380-700, y 85-131) whole; not the year (to x 220) or the
+        // number (from x 915) beside it, nor the heading's rule (y 148) or the
+        // sheet's rules above (to y 53).
         let title = CGRect(x: 380, y: 85, width: 320, height: 46)
-        for covered in Piece.upperPart.coveredRects {
-            XCTAssertFalse(covered.intersects(title))
-            XCTAssertLessThan(covered.maxY, 148)                       // above the heading's rule
-        }
+        XCTAssertTrue(Piece.heading.sheetRect.contains(title))
+        XCTAssertGreaterThan(Piece.heading.sheetRect.minX, 220)
+        XCTAssertLessThan(Piece.heading.sheetRect.maxX, 915)
+        XCTAssertGreaterThan(Piece.heading.sheetRect.minY, 53)
+        XCTAssertLessThan(Piece.heading.sheetRect.maxY, 148)
         XCTAssertTrue(Piece.photo.sheetRect.contains(card))
         XCTAssertGreaterThan(Piece.photo.sheetRect.minX, 54)           // clear of the sheet's inner rule
         XCTAssertLessThan(Piece.photo.sheetRect.maxX, box.minX)
@@ -473,7 +473,8 @@ final class OmikujiInletTests: XCTestCase {
                                     width: fitted.width, height: fitted.height))
                 // Words stay readable: the one line (40 px on the sheet) and an
                 // English saying's heading (30 px) are 8.5 pt or more.
-                if placement.piece == .line { XCTAssertGreaterThanOrEqual(40 * scale, 8.5) }
+                // The small Widget's one line is smaller (it was 7.1 pt edge to edge).
+                if placement.piece == .line { XCTAssertGreaterThanOrEqual(40 * scale, size == .small ? 6.5 : 8.5) }
                 if placement.piece == .sayings { XCTAssertGreaterThanOrEqual(30 * scale, 8.5) }
             }
             for (index, one) in drawn.enumerated() {
@@ -487,8 +488,26 @@ final class OmikujiInletTests: XCTestCase {
                 XCTAssertEqual(scaled.cell.height, placement.cell.height * 0.9, accuracy: 0.001)
             }
         }
-        // Small: the square is the upper part, edge to edge.
-        XCTAssertEqual(OmikujiSlipLayout.WidgetSize.small.cells.map(\.piece), [.upperPart])
+        // Small: the title, the photo beside the fortune, the one line. The
+        // photo card (6 px inside its piece) and the fortune's rule stay 5% or
+        // more of the width from the sides, the same room at both; the fortune
+        // is as large as it was edge to edge (170 / 952 pt a pixel); the one
+        // line is whole, inside the same room.
+        let small = OmikujiSlipLayout.WidgetSize.small
+        XCTAssertEqual(small.cells.map(\.piece), [.heading, .photo, .fortune, .line])
+        let width = small.reference.width
+        let smallPhoto = small.cells[1].cell, smallFortune = small.cells[2].cell, smallLine = small.cells[3].cell
+        let cardLeft = smallPhoto.minX + 6 * smallPhoto.width / OmikujiSlipLayout.Piece.photo.sheetRect.width
+        XCTAssertGreaterThanOrEqual(cardLeft, width * 0.05)
+        XCTAssertLessThanOrEqual(cardLeft, width * 0.065)
+        XCTAssertEqual(width - smallFortune.maxX, cardLeft, accuracy: 0.5)
+        XCTAssertEqual(smallFortune.width / OmikujiSlipLayout.Piece.fortune.sheetRect.width, 170.0 / 952.0, accuracy: 0.002)
+        XCTAssertGreaterThanOrEqual(smallLine.minX, width * 0.05)
+        XCTAssertLessThanOrEqual(smallLine.maxX, width * 0.95)
+        XCTAssertEqual(smallPhoto.midY, smallFortune.midY, accuracy: 0.5)
+        XCTAssertLessThan(small.cells[0].cell.maxY, smallFortune.minY)
+        XCTAssertGreaterThan(smallLine.minY, smallFortune.maxY)
+        XCTAssertLessThan(smallLine.maxY, small.reference.height * 0.95)
         // Medium: equal room left of the photo, between, and right of the fortune.
         let medium = OmikujiSlipLayout.WidgetSize.medium
         let photo = try XCTUnwrap(medium.cells.first { $0.piece == .photo }).cell
@@ -507,10 +526,10 @@ final class OmikujiInletTests: XCTestCase {
         XCTAssertEqual(OmikujiSlipLayout.pixelRect(OmikujiSlipLayout.Piece.fortune.sheetRect,
                                                    pixelWidth: 1_080, pixelHeight: 1_620),
                        CGRect(x: 688, y: 190, width: 322, height: 648))
-        let small = try XCTUnwrap(OmikujiSlipLayout.pixelRect(OmikujiSlipLayout.Piece.upperPart.sheetRect,
+        let small = try XCTUnwrap(OmikujiSlipLayout.pixelRect(OmikujiSlipLayout.Piece.photo.sheetRect,
                                                               pixelWidth: 733, pixelHeight: 1_100))
         XCTAssertTrue(CGRect(x: 0, y: 0, width: 733, height: 1_100).contains(small))
-        XCTAssertEqual(small.width / small.height, 952.0 / 932.0, accuracy: 0.01)
+        XCTAssertEqual(small.width / small.height, 612.0 / 720.0, accuracy: 0.01)
         // Not the 2:3 sheet (a 4:5 picture, a square, nothing): no place on it.
         let photo = OmikujiSlipLayout.Piece.photo.sheetRect
         XCTAssertNil(OmikujiSlipLayout.pixelRect(photo, pixelWidth: 1_080, pixelHeight: 1_350))
@@ -562,7 +581,7 @@ final class OmikujiInletTests: XCTestCase {
         XCTAssertEqual(OmikujiSlipLayout.markAmount(difference: 36), 255)
         XCTAssertEqual(OmikujiSlipLayout.markAmount(difference: 200), 255)
         XCTAssertTrue(OmikujiSlipLayout.Piece.sayings.keepsMarksOnly)
-        XCTAssertEqual(OmikujiSlipLayout.Piece.allCases.filter(\.fillsCell), [.upperPart])
+        XCTAssertEqual(OmikujiSlipLayout.Piece.allCases.filter(\.keepsMarksOnly), [.heading, .sayings])
         // A faded edge: nothing at the edge, whole from `fade` pixels in, the same at both ends.
         XCTAssertEqual(OmikujiSlipLayout.fadeAmount(at: 0, length: 100, fade: 8), 0.0625, accuracy: 0.0001)
         XCTAssertEqual(OmikujiSlipLayout.fadeAmount(at: 99, length: 100, fade: 8), 0.0625, accuracy: 0.0001)

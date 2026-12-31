@@ -162,9 +162,9 @@ enum OmikujiSlipLayout {
     /// 1/1: the pieces of the sheet the Widget sets out again, each size in
     /// its own way (the tall sheet whole left the sides of every size empty).
     enum Piece: Equatable, CaseIterable {
-        /// The heading, the photo beside the fortune, and the one line: the
-        /// sheet's upper part as it is, nearly square.
-        case upperPart
+        /// The title in the heading (the year and the number beside it are
+        /// left out: a small Widget has no room for them).
+        case heading
         /// The photo card (a little turned) with its shadow.
         case photo
         /// The fortune's box, to its outer rule.
@@ -177,7 +177,7 @@ enum OmikujiSlipLayout {
         /// The piece's place on the 1080 x 1620 sheet.
         var sheetRect: CGRect {
             switch self {
-            case .upperPart: CGRect(x: 60, y: 54, width: 952, height: 932)
+            case .heading: CGRect(x: 370, y: 72, width: 340, height: 72)
             case .photo: CGRect(x: 56, y: 164, width: 612, height: 720)
             case .fortune: CGRect(x: 688, y: 190, width: 322, height: 648)
             case .line: CGRect(x: 90, y: 882, width: 900, height: 50)
@@ -186,14 +186,12 @@ enum OmikujiSlipLayout {
         }
 
         /// Places on the sheet painted over with the ground before the piece
-        /// is shown: the year and the number beside the title (a Widget's
-        /// round corners cut them), and the corner ornaments of a 大吉 sheet
-        /// that reach into the sayings.
+        /// is shown: the corner ornaments of a 大吉 sheet that reach into the
+        /// sayings.
         var coveredRects: [CGRect] {
             switch self {
-            case .upperPart: [CGRect(x: 60, y: 54, width: 310, height: 92), CGRect(x: 710, y: 54, width: 302, height: 92)]
             case .sayings: [CGRect(x: 96, y: 1_496, width: 26, height: 42), CGRect(x: 958, y: 1_496, width: 26, height: 42)]
-            case .photo, .fortune, .line: []
+            case .heading, .photo, .fortune, .line: []
             }
         }
 
@@ -202,7 +200,7 @@ enum OmikujiSlipLayout {
         var fade: CGFloat {
             switch self {
             case .photo: 8
-            case .upperPart, .fortune, .line, .sayings: 0
+            case .heading, .fortune, .line, .sayings: 0
             }
         }
 
@@ -214,12 +212,8 @@ enum OmikujiSlipLayout {
         /// than the ground around it (the paper's grain against one colour).
         /// Only what is drawn on the paper is kept: the words, the thin rules
         /// between them, the gold flakes. The paper itself is let through.
-        var keepsMarksOnly: Bool { self == .sayings }
-
-        /// 1/2: the square Widget's piece is 2% wider than tall. It is drawn
-        /// to the cell's own shape, so no strip of plain ground is left
-        /// above and below it.
-        var fillsCell: Bool { self == .upperPart }
+        /// The title is kept the same way.
+        var keepsMarksOnly: Bool { self == .sayings || self == .heading }
     }
 
     struct Placement: Equatable {
@@ -241,13 +235,21 @@ enum OmikujiSlipLayout {
         }
 
         /// Where each piece goes, on `reference`. A piece is fitted inside its
-        /// cell and centred. Small: the upper part fills the square. Medium:
+        /// cell and centred. Small (1/2, after an iPhone showed the fortune's
+        /// gold rule cut by the round corner: the sheet's upper part filled
+        /// the square edge to edge): the title, the photo beside the fortune,
+        /// the one line, with 9.5 points (5.6%) left at both sides, as medium
+        /// and large have. The fortune keeps its size; the photo is 15%
+        /// smaller and the one line 6% smaller to make that room. Medium:
         /// the photo and the fortune at full height, with equal room left,
         /// between and right. Large: the same pair, the one line, the sayings.
         var cells: [Placement] {
             switch self {
             case .small:
-                [Placement(piece: .upperPart, cell: CGRect(x: 0, y: 0, width: 170, height: 170))]
+                [Placement(piece: .heading, cell: CGRect(x: 54.65, y: 7, width: 60.7, height: 12.9)),
+                 Placement(piece: .photo, cell: CGRect(x: 8.6, y: 28, width: 93.3, height: 109.8)),
+                 Placement(piece: .fortune, cell: CGRect(x: 103, y: 25, width: 57.5, height: 115.7)),
+                 Placement(piece: .line, cell: CGRect(x: 9.5, y: 146.5, width: 151, height: 8.4))]
             case .medium:
                 [Placement(piece: .photo, cell: CGRect(x: 54, y: 10, width: 127.5, height: 150)),
                  Placement(piece: .fortune, cell: CGRect(x: 235.5, y: 10, width: 74.5, height: 150))]
@@ -260,7 +262,8 @@ enum OmikujiSlipLayout {
         }
 
         /// A rule along the Widget's edge, this far in (the sheet's own outer
-        /// rule is not among the pieces); nil where the piece reaches the edge.
+        /// rule is not among the pieces); nil for the small Widget, where it
+        /// would crowd the fortune's own rule.
         var ruleInset: CGFloat? {
             switch self {
             case .small: nil
