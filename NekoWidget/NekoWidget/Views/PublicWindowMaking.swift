@@ -124,6 +124,15 @@ enum PublicWindowOwnerStore {
         markListed(windowID)
     }
 
+    /// 12/31: the maker closed the window. Its key goes from this iPhone and,
+    /// through iCloud Keychain, from the maker's other ones, so a new window
+    /// can be made. A key that is already gone is not a failure.
+    static func remove(_ windowID: String) throws {
+        guard PublicWindowRegistry.isMadeByPerson(windowID) else { throw PublicWindowMakerError.refused }
+        let status = SecItemDelete(item(windowID) as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else { throw PublicWindowMakerError.refused }
+    }
+
     /// Windows this iPhone has already put in its list once. A key that
     /// arrives for any other window came from the maker's earlier iPhone.
     private static let listedKey = "publicWindow.ownedListed.v1"
@@ -299,6 +308,26 @@ enum PublicWindowMakerClient {
         guard status == 200 || status == 404 else { throw PublicWindowMakerError.refused }
     }
 
+    /// 12/31: the maker closes the window for good: the service deletes its
+    /// photos and stops serving it, and this iPhone lets go of its key.
+    /// The key is kept unless the service says the window is closed, so a
+    /// window is never left open with nobody able to post to or close it.
+    static func close(_ windowID: String) async throws {
+        guard let key = PublicWindowOwnerStore.key(for: windowID), let url = endpoint([windowID]),
+              let catalog = OfficialWindowConfiguration.publicEndpoint(windowID, baseFeedURL: OfficialWindowConfiguration.feedURL)
+        else { throw PublicWindowMakerError.notConfigured }
+        let (_, status) = try await send(call(url, "DELETE", key: key))
+        if status == 404 {
+            // Already closed (an earlier answer was lost, or it was closed on
+            // another iPhone)? Only if the window itself no longer answers.
+            let card = catalog.deletingLastPathComponent().appendingPathComponent("window.json")
+            guard try await send(call(card, "GET")).1 == 404 else { throw PublicWindowMakerError.refused }
+        } else if status != 200 {
+            throw PublicWindowMakerError.refused
+        }
+        try PublicWindowOwnerStore.remove(windowID)
+    }
+
     /// How many iPhones receive the window (a number only; nobody is
     /// named), and whether its application is still being looked at.
     /// On a new iPhone the keys arrive through iCloud Keychain, but the list
@@ -447,6 +476,10 @@ struct PublicWindowCreateView: View {
                 }
                 .disabled(!canMake)
                 .accessibilityIdentifier("public-window-create-confirm")
+            } footer: {
+                // 12/31: the same agreement as making a family window (1.2):
+                // said before the press, with the standards one tap away.
+                GroupWindowStandardsAgreement(action: NSLocalizedString("申し込む", comment: ""))
             }
         }
     }

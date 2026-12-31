@@ -28,6 +28,25 @@ struct WidgetPhotoSource: AppEntity {
         detail: NSLocalizedString("くもりのまど", comment: "")
     )
     static let familyWindowID = "family-window"
+
+    /// 1/2: the newest slip of 猫みくじ. Listed only while a slip is kept and
+    /// the way in is on. A Widget that chose it before the slips went keeps
+    /// the same shape as a window that ended: never nil, which WidgetKit
+    /// would turn into this iPhone's photos.
+    static func omikuji(enabled: Bool = OmikujiInlet.isEnabled,
+                        store: OmikujiSlipStore? = OmikujiSlipStore.shared) -> WidgetPhotoSource {
+        guard OmikujiInlet.kept(enabled: enabled, store: store) != .nothing else {
+            return WidgetPhotoSource(id: OmikujiInlet.widgetSourceID, name: NSLocalizedString("前のまど", comment: ""),
+                                     detail: NSLocalizedString("別のまどを選んでください", comment: ""))
+        }
+        return WidgetPhotoSource(id: OmikujiInlet.widgetSourceID, name: NSLocalizedString("猫みくじ", comment: ""),
+                                 detail: NSLocalizedString("このまどに届いた最新の一枚", comment: ""))
+    }
+
+    static func omikujiSources(enabled: Bool = OmikujiInlet.isEnabled,
+                               store: OmikujiSlipStore? = OmikujiSlipStore.shared) -> [WidgetPhotoSource] {
+        OmikujiInlet.kept(enabled: enabled, store: store) == .nothing ? [] : [omikuji(enabled: enabled, store: store)]
+    }
     static var familyWindow: WidgetPhotoSource {
         let legacyEntry = PrivateWindowCatalogStore.legacyWidgetEntry()
         return WidgetPhotoSource(
@@ -68,6 +87,7 @@ struct WidgetPhotoSource: AppEntity {
     }
 
     static func resolvedSource(id: String) -> WidgetPhotoSource? {
+        if id == OmikujiInlet.widgetSourceID { return omikuji() }
         if id.hasPrefix(CloudyWindowStore.profilePrefix) {
             let profileID = String(id.dropFirst(CloudyWindowStore.profilePrefix.count))
             if let profile = CloudyWindowStore.shared.profiles().first(where: { $0.id == profileID }) {
@@ -152,6 +172,8 @@ struct WidgetPhotoSource: AppEntity {
         sources.append(contentsOf: OfficialWindowConfiguration.definitions
             .filter { $0.endpoint != nil }
             .map(publicWindow))
+        // 1/2: 猫みくじ, last, and only once a slip is kept.
+        sources.append(contentsOf: omikujiSources())
         return sources
     }
 
