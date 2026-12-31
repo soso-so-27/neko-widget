@@ -3786,6 +3786,7 @@ private struct WindowListView: View {
                                              count: dynamicTypeSize >= .xxxLarge ? 1 : 2), spacing: 22) {
                         ForEach(receivingPublicWindows) { source in publicCard(source) }
                     }.accessibilityIdentifier("window-list-receiving")
+                    OmikujiWindowCard()
                     NavigationLink { PublicWindowDiscoveryView(sources: publicWindows) } label: {
                         Label("公式のまどを見る", systemImage: "safari")
                     }.accessibilityIdentifier("window-list-discover")
@@ -3937,6 +3938,8 @@ private struct WindowListView: View {
             if let started = startedPublicWindow {
                 startedConfirmation(started)
             }
+            // 1/2: 猫みくじ, after the windows; drawn only while a slip is kept.
+            OmikujiWindowCard()
         }
         let discoverable = publicWindows.filter { publicStates[$0.id]?.isSubscribed != true }
         if !discoverable.isEmpty {

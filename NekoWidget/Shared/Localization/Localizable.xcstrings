@@ -59960,6 +59960,57 @@
         }
       }
     },
+    "このまどを閉じる": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close this window"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このまどを閉じる"
+          }
+        }
+      }
+    },
+    "このまどを閉じますか？": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close this window?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このまどを閉じますか？"
+          }
+        }
+      }
+    },
+    "受け取っている人には届かなくなります。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People receiving it will stop getting photos."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "受け取っている人には届かなくなります。"
+          }
+        }
+      }
+    },
     "どちらのまどを作りますか？": {
       "extractionState": "manual",
       "localizations": {
@@ -60351,7 +60402,7 @@
         }
       }
     },
-    "猫おみくじ": {
+    "猫みくじ": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -60363,7 +60414,24 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "猫おみくじ"
+            "value": "猫みくじ"
+          }
+        }
+      }
+    },
+    "この札を消す": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete this slip"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この札を消す"
           }
         }
       }
