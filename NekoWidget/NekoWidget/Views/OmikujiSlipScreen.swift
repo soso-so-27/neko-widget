@@ -47,14 +47,38 @@ private final class OmikujiNoRedirect: NSObject, URLSessionTaskDelegate, @unchec
     }
 }
 
+extension Notification.Name {
+    /// 1/2: a slip was received, made the newest, or removed.
+    static let omikujiSlipsDidChange = Notification.Name("omikujiSlipsDidChange")
+}
+
+/// 1/2: after the kept slips change: the photo Widget (a Widget showing
+/// 猫おみくじ draws the newest slip) and the まど tab's card follow.
+enum OmikujiSlipChange {
+    static func announce() {
+        WidgetCenter.shared.reloadTimelines(ofKind: OmikujiInlet.photoWidgetKind)
+        NotificationCenter.default.post(name: .omikujiSlipsDidChange, object: nil)
+    }
+}
+
 /// 12/31: 設定 → 「アカウントとデータを消す」 takes the kept slips off this
-/// iPhone too, and the 猫おみくじ Widget goes back to its empty face.
+/// iPhone too. 1/2: one slip can be removed from its own screen; after the
+/// last one the まど tab's card and the Widget's 「猫おみくじ」 choice are gone,
+/// and a Widget that showed it asks for another window.
 enum OmikujiSlipRemoval {
     @discardableResult
     static func removeAll(from store: OmikujiSlipStore? = OmikujiSlipStore.shared) -> Bool {
         guard let store else { return false }
         let removed = store.removeAll()
-        WidgetCenter.shared.reloadTimelines(ofKind: OmikujiInlet.widgetKind)
+        OmikujiSlipChange.announce()
+        return removed
+    }
+
+    @discardableResult
+    static func remove(_ id: OmikujiSlipID, from store: OmikujiSlipStore? = OmikujiSlipStore.shared) -> Bool {
+        guard let store else { return false }
+        let removed = store.remove(id)
+        OmikujiSlipChange.announce()
         return removed
     }
 }
@@ -84,7 +108,7 @@ enum OmikujiSlipReceiver {
                     return nil
                 }
             }
-            WidgetCenter.shared.reloadTimelines(ofKind: OmikujiInlet.widgetKind)
+            OmikujiSlipChange.announce()
             shown = id
         }
         return kept(shown, in: store)
@@ -103,29 +127,137 @@ enum OmikujiSlipReceiver {
     @discardableResult
     static func showOnWidget(_ id: OmikujiSlipID, in store: OmikujiSlipStore? = OmikujiSlipStore.shared) -> Bool {
         guard let store, store.moveToFront(id) else { return false }
-        WidgetCenter.shared.reloadTimelines(ofKind: OmikujiInlet.widgetKind)
+        OmikujiSlipChange.announce()
         return true
     }
 }
 
-/// 1/1: where 設定 shows its 「猫おみくじ」 row: only once a slip is kept.
+/// 1/2: 猫おみくじ as one of the まど: whether its card is shown (only once
+/// a slip is kept), and the pictures for the card and the list.
 enum OmikujiSlipShelf {
     static func isShown(enabled: Bool = OmikujiInlet.isEnabled,
                         store: OmikujiSlipStore? = OmikujiSlipStore.shared) -> Bool {
-        enabled && store?.latest != nil
+        OmikujiInlet.newestSlip(enabled: enabled, store: store) != nil
     }
 
     /// A small picture for the list, decoded off the main thread.
     static func thumbnail(for id: OmikujiSlipID, in store: OmikujiSlipStore, maximumPixelSize: Int = 600) async -> UIImage? {
         let url = store.imageURL(for: id)
         return await Task.detached(priority: .userInitiated) { () -> UIImage? in
-            guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-                  let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
-                    kCGImageSourceCreateThumbnailFromImageAlways: true,
-                    kCGImageSourceCreateThumbnailWithTransform: true,
-                    kCGImageSourceThumbnailMaxPixelSize: maximumPixelSize] as CFDictionary) else { return nil }
-            return UIImage(cgImage: image)
+            decoded(at: url, maximumPixelSize: maximumPixelSize).map { UIImage(cgImage: $0) }
         }.value
+    }
+
+    /// The まど tab card's picture: the photo and the fortune, cut from the
+    /// sheet and set side by side. A picture that is not the 2:3 sheet is
+    /// used whole.
+    static func cover(for id: OmikujiSlipID, in store: OmikujiSlipStore) async -> UIImage? {
+        let url = store.imageURL(for: id)
+        return await Task.detached(priority: .userInitiated) { () -> UIImage? in
+            guard let sheet = decoded(at: url, maximumPixelSize: Int(OmikujiSlipLayout.sheetHeight)) else { return nil }
+            return card(from: sheet) ?? UIImage(cgImage: sheet)
+        }.value
+    }
+
+    private static func card(from sheet: CGImage) -> UIImage? {
+        let size = OmikujiSlipLayout.windowCardSize
+        guard let photoPlace = OmikujiSlipLayout.pixelRect(OmikujiSlipLayout.windowCardPhoto,
+                                                           pixelWidth: sheet.width, pixelHeight: sheet.height),
+              let fortunePlace = OmikujiSlipLayout.pixelRect(OmikujiSlipLayout.windowCardFortune,
+                                                             pixelWidth: sheet.width, pixelHeight: sheet.height),
+              let photo = sheet.cropping(to: photoPlace), let fortune = sheet.cropping(to: fortunePlace),
+              let context = CGContext(data: nil, width: Int(size.width), height: Int(size.height),
+                                      bitsPerComponent: 8, bytesPerRow: Int(size.width) * 4,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+        else { return nil }
+        context.interpolationQuality = .high
+        // Both cells are as tall as the card, so top and bottom need no turning.
+        context.draw(photo, in: OmikujiSlipLayout.windowCardPhotoCell)
+        context.draw(fortune, in: OmikujiSlipLayout.windowCardFortuneCell)
+        return context.makeImage().map { UIImage(cgImage: $0) }
+    }
+
+    private static func decoded(at url: URL, maximumPixelSize: Int) -> CGImage? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maximumPixelSize] as CFDictionary)
+    }
+}
+
+/// The newest kept slip, for the まど tab's card: read again whenever the
+/// slips change, also while the card draws nothing.
+@MainActor
+final class OmikujiSlipShelfModel: ObservableObject {
+    static let shared = OmikujiSlipShelfModel()
+    @Published private(set) var newest: OmikujiSlipID?
+    private var observer: NSObjectProtocol?
+
+    private init() {
+        newest = OmikujiInlet.newestSlip()
+        observer = NotificationCenter.default.addObserver(
+            forName: .omikujiSlipsDidChange, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.reload() }
+        }
+    }
+
+    func reload() {
+        let current = OmikujiInlet.newestSlip()
+        if current != newest { newest = current }
+    }
+}
+
+/// 1/2: 猫おみくじ in the まど tab, set out as a window's wide card
+/// (`OfficialWindowEntryCard`, 16:10, the name over the picture). Drawn only
+/// while a slip is kept. It is not counted as a window, has no 「新着」 mark
+/// and no membership rule.
+@MainActor
+struct OmikujiWindowCard: View {
+    @ObservedObject private var shelf = OmikujiSlipShelfModel.shared
+    @State private var cover: UIImage?
+
+    init() {}
+
+    var body: some View {
+        if let newest = shelf.newest {
+            NavigationLink {
+                OmikujiSlipListPage()
+            } label: {
+                ZStack(alignment: .bottomLeading) {
+                    Color(uiColor: .secondarySystemGroupedBackground)
+                        .aspectRatio(16 / 10, contentMode: .fit)
+                        .frame(maxWidth: .infinity)
+                        .overlay {
+                            if let cover {
+                                Image(uiImage: cover)
+                                    .resizable()
+                                    .scaledToFill()
+                            }
+                        }
+                        .clipped()
+                        .overlay(alignment: .bottom) {
+                            LinearGradient(colors: [.clear, .black.opacity(0.62)], startPoint: .top, endPoint: .bottom)
+                                .frame(height: 96)
+                        }
+                    Text("猫おみくじ")
+                        .font(.title3.bold())
+                        .foregroundStyle(.white)
+                        .shadow(color: .black.opacity(0.5), radius: 4, y: 1)
+                        .padding(14)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("window-list-omikuji")
+            .task(id: newest) {
+                guard let store = OmikujiSlipStore.shared else { return }
+                cover = await OmikujiSlipShelf.cover(for: newest, in: store)
+            }
+        }
     }
 }
 
@@ -141,7 +273,7 @@ struct OmikujiSlipScreen: View {
         ZStack(alignment: .topTrailing) {
             Color(.systemBackground).ignoresSafeArea()
             if let slip {
-                OmikujiSlipPage(slip: slip, topPadding: 56)
+                OmikujiSlipPage(slip: slip, topPadding: 56, removed: close)
             } else {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -160,14 +292,19 @@ struct OmikujiSlipScreen: View {
 }
 
 /// 1/1: the slip and its two buttons: 「ホーム画面に置く」 (this slip becomes
-/// the Widget's, then the app's own guide for placing a Widget) and 「共有」
-/// (the iOS share sheet with the slip as a picture; the app itself asks for
-/// no access to the photo library here).
+/// the newest, which is the one a Widget showing 猫おみくじ draws; then the
+/// same guide as an official window's, naming 猫おみくじ in 「表示する写真」) and
+/// 「共有」 (the iOS share sheet with the slip as a picture; the app itself
+/// asks for no access to the photo library here).
+/// 1/2: 「…」 at the top removes this one slip, after asking.
 @MainActor
 struct OmikujiSlipPage: View {
     let slip: OmikujiReceivedSlip
     var topPadding: CGFloat = 12
+    /// Called after this slip was removed: the screen it is on closes.
+    let removed: () -> Void
     @State private var showsWidgetGuide = false
+    @State private var confirmsRemoval = false
 
     var body: some View {
         Image(uiImage: slip.image)
@@ -179,6 +316,22 @@ struct OmikujiSlipPage: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .accessibilityLabel("猫おみくじ")
             .accessibilityIdentifier("omikuji-slip-image")
+            .overlay(alignment: .topLeading) {
+                Menu {
+                    Button(role: .destructive) { confirmsRemoval = true } label: {
+                        Label("この札を消す", systemImage: "trash")
+                    }
+                    .accessibilityIdentifier("omikuji-slip-remove")
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .foregroundStyle(.secondary)
+                .padding(.leading, 8)
+                .accessibilityLabel("その他")
+                .accessibilityIdentifier("omikuji-slip-more")
+            }
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 10) {
                     Button {
@@ -206,27 +359,29 @@ struct OmikujiSlipPage: View {
                 .padding(.vertical, 12)
                 .background(Color(.systemBackground))
             }
-            .sheet(isPresented: $showsWidgetGuide) { OmikujiWidgetGuide() }
+            .sheet(isPresented: $showsWidgetGuide) {
+                OfficialWindowWidgetGuide(displayName: NSLocalizedString("猫おみくじ", comment: ""))
+            }
+            .confirmationDialog("この札を消す", isPresented: $confirmsRemoval, titleVisibility: .visible) {
+                Button("削除", role: .destructive) {
+                    OmikujiSlipRemoval.remove(slip.id)
+                    removed()
+                }
+                .accessibilityIdentifier("omikuji-slip-remove-confirm")
+                Button("キャンセル", role: .cancel) {}
+            }
     }
 }
 
-/// 「ウィジェットの置き方」 for the 猫おみくじ Widget: the same guide as
-/// everywhere else, whose last step names this Widget.
-struct OmikujiWidgetGuide: View {
-    static let lastStep = NSLocalizedString("「ねこのまど」を探し、横にめくって「猫おみくじ」を追加", comment: "")
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        WidgetPlacementGuideView(onComplete: { dismiss() }, onSkip: { dismiss() },
-                                 closeTitle: NSLocalizedString("閉じる", comment: ""),
-                                 countsOpening: false, ownWidgetStep: Self.lastStep)
-    }
-}
-
-/// 1/1 (設定 → 「猫おみくじ」): the kept slips, newest first. One tap opens a slip.
+/// 1/1: the kept slips, newest first. One tap opens a slip. 1/2: opened from
+/// the まど tab's 「猫おみくじ」 card (it was a row in 設定).
 @MainActor
 struct OmikujiSlipListPage: View {
     @State private var ids: [OmikujiSlipID] = []
+
+    private func reload() {
+        ids = OmikujiInlet.isEnabled ? (OmikujiSlipStore.shared?.ids() ?? []) : []
+    }
 
     var body: some View {
         ScrollView {
@@ -245,7 +400,8 @@ struct OmikujiSlipListPage: View {
             .padding(16)
         }
         .background(Color(.systemBackground))
-        .onAppear { ids = OmikujiInlet.isEnabled ? (OmikujiSlipStore.shared?.ids() ?? []) : [] }
+        .onAppear { reload() }
+        .onReceive(NotificationCenter.default.publisher(for: .omikujiSlipsDidChange)) { _ in reload() }
         .navigationTitle("猫おみくじ")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("omikuji-slip-list")
@@ -289,7 +445,7 @@ private struct OmikujiKeptSlipPage: View {
         ZStack {
             Color(.systemBackground).ignoresSafeArea()
             if let slip {
-                OmikujiSlipPage(slip: slip)
+                OmikujiSlipPage(slip: slip, removed: { dismiss() })
             }
         }
         .navigationBarTitleDisplayMode(.inline)

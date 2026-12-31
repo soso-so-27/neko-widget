@@ -23,7 +23,20 @@ enum OmikujiInlet {
 #endif
     }
 
-    static let widgetKind = "jp.nekowidget.omikuji"
+    /// 1/2: 猫おみくじ is one of the まど. The photo Widget shows the newest
+    /// slip when its 「表示する写真」 is this id (it was a Widget of its own,
+    /// which nobody looked for). The id is kept by every placed Widget that
+    /// chose it, so it never changes.
+    static let widgetSourceID = "omikuji-slips"
+    /// The photo Widget's kind, reloaded when the slips change.
+    static let photoWidgetKind = "NekoWidget"
+
+    /// The newest kept slip, when the way in is on: the one test for showing
+    /// the まど tab's card, listing the source in the Widget, and resolving it.
+    static func newestSlip(enabled: Bool = isEnabled,
+                           store: OmikujiSlipStore? = OmikujiSlipStore.shared) -> OmikujiSlipID? {
+        enabled ? store?.latest : nil
+    }
 }
 
 /// The web's slip id: 22 URL-safe characters today. Letters, digits, `-` and
@@ -238,6 +251,15 @@ enum OmikujiSlipLayout {
         }
     }
 
+    /// 1/2: the まど tab's card (16:10, drawn 960 x 600): the photo itself
+    /// (inside its white card, clear of the name written under it, where the
+    /// card's own title goes) fills the left square, the fortune the rest.
+    static let windowCardSize = CGSize(width: 960, height: 600)
+    static let windowCardPhoto = CGRect(x: 124, y: 232, width: 474, height: 474)
+    static let windowCardPhotoCell = CGRect(x: 0, y: 0, width: 600, height: 600)
+    static let windowCardFortune = CGRect(x: 668, y: 216, width: 356, height: 596)
+    static let windowCardFortuneCell = CGRect(x: 600, y: 0, width: 360, height: 600)
+
     static let ruleWidth: CGFloat = 1.5
     static let ruleGold: (red: Double, green: Double, blue: Double) = (0.788, 0.600, 0.184)
     static let ruleRed: (red: Double, green: Double, blue: Double) = (0.749, 0.165, 0.122)
@@ -351,6 +373,22 @@ struct OmikujiSlipStore {
         return write(order: [id] + current.filter { $0 != id }, now: now, newest: id)
     }
 
+    /// 1/2: one slip, taken off this iPhone (its picture and its line in the
+    /// list). The others keep their order. False when it was not kept or is
+    /// still there afterwards.
+    @discardableResult
+    func remove(_ id: OmikujiSlipID, now: Date = Date()) -> Bool {
+        let current = ids()
+        guard current.contains(id) else { return false }
+        let rest = current.filter { $0 != id }
+        if rest.isEmpty { return removeAll() }
+        // The list first: a picture without a line is never shown again, a
+        // line without its picture is left out by `ids()`.
+        guard let newest = rest.first, write(order: rest, now: now, newest: newest, keepsDates: true) else { return false }
+        try? FileManager.default.removeItem(at: imageURL(for: id))
+        return !FileManager.default.fileExists(atPath: imageURL(for: id).path)
+    }
+
     /// 12/31 (設定 → 「アカウントとデータを消す」): every kept slip and the list of
     /// them. Returns false when something is still there afterwards.
     @discardableResult
@@ -379,13 +417,13 @@ struct OmikujiSlipStore {
     }
 
     /// Writes the new order, then removes the pictures past the limit.
-    private func write(order: [OmikujiSlipID], now: Date, newest: OmikujiSlipID) -> Bool {
+    private func write(order: [OmikujiSlipID], now: Date, newest: OmikujiSlipID, keepsDates: Bool = false) -> Bool {
         let previous = Dictionary(readManifest().slips.map { ($0.id, $0.receivedAt) },
                                   uniquingKeysWith: { first, _ in first })
         let kept = Array(order.prefix(Self.maximumCount))
         let manifest = Manifest(slips: kept.map { id in
             Manifest.Slip(id: id.rawValue,
-                          receivedAt: id == newest ? now : (previous[id.rawValue] ?? now))
+                          receivedAt: id == newest && !keepsDates ? now : (previous[id.rawValue] ?? now))
         })
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

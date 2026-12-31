@@ -60419,36 +60419,19 @@
         }
       }
     },
-    "「ねこのまど」を探し、横にめくって「猫おみくじ」を追加": {
+    "この札を消す": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Find Whisker Window, swipe to Cat Omikuji, then add it."
+            "value": "Delete this slip"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "「ねこのまど」を探し、横にめくって「猫おみくじ」を追加"
-          }
-        }
-      }
-    },
-    "ホーム画面に、猫おみくじを。": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cat Omikuji on your Home Screen."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ホーム画面に、猫おみくじを。"
+            "value": "この札を消す"
           }
         }
       }

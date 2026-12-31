@@ -49,6 +49,20 @@ struct NekoWidgetEntry: TimelineEntry {
     /// This iPhone's photos and the cloudy windows: why nothing is shown,
     /// as far as the extension knows (11/14).
     var personalStuckState: WidgetStuckState? = nil
+    /// 1/2: the 猫おみくじ slip this entry shows (the id only; the view cuts
+    /// the picture). Nil for every other source.
+    var omikujiSlipID: String? = nil
+
+    /// 猫おみくじ's entry: the newest slip, or the face of a window that ended.
+    static func omikuji(at date: Date, imageVariant: WidgetImageVariant?,
+                        slip: OmikujiSlipID? = OmikujiInlet.newestSlip()) -> NekoWidgetEntry {
+        var entry = empty(at: date, imageVariant: imageVariant,
+                          photoSourceIdentifier: OmikujiInlet.widgetSourceID,
+                          windowDisplayName: NSLocalizedString("猫おみくじ", comment: ""),
+                          emptyStateReason: slip == nil ? .sourceUnavailable : .waiting)
+        entry.omikujiSlipID = slip?.rawValue
+        return entry
+    }
 
     static func empty(
         at date: Date,
@@ -92,6 +106,9 @@ struct NekoWidgetEntry: TimelineEntry {
     }
 
     var photoURL: URL? {
+        if photoSourceIdentifier == OmikujiInlet.widgetSourceID {
+            return omikujiSlipID == nil ? nil : OmikujiLink.latestURL
+        }
         if let cloudyWindowSelection, cloudyWindowSelection.revealedAt == nil { return nil }
         if let selection = cloudyWindowSelection, selection.albumPeriod != nil {
             return CloudyWindowAlbumRoute(selectionID: selection.id).url

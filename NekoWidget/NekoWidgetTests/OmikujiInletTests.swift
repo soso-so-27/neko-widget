@@ -220,15 +220,79 @@ final class OmikujiInletTests: XCTestCase {
         XCTAssertFalse(OmikujiSlipReceiver.showOnWidget(one, in: store))
     }
 
-    func testSettingsRowShowsOnlyOnceASlipIsKept() throws {
+    func testWindowCardAndWidgetChoiceShowOnlyWhileASlipIsKept() throws {
         let store = temporaryStore()
+        let one = try id(first)
+        // Nothing kept: no card in the まど tab, no line in 「表示する写真」.
         XCTAssertFalse(OmikujiSlipShelf.isShown(enabled: true, store: store))
-        XCTAssertTrue(store.save(try id(first), jpeg: jpeg()))
+        XCTAssertNil(OmikujiInlet.newestSlip(enabled: true, store: store))
+        XCTAssertEqual(WidgetPhotoSource.omikujiSources(enabled: true, store: store).map(\.id), [])
+        XCTAssertTrue(store.save(one, jpeg: jpeg()))
         XCTAssertTrue(OmikujiSlipShelf.isShown(enabled: true, store: store))
+        XCTAssertEqual(OmikujiInlet.newestSlip(enabled: true, store: store), one)
+        XCTAssertEqual(WidgetPhotoSource.omikujiSources(enabled: true, store: store).map(\.id), ["omikuji-slips"])
+        // The way in off, or no place to keep slips: as if nothing were kept.
         XCTAssertFalse(OmikujiSlipShelf.isShown(enabled: false, store: store))
         XCTAssertFalse(OmikujiSlipShelf.isShown(enabled: true, store: nil))
+        XCTAssertEqual(WidgetPhotoSource.omikujiSources(enabled: false, store: store).map(\.id), [])
+        XCTAssertEqual(WidgetPhotoSource.omikujiSources(enabled: true, store: nil).map(\.id), [])
         XCTAssertTrue(store.removeAll())
         XCTAssertFalse(OmikujiSlipShelf.isShown(enabled: true, store: store))
+        XCTAssertEqual(WidgetPhotoSource.omikujiSources(enabled: true, store: store).map(\.id), [])
+    }
+
+    func testWidgetChoiceKeepsItsIDAndNeverResolvesToNothing() throws {
+        // Placed Widgets keep this id; changing it would leave them without a source.
+        XCTAssertEqual(OmikujiInlet.widgetSourceID, "omikuji-slips")
+        XCTAssertNotEqual(OmikujiInlet.widgetSourceID, WidgetPhotoSource.personalLibraryID)
+        XCTAssertFalse(WidgetPhotoSource.isFamilyWindowSourceID(OmikujiInlet.widgetSourceID))
+        let store = temporaryStore()
+        // With a slip: 猫おみくじ. Without one, or with the way in off: the same
+        // shape as a window that ended (the id stays), never this iPhone's photos.
+        XCTAssertTrue(store.save(try id(first), jpeg: jpeg()))
+        let kept = WidgetPhotoSource.omikuji(enabled: true, store: store)
+        XCTAssertEqual(kept.id, "omikuji-slips")
+        XCTAssertEqual(kept.name, NSLocalizedString("猫おみくじ", comment: ""))
+        for gone in [WidgetPhotoSource.omikuji(enabled: false, store: store),
+                     WidgetPhotoSource.omikuji(enabled: true, store: nil),
+                     WidgetPhotoSource.omikuji(enabled: true, store: temporaryStore())] {
+            XCTAssertEqual(gone.id, "omikuji-slips")
+            XCTAssertEqual(gone.name, NSLocalizedString("前のまど", comment: ""))
+            XCTAssertEqual(gone.detail, NSLocalizedString("別のまどを選んでください", comment: ""))
+        }
+        // In this build the way in is off: the id still resolves, to that shape.
+        XCTAssertEqual(WidgetPhotoSource.resolvedSource(id: "omikuji-slips")?.id, "omikuji-slips")
+        XCTAssertTrue(WidgetPhotoSource.omikujiSources().isEmpty)
+    }
+
+    func testOneSlipIsRemovedAndTheOthersKeepTheirOrder() throws {
+        let store = temporaryStore()
+        let one = try id(first), two = try id(second), three = try id("zzzzzzzzzzzzzzzzzzzzzz")
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertTrue(store.save(one, jpeg: jpeg(), now: start))
+        XCTAssertTrue(store.save(two, jpeg: jpeg(), now: start.addingTimeInterval(60)))
+        XCTAssertTrue(store.save(three, jpeg: jpeg(), now: start.addingTimeInterval(120)))
+        XCTAssertEqual(store.ids(), [three, two, one])
+        // The middle one: gone with its picture; the rest as they were.
+        XCTAssertTrue(store.remove(two))
+        XCTAssertEqual(store.ids(), [three, one])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: store.imageURL(for: two).path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: store.imageURL(for: one).path))
+        // A slip that is not kept: nothing changes.
+        XCTAssertFalse(store.remove(two))
+        XCTAssertEqual(store.ids(), [three, one])
+        // The newest: the next one is the newest now.
+        XCTAssertTrue(store.remove(three))
+        XCTAssertEqual(store.latest, one)
+        // The last: nothing is left, not the list either; the card and the Widget's choice go.
+        XCTAssertTrue(OmikujiSlipRemoval.remove(one, from: store))
+        XCTAssertEqual(store.ids(), [])
+        XCTAssertFalse(FileManager.default.fileExists(
+            atPath: store.directory.appendingPathComponent("slips.json").path))
+        XCTAssertFalse(OmikujiSlipShelf.isShown(enabled: true, store: store))
+        // Received again afterwards: kept as usual.
+        XCTAssertTrue(store.save(two, jpeg: jpeg()))
+        XCTAssertEqual(store.ids(), [two])
     }
 
     func testWidgetPiecesAreWhereTheWebDrawsThem() throws {
@@ -340,6 +404,24 @@ final class OmikujiInletTests: XCTestCase {
         // of its words; the sheet's outer rule at the top.
         XCTAssertTrue(CGRect(x: 240, y: 70, width: 130, height: 76).contains(OmikujiSlipLayout.groundSpot))
         XCTAssertTrue(CGRect(x: 100, y: 23, width: 880, height: 7).contains(OmikujiSlipLayout.ruleSpot))
+        // The まど tab's card: 16:10, two cells side by side that fill it, each
+        // cell the shape of what is cut for it.
+        let card = CGRect(origin: .zero, size: OmikujiSlipLayout.windowCardSize)
+        XCTAssertEqual(card.width / card.height, 1.6, accuracy: 0.001)
+        let photoCell = OmikujiSlipLayout.windowCardPhotoCell, fortuneCell = OmikujiSlipLayout.windowCardFortuneCell
+        XCTAssertEqual(photoCell.union(fortuneCell), card)
+        XCTAssertEqual(photoCell.maxX, fortuneCell.minX)
+        let cardPhoto = OmikujiSlipLayout.windowCardPhoto, cardFortune = OmikujiSlipLayout.windowCardFortune
+        XCTAssertEqual(cardPhoto.width / cardPhoto.height, photoCell.width / photoCell.height, accuracy: 0.01)
+        XCTAssertEqual(cardFortune.width / cardFortune.height, fortuneCell.width / fortuneCell.height, accuracy: 0.01)
+        // The photo: inside the picture on its white card (x 104-610, y 214-724,
+        // turned a little), above the name written under it.
+        XCTAssertTrue(CGRect(x: 122, y: 232, width: 478, height: 476).contains(cardPhoto))
+        // The fortune: its words (y 272-788) with the paper beside its box, clear
+        // of the photo card (to x 652) and of the sheet's rules (from x 1026).
+        XCTAssertTrue(cardFortune.contains(CGRect(x: 700, y: 262, width: 300, height: 530)))
+        XCTAssertGreaterThan(cardFortune.minX, 660)
+        XCTAssertLessThan(cardFortune.maxX, 1_026)
     }
 
     func testRuleColourInkAndFade() {

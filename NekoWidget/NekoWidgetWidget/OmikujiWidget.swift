@@ -3,52 +3,15 @@ import SwiftUI
 import UIKit
 import WidgetKit
 
-/// 12/30: the newest slip received from the web's 猫おみくじ. Its own Widget, so
-/// the photo Widget's sources, timeline and membership rules are untouched.
-/// Registered only where `OmikujiInlet.isEnabled` (see `NekoWidgetBundle`).
-/// 1/1: a slip is a tall sheet, and whole it left the sides of every size
-/// empty. Each size sets the sheet's pieces out again to fill its own shape
+/// 1/2: 猫おみくじ's face in the photo Widget (`NekoWidget` shows it when
+/// 「表示する写真」 is 猫おみくじ and a slip is kept). It was a Widget of its own.
+/// A slip is a tall sheet, and whole it left the sides of every size empty.
+/// Each size sets the sheet's pieces out again to fill its own shape
 /// (`OmikujiSlipLayout.WidgetSize`), on the sheet's own ground: small, the
 /// upper part; medium, the photo and the fortune; large, those, the one line
 /// and the three sayings.
-struct OmikujiWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: OmikujiInlet.widgetKind, provider: OmikujiWidgetProvider()) { entry in
-            OmikujiWidgetView(entry: entry)
-        }
-        .configurationDisplayName("猫おみくじ")
-        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
-        .contentMarginsDisabled()
-    }
-}
-
-/// Carries the slip's id only; the view decodes the picture.
-struct OmikujiWidgetEntry: TimelineEntry {
-    let date: Date
-    let slipID: String?
-}
-
-/// One entry. The app reloads this kind when a slip is received.
-struct OmikujiWidgetProvider: TimelineProvider {
-    func placeholder(in context: Context) -> OmikujiWidgetEntry {
-        OmikujiWidgetEntry(date: Date(), slipID: nil)
-    }
-
-    func getSnapshot(in context: Context, completion: @escaping (OmikujiWidgetEntry) -> Void) {
-        completion(current())
-    }
-
-    func getTimeline(in context: Context, completion: @escaping (Timeline<OmikujiWidgetEntry>) -> Void) {
-        completion(Timeline(entries: [current()], policy: .never))
-    }
-
-    private func current() -> OmikujiWidgetEntry {
-        OmikujiWidgetEntry(date: Date(), slipID: OmikujiSlipStore.shared?.latest?.rawValue)
-    }
-}
-
 struct OmikujiWidgetView: View {
-    let entry: OmikujiWidgetEntry
+    let slipID: String
     @Environment(\.widgetFamily) private var family
 
     private static let paper = Color(red: OmikujiSlipLayout.paper.red, green: OmikujiSlipLayout.paper.green,
@@ -115,7 +78,7 @@ struct OmikujiWidgetView: View {
     /// The newest slip's pieces for this size.
     private var face: OmikujiWidgetFace {
         let empty = OmikujiWidgetFace(size: size, pieces: [:], whole: nil, ground: Self.paper, rule: Self.ink)
-        guard let raw = entry.slipID, let id = OmikujiSlipID(raw),
+        guard let id = OmikujiSlipID(slipID),
               let store = OmikujiSlipStore.shared,
               let data = try? Data(contentsOf: store.imageURL(for: id), options: .mappedIfSafe),
               OmikujiSlipImage.isAcceptable(data),

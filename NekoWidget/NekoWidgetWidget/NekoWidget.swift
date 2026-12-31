@@ -10,7 +10,13 @@ struct NekoWidget: Widget {
             intent: NekoWidgetConfigurationIntent.self,
             provider: NekoWidgetTimelineProvider()
         ) { entry in
-            NekoWidgetView(entry: entry)
+            // 1/2: 猫おみくじ's newest slip has its own face; every other
+            // source, and 猫おみくじ without a slip, is the photo Widget as it was.
+            if entry.photoSourceIdentifier == OmikujiInlet.widgetSourceID, let slipID = entry.omikujiSlipID {
+                OmikujiWidgetView(slipID: slipID)
+            } else {
+                NekoWidgetView(entry: entry)
+            }
         }
         .configurationDisplayName("ねこのまど")
         .description("このiPhoneの猫写真、またはまどに届いた一枚を表示します。")
