@@ -29,7 +29,7 @@ struct WidgetPhotoSource: AppEntity {
     )
     static let familyWindowID = "family-window"
 
-    /// 1/2: the newest slip of 猫おみくじ. Listed only while a slip is kept and
+    /// 1/2: the newest slip of 猫みくじ. Listed only while a slip is kept and
     /// the way in is on. A Widget that chose it before the slips went keeps
     /// the same shape as a window that ended: never nil, which WidgetKit
     /// would turn into this iPhone's photos.
@@ -39,7 +39,7 @@ struct WidgetPhotoSource: AppEntity {
             return WidgetPhotoSource(id: OmikujiInlet.widgetSourceID, name: NSLocalizedString("前のまど", comment: ""),
                                      detail: NSLocalizedString("別のまどを選んでください", comment: ""))
         }
-        return WidgetPhotoSource(id: OmikujiInlet.widgetSourceID, name: NSLocalizedString("猫おみくじ", comment: ""),
+        return WidgetPhotoSource(id: OmikujiInlet.widgetSourceID, name: NSLocalizedString("猫みくじ", comment: ""),
                                  detail: NSLocalizedString("このまどに届いた最新の一枚", comment: ""))
     }
 
@@ -172,7 +172,7 @@ struct WidgetPhotoSource: AppEntity {
         sources.append(contentsOf: OfficialWindowConfiguration.definitions
             .filter { $0.endpoint != nil }
             .map(publicWindow))
-        // 1/2: 猫おみくじ, last, and only once a slip is kept.
+        // 1/2: 猫みくじ, last, and only once a slip is kept.
         sources.append(contentsOf: omikujiSources())
         return sources
     }

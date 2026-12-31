@@ -54,7 +54,7 @@ extension Notification.Name {
 }
 
 /// 1/2: after the kept slips change: the photo Widget (a Widget showing
-/// 猫おみくじ draws the newest slip) and the まど tab's card follow.
+/// 猫みくじ draws the newest slip) and the まど tab's card follow.
 enum OmikujiSlipChange {
     static func announce() {
         WidgetCenter.shared.reloadTimelines(ofKind: OmikujiInlet.photoWidgetKind)
@@ -64,7 +64,7 @@ enum OmikujiSlipChange {
 
 /// 12/31: 設定 → 「アカウントとデータを消す」 takes the kept slips off this
 /// iPhone too. 1/2: one slip can be removed from its own screen; after the
-/// last one the まど tab's card and the Widget's 「猫おみくじ」 choice are gone,
+/// last one the まど tab's card and the Widget's 「猫みくじ」 choice are gone,
 /// and a Widget that showed it asks for another window.
 enum OmikujiSlipRemoval {
     @discardableResult
@@ -154,7 +154,7 @@ enum OmikujiSlipReceiver {
     }
 }
 
-/// 1/2: 猫おみくじ as one of the まど: whether its card is shown (only once
+/// 1/2: 猫みくじ as one of the まど: whether its card is shown (only once
 /// a slip is kept), and the pictures for the card and the list.
 enum OmikujiSlipShelf {
     static func isShown(enabled: Bool = OmikujiInlet.isEnabled,
@@ -163,7 +163,7 @@ enum OmikujiSlipShelf {
     }
 
     /// 1/2, VoiceOver: which slip of the list this is (「30枚中3枚目」), read
-    /// after 「猫おみくじ」 so the items can be told apart.
+    /// after 「猫みくじ」 so the items can be told apart.
     static func position(_ index: Int, of count: Int) -> String {
         String(format: NSLocalizedString("%@枚中%@枚目", comment: ""), "\(count)", "\(index + 1)")
     }
@@ -246,7 +246,7 @@ final class OmikujiSlipShelfModel: ObservableObject {
     }
 }
 
-/// 1/2: 猫おみくじ in the まど tab, set out as a window's wide card
+/// 1/2: 猫みくじ in the まど tab, set out as a window's wide card
 /// (`OfficialWindowEntryCard`, 16:10, the name over the picture). Drawn only
 /// while a slip is kept. It is not counted as a window, has no 「新着」 mark
 /// and no membership rule.
@@ -278,7 +278,7 @@ struct OmikujiWindowCard: View {
                             LinearGradient(colors: [.clear, .black.opacity(0.62)], startPoint: .top, endPoint: .bottom)
                                 .frame(height: 96)
                         }
-                    Text("猫おみくじ")
+                    Text("猫みくじ")
                         .font(.title3.bold())
                         .foregroundStyle(.white)
                         .shadow(color: .black.opacity(0.5), radius: 4, y: 1)
@@ -359,8 +359,8 @@ struct OmikujiSlipScreen: View {
 }
 
 /// 1/1: the slip and its two buttons: 「ホーム画面に置く」 (this slip becomes
-/// the newest, which is the one a Widget showing 猫おみくじ draws; then the
-/// same guide as an official window's, naming 猫おみくじ in 「表示する写真」) and
+/// the newest, which is the one a Widget showing 猫みくじ draws; then the
+/// same guide as an official window's, naming 猫みくじ in 「表示する写真」) and
 /// 「共有」 (the iOS share sheet with the slip as a picture; the app itself
 /// asks for no access to the photo library here).
 /// 1/2: 「…」 at the top removes this one slip, after asking.
@@ -382,7 +382,7 @@ struct OmikujiSlipPage: View {
             .padding(.top, topPadding)
             .padding(.bottom, 12)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .accessibilityLabel("猫おみくじ")
+            .accessibilityLabel("猫みくじ")
             .accessibilityIdentifier("omikuji-slip-image")
             .overlay(alignment: .topLeading) {
                 Menu {
@@ -416,7 +416,7 @@ struct OmikujiSlipPage: View {
                     .accessibilityIdentifier("omikuji-slip-place-widget")
 
                     ShareLink(item: Image(uiImage: slip.image),
-                              preview: SharePreview(NSLocalizedString("猫おみくじ", comment: ""),
+                              preview: SharePreview(NSLocalizedString("猫みくじ", comment: ""),
                                                     image: Image(uiImage: slip.image))) {
                         Text("共有")
                     }
@@ -428,7 +428,7 @@ struct OmikujiSlipPage: View {
                 .background(Color(.systemBackground))
             }
             .sheet(isPresented: $showsWidgetGuide) {
-                OfficialWindowWidgetGuide(displayName: NSLocalizedString("猫おみくじ", comment: ""))
+                OfficialWindowWidgetGuide(displayName: NSLocalizedString("猫みくじ", comment: ""))
             }
             .confirmationDialog("この札を消す", isPresented: $confirmsRemoval, titleVisibility: .visible) {
                 Button("削除", role: .destructive) {
@@ -449,7 +449,7 @@ struct OmikujiSlipPage: View {
 }
 
 /// 1/1: the kept slips, newest first. One tap opens a slip. 1/2: opened from
-/// the まど tab's 「猫おみくじ」 card (it was a row in 設定).
+/// the まど tab's 「猫みくじ」 card (it was a row in 設定).
 /// 1/2: the opened slip is the list's own state, not a row's link: when the
 /// rows change under it (「この札を消す」 takes its row away, 「ホーム画面に置く」
 /// moves it to the front) the slip's screen stays, and after a removal it
@@ -473,7 +473,7 @@ struct OmikujiSlipListPage: View {
                         OmikujiSlipThumbnail(id: id)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("猫おみくじ")
+                    .accessibilityLabel("猫みくじ")
                     .accessibilityValue(OmikujiSlipShelf.position(index, of: ids.count))
                     .accessibilityIdentifier("omikuji-slip-list-item")
                 }
@@ -486,7 +486,7 @@ struct OmikujiSlipListPage: View {
         .navigationDestination(item: $opened) { id in
             OmikujiKeptSlipPage(id: id)
         }
-        .navigationTitle("猫おみくじ")
+        .navigationTitle("猫みくじ")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("omikuji-slip-list")
     }

@@ -5,7 +5,7 @@ enum WidgetPhotoDestination {
     case personal(localIdentifier: String, shownAt: Date?)
     case family(localWindowID: String, sourceDigest: String)
     case official(OfficialWindowRoute)
-    /// 12/30: a slip from the web's 猫おみくじ, or the newest kept one.
+    /// 12/30: a slip from the web's 猫みくじ, or the newest kept one.
     case omikuji(OmikujiLink)
 }
 

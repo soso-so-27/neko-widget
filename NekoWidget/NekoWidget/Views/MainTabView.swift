@@ -3938,7 +3938,7 @@ private struct WindowListView: View {
             if let started = startedPublicWindow {
                 startedConfirmation(started)
             }
-            // 1/2: 猫おみくじ, after the windows; drawn only while a slip is kept.
+            // 1/2: 猫みくじ, after the windows; drawn only while a slip is kept.
             OmikujiWindowCard()
         }
         let discoverable = publicWindows.filter { publicStates[$0.id]?.isSubscribed != true }

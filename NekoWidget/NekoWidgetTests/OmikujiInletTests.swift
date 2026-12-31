@@ -2,7 +2,7 @@ import UIKit
 import XCTest
 @testable import NekoWidget
 
-/// The way in for a slip from the web's 猫おみくじ (12/30): which links are a
+/// The way in for a slip from the web's 猫みくじ (12/30): which links are a
 /// slip, the one address a slip is fetched from, and that a slip is kept once.
 final class OmikujiInletTests: XCTestCase {
     private let first = "AbCdEfGhIjKlMnOpQrSt-_"
@@ -156,9 +156,9 @@ final class OmikujiInletTests: XCTestCase {
         XCTAssertNil(store.readableIDs())
         XCTAssertEqual(store.ids(), [])
         XCTAssertEqual(OmikujiInlet.kept(enabled: true, store: store), .unreadable)
-        // The Widget's choice stays 猫おみくじ, not a window that ended.
+        // The Widget's choice stays 猫みくじ, not a window that ended.
         XCTAssertEqual(WidgetPhotoSource.omikuji(enabled: true, store: store).name,
-                       NSLocalizedString("猫おみくじ", comment: ""))
+                       NSLocalizedString("猫みくじ", comment: ""))
         XCTAssertEqual(WidgetPhotoSource.omikujiSources(enabled: true, store: store).map(\.id), ["omikuji-slips"])
         // Nothing writes over a list it could not read, and a removal says it failed.
         XCTAssertFalse(store.save(two, jpeg: jpeg()))
@@ -321,7 +321,7 @@ final class OmikujiInletTests: XCTestCase {
         let one = try id(first), two = try id(second)
         XCTAssertTrue(store.save(one, jpeg: jpeg()))
         XCTAssertTrue(store.save(two, jpeg: jpeg()))
-        // 設定 → 「猫おみくじ」: opening the older slip does not change the Widget's.
+        // 設定 → 「猫みくじ」: opening the older slip does not change the Widget's.
         XCTAssertEqual(OmikujiSlipReceiver.kept(one, in: store)?.id, one)
         XCTAssertEqual(store.ids(), [two, one])
         // 「ホーム画面に置く」 on it: that slip becomes the Widget's.
@@ -360,12 +360,12 @@ final class OmikujiInletTests: XCTestCase {
         XCTAssertNotEqual(OmikujiInlet.widgetSourceID, WidgetPhotoSource.personalLibraryID)
         XCTAssertFalse(WidgetPhotoSource.isFamilyWindowSourceID(OmikujiInlet.widgetSourceID))
         let store = temporaryStore()
-        // With a slip: 猫おみくじ. Without one, or with the way in off: the same
+        // With a slip: 猫みくじ. Without one, or with the way in off: the same
         // shape as a window that ended (the id stays), never this iPhone's photos.
         XCTAssertTrue(store.save(try id(first), jpeg: jpeg()))
         let kept = WidgetPhotoSource.omikuji(enabled: true, store: store)
         XCTAssertEqual(kept.id, "omikuji-slips")
-        XCTAssertEqual(kept.name, NSLocalizedString("猫おみくじ", comment: ""))
+        XCTAssertEqual(kept.name, NSLocalizedString("猫みくじ", comment: ""))
         for gone in [WidgetPhotoSource.omikuji(enabled: false, store: store),
                      WidgetPhotoSource.omikuji(enabled: true, store: nil),
                      WidgetPhotoSource.omikuji(enabled: true, store: temporaryStore())] {

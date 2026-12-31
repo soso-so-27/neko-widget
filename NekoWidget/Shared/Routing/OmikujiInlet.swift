@@ -2,10 +2,10 @@ import CoreGraphics
 import Foundation
 import ImageIO
 
-/// 12/30: the way in for a slip drawn at the web's 猫おみくじ
+/// 12/30: the way in for a slip drawn at the web's 猫みくじ
 /// (play.nekonomado.com/omikuji). The web page opens
 /// `nekowidget://omikuji?c=<id>`; the app fetches that one slip's picture from
-/// the one fixed address below, keeps it in the App Group, and the 猫おみくじ
+/// the one fixed address below, keeps it in the App Group, and the 猫みくじ
 /// Widget shows the newest one. Nothing here reads the photo library, a cat
 /// profile, an account or a membership.
 enum OmikujiInlet {
@@ -23,7 +23,7 @@ enum OmikujiInlet {
 #endif
     }
 
-    /// 1/2: 猫おみくじ is one of the まど. The photo Widget shows the newest
+    /// 1/2: 猫みくじ is one of the まど. The photo Widget shows the newest
     /// slip when its 「表示する写真」 is this id (it was a Widget of its own,
     /// which nobody looked for). The id is kept by every placed Widget that
     /// chose it, so it never changes.

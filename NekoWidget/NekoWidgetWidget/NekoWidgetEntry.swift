@@ -49,7 +49,7 @@ struct NekoWidgetEntry: TimelineEntry {
     /// This iPhone's photos and the cloudy windows: why nothing is shown,
     /// as far as the extension knows (11/14).
     var personalStuckState: WidgetStuckState? = nil
-    /// 1/2: the 猫おみくじ slip this entry shows (the id only; the view cuts
+    /// 1/2: the 猫みくじ slip this entry shows (the id only; the view cuts
     /// the picture). Nil for every other source.
     var omikujiSlipID: String? = nil
     /// 1/2: the kept slips cannot be read now (before the first unlock after
@@ -57,13 +57,13 @@ struct NekoWidgetEntry: TimelineEntry {
     /// that ended.
     var omikujiIsUnreadable: Bool = false
 
-    /// 猫おみくじ's entry: the newest slip; the plain ground while the slips
+    /// 猫みくじ's entry: the newest slip; the plain ground while the slips
     /// cannot be read; or the face of a window that ended.
     static func omikuji(at date: Date, imageVariant: WidgetImageVariant?,
                         kept: OmikujiInlet.Kept = OmikujiInlet.kept()) -> NekoWidgetEntry {
         var entry = empty(at: date, imageVariant: imageVariant,
                           photoSourceIdentifier: OmikujiInlet.widgetSourceID,
-                          windowDisplayName: NSLocalizedString("猫おみくじ", comment: ""),
+                          windowDisplayName: NSLocalizedString("猫みくじ", comment: ""),
                           emptyStateReason: kept == .nothing ? .sourceUnavailable : .waiting)
         switch kept {
         case let .newest(slip): entry.omikujiSlipID = slip.rawValue
@@ -73,7 +73,7 @@ struct NekoWidgetEntry: TimelineEntry {
         return entry
     }
 
-    /// 猫おみくじ has its own face for this entry (a slip, or the plain ground).
+    /// 猫みくじ has its own face for this entry (a slip, or the plain ground).
     var showsOmikujiFace: Bool {
         photoSourceIdentifier == OmikujiInlet.widgetSourceID && (omikujiSlipID != nil || omikujiIsUnreadable)
     }
