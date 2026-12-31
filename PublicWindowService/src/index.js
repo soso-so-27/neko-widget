@@ -372,6 +372,63 @@ async function applications(request, env) {
   })) });
 }
 
+// 運営が見る、通報の一覧。まだ片づけていない通報があるまどと、止まっているまどを出す
+// （新しい通報が上。止まっているまどは、通報を片づけたあとも「戻す」ために残す）。
+// 通報した人の符号は返さない。返すのは件数と、別々の人の数だけ。
+const OPEN_REPORTS = "r.window_id = w.id AND r.resolved_at IS NULL";
+async function reportedWindows(request, env) {
+  await operator(request, env);
+  const rows = await env.DB.prepare(
+    `SELECT w.id, w.name, w.subtitle, w.place, w.link, w.status, w.verified, COUNT(r.window_id) AS n,
+       COUNT(DISTINCT r.reporter_hash) AS reporters, MAX(r.created_at) AS last_at,
+       COALESCE(SUM(r.reason = 'not-cat'), 0) AS not_cat, COALESCE(SUM(r.reason = 'inappropriate'), 0) AS inappropriate,
+       COALESCE(SUM(r.reason = 'privacy'), 0) AS privacy, COALESCE(SUM(r.reason = 'other'), 0) AS other
+     FROM windows w LEFT JOIN reports r ON ${OPEN_REPORTS}
+     WHERE w.status IN ('pending', 'active', 'paused') GROUP BY w.id HAVING n > 0 OR w.status = 'paused'
+     ORDER BY n = 0, last_at DESC, w.created_at, w.id LIMIT 100`,
+  ).all();
+  return reply({ reports: rows.results.map(row => ({
+    windowID: row.id, name: row.name, subtitle: row.subtitle, ...(row.place === null ? {} : { place: row.place }),
+    ...(row.link === null ? {} : { link: row.link }), status: row.status, verified: row.verified === 1,
+    openReports: row.n, reporters: row.reporters, ...(row.last_at === null ? {} : { lastReportedAt: stamp(row.last_at) }),
+    reasons: { 'not-cat': row.not_cat, inappropriate: row.inappropriate, privacy: row.privacy, other: row.other },
+  })) });
+}
+
+// 画面を開いたときに上へ出す、まだ対応していない件数。
+async function operatorSummary(request, env) {
+  await operator(request, env);
+  const waiting = await env.DB.prepare("SELECT COUNT(*) AS n FROM windows WHERE status = 'pending'").first();
+  const open = await env.DB.prepare(
+    `SELECT COUNT(*) AS n, COUNT(DISTINCT r.window_id) AS windows FROM reports r JOIN windows w ON ${OPEN_REPORTS} WHERE w.status != 'removed'`,
+  ).first();
+  return reply({ pendingApplications: waiting.n, openReports: open.n, reportedWindows: open.windows });
+}
+
+// 通報を見るために、運営がそのまどの写真を読む。止まっているまどの写真は外からは読めないので、
+// 鍵を確かめたうえでここから出す。取り消した写真・消えたまどの写真は出さない。
+async function operatorPhotos(request, env, id, file, head) {
+  await operator(request, env);
+  const row = await env.DB.prepare('SELECT status FROM windows WHERE id = ?').bind(id).first();
+  if (!row || row.status === 'removed') refuse(404, 'not_found');
+  if (file === 'photos') {
+    const rows = await env.DB.prepare(
+      `SELECT p.id, p.sha256, p.width, p.height, p.cat_name, p.caption, p.published_at,
+         (SELECT COUNT(*) FROM reports r WHERE r.window_id = p.window_id AND r.photo_id = p.id AND r.resolved_at IS NULL) AS n
+       FROM photos p WHERE p.window_id = ? AND p.withdrawn_at IS NULL ORDER BY p.published_at DESC, p.id LIMIT ?`,
+    ).bind(id, CATALOG_PHOTOS).all();
+    return reply({ photos: rows.results.map(photo => ({
+      photoID: photo.id, imageFilename: `${photo.sha256}.jpg`, width: photo.width, height: photo.height, catName: photo.cat_name,
+      ...(photo.caption === null ? {} : { caption: photo.caption }), publishedAt: stamp(photo.published_at), openReports: photo.n,
+    })) }, 200, undefined, head);
+  }
+  const sha256 = file.slice(0, 64);
+  const kept = await env.DB.prepare('SELECT 1 AS found FROM photos WHERE window_id = ? AND sha256 = ? AND withdrawn_at IS NULL').bind(id, sha256).first();
+  const object = kept ? await env.PHOTOS.get(`windows/${id}/${sha256}.jpg`) : null;
+  if (!object) refuse(404, 'not_found');
+  return reply(new Uint8Array(await object.arrayBuffer()), 200, 'image/jpeg', head);
+}
+
 async function operate(request, env, id, now) {
   await operator(request, env);
   const body = await readJSON(request, [], ['status', 'verified', 'receiverLimit', 'photoLimit', 'resolveReports']);
@@ -392,10 +449,11 @@ async function operate(request, env, id, now) {
   return reply({ status: row.status, verified: row.verified === 1, receiverLimit: row.receiver_limit, photoLimit: row.photo_limit, openReports: open.n });
 }
 
-// 運営が申し込みを見て通す画面。画面そのものは何も持たず、鍵を入れたあとに上の API を呼ぶ。
+// 運営が申し込みと通報を見る画面。画面そのものは何も持たず、鍵を入れたあとに上の API を呼ぶ。
 // 鍵は入力欄にあるあいだだけ使い、保存しない。運営の鍵を設定していないあいだは、画面も出さない。
+// 写真は、鍵を付けて読んだものをその場の画像（blob:）として出す。
 const OPERATOR_HEADERS = {
-  'Content-Security-Policy': "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  'Content-Security-Policy': "default-src 'none'; script-src 'self'; connect-src 'self'; img-src blob:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   'X-Frame-Options': 'DENY', 'X-Robots-Tag': 'noindex',
 };
 const OPERATOR_PAGE = `<!doctype html>
@@ -405,24 +463,31 @@ const OPERATOR_PAGE = `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
-<title>公開のまどの申し込み</title>
+<title>公開のまどの運営</title>
 <style>
 body{font:16px/1.6 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;margin:0;padding:20px 16px 48px;background:#f2f2f7;color:#1c1c1e}
 main{max-width:560px;margin:0 auto}h1{font-size:20px;margin:0 0 16px}
 form{display:flex;gap:8px}input{flex:1;min-width:0;font:inherit;padding:12px;border:1px solid #c7c7cc;border-radius:12px}
 button{font:inherit;font-weight:600;padding:12px 16px;border-radius:12px;border:1px solid #c7c7cc;background:#fff;color:#1c1c1e}
 button.go{background:#007aff;border-color:#007aff;color:#fff}button:disabled{opacity:.4}
+#summary{background:#fff;border-radius:16px;padding:14px 16px;margin:16px 0 0;font-weight:600}#summary:empty{display:none}
 #note{color:#636366;margin:14px 2px}
+h2.part{font-size:15px;color:#636366;margin:24px 2px 0}h2.part:empty{display:none}
 article{background:#fff;border-radius:16px;padding:16px;margin:12px 0}article h2{font-size:17px;margin:0}
 article p{margin:4px 0;color:#3a3a3c;overflow-wrap:anywhere}article small{color:#8e8e93}
-article div{display:flex;gap:8px;margin-top:12px}article div button{flex:1}
+article div{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}article div button{flex:1 1 40%}
+figure{margin:12px 0 0}figure img{display:block;max-width:100%;height:auto;border-radius:12px}figcaption{color:#3a3a3c;font-size:14px;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
 <main>
-<h1>公開のまどの申し込み</h1>
+<h1>公開のまどの運営</h1>
 <form id="door"><input id="key" type="password" autocomplete="off" placeholder="運営の鍵" aria-label="運営の鍵"><button class="go">見る</button></form>
+<p id="summary" role="status"></p>
 <p id="note" role="status"></p>
+<h2 class="part" id="reported-title"></h2>
+<div id="reported"></div>
+<h2 class="part" id="list-title"></h2>
 <div id="list"></div>
 </main>
 <script src="/operator.js"></script>
@@ -431,46 +496,121 @@ article div{display:flex;gap:8px;margin-top:12px}article div button{flex:1}
 `;
 const OPERATOR_SCRIPT = `'use strict';
 const door = document.getElementById('door'), field = document.getElementById('key');
-const note = document.getElementById('note'), list = document.getElementById('list');
+const note = document.getElementById('note'), summary = document.getElementById('summary');
+const reported = document.getElementById('reported'), reportedTitle = document.getElementById('reported-title');
+const list = document.getElementById('list'), listTitle = document.getElementById('list-title');
+const REASONS = { 'not-cat': '猫の写真ではない', inappropriate: '不適切な内容', privacy: '人や個人の情報が写っている', other: 'そのほか' };
+const STATES = { pending: '申し込み中', active: '公開中', paused: '止まっています' };
+let pictures = [];
 const element = (name, text, parent) => { const made = document.createElement(name); if (text) made.textContent = text; parent.append(made); return made; };
-async function ask(path, body) {
+const when = value => new Date(value).toLocaleString('ja-JP');
+async function send(path, body) {
   const answer = await fetch(path, {
     method: body ? 'POST' : 'GET', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer',
     headers: { Authorization: 'Bearer ' + field.value, ...(body ? { 'Content-Type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   if (!answer.ok) throw new Error(String(answer.status));
-  return answer.json();
+  return answer;
 }
-async function show() {
-  list.replaceChildren();
+const ask = async (path, body) => (await send(path, body)).json();
+function linked(parent, address) {
+  if (address.startsWith('https://')) {
+    const anchor = element('a', address, parent);
+    anchor.href = address; anchor.target = '_blank'; anchor.rel = 'noopener noreferrer';
+  } else parent.textContent = address;
+}
+// 上に出す、まだ対応していない件数。
+async function count() {
+  try {
+    const open = await ask('/v1/operator/summary');
+    summary.textContent = open.pendingApplications || open.openReports
+      ? 'まだ対応していないもの：申し込み ' + open.pendingApplications + ' 件、通報 ' + open.openReports + ' 件' + (open.openReports ? '（まど ' + open.reportedWindows + ' つ）' : '')
+      : 'まだ対応していない申し込みと通報はありません。';
+  } catch { summary.textContent = ''; }
+}
+async function look(item, button, gallery) {
+  button.disabled = true;
+  try {
+    const found = (await ask('/v1/operator/windows/' + item.windowID + '/photos')).photos;
+    if (!found.length) element('small', 'いま出ている写真はありません。', gallery);
+    for (const photo of found) {
+      const address = URL.createObjectURL(await (await send('/v1/operator/windows/' + item.windowID + '/' + photo.imageFilename)).blob());
+      pictures.push(address);
+      const frame = element('figure', '', gallery), image = element('img', '', frame);
+      image.src = address; image.width = photo.width; image.height = photo.height; image.alt = photo.catName + 'の写真';
+      element('figcaption', photo.catName + (photo.caption ? '｜' + photo.caption : '') + '｜' + when(photo.publishedAt)
+        + (photo.openReports ? '｜この写真への通報 ' + photo.openReports + ' 件' : ''), frame);
+    }
+  } catch { button.disabled = false; note.textContent = '写真を読めませんでした。もう一度お試しください。'; }
+}
+function reportCard(item) {
+  const card = element('article', '', reported);
+  element('h2', item.name, card);
+  element('p', item.subtitle, card);
+  if (item.link) linked(element('p', '', card), item.link);
+  element('p', '状態：' + STATES[item.status], card);
+  if (item.openReports) {
+    const reasons = Object.keys(REASONS).filter(reason => item.reasons[reason]).map(reason => REASONS[reason] + ' ' + item.reasons[reason]);
+    element('p', '通報 ' + item.openReports + ' 件（別々の ' + item.reporters + ' 人）：' + reasons.join('、'), card);
+    element('small', '最後の通報 ' + when(item.lastReportedAt), card);
+  } else element('small', 'まだ片づけていない通報はありません。', card);
+  const gallery = element('section', '', card), row = element('div', '', card), buttons = [];
+  const act = (label, body, done, sure) => {
+    const button = element('button', label, row);
+    buttons.push(button);
+    button.addEventListener('click', async () => {
+      if (sure && !confirm(sure)) return;
+      for (const other of buttons) other.disabled = true;
+      try { await ask('/v1/operator/windows/' + item.windowID, body); await show(done); }
+      catch { for (const other of buttons) other.disabled = false; note.textContent = '変更できませんでした。もう一度お試しください。'; }
+    });
+    return button;
+  };
+  const see = element('button', '写真を見る', row);
+  see.addEventListener('click', () => look(item, see, gallery));
+  if (item.status === 'active') {
+    act('止める', { status: 'paused' }, '「' + item.name + '」を止めました。');
+    act('問題なし', { resolveReports: true }, '「' + item.name + '」の通報を片づけました。');
+  } else if (item.status === 'paused') {
+    act('戻す', { status: 'active', resolveReports: true }, '「' + item.name + '」を戻しました。').className = 'go';
+    if (item.openReports) act('止めたままにする', { resolveReports: true }, '「' + item.name + '」は止めたまま、通報を片づけました。');
+    act('消す', { status: 'removed', resolveReports: true }, '「' + item.name + '」を消しました。', '「' + item.name + '」を消します。写真も消え、元には戻せません。');
+  } else act('通報を片づける', { resolveReports: true }, '「' + item.name + '」の通報を片づけました。');
+}
+function applicationCard(item) {
+  const card = element('article', '', list);
+  element('h2', item.name, card);
+  element('p', item.subtitle, card);
+  linked(element('p', '', card), item.link);
+  element('small', '申し込み ' + when(item.appliedAt), card);
+  const row = element('div', '', card);
+  const pass = element('button', '通す', row), decline = element('button', '断る', row);
+  pass.className = 'go';
+  const settle = (status, done) => async () => {
+    if (status === 'removed' && !confirm('「' + item.name + '」を断ります。元には戻せません。')) return;
+    pass.disabled = decline.disabled = true;
+    try { await ask('/v1/operator/windows/' + item.windowID, status === 'active' ? { status, verified: true } : { status }); row.replaceChildren(); element('small', done, row); count(); }
+    catch { pass.disabled = decline.disabled = false; note.textContent = '変更できませんでした。もう一度お試しください。'; }
+  };
+  pass.addEventListener('click', settle('active', '通しました。'));
+  decline.addEventListener('click', settle('removed', '断りました。'));
+}
+async function show(done) {
+  for (const address of pictures) URL.revokeObjectURL(address);
+  pictures = [];
+  reported.replaceChildren(); list.replaceChildren();
+  reportedTitle.textContent = listTitle.textContent = summary.textContent = '';
   note.textContent = '読み込んでいます。';
-  let found;
-  try { found = (await ask('/v1/operator/windows')).applications; }
+  let reports, found;
+  try { reports = (await ask('/v1/operator/reports')).reports; found = (await ask('/v1/operator/windows')).applications; }
   catch { note.textContent = '開けませんでした。鍵を確かめてください。'; return; }
-  note.textContent = found.length ? '申し込みは ' + found.length + ' 件です。リンクを開いて、猫の写真を公開している場所かを見てください。' : 'いま、申し込みはありません。';
-  for (const item of found) {
-    const card = element('article', '', list);
-    element('h2', item.name, card);
-    element('p', item.subtitle, card);
-    const line = element('p', '', card);
-    if (/^https:\\/\\//.test(item.link)) {
-      const anchor = element('a', item.link, line);
-      anchor.href = item.link; anchor.target = '_blank'; anchor.rel = 'noopener noreferrer';
-    } else line.textContent = item.link;
-    element('small', '申し込み ' + new Date(item.appliedAt).toLocaleString('ja-JP'), card);
-    const row = element('div', '', card);
-    const pass = element('button', '通す', row), decline = element('button', '断る', row);
-    pass.className = 'go';
-    const settle = (status, done) => async () => {
-      if (status === 'removed' && !confirm('「' + item.name + '」を断ります。元には戻せません。')) return;
-      pass.disabled = decline.disabled = true;
-      try { await ask('/v1/operator/windows/' + item.windowID, status === 'active' ? { status, verified: true } : { status }); row.replaceChildren(); element('small', done, row); }
-      catch { pass.disabled = decline.disabled = false; note.textContent = '変更できませんでした。もう一度お試しください。'; }
-    };
-    pass.addEventListener('click', settle('active', '通しました。'));
-    decline.addEventListener('click', settle('removed', '断りました。'));
-  }
+  await count();
+  note.textContent = done || '';
+  reportedTitle.textContent = reports.length ? '通報のあるまど・止まっているまど（' + reports.length + '）' : '通報のあるまど・止まっているまどはありません。';
+  for (const item of reports) reportCard(item);
+  listTitle.textContent = found.length ? '申し込み（' + found.length + '）　リンクを開いて、猫の写真を公開している場所かを見てください。' : 'いま、申し込みはありません。';
+  for (const item of found) applicationCard(item);
 }
 door.addEventListener('submit', event => { event.preventDefault(); if (field.value.length >= 32) show(); else note.textContent = '鍵を入れてください。'; });
 `;
@@ -512,6 +652,10 @@ export default {
       }
       if ((url.pathname === '/operator' || url.pathname === '/operator.js') && (method === 'GET' || head)) return operatorScreen(env, url.pathname, head);
       if (url.pathname === '/v1/operator/windows' && method === 'GET') return await applications(request, env);
+      if (url.pathname === '/v1/operator/reports' && method === 'GET') return await reportedWindows(request, env);
+      if (url.pathname === '/v1/operator/summary' && method === 'GET') return await operatorSummary(request, env);
+      const looked = /^\/v1\/operator\/windows\/(w-[a-f0-9]{16})\/(photos|[a-f0-9]{64}\.jpg)$/.exec(url.pathname);
+      if (looked && (method === 'GET' || head)) return await operatorPhotos(request, env, looked[1], looked[2], head);
       const operated = /^\/v1\/operator\/windows\/(w-[a-f0-9]{16})$/.exec(url.pathname);
       if (operated && method === 'POST') return await operate(request, env, operated[1], now);
       return reply('Not found', 404, 'text/plain; charset=utf-8', head);

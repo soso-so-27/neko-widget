@@ -258,6 +258,90 @@ test('three different reporters pause a window until the operator looks', async 
   assert.equal((await (await call(f, `/windows/${windowID}/catalog.json`)).json()).photos.length, 1);
 });
 
+test('the operator sees one or two reports before the window pauses itself, with counts but no reporter', async () => {
+  const f = setup(), operator = { headers: { Authorization: `Bearer ${f.env.OPERATOR_KEY}` } };
+  const quiet = await created(f, { name: 'しずかなまど', subtitle: '通報なし' });
+  const { windowID, ownerKey } = await created(f, { name: 'むぎのまど', subtitle: 'きょうのむぎ', place: '東京' });
+  const waiting = await created(f, { name: '申し込み中のまど', subtitle: 'まだ' }, false);
+  const { photoID } = await (await call(f, `/v1/windows/${windowID}/photos`, photo(ownerKey))).json();
+  const at = Date.parse('2026-12-28T03:00:00Z'), path = `/v1/windows/${windowID}/reports`;
+  // 鍵が無い・違うときは、受け口があることも教えない。
+  for (const target of ['/v1/operator/reports', '/v1/operator/summary']) {
+    assert.equal((await call(f, target)).status, 404);
+    assert.equal((await call(f, target, { headers: { Authorization: 'Bearer ' + 'z'.repeat(40) } })).status, 404);
+    assert.equal((await call(f, target, { method: 'POST', ...operator })).status, 404);
+  }
+  assert.deepEqual(await (await call(f, '/v1/operator/reports', operator)).json(), { reports: [] });
+  assert.deepEqual(await (await call(f, '/v1/operator/summary', operator)).json(), { pendingApplications: 1, openReports: 0, reportedWindows: 0 });
+  await call(f, path, json('POST', { reason: 'inappropriate', token: token('a') }), at + 1000);
+  await call(f, path, json('POST', { reason: 'privacy', token: token('b'), photoID }), at + 61_000);
+  // 同じ人が同じ写真をもう一度通報しても、件数は増えない。
+  await call(f, path, json('POST', { reason: 'privacy', token: token('b'), photoID }), at + 90_000);
+  const answer = await call(f, '/v1/operator/reports', operator);
+  const text = await answer.text(), { reports } = JSON.parse(text);
+  assert.deepEqual(reports, [{
+    windowID, name: 'むぎのまど', subtitle: 'きょうのむぎ', place: '東京', link: PLACE, status: 'active', verified: false,
+    openReports: 2, reporters: 2, lastReportedAt: '2026-12-28T03:01:01Z', reasons: { 'not-cat': 0, inappropriate: 1, privacy: 1, other: 0 },
+  }]);
+  for (const row of f.sqlite.prepare('SELECT reporter_hash FROM reports').all()) assert.equal(text.includes(row.reporter_hash), false);
+  assert.deepEqual(await (await call(f, '/v1/operator/summary', operator)).json(), { pendingApplications: 1, openReports: 2, reportedWindows: 1 });
+  // まだ自動では止まっていない（3人から）。運営が一覧から止められる。
+  assert.equal((await (await call(f, `/windows/${windowID}/catalog.json`)).json()).enabled, true);
+  await call(f, `/v1/operator/windows/${windowID}`, json('POST', { status: 'paused' }, operator.headers));
+  assert.equal((await (await call(f, '/v1/operator/reports', operator)).json()).reports[0].status, 'paused');
+  // 止めたまま通報を片づけても、戻すために一覧に残る。件数からは外れる。
+  await call(f, `/v1/operator/windows/${windowID}`, json('POST', { resolveReports: true }, operator.headers));
+  const kept = (await (await call(f, '/v1/operator/reports', operator)).json()).reports;
+  assert.deepEqual(kept.map(item => [item.windowID, item.status, item.openReports, item.reporters, item.lastReportedAt]), [[windowID, 'paused', 0, 0, undefined]]);
+  assert.deepEqual(await (await call(f, '/v1/operator/summary', operator)).json(), { pendingApplications: 1, openReports: 0, reportedWindows: 0 });
+  // 新しい通報のあるまどが上、通報のない止まっているまどが下。
+  await call(f, `/v1/windows/${quiet.windowID}/reports`, json('POST', { reason: 'not-cat', token: token('c') }), at + 120_000);
+  await call(f, `/v1/windows/${waiting.windowID}/reports`, json('POST', { reason: 'other', token: token('c') }), at + 180_000);
+  const order = (await (await call(f, '/v1/operator/reports', operator)).json()).reports;
+  assert.deepEqual(order.map(item => [item.windowID, item.status, item.openReports]), [[waiting.windowID, 'pending', 1], [quiet.windowID, 'active', 1], [windowID, 'paused', 0]]);
+  // 戻すと一覧から消える。消したまどの通報は、一覧にも件数にも出ない。
+  await call(f, `/v1/operator/windows/${windowID}`, json('POST', { status: 'active', resolveReports: true }, operator.headers));
+  await call(f, `/v1/operator/windows/${quiet.windowID}`, json('POST', { status: 'removed' }, operator.headers));
+  assert.deepEqual((await (await call(f, '/v1/operator/reports', operator)).json()).reports.map(item => item.windowID), [waiting.windowID]);
+  assert.deepEqual(await (await call(f, '/v1/operator/summary', operator)).json(), { pendingApplications: 1, openReports: 1, reportedWindows: 1 });
+});
+
+test('a window paused by three reporters is listed, and only the operator can still read its photos', async () => {
+  const f = setup(), operator = { headers: { Authorization: `Bearer ${f.env.OPERATOR_KEY}` } };
+  const { windowID, ownerKey } = await created(f);
+  const at = Date.parse('2026-12-28T03:00:00Z');
+  const first = await (await call(f, `/v1/windows/${windowID}/photos`, photo(ownerKey), at)).json();
+  const second = await (await call(f, `/v1/windows/${windowID}/photos`, photo(ownerKey, jpeg(800, 600), { catName: 'あめ' }), at + 60_000)).json();
+  const gone = await (await call(f, `/v1/windows/${windowID}/photos`, photo(ownerKey, jpeg(700, 500), { catName: 'そら' }), at + 120_000)).json();
+  const files = (await (await call(f, `/windows/${windowID}/catalog.json`, {}, at + 130_000)).json()).photos.map(item => item.imageFilename);
+  await call(f, `/v1/windows/${windowID}/photos/${gone.photoID}`, { method: 'DELETE', headers: { Authorization: `Bearer ${ownerKey}` } });
+  for (const [letter, photoID] of [['a', second.photoID], ['b', second.photoID], ['c', undefined]]) {
+    await call(f, `/v1/windows/${windowID}/reports`, json('POST', { reason: 'inappropriate', token: token(letter), ...(photoID ? { photoID } : {}) }), at + 200_000);
+  }
+  const [listed] = (await (await call(f, '/v1/operator/reports', operator)).json()).reports;
+  assert.deepEqual([listed.status, listed.openReports, listed.reporters, listed.reasons.inappropriate], ['paused', 3, 3, 3]);
+  // 止まっているあいだ、外からは写真を読めない。
+  assert.equal((await call(f, `/windows/${windowID}/${files[1]}`)).status, 404);
+  const list = `/v1/operator/windows/${windowID}/photos`;
+  assert.equal((await call(f, list)).status, 404);
+  assert.equal((await call(f, list, { headers: { Authorization: `Bearer ${ownerKey}` } })).status, 404);
+  const { photos } = await (await call(f, list, operator)).json();
+  assert.deepEqual(photos.map(item => [item.photoID, item.catName, item.caption, item.imageFilename, item.width, item.openReports]), [
+    [second.photoID, 'あめ', undefined, files[1], 800, 2], [first.photoID, 'むぎ', 'ひなたで寝ています', files[2], 640, 0],
+  ]);
+  const image = await call(f, `/v1/operator/windows/${windowID}/${files[1]}`, operator);
+  assert.deepEqual([image.status, image.headers.get('Content-Type'), image.headers.get('Cache-Control')], [200, 'image/jpeg', 'no-store']);
+  assert.deepEqual(new Uint8Array(await image.arrayBuffer()), jpeg(800, 600));
+  assert.equal((await call(f, `/v1/operator/windows/${windowID}/${files[1]}`)).status, 404);
+  // 取り消した写真、ほかのまどの写真、消したまどの写真は、運営にも出さない。
+  assert.equal((await call(f, `/v1/operator/windows/${windowID}/${files[0]}`, operator)).status, 404);
+  assert.equal((await call(f, `/v1/operator/windows/w-0000000000000000/${files[1]}`, operator)).status, 404);
+  assert.equal((await call(f, `${list}?x=1`, operator)).status, 404);
+  await call(f, `/v1/operator/windows/${windowID}`, json('POST', { status: 'removed' }, operator.headers));
+  assert.equal((await call(f, list, operator)).status, 404);
+  assert.equal((await call(f, `/v1/operator/windows/${windowID}/${files[1]}`, operator)).status, 404);
+});
+
 test('removing a window deletes its photos and receivers and it stops answering', async () => {
   const f = setup(), { windowID, ownerKey } = await created(f);
   await call(f, `/v1/windows/${windowID}/photos`, photo(ownerKey));
@@ -336,6 +420,11 @@ test('the operator screen holds no data, runs only its own script, and builds wh
   const code = await script.text();
   assert.doesNotMatch(code, /innerHTML|insertAdjacentHTML|document\.write|localStorage|sessionStorage|cookie|eval\(/);
   assert.match(code, /\/v1\/operator\/windows/);
+  // 通報の一覧・件数・写真も、同じ鍵で同じ場所から読む。写真は鍵を付けて読んだものだけを出す。
+  for (const path of ['/v1/operator/reports', '/v1/operator/summary']) assert.ok(code.includes(`'${path}'`));
+  assert.match(policy, /img-src blob:(;|$)/);
+  assert.match(policy, /connect-src 'self'(;|$)/);
+  assert.doesNotMatch(code, /\.src = (?!address;)/);
   new Function(code.replace("'use strict';", "'use strict'; return;"));
   assert.equal((await call(f, '/operator?x=1')).status, 404);
   assert.equal((await call(f, '/operator', { method: 'POST' })).status, 404);
