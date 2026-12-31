@@ -239,7 +239,8 @@ const CURRENT_PUBLIC_PAGES = PUBLIC_1_0_PAGES.map(page => page.name === "privacy
         "最長で約37日",
       ],
     })
-  : page);
+  // 12/31: the community page was rewritten for windows for everyone; its consent revision is unchanged.
+  : page.name === "community" ? Object.freeze({ ...page, visibleRevisionDate: "2026-12-31" }) : page);
 
 const MEDIA_STAGING_POLICY_BASE = "https://soso-so-27.github.io/neko-widget/";
 const MEDIA_STAGING_PUBLIC_PAGES = PUBLIC_1_0_PAGES.map(page => page.name === "privacy"
