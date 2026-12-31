@@ -60402,7 +60402,7 @@
         }
       }
     },
-    "猫おみくじ": {
+    "猫みくじ": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -60414,7 +60414,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "猫おみくじ"
+            "value": "猫みくじ"
           }
         }
       }

@@ -10,8 +10,8 @@ struct NekoWidget: Widget {
             intent: NekoWidgetConfigurationIntent.self,
             provider: NekoWidgetTimelineProvider()
         ) { entry in
-            // 1/2: 猫おみくじ's newest slip has its own face (also while the
-            // slips cannot be read yet); every other source, and 猫おみくじ
+            // 1/2: 猫みくじ's newest slip has its own face (also while the
+            // slips cannot be read yet); every other source, and 猫みくじ
             // without a slip, is the photo Widget as it was.
             if entry.showsOmikujiFace {
                 OmikujiWidgetView(slipID: entry.omikujiSlipID)

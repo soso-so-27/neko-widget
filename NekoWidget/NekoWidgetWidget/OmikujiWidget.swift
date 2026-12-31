@@ -3,8 +3,8 @@ import SwiftUI
 import UIKit
 import WidgetKit
 
-/// 1/2: 猫おみくじ's face in the photo Widget (`NekoWidget` shows it when
-/// 「表示する写真」 is 猫おみくじ and a slip is kept). It was a Widget of its own.
+/// 1/2: 猫みくじ's face in the photo Widget (`NekoWidget` shows it when
+/// 「表示する写真」 is 猫みくじ and a slip is kept). It was a Widget of its own.
 /// A slip is a tall sheet, and whole it left the sides of every size empty.
 /// Each size sets the sheet's pieces out again to fill its own shape
 /// (`OmikujiSlipLayout.WidgetSize`), on the sheet's own ground: small, the
@@ -33,7 +33,7 @@ struct OmikujiWidgetView: View {
             .widgetURL(OmikujiLink.latestURL)
             .containerBackground(for: .widget) { face.ground }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("猫おみくじ")
+            .accessibilityLabel("猫みくじ")
             .accessibilityValue("このまどに届いた最新の一枚")
     }
 
@@ -61,7 +61,7 @@ struct OmikujiWidgetView: View {
         } else if face.isBlank {
             Color.clear
         } else {
-            Text("猫おみくじ")
+            Text("猫みくじ")
                 .font(.headline)
                 .foregroundStyle(Self.ink)
                 .lineLimit(1)
