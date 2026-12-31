@@ -328,6 +328,7 @@ struct SettingsView: View {
     @State private var deviceChangeOpen = false
     /// 11/24 (B3): 「ブロックした人」 only once someone is blocked (read from this iPhone).
     @State private var hasHiddenMembers = false
+    @State private var hasOmikujiSlips = OmikujiSlipShelf.isShown()
     @ObservedObject private var familyNotebook = FamilyNotebookPrototype.shared
     @ObservedObject private var familySharing = FamilyNotebookSharing.shared
 #if DEBUG || INTERNAL_PRESENTATION
@@ -437,6 +438,14 @@ struct SettingsView: View {
                 }
                 AppAppearanceRow()
                 notificationSettingsRow
+                // 1/1: the slips received from the web's 猫おみくじ, only once
+                // there is one.
+                if hasOmikujiSlips {
+                    NavigationLink { OmikujiSlipListPage() } label: {
+                        Label("猫おみくじ", systemImage: "scroll")
+                    }
+                    .accessibilityIdentifier("settings-omikuji-slips")
+                }
             } header: {
                 Text("写真とウィジェット")
             }
@@ -651,6 +660,8 @@ struct SettingsView: View {
         .task {
             hasHiddenMembers = GroupHiddenMembersView.hasHiddenMembers(await GroupWindowLocalPhotoStore.shared.knownWindows())
         }
+        // Read again each time 設定 shows: a slip received, or all of them removed.
+        .onAppear { hasOmikujiSlips = OmikujiSlipShelf.isShown() }
         .task(id: familySharing.state) { notebookRecoveryLinked = FamilyNotebookServiceFactory.hasRecoveryLink() }
 #if DEBUG || INTERNAL_PRESENTATION
         .sheet(isPresented: $showsMembershipPreview) {

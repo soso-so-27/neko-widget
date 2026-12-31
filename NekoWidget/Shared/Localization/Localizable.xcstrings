@@ -59960,6 +59960,57 @@
         }
       }
     },
+    "このまどを閉じる": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close this window"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このまどを閉じる"
+          }
+        }
+      }
+    },
+    "このまどを閉じますか？": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close this window?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このまどを閉じますか？"
+          }
+        }
+      }
+    },
+    "受け取っている人には届かなくなります。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People receiving it will stop getting photos."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "受け取っている人には届かなくなります。"
+          }
+        }
+      }
+    },
     "どちらのまどを作りますか？": {
       "extractionState": "manual",
       "localizations": {
@@ -60364,6 +60415,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "猫おみくじ"
+          }
+        }
+      }
+    },
+    "「ねこのまど」を探し、横にめくって「猫おみくじ」を追加": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find Whisker Window, swipe to Cat Omikuji, then add it."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「ねこのまど」を探し、横にめくって「猫おみくじ」を追加"
           }
         }
       }

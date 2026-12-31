@@ -490,6 +490,7 @@ struct OfficialWindowWidgetGuide: View {
 struct OfficialWindowView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.dismiss) private var dismiss
     @State private var state: OfficialWindowState
     @State private var isRefreshing = false
     @State private var refreshAgain = false
@@ -504,6 +505,9 @@ struct OfficialWindowView: View {
     @State private var reportMessage: String?
     @State private var confirmsStop = false
     @State private var stoppedHere = false
+    @State private var confirmsClose = false
+    @State private var isClosing = false
+    @State private var closeFailure: String?
     @State private var offersWidgetSetup = false
     @State private var arrivalNoticeOn = false
     @State private var arrivalNoticeBlocked = false
@@ -532,7 +536,11 @@ struct OfficialWindowView: View {
         _preview = StateObject(wrappedValue: preview ?? OfficialWindowPreviewModel(windowID: store.windowID))
         // The Widget already cached this photo. Resolve it before the first
         // frame, rather than opening the overview and then another sheet.
-        _state = State(initialValue: store.snapshot())
+        let state = store.snapshot()
+        _state = State(initialValue: state)
+        // 12/31: a window reported from this iPhone opens with no photo of it,
+        // until the person chooses to receive it again.
+        _stoppedHere = State(initialValue: !state.isSubscribed && PublicWindowAttendance.isReported(store.windowID))
     }
 
     private var isPreviewing: Bool { !state.isSubscribed && !stoppedHere && (initialPhotoID == nil || showsOverview) }
@@ -699,6 +707,10 @@ struct OfficialWindowView: View {
                     PublicWindowMakerPanel(windowID: store.windowID, photos: state.photos) {
                         Task { await refresh(interactive: true) }
                     }
+                    if let closeFailure {
+                        Text(closeFailure).font(.footnote).foregroundStyle(.secondary)
+                            .accessibilityIdentifier("public-window-close-failure")
+                    }
                 }
 
                 if state.isSubscribed {
@@ -756,10 +768,25 @@ struct OfficialWindowView: View {
                         Button("受け取りをやめる", role: .destructive) { confirmsStop = true }
                             .accessibilityIdentifier("official-window-stop")
                     }
+                    // 12/31 (5.1.1(v)): what a person made here, they can close here.
+                    if isMakersOwn {
+                        Button("このまどを閉じる", role: .destructive) { confirmsClose = true }
+                            .disabled(isClosing)
+                            .accessibilityIdentifier("public-window-close")
+                    }
                 } label: { Image(systemName: "ellipsis").frame(minWidth: 44, minHeight: 44) }
                 .accessibilityLabel("その他")
                 .accessibilityIdentifier("official-window-manage")
             }
+        }
+        // It cannot be undone, so it is asked once.
+        .alert("このまどを閉じますか？", isPresented: $confirmsClose) {
+            Button("このまどを閉じる", role: .destructive) { closeOwnWindow() }
+                .accessibilityIdentifier("public-window-close-confirm")
+            Button("キャンセル", role: .cancel) {}
+                .accessibilityIdentifier("public-window-close-cancel")
+        } message: {
+            Text("受け取っている人には届かなくなります。")
         }
     }
 
@@ -952,6 +979,8 @@ struct OfficialWindowView: View {
             // This acknowledges the saved setting, not a successful image fetch.
             offersWidgetSetup = subscribed && state.isSubscribed
             WidgetCenter.shared.reloadTimelines(ofKind: "NekoWidget")
+            // 12/31: receiving it again is the person's own choice to see it.
+            if subscribed { PublicWindowAttendance.setReported(store.windowID, false) }
             if !subscribed {
                 // 12/28: no notice for a window that is no longer received.
                 let window = self.store
@@ -979,6 +1008,29 @@ struct OfficialWindowView: View {
             } else {
                 setFeedback(NSLocalizedString("うまく切り替えられませんでした。もう一度お試しください。", comment: ""))
             }
+        }
+    }
+
+    /// 12/31: the maker closes their own window. Once the service has closed
+    /// it and the key is gone, it leaves this iPhone the way 「受け取りをやめる」
+    /// does (list, Widget, notices), and the list offers making a window again.
+    private func closeOwnWindow() {
+        guard !isClosing else { return }
+        isClosing = true
+        closeFailure = nil
+        let windowID = store.windowID
+        Task {
+            do {
+                try await PublicWindowMakerClient.close(windowID)
+            } catch {
+                closeFailure = PublicWindowMakerError.text(error)
+                isClosing = false
+                return
+            }
+            changeSubscription(false)
+            isClosing = false
+            NotificationCenter.default.post(name: .officialWindowPresentationDidChange, object: nil)
+            dismiss()
         }
     }
 
@@ -1025,6 +1077,24 @@ struct OfficialWindowView: View {
             isReporting = false
             reportMessage = sent ? NSLocalizedString("通報を受け付けました。運営が確認します。", comment: "")
                 : NSLocalizedString("送れませんでした。時間をおいて、もう一度お試しください。", comment: "")
+            if sent { hideReportedWindow() }
+        }
+    }
+
+    /// 12/31 (1.2): once a window is reported, its photos are gone from the
+    /// reporter's screen at once, as a reported photo is in a family window.
+    /// This iPhone stops receiving it (the kept photos are removed, and the
+    /// Widget and the list no longer show it); a window only being looked at
+    /// stops showing its preview. The maker's own window stays as it is.
+    private func hideReportedWindow() {
+        guard !isMakersOwn else { return }
+        PublicWindowAttendance.setReported(store.windowID, true)
+        if state.isSubscribed {
+            changeSubscription(false)
+        } else {
+            selectedPhoto = nil
+            stoppedHere = true
+            preview.clear()
         }
     }
 
@@ -1458,6 +1528,19 @@ enum PublicWindowAttendance {
     /// The maker's own windows this iPhone is still marked as receiving.
     static func ownJoined(owned: Set<String>, defaults: UserDefaults = .standard) -> [String] {
         list(joinedKey, defaults).filter { owned.contains($0) }
+    }
+
+    private static let reportedKey = "publicWindow.reported.v1"
+
+    /// 12/31: windows reported from this iPhone. Their photos are not shown
+    /// here again unless the person chooses to receive the window.
+    static func isReported(_ windowID: String, defaults: UserDefaults = .standard) -> Bool {
+        list(reportedKey, defaults).contains(windowID)
+    }
+
+    static func setReported(_ windowID: String, _ on: Bool, defaults: UserDefaults = .standard) {
+        guard PublicWindowRegistry.isMadeByPerson(windowID), isReported(windowID, defaults: defaults) != on else { return }
+        mark(reportedKey, windowID, on, defaults)
     }
 
     /// The service may still count this iPhone: joined, or a leave not yet sent.

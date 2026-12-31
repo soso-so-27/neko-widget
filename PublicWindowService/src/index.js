@@ -172,6 +172,26 @@ async function withdrawPhoto(request, env, id, photoID, now) {
   return reply({ withdrawn: true });
 }
 
+// まどを閉じる。写真の実体と受け取っている人の符号を消し、以後は配信もページも出さない。
+// 運営が消すときと、作った本人が閉じるときの両方で使う。
+async function removeWindow(env, id, now) {
+  await env.DB.prepare("UPDATE windows SET status = 'removed' WHERE id = ?").bind(id).run();
+  const photos = await env.DB.prepare('SELECT DISTINCT sha256 FROM photos WHERE window_id = ?').bind(id).all();
+  for (const photo of photos.results) await env.PHOTOS.delete(`windows/${id}/${photo.sha256}.jpg`);
+  await env.DB.batch([
+    env.DB.prepare('UPDATE photos SET withdrawn_at = COALESCE(withdrawn_at, ?) WHERE window_id = ?').bind(now, id),
+    env.DB.prepare('DELETE FROM receivers WHERE window_id = ?').bind(id),
+  ]);
+}
+
+// 12/31: 作った本人が、アプリの中で自分のまどを閉じる（写真の取り消しと同じ鍵で確かめる）。
+// 申し込み中・止まっているまども閉じられる。元には戻せない。閉じたあとは、鍵を持っていても 404。
+async function closeWindow(request, env, id, now) {
+  await ownedWindow(env, id, request);
+  await removeWindow(env, id, now);
+  return reply({ closed: true });
+}
+
 async function activePhotos(env, id) {
   const rows = await env.DB.prepare(
     'SELECT * FROM photos WHERE window_id = ? AND withdrawn_at IS NULL ORDER BY published_at DESC, id LIMIT ?',
@@ -362,18 +382,11 @@ async function operate(request, env, id, now) {
       || (body.resolveReports !== undefined && body.resolveReports !== true)) refuse(422, 'invalid_change');
   if (!await env.DB.prepare('SELECT 1 AS found FROM windows WHERE id = ?').bind(id).first()) refuse(404, 'not_found');
   if (body.resolveReports) await env.DB.prepare('UPDATE reports SET resolved_at = ? WHERE window_id = ? AND resolved_at IS NULL').bind(now, id).run();
-  if (body.status !== undefined) await env.DB.prepare('UPDATE windows SET status = ? WHERE id = ?').bind(body.status, id).run();
+  if (body.status !== undefined && body.status !== 'removed') await env.DB.prepare('UPDATE windows SET status = ? WHERE id = ?').bind(body.status, id).run();
   if (body.verified !== undefined) await env.DB.prepare('UPDATE windows SET verified = ? WHERE id = ?').bind(body.verified ? 1 : 0, id).run();
   if (body.receiverLimit !== undefined) await env.DB.prepare('UPDATE windows SET receiver_limit = ? WHERE id = ?').bind(body.receiverLimit, id).run();
   if (body.photoLimit !== undefined) await env.DB.prepare('UPDATE windows SET photo_limit = ? WHERE id = ?').bind(body.photoLimit, id).run();
-  if (body.status === 'removed') {
-    const photos = await env.DB.prepare('SELECT DISTINCT sha256 FROM photos WHERE window_id = ?').bind(id).all();
-    for (const photo of photos.results) await env.PHOTOS.delete(`windows/${id}/${photo.sha256}.jpg`);
-    await env.DB.batch([
-      env.DB.prepare('UPDATE photos SET withdrawn_at = COALESCE(withdrawn_at, ?) WHERE window_id = ?').bind(now, id),
-      env.DB.prepare('DELETE FROM receivers WHERE window_id = ?').bind(id),
-    ]);
-  }
+  if (body.status === 'removed') await removeWindow(env, id, now);
   const row = await env.DB.prepare('SELECT status, verified, receiver_limit, photo_limit FROM windows WHERE id = ?').bind(id).first();
   const open = await env.DB.prepare('SELECT COUNT(*) AS n FROM reports WHERE window_id = ? AND resolved_at IS NULL').bind(id).first();
   return reply({ status: row.status, verified: row.verified === 1, receiverLimit: row.receiver_limit, photoLimit: row.photo_limit, openReports: open.n });
@@ -487,6 +500,8 @@ export default {
         return await publicRead(env, read[1], read[2], head, now);
       }
       if (url.pathname === '/v1/windows' && method === 'POST') return await createWindow(request, env, now);
+      const owned = /^\/v1\/windows\/(w-[a-f0-9]{16})$/.exec(url.pathname);
+      if (owned && method === 'DELETE') return await closeWindow(request, env, owned[1], now);
       const scoped = /^\/v1\/windows\/(w-[a-f0-9]{16})\/(photos|receivers|reports)(?:\/(p-[a-f0-9]{16}))?$/.exec(url.pathname);
       if (scoped) {
         const [, id, kind, photoID] = scoped;
