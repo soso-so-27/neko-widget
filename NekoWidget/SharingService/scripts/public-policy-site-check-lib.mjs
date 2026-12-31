@@ -213,7 +213,7 @@ const PUBLIC_1_0_PAGES = Object.freeze([
 const CURRENT_PUBLIC_PAGES = PUBLIC_1_0_PAGES.map(page => page.name === "privacy"
   ? Object.freeze({
       ...page,
-      visibleRevisionDate: "2026-12-29",
+      visibleRevisionDate: "2026-12-31",
       requiredPhrases: [
         ...page.requiredPhrases, "Meta Platforms, Inc.", "初日とそれ以降に分けて件数を集計していました",
         "日本時間の午前0時に戻ります",
@@ -239,7 +239,8 @@ const CURRENT_PUBLIC_PAGES = PUBLIC_1_0_PAGES.map(page => page.name === "privacy
         "最長で約37日",
       ],
     })
-  : page);
+  // 12/31: the community page was rewritten for windows for everyone; its consent revision is unchanged.
+  : page.name === "community" ? Object.freeze({ ...page, visibleRevisionDate: "2026-12-31" }) : page);
 
 const MEDIA_STAGING_POLICY_BASE = "https://soso-so-27.github.io/neko-widget/";
 const MEDIA_STAGING_PUBLIC_PAGES = PUBLIC_1_0_PAGES.map(page => page.name === "privacy"
@@ -248,7 +249,7 @@ const MEDIA_STAGING_PUBLIC_PAGES = PUBLIC_1_0_PAGES.map(page => page.name === "p
       visibleRevisionDate: "2026-11-23",
       requiredPhrases: [...page.requiredPhrases, "家族の手帳を作った人の猫ごとの代表写真"],
     }
-  : page);
+  : page.name === "community" ? { ...page, visibleRevisionDate: "2026-12-31" } : page);
 
 const PROFILE_DEFINITIONS = Object.freeze({
   "public-1.0": Object.freeze({ pages: CURRENT_PUBLIC_PAGES, forbiddenBaseSuffix: "/app/", requiredSharingBetaLink: false }),
