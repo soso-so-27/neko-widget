@@ -431,6 +431,11 @@ struct AppRootView: View {
             PhotosTabOpenInbox.shared.pending = true
             return
         }
+        if OmikujiLink.claims(url) {
+            // 12/30: a slip link that opened no slip (the way in is off, or
+            // the address is malformed) ends here without a message.
+            return
+        }
         if ShowcaseWidgetRoute.matches(url) {
             // The iOS 17 widget: the same request as Control Center and Siri.
             ShowcaseLaunchRequest.request()
@@ -446,6 +451,8 @@ struct AppRootView: View {
     private func widgetPhotoDestination(_ opening: WidgetPhotoOpening,
                                         close: @escaping () -> Void) -> some View {
         switch opening.destination {
+        case let .omikuji(link):
+            OmikujiSlipScreen(link: link, close: close)
         case .family:
             NavigationStack {
                 ContentUnavailableView("このまどは利用できません", systemImage: "rectangle.slash",

@@ -511,6 +511,8 @@ final class ManagedPreservationCoordinator: ObservableObject {
             do {
                 try await self.client.requestAccountDeletion()
                 NotificationCenter.default.post(name: .appRecordAccountEnded, object: nil)
+                // 12/31: the 猫みくじ slips kept on this iPhone go with it.
+                OmikujiSlipRemoval.removeAll()
                 try self.check(ticket)
                 self.clearAccountPresentation()
                 self.accountDeletionState = try await self.client.savedDeletionState()

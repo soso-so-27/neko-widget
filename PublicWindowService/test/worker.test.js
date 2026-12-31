@@ -353,6 +353,55 @@ test('removing a window deletes its photos and receivers and it stops answering'
   assert.equal((await call(f, `/v1/windows/${windowID}/photos`, photo(ownerKey))).status, 404);
 });
 
+test('the owner closes their own window: photos and receivers go, it stops answering, and the key no longer works', async () => {
+  const f = setup(), { windowID, ownerKey } = await created(f), other = await created(f, { name: 'べつのまど', subtitle: 'そのまま残る' });
+  await call(f, `/v1/windows/${windowID}/photos`, photo(ownerKey));
+  await call(f, `/v1/windows/${other.windowID}/photos`, photo(other.ownerKey));
+  await call(f, `/v1/windows/${windowID}/receivers`, json('POST', { token: token('a') }));
+  await call(f, `/v1/windows/${other.windowID}/receivers`, json('POST', { token: token('a') }));
+  const close = key => call(f, `/v1/windows/${windowID}`, { method: 'DELETE', headers: key ? { Authorization: `Bearer ${key}` } : {} });
+  // 鍵が無い・違う・ほかのまどの鍵では閉じられず、まどの有無も分からない。
+  for (const key of [null, token('x'), 'short', other.ownerKey]) assert.equal((await close(key)).status, 404);
+  assert.equal((await call(f, '/v1/windows/w-0000000000000000', { method: 'DELETE', headers: { Authorization: `Bearer ${ownerKey}` } })).status, 404);
+  assert.equal(f.sqlite.prepare('SELECT status FROM windows WHERE id = ?').get(windowID).status, 'active');
+  assert.equal(f.objects.size, 2);
+  const closed = await close(ownerKey);
+  assert.equal(closed.status, 200);
+  assert.deepEqual(await closed.json(), { closed: true });
+  assert.equal(f.sqlite.prepare('SELECT status FROM windows WHERE id = ?').get(windowID).status, 'removed');
+  assert.deepEqual([...f.objects.keys()].map(key => key.split('/')[1]), [other.windowID]);
+  assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS n FROM receivers WHERE window_id = ?').get(windowID).n, 0);
+  assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS n FROM photos WHERE window_id = ? AND withdrawn_at IS NULL').get(windowID).n, 0);
+  for (const path of [`/windows/${windowID}/catalog.json`, `/windows/${windowID}/window.json`, `/w/${windowID}`, `/w/${windowID}/photo.jpg`]) {
+    assert.equal((await call(f, path)).status, 404);
+  }
+  // 閉じたあとは、同じ鍵でも出せず、もう一度閉じても 404（アプリは「もう閉じてある」と読む）。
+  assert.equal((await call(f, `/v1/windows/${windowID}/photos`, photo(ownerKey))).status, 404);
+  assert.equal((await close(ownerKey)).status, 404);
+  assert.equal((await call(f, `/v1/windows/${windowID}/receivers`, json('POST', { token: token('b') }))).status, 404);
+  // ほかのまどは、そのまま。
+  assert.equal((await (await call(f, `/windows/${other.windowID}/catalog.json`)).json()).photos.length, 1);
+  assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS n FROM receivers WHERE window_id = ?').get(other.windowID).n, 1);
+});
+
+test('an application still being looked at, or a paused window, can be closed by its owner; other methods are not', async () => {
+  const f = setup(), pending = await created(f, undefined, false), paused = await created(f);
+  f.sqlite.prepare("UPDATE windows SET status = 'paused' WHERE id = ?").run(paused.windowID);
+  for (const made of [pending, paused]) {
+    assert.equal((await call(f, `/v1/windows/${made.windowID}`, { method: 'DELETE', headers: { Authorization: `Bearer ${made.ownerKey}` } })).status, 200);
+    assert.equal(f.sqlite.prepare('SELECT status FROM windows WHERE id = ?').get(made.windowID).status, 'removed');
+  }
+  // 申し込みの一覧からも消える。
+  const list = await (await call(f, '/v1/operator/windows', { headers: { Authorization: `Bearer ${f.env.OPERATOR_KEY}` } })).json();
+  assert.deepEqual(list.applications, []);
+  const kept = await created(f);
+  for (const method of ['GET', 'POST', 'PUT']) {
+    assert.equal((await call(f, `/v1/windows/${kept.windowID}`, { method, headers: { Authorization: `Bearer ${kept.ownerKey}` } })).status, 404);
+  }
+  assert.equal((await call(f, `/v1/windows/${kept.windowID}?x=1`, { method: 'DELETE', headers: { Authorization: `Bearer ${kept.ownerKey}` } })).status, 404);
+  assert.equal(f.sqlite.prepare('SELECT status FROM windows WHERE id = ?').get(kept.windowID).status, 'active');
+});
+
 test('the operator screen holds no data, runs only its own script, and builds what it shows as text', async () => {
   const f = setup();
   await created(f, { name: '<img src=x onerror=alert(1)>', subtitle: 'ひとこと' }, false);

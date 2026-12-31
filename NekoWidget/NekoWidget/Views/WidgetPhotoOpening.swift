@@ -5,6 +5,8 @@ enum WidgetPhotoDestination {
     case personal(localIdentifier: String, shownAt: Date?)
     case family(localWindowID: String, sourceDigest: String)
     case official(OfficialWindowRoute)
+    /// 12/30: a slip from the web's 猫みくじ, or the newest kept one.
+    case omikuji(OmikujiLink)
 }
 
 /// Only exact-photo links enter this presentation. Window links and legacy
@@ -16,6 +18,11 @@ struct WidgetPhotoOpening: Identifiable {
     init?(url: URL) {
         if let route = OfficialWindowRoute(url: url), route.photoID != nil {
             destination = .official(route)
+            return
+        }
+        if OmikujiLink.claims(url) {
+            guard OmikujiInlet.isEnabled, let link = OmikujiLink(url: url) else { return nil }
+            destination = .omikuji(link)
             return
         }
         guard let link = DeepLink(url: url) else { return nil }
