@@ -52,16 +52,30 @@ struct NekoWidgetEntry: TimelineEntry {
     /// 1/2: the 猫おみくじ slip this entry shows (the id only; the view cuts
     /// the picture). Nil for every other source.
     var omikujiSlipID: String? = nil
+    /// 1/2: the kept slips cannot be read now (before the first unlock after
+    /// a restart): the Widget shows the slip's plain ground, not a window
+    /// that ended.
+    var omikujiIsUnreadable: Bool = false
 
-    /// 猫おみくじ's entry: the newest slip, or the face of a window that ended.
+    /// 猫おみくじ's entry: the newest slip; the plain ground while the slips
+    /// cannot be read; or the face of a window that ended.
     static func omikuji(at date: Date, imageVariant: WidgetImageVariant?,
-                        slip: OmikujiSlipID? = OmikujiInlet.newestSlip()) -> NekoWidgetEntry {
+                        kept: OmikujiInlet.Kept = OmikujiInlet.kept()) -> NekoWidgetEntry {
         var entry = empty(at: date, imageVariant: imageVariant,
                           photoSourceIdentifier: OmikujiInlet.widgetSourceID,
                           windowDisplayName: NSLocalizedString("猫おみくじ", comment: ""),
-                          emptyStateReason: slip == nil ? .sourceUnavailable : .waiting)
-        entry.omikujiSlipID = slip?.rawValue
+                          emptyStateReason: kept == .nothing ? .sourceUnavailable : .waiting)
+        switch kept {
+        case let .newest(slip): entry.omikujiSlipID = slip.rawValue
+        case .unreadable: entry.omikujiIsUnreadable = true
+        case .nothing: break
+        }
         return entry
+    }
+
+    /// 猫おみくじ has its own face for this entry (a slip, or the plain ground).
+    var showsOmikujiFace: Bool {
+        photoSourceIdentifier == OmikujiInlet.widgetSourceID && (omikujiSlipID != nil || omikujiIsUnreadable)
     }
 
     static func empty(

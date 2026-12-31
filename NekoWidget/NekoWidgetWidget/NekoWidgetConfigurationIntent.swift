@@ -35,7 +35,7 @@ struct WidgetPhotoSource: AppEntity {
     /// would turn into this iPhone's photos.
     static func omikuji(enabled: Bool = OmikujiInlet.isEnabled,
                         store: OmikujiSlipStore? = OmikujiSlipStore.shared) -> WidgetPhotoSource {
-        guard OmikujiInlet.newestSlip(enabled: enabled, store: store) != nil else {
+        guard OmikujiInlet.kept(enabled: enabled, store: store) != .nothing else {
             return WidgetPhotoSource(id: OmikujiInlet.widgetSourceID, name: NSLocalizedString("前のまど", comment: ""),
                                      detail: NSLocalizedString("別のまどを選んでください", comment: ""))
         }
@@ -45,7 +45,7 @@ struct WidgetPhotoSource: AppEntity {
 
     static func omikujiSources(enabled: Bool = OmikujiInlet.isEnabled,
                                store: OmikujiSlipStore? = OmikujiSlipStore.shared) -> [WidgetPhotoSource] {
-        OmikujiInlet.newestSlip(enabled: enabled, store: store) == nil ? [] : [omikuji(enabled: enabled, store: store)]
+        OmikujiInlet.kept(enabled: enabled, store: store) == .nothing ? [] : [omikuji(enabled: enabled, store: store)]
     }
     static var familyWindow: WidgetPhotoSource {
         let legacyEntry = PrivateWindowCatalogStore.legacyWidgetEntry()

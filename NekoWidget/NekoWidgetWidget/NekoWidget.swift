@@ -10,10 +10,11 @@ struct NekoWidget: Widget {
             intent: NekoWidgetConfigurationIntent.self,
             provider: NekoWidgetTimelineProvider()
         ) { entry in
-            // 1/2: 猫おみくじ's newest slip has its own face; every other
-            // source, and 猫おみくじ without a slip, is the photo Widget as it was.
-            if entry.photoSourceIdentifier == OmikujiInlet.widgetSourceID, let slipID = entry.omikujiSlipID {
-                OmikujiWidgetView(slipID: slipID)
+            // 1/2: 猫おみくじ's newest slip has its own face (also while the
+            // slips cannot be read yet); every other source, and 猫おみくじ
+            // without a slip, is the photo Widget as it was.
+            if entry.showsOmikujiFace {
+                OmikujiWidgetView(slipID: entry.omikujiSlipID)
             } else {
                 NekoWidgetView(entry: entry)
             }

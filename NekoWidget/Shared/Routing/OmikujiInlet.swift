@@ -37,6 +37,25 @@ enum OmikujiInlet {
                            store: OmikujiSlipStore? = OmikujiSlipStore.shared) -> OmikujiSlipID? {
         enabled ? store?.latest : nil
     }
+
+    /// 1/2: what is kept, for the Widget. After a restart and before the
+    /// iPhone's first unlock the list is there but cannot be read; that is not
+    /// "no slip" (the Widget keeps its choice and looks again a little later).
+    enum Kept: Equatable, Sendable {
+        case nothing
+        case unreadable
+        case newest(OmikujiSlipID)
+    }
+
+    static func kept(enabled: Bool = isEnabled,
+                     store: OmikujiSlipStore? = OmikujiSlipStore.shared) -> Kept {
+        guard enabled, let store else { return .nothing }
+        guard let ids = store.readableIDs() else { return .unreadable }
+        return ids.first.map(Kept.newest) ?? .nothing
+    }
+
+    /// How long the Widget waits before it reads an unreadable list again.
+    static let unreadableRetryInterval: TimeInterval = 15 * 60
 }
 
 /// The web's slip id: 22 URL-safe characters today. Letters, digits, `-` and
@@ -109,9 +128,10 @@ enum OmikujiSlipSource {
 enum OmikujiSlipImage {
     /// The web keeps slips up to 600 KB.
     static let maximumByteCount = 2 * 1_024 * 1_024
-    static let maximumPixelDimension = 4_096
 
-    /// One still JPEG of a bounded size. Checked before a slip is kept.
+    /// One still JPEG, the web's sheet and no other size (1080 x 1620).
+    /// Checked before a slip is kept and before the Widget cuts it. 1/2: a
+    /// picture of another shape was kept and shown whole; it is not a slip.
     static func isAcceptable(_ data: Data) -> Bool {
         guard data.count >= 4, data.count <= maximumByteCount,
               data.prefix(3).elementsEqual([0xFF, 0xD8, 0xFF]),
@@ -121,8 +141,7 @@ enum OmikujiSlipImage {
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
               let width = (properties[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue,
               let height = (properties[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue,
-              width >= 1, width <= maximumPixelDimension,
-              height >= 1, height <= maximumPixelDimension
+              width == Int(OmikujiSlipLayout.sheetWidth), height == Int(OmikujiSlipLayout.sheetHeight)
         else { return false }
         return true
     }
@@ -132,7 +151,7 @@ enum OmikujiSlipImage {
 /// every slip, Japanese and English, on one 1080 x 1620 sheet: the heading
 /// down to y 150, the photo (x 62-652, y 176-860, a little turned) beside the
 /// fortune (x 688-1010, y 190-838), one line at y 906, a rule at y 958, then
-/// the three sayings. A picture of another shape is shown whole.
+/// the three sayings.
 enum OmikujiSlipLayout {
     static let sheetWidth: CGFloat = 1_080
     static let sheetHeight: CGFloat = 1_620
@@ -183,14 +202,24 @@ enum OmikujiSlipLayout {
         var fade: CGFloat {
             switch self {
             case .photo: 8
-            case .sayings: 12
-            case .upperPart, .fortune, .line: 0
+            case .upperPart, .fortune, .line, .sayings: 0
             }
         }
 
         /// The one line lies in the photo card's shadow, so only its strokes
         /// are kept (as ink on the ground), not the paper under them.
         var isInkOnly: Bool { self == .line }
+
+        /// 1/2: the sayings showed on an iPhone as a square a little lighter
+        /// than the ground around it (the paper's grain against one colour).
+        /// Only what is drawn on the paper is kept: the words, the thin rules
+        /// between them, the gold flakes. The paper itself is let through.
+        var keepsMarksOnly: Bool { self == .sayings }
+
+        /// 1/2: the square Widget's piece is 2% wider than tall. It is drawn
+        /// to the cell's own shape, so no strip of plain ground is left
+        /// above and below it.
+        var fillsCell: Bool { self == .upperPart }
     }
 
     struct Placement: Equatable {
@@ -277,6 +306,14 @@ enum OmikujiSlipLayout {
         max(0, min(255, ((150 - luminance) * 255 + 45) / 90))
     }
 
+    /// What is drawn on the paper: how much of a pixel is kept (0...255),
+    /// by how far its colour is from the sheet's ground (the largest of the
+    /// three channels' differences). The paper's grain is within 10 of the
+    /// ground; a rule between the sayings is 20 to 36 away, a stroke 200.
+    static func markAmount(difference: Int) -> Int {
+        max(0, min(255, (difference - 11) * 255 / 14))
+    }
+
     /// How much of a piece is left at this pixel of a row or column of
     /// `length` pixels, fading over `fade` pixels at both ends (0...1).
     static func fadeAmount(at index: Int, length: Int, fade: CGFloat) -> CGFloat {
@@ -332,10 +369,16 @@ struct OmikujiSlipStore {
         directory.appendingPathComponent(id.rawValue + ".jpg", isDirectory: false)
     }
 
-    /// Newest first. An entry whose picture is gone is left out.
-    func ids() -> [OmikujiSlipID] {
+    /// Newest first. An entry whose picture is gone is left out. Empty also
+    /// while the list cannot be read (`readableIDs()` tells the two apart).
+    func ids() -> [OmikujiSlipID] { readableIDs() ?? [] }
+
+    /// Newest first; nil when the list is there but cannot be read (after a
+    /// restart, before the iPhone's first unlock).
+    func readableIDs() -> [OmikujiSlipID]? {
+        guard let manifest = readManifest() else { return nil }
         var seen = Set<OmikujiSlipID>()
-        return readManifest().slips.compactMap { slip in
+        return manifest.slips.compactMap { slip in
             guard let id = OmikujiSlipID(slip.id), seen.insert(id).inserted,
                   FileManager.default.fileExists(atPath: imageURL(for: id).path) else { return nil }
             return id
@@ -350,15 +393,16 @@ struct OmikujiSlipStore {
     /// becomes the newest. Returns false when nothing was kept or changed.
     @discardableResult
     func save(_ id: OmikujiSlipID, jpeg: Data, now: Date = Date()) -> Bool {
-        if contains(id) { return moveToFront(id, now: now) }
+        guard let current = readableIDs() else { return false }
+        if current.contains(id) { return moveToFront(id, now: now) }
         guard OmikujiSlipImage.isAcceptable(jpeg) else { return false }
         do {
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            try jpeg.write(to: imageURL(for: id), options: .atomic)
+            try prepareDirectory()
+            try jpeg.write(to: imageURL(for: id), options: Self.writingOptions)
         } catch {
             return false
         }
-        guard write(order: [id] + ids().filter { $0 != id }, now: now, newest: id) else {
+        guard write(order: [id] + current.filter { $0 != id }, now: now, newest: id) else {
             try? FileManager.default.removeItem(at: imageURL(for: id))
             return false
         }
@@ -404,12 +448,49 @@ struct OmikujiSlipStore {
         return ((try? files.contentsOfDirectory(atPath: directory.path)) ?? []).isEmpty
     }
 
-    private func readManifest() -> Manifest {
-        guard let size = try? manifestURL.resourceValues(forKeys: [.fileSizeKey]).fileSize,
-              size <= Self.maximumManifestByteCount,
-              let data = try? Data(contentsOf: manifestURL),
-              let manifest = try? JSONDecoder().decode(Manifest.self, from: data) else { return Manifest() }
-        return manifest
+    /// 1/2: slips kept before this check that are not the web's sheet (the
+    /// web drew 1080 x 1350 until 12/30) leave the list with their pictures.
+    /// A picture that cannot be read now is left alone. True when one left.
+    @discardableResult
+    func removeOtherShapes() -> Bool {
+        var removed = false
+        for id in ids() {
+            guard let data = try? Data(contentsOf: imageURL(for: id), options: .mappedIfSafe),
+                  !OmikujiSlipImage.isAcceptable(data) else { continue }
+            if remove(id) { removed = true }
+        }
+        return removed
+    }
+
+    /// 1/2: the folder, the list and the pictures can be read while the
+    /// iPhone is locked (after its first unlock), as the photo Widget's own
+    /// pictures are. Files kept before this was set get it here.
+    func keepReadableWhileLocked() {
+        let files = FileManager.default
+        guard files.fileExists(atPath: directory.path) else { return }
+        for url in [directory, manifestURL] + ids().map(imageURL(for:)) where files.fileExists(atPath: url.path) {
+            try? files.setAttributes(Self.protection, ofItemAtPath: url.path)
+        }
+    }
+
+    private static let protection: [FileAttributeKey: Any] =
+        [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication]
+    private static let writingOptions: Data.WritingOptions =
+        [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
+
+    private func prepareDirectory() throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try? FileManager.default.setAttributes(Self.protection, ofItemAtPath: directory.path)
+    }
+
+    /// The list; empty when there is none (or it is not a list); nil when the
+    /// file is there and its bytes cannot be read.
+    private func readManifest() -> Manifest? {
+        guard FileManager.default.fileExists(atPath: manifestURL.path) else { return Manifest() }
+        guard let size = try? manifestURL.resourceValues(forKeys: [.fileSizeKey]).fileSize else { return nil }
+        guard size <= Self.maximumManifestByteCount else { return Manifest() }
+        guard let data = try? Data(contentsOf: manifestURL) else { return nil }
+        return (try? JSONDecoder().decode(Manifest.self, from: data)) ?? Manifest()
     }
 
     private var manifestURL: URL {
@@ -418,7 +499,9 @@ struct OmikujiSlipStore {
 
     /// Writes the new order, then removes the pictures past the limit.
     private func write(order: [OmikujiSlipID], now: Date, newest: OmikujiSlipID, keepsDates: Bool = false) -> Bool {
-        let previous = Dictionary(readManifest().slips.map { ($0.id, $0.receivedAt) },
+        // An unreadable list is never written over.
+        guard let before = readManifest() else { return false }
+        let previous = Dictionary(before.slips.map { ($0.id, $0.receivedAt) },
                                   uniquingKeysWith: { first, _ in first })
         let kept = Array(order.prefix(Self.maximumCount))
         let manifest = Manifest(slips: kept.map { id in
@@ -426,8 +509,8 @@ struct OmikujiSlipStore {
                           receivedAt: id == newest && !keepsDates ? now : (previous[id.rawValue] ?? now))
         })
         do {
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            try JSONEncoder().encode(manifest).write(to: manifestURL, options: .atomic)
+            try prepareDirectory()
+            try JSONEncoder().encode(manifest).write(to: manifestURL, options: Self.writingOptions)
         } catch {
             return false
         }

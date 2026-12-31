@@ -138,9 +138,13 @@ struct NekoWidgetTimelineProvider: AppIntentTimelineProvider {
 #endif
 #endif
         let source = configuration.photoSource ?? .personalLibrary
-        // 1/2: 猫おみくじ: one entry; the app reloads the Widget when the slips change.
+        // 1/2: 猫おみくじ: one entry; the app reloads the Widget when the slips
+        // change. While the slips cannot be read (before the first unlock
+        // after a restart) it is built again a little later.
         if source.id == OmikujiInlet.widgetSourceID {
-            return Timeline(entries: [.omikuji(at: now, imageVariant: variant)], policy: .never)
+            let entry = NekoWidgetEntry.omikuji(at: now, imageVariant: variant)
+            return Timeline(entries: [entry], policy: entry.omikujiIsUnreadable
+                ? .after(now.addingTimeInterval(OmikujiInlet.unreadableRetryInterval)) : .never)
         }
         if let cloudy = cloudyTimeline(sourceID: source.id, now: now, variant: variant) { return cloudy }
         if let groupWindowID = GroupWidgetCache.windowID(fromSourceID: source.id) {

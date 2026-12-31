@@ -16,13 +16,14 @@ final class OmikujiInletTests: XCTestCase {
         URL(string: raw).flatMap(OmikujiLink.init(url:))
     }
 
-    private func jpeg(side: CGFloat = 8) -> Data {
+    /// A picture of the web's sheet size (1080 x 1620) unless another is asked for.
+    private func jpeg(width: CGFloat = 1_080, height: CGFloat = 1_620, colour: UIColor = .red) -> Data {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
-        return UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format)
+        return UIGraphicsImageRenderer(size: CGSize(width: width, height: height), format: format)
             .jpegData(withCompressionQuality: 0.8) { context in
-                UIColor.red.setFill()
-                context.fill(CGRect(x: 0, y: 0, width: side, height: side))
+                colour.setFill()
+                context.fill(CGRect(x: 0, y: 0, width: width, height: height))
             }
     }
 
@@ -100,8 +101,15 @@ final class OmikujiInletTests: XCTestCase {
         XCTAssertNil(components.fragment)
     }
 
-    func testOnlyABoundedJPEGIsAccepted() {
+    func testOnlyTheSheetSizedJPEGIsAccepted() {
         XCTAssertTrue(OmikujiSlipImage.isAcceptable(jpeg()))
+        // 1/2: the web's sheet and no other size: not the sheet before 12/30
+        // (1080 x 1350), not the sheet on its side, doubled, halved, or a square.
+        for (width, height) in [(1_080, 1_350), (1_620, 1_080), (2_160, 3_240), (540, 810), (1_080, 1_080),
+                                (1_080, 1_619), (1_081, 1_620), (8, 8)] {
+            XCTAssertFalse(OmikujiSlipImage.isAcceptable(jpeg(width: CGFloat(width), height: CGFloat(height))),
+                           "\(width) x \(height)")
+        }
         XCTAssertFalse(OmikujiSlipImage.isAcceptable(Data()))
         XCTAssertFalse(OmikujiSlipImage.isAcceptable(Data("<html>not a picture</html>".utf8)))
         XCTAssertFalse(OmikujiSlipImage.isAcceptable(Data([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10])))
@@ -112,7 +120,112 @@ final class OmikujiInletTests: XCTestCase {
         var oversize = jpeg()
         oversize.append(Data(count: OmikujiSlipImage.maximumByteCount))
         XCTAssertFalse(OmikujiSlipImage.isAcceptable(oversize))
-        XCTAssertFalse(OmikujiSlipImage.isAcceptable(jpeg(side: CGFloat(OmikujiSlipImage.maximumPixelDimension + 1))))
+    }
+
+    func testPictureOfAnotherShapeIsNotKeptAndOneKeptBeforeLeaves() throws {
+        let store = temporaryStore()
+        let old = try id(first), sheet = try id(second)
+        XCTAssertFalse(store.save(old, jpeg: jpeg(width: 1_080, height: 1_350)))
+        XCTAssertEqual(store.ids(), [])
+        // Kept by a build that took any size: it leaves the list with its picture.
+        XCTAssertTrue(store.save(old, jpeg: jpeg()))
+        XCTAssertTrue(store.save(sheet, jpeg: jpeg()))
+        XCTAssertFalse(store.removeOtherShapes())
+        try jpeg(width: 1_080, height: 1_350).write(to: store.imageURL(for: old))
+        XCTAssertTrue(store.removeOtherShapes())
+        XCTAssertEqual(store.ids(), [sheet])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: store.imageURL(for: old).path))
+        XCTAssertFalse(store.removeOtherShapes())
+    }
+
+    func testUnreadableListIsNotTakenForNoSlip() throws {
+        let store = temporaryStore()
+        let one = try id(first), two = try id(second)
+        XCTAssertEqual(OmikujiInlet.kept(enabled: true, store: store), .nothing)
+        XCTAssertEqual(store.readableIDs(), [])
+        XCTAssertTrue(store.save(one, jpeg: jpeg()))
+        XCTAssertEqual(OmikujiInlet.kept(enabled: true, store: store), .newest(one))
+        XCTAssertEqual(OmikujiInlet.kept(enabled: false, store: store), .nothing)
+        XCTAssertEqual(OmikujiInlet.kept(enabled: true, store: nil), .nothing)
+
+        // After a restart, before the first unlock: the list is there, its bytes are not.
+        let list = store.directory.appendingPathComponent("slips.json").path
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: list)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: list) }
+        try XCTSkipIf(FileManager.default.contents(atPath: list) != nil, "this run can read any file")
+        XCTAssertNil(store.readableIDs())
+        XCTAssertEqual(store.ids(), [])
+        XCTAssertEqual(OmikujiInlet.kept(enabled: true, store: store), .unreadable)
+        // The Widget's choice stays 猫おみくじ, not a window that ended.
+        XCTAssertEqual(WidgetPhotoSource.omikuji(enabled: true, store: store).name,
+                       NSLocalizedString("猫おみくじ", comment: ""))
+        XCTAssertEqual(WidgetPhotoSource.omikujiSources(enabled: true, store: store).map(\.id), ["omikuji-slips"])
+        // Nothing writes over a list it could not read, and a removal says it failed.
+        XCTAssertFalse(store.save(two, jpeg: jpeg()))
+        XCTAssertFalse(store.moveToFront(one))
+        XCTAssertFalse(store.remove(one))
+        XCTAssertFalse(OmikujiSlipRemoval.remove(one, from: store))
+        XCTAssertGreaterThan(OmikujiInlet.unreadableRetryInterval, 0)
+        XCTAssertLessThanOrEqual(OmikujiInlet.unreadableRetryInterval, 30 * 60)
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: list)
+        XCTAssertEqual(store.readableIDs(), [one])
+        XCTAssertEqual(OmikujiInlet.kept(enabled: true, store: store), .newest(one))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: store.imageURL(for: one).path))
+        store.keepReadableWhileLocked()
+        XCTAssertEqual(store.ids(), [one])
+    }
+
+    func testRemovalTellsWhetherTheSlipIsGone() throws {
+        let store = temporaryStore()
+        let one = try id(first), two = try id(second)
+        XCTAssertFalse(OmikujiSlipRemoval.remove(one, from: nil))
+        XCTAssertTrue(store.save(one, jpeg: jpeg()))
+        XCTAssertTrue(store.save(two, jpeg: jpeg()))
+        XCTAssertTrue(OmikujiSlipRemoval.remove(one, from: store))
+        XCTAssertEqual(store.ids(), [two])
+        // Already gone: the screen may close.
+        XCTAssertTrue(OmikujiSlipRemoval.remove(one, from: store))
+        XCTAssertEqual(store.ids(), [two])
+    }
+
+    @MainActor
+    func testSlipThatCannotBeReceivedIsAFailureAndNothingIsKept() async throws {
+        let store = temporaryStore()
+        let slip = try id(first)
+        let sheet = jpeg(), other = jpeg(width: 1_080, height: 1_350)
+        func isFailed(_ receipt: OmikujiSlipReceipt) -> Bool {
+            if case .failed = receipt { return true }
+            return false
+        }
+        // No reply, and a picture that is not the sheet: said on the screen, nothing kept.
+        let none = await OmikujiSlipReceiver.receive(.slip(slip), enabled: true, store: store, fetch: { _ in nil })
+        XCTAssertTrue(isFailed(none))
+        let wrong = await OmikujiSlipReceiver.receive(.slip(slip), enabled: true, store: store, fetch: { _ in other })
+        XCTAssertTrue(isFailed(wrong))
+        XCTAssertEqual(store.ids(), [])
+        // 「もう一度」: the same link again, now with the sheet.
+        let again = await OmikujiSlipReceiver.receive(.slip(slip), enabled: true, store: store, fetch: { _ in sheet })
+        guard case let .slip(received) = again else { return XCTFail("not received") }
+        XCTAssertEqual(received.id, slip)
+        XCTAssertEqual(store.ids(), [slip])
+        // Kept already: not fetched again.
+        let kept = await OmikujiSlipReceiver.receive(.slip(slip), enabled: true, store: store, fetch: { _ in
+            XCTFail("fetched again")
+            return nil
+        })
+        guard case .slip = kept else { return XCTFail("not shown") }
+        // The way in off, or the Widget tapped with nothing kept: closes without a message.
+        for (link, enabled, place) in [(OmikujiLink.slip(slip), false, store), (.latest, true, temporaryStore())] {
+            let nothing = await OmikujiSlipReceiver.receive(link, enabled: enabled, store: place, fetch: { _ in sheet })
+            guard case .nothing = nothing else { return XCTFail("not nothing") }
+        }
+    }
+
+    func testListItemsAreToldApartByTheirPlace() {
+        let third = OmikujiSlipShelf.position(2, of: 30)
+        XCTAssertEqual(third, String(format: NSLocalizedString("%@枚中%@枚目", comment: ""), "30", "3"))
+        XCTAssertNotEqual(third, OmikujiSlipShelf.position(3, of: 30))
     }
 
     func testSameSlipIsKeptOnce() throws {
@@ -123,7 +236,7 @@ final class OmikujiInletTests: XCTestCase {
         XCTAssertFalse(store.contains(slip))
 
         XCTAssertTrue(store.save(slip, jpeg: picture))
-        XCTAssertTrue(store.save(slip, jpeg: jpeg(side: 16)))
+        XCTAssertTrue(store.save(slip, jpeg: jpeg(colour: .blue)))
         XCTAssertEqual(store.ids(), [slip])
         // The second arrival did not replace the kept picture.
         XCTAssertEqual(try Data(contentsOf: store.imageURL(for: slip)), picture)
@@ -350,6 +463,9 @@ final class OmikujiInletTests: XCTestCase {
                 let source = placement.piece.sheetRect.size
                 let scale = min(placement.cell.width / source.width, placement.cell.height / source.height)
                 let fitted = CGSize(width: source.width * scale, height: source.height * scale)
+                // Marks only, or faded at the edges, never both; a piece that reaches
+                // the Widget's edge is neither.
+                XCTAssertFalse(placement.piece.keepsMarksOnly && placement.piece.fade > 0)
                 // The cell has the piece's own shape: no room left over inside it.
                 XCTAssertEqual(fitted.width, placement.cell.width, accuracy: placement.cell.width * 0.03)
                 XCTAssertEqual(fitted.height, placement.cell.height, accuracy: placement.cell.height * 0.03)
@@ -387,7 +503,7 @@ final class OmikujiInletTests: XCTestCase {
         XCTAssertLessThan(large[2].cell.maxY, large[3].cell.minY)
     }
 
-    func testWidgetCutsFollowTheDecodedSizeAndLeaveOtherShapesWhole() throws {
+    func testWidgetCutsFollowTheDecodedSizeAndOtherShapesHaveNoPlace() throws {
         XCTAssertEqual(OmikujiSlipLayout.pixelRect(OmikujiSlipLayout.Piece.fortune.sheetRect,
                                                    pixelWidth: 1_080, pixelHeight: 1_620),
                        CGRect(x: 688, y: 190, width: 322, height: 648))
@@ -395,7 +511,7 @@ final class OmikujiInletTests: XCTestCase {
                                                               pixelWidth: 733, pixelHeight: 1_100))
         XCTAssertTrue(CGRect(x: 0, y: 0, width: 733, height: 1_100).contains(small))
         XCTAssertEqual(small.width / small.height, 952.0 / 932.0, accuracy: 0.01)
-        // Not the 2:3 sheet (a 4:5 picture, a square, nothing): shown whole.
+        // Not the 2:3 sheet (a 4:5 picture, a square, nothing): no place on it.
         let photo = OmikujiSlipLayout.Piece.photo.sheetRect
         XCTAssertNil(OmikujiSlipLayout.pixelRect(photo, pixelWidth: 1_080, pixelHeight: 1_350))
         XCTAssertNil(OmikujiSlipLayout.pixelRect(photo, pixelWidth: 8, pixelHeight: 8))
@@ -436,6 +552,17 @@ final class OmikujiInletTests: XCTestCase {
         XCTAssertEqual(OmikujiSlipLayout.inkAmount(luminance: 214), 0)
         XCTAssertEqual(OmikujiSlipLayout.inkAmount(luminance: 155), 0)
         XCTAssertEqual(OmikujiSlipLayout.inkAmount(luminance: 105), 128)
+        // What is drawn on the paper: the grain (within 10 of the ground) is let
+        // through, a rule between the sayings (36 away) and a stroke are kept.
+        XCTAssertEqual(OmikujiSlipLayout.markAmount(difference: 0), 0)
+        XCTAssertEqual(OmikujiSlipLayout.markAmount(difference: 10), 0)
+        XCTAssertEqual(OmikujiSlipLayout.markAmount(difference: 11), 0)
+        XCTAssertEqual(OmikujiSlipLayout.markAmount(difference: 18), 127)
+        XCTAssertEqual(OmikujiSlipLayout.markAmount(difference: 25), 255)
+        XCTAssertEqual(OmikujiSlipLayout.markAmount(difference: 36), 255)
+        XCTAssertEqual(OmikujiSlipLayout.markAmount(difference: 200), 255)
+        XCTAssertTrue(OmikujiSlipLayout.Piece.sayings.keepsMarksOnly)
+        XCTAssertEqual(OmikujiSlipLayout.Piece.allCases.filter(\.fillsCell), [.upperPart])
         // A faded edge: nothing at the edge, whole from `fade` pixels in, the same at both ends.
         XCTAssertEqual(OmikujiSlipLayout.fadeAmount(at: 0, length: 100, fade: 8), 0.0625, accuracy: 0.0001)
         XCTAssertEqual(OmikujiSlipLayout.fadeAmount(at: 99, length: 100, fade: 8), 0.0625, accuracy: 0.0001)

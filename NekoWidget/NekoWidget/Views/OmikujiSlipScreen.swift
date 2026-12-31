@@ -12,8 +12,9 @@ enum OmikujiSlipDownload {
         configuration.httpShouldSetCookies = false
         configuration.urlCache = nil
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
-        configuration.timeoutIntervalForRequest = 20
-        configuration.timeoutIntervalForResource = 40
+        // 1/2: the wait ends after 15 seconds (it was up to 40) with a way to try again.
+        configuration.timeoutIntervalForRequest = 15
+        configuration.timeoutIntervalForResource = 15
         return URLSession(configuration: configuration)
     }()
 
@@ -74,10 +75,13 @@ enum OmikujiSlipRemoval {
         return removed
     }
 
+    /// True when the slip is not kept afterwards (also when it was already
+    /// gone). False when it is still there, or the list cannot be read: the
+    /// screen stays and says so.
     @discardableResult
     static func remove(_ id: OmikujiSlipID, from store: OmikujiSlipStore? = OmikujiSlipStore.shared) -> Bool {
         guard let store else { return false }
-        let removed = store.remove(id)
+        let removed = store.remove(id) || store.readableIDs().map { !$0.contains(id) } == true
         OmikujiSlipChange.announce()
         return removed
     }
@@ -89,29 +93,47 @@ struct OmikujiReceivedSlip {
     let image: UIImage
 }
 
+/// 1/2: how opening a link ended. `failed` is said on the screen with a way
+/// to try again (it closed without a word); `nothing` still closes quietly.
+enum OmikujiSlipReceipt {
+    case slip(OmikujiReceivedSlip)
+    /// The way in is off, or the Widget was tapped with no slip kept.
+    case nothing
+    /// The slip could not be fetched, was not a slip's sheet, or could not be kept.
+    case failed
+}
+
 @MainActor
 enum OmikujiSlipReceiver {
-    /// The slip to show for this link, or nil when there is none: the way
-    /// in is off, the slip could not be fetched, or no slip is kept yet.
-    static func receive(_ link: OmikujiLink) async -> OmikujiReceivedSlip? {
-        guard OmikujiInlet.isEnabled, let store = OmikujiSlipStore.shared else { return nil }
+    /// The slip to show for this link.
+    static func receive(_ link: OmikujiLink, enabled: Bool = OmikujiInlet.isEnabled,
+                        store: OmikujiSlipStore? = OmikujiSlipStore.shared,
+                        fetch: @Sendable (OmikujiSlipID) async -> Data? = OmikujiSlipDownload.jpeg(for:)) async
+        -> OmikujiSlipReceipt {
+        guard enabled, let store else { return .nothing }
+        // Slips kept before only the sheet's own size was taken leave here.
+        let tidied = store.removeOtherShapes()
         let shown: OmikujiSlipID
         switch link {
         case .latest:
-            guard let latest = store.latest else { return nil }
+            guard let latest = store.latest else {
+                if tidied { OmikujiSlipChange.announce() }
+                return .nothing
+            }
             shown = latest
         case let .slip(id):
             if store.contains(id) {
                 store.moveToFront(id)
             } else {
-                guard let data = await OmikujiSlipDownload.jpeg(for: id), store.save(id, jpeg: data) else {
-                    return nil
+                guard let data = await fetch(id), store.save(id, jpeg: data) else {
+                    if tidied { OmikujiSlipChange.announce() }
+                    return .failed
                 }
             }
             OmikujiSlipChange.announce()
             shown = id
         }
-        return kept(shown, in: store)
+        return kept(shown, in: store).map(OmikujiSlipReceipt.slip) ?? .failed
     }
 
     /// 1/1: a slip already kept, looked at again from 設定. Looking does not
@@ -140,6 +162,12 @@ enum OmikujiSlipShelf {
         OmikujiInlet.newestSlip(enabled: enabled, store: store) != nil
     }
 
+    /// 1/2, VoiceOver: which slip of the list this is (「30枚中3枚目」), read
+    /// after 「猫おみくじ」 so the items can be told apart.
+    static func position(_ index: Int, of count: Int) -> String {
+        String(format: NSLocalizedString("%@枚中%@枚目", comment: ""), "\(count)", "\(index + 1)")
+    }
+
     /// A small picture for the list, decoded off the main thread.
     static func thumbnail(for id: OmikujiSlipID, in store: OmikujiSlipStore, maximumPixelSize: Int = 600) async -> UIImage? {
         let url = store.imageURL(for: id)
@@ -149,13 +177,12 @@ enum OmikujiSlipShelf {
     }
 
     /// The まど tab card's picture: the photo and the fortune, cut from the
-    /// sheet and set side by side. A picture that is not the 2:3 sheet is
-    /// used whole.
+    /// sheet and set side by side.
     static func cover(for id: OmikujiSlipID, in store: OmikujiSlipStore) async -> UIImage? {
         let url = store.imageURL(for: id)
         return await Task.detached(priority: .userInitiated) { () -> UIImage? in
             guard let sheet = decoded(at: url, maximumPixelSize: Int(OmikujiSlipLayout.sheetHeight)) else { return nil }
-            return card(from: sheet) ?? UIImage(cgImage: sheet)
+            return card(from: sheet)
         }.value
     }
 
@@ -201,6 +228,15 @@ final class OmikujiSlipShelfModel: ObservableObject {
             forName: .omikujiSlipsDidChange, object: nil, queue: .main
         ) { [weak self] _ in
             Task { @MainActor in self?.reload() }
+        }
+        // 1/2, once per launch: kept files readable while the iPhone is
+        // locked, and slips that are not the sheet's own size taken away.
+        Task.detached(priority: .utility) {
+            guard OmikujiInlet.isEnabled, let store = OmikujiSlipStore.shared else { return }
+            store.keepReadableWhileLocked()
+            if store.removeOtherShapes() {
+                await MainActor.run { OmikujiSlipChange.announce() }
+            }
         }
     }
 
@@ -261,19 +297,50 @@ struct OmikujiWindowCard: View {
     }
 }
 
-/// The slip, alone on the screen. When there is nothing to show it closes
-/// itself without a message.
+/// The slip, alone on the screen. 1/2: when the slip could not be received
+/// it says so, with 「もう一度」 and 「閉じる」 (it closed without a word). With
+/// nothing to show at all (the way in off, no slip kept) it still closes.
 @MainActor
 struct OmikujiSlipScreen: View {
     let link: OmikujiLink
     let close: () -> Void
     @State private var slip: OmikujiReceivedSlip?
+    @State private var failed = false
+    @State private var attempt = 0
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
             Color(.systemBackground).ignoresSafeArea()
             if let slip {
                 OmikujiSlipPage(slip: slip, topPadding: 56, removed: close)
+            } else if failed {
+                VStack(spacing: 20) {
+                    Text("うまくいきませんでした。もう一度お試しください。")
+                        .font(.body)
+                        .multilineTextAlignment(.center)
+                        .accessibilityIdentifier("omikuji-slip-failed")
+                    VStack(spacing: 10) {
+                        Button {
+                            failed = false
+                            attempt += 1
+                        } label: {
+                            Text("もう一度")
+                                .font(.headline)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 5)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
+                        .accessibilityIdentifier("omikuji-slip-retry")
+                        Button(action: close) {
+                            Text("閉じる")
+                        }
+                        .buttonStyle(GuideSecondaryButtonStyle())
+                        .accessibilityIdentifier("omikuji-slip-failed-close")
+                    }
+                }
+                .padding(.horizontal, 28)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -281,12 +348,12 @@ struct OmikujiSlipScreen: View {
             WidgetPhotoCloseButton(close: close)
                 .padding(.trailing, 8)
         }
-        .task {
-            guard let received = await OmikujiSlipReceiver.receive(link) else {
-                close()
-                return
+        .task(id: attempt) {
+            switch await OmikujiSlipReceiver.receive(link) {
+            case let .slip(received): slip = received
+            case .failed: failed = true
+            case .nothing: close()
             }
-            slip = received
         }
     }
 }
@@ -305,6 +372,7 @@ struct OmikujiSlipPage: View {
     let removed: () -> Void
     @State private var showsWidgetGuide = false
     @State private var confirmsRemoval = false
+    @State private var removalFailed = false
 
     var body: some View {
         Image(uiImage: slip.image)
@@ -364,20 +432,32 @@ struct OmikujiSlipPage: View {
             }
             .confirmationDialog("この札を消す", isPresented: $confirmsRemoval, titleVisibility: .visible) {
                 Button("削除", role: .destructive) {
-                    OmikujiSlipRemoval.remove(slip.id)
-                    removed()
+                    // 1/2: the screen closes only when the slip is gone.
+                    if OmikujiSlipRemoval.remove(slip.id) {
+                        removed()
+                    } else {
+                        removalFailed = true
+                    }
                 }
                 .accessibilityIdentifier("omikuji-slip-remove-confirm")
                 Button("キャンセル", role: .cancel) {}
+            }
+            .alert("消せませんでした。もう一度お試しください。", isPresented: $removalFailed) {
+                Button("閉じる", role: .cancel) {}
             }
     }
 }
 
 /// 1/1: the kept slips, newest first. One tap opens a slip. 1/2: opened from
 /// the まど tab's 「猫おみくじ」 card (it was a row in 設定).
+/// 1/2: the opened slip is the list's own state, not a row's link: when the
+/// rows change under it (「この札を消す」 takes its row away, 「ホーム画面に置く」
+/// moves it to the front) the slip's screen stays, and after a removal it
+/// goes back once, to this list.
 @MainActor
 struct OmikujiSlipListPage: View {
     @State private var ids: [OmikujiSlipID] = []
+    @State private var opened: OmikujiSlipID?
 
     private func reload() {
         ids = OmikujiInlet.isEnabled ? (OmikujiSlipStore.shared?.ids() ?? []) : []
@@ -386,14 +466,15 @@ struct OmikujiSlipListPage: View {
     var body: some View {
         ScrollView {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 12)], spacing: 12) {
-                ForEach(ids, id: \.self) { id in
-                    NavigationLink {
-                        OmikujiKeptSlipPage(id: id)
+                ForEach(Array(ids.enumerated()), id: \.element) { index, id in
+                    Button {
+                        opened = id
                     } label: {
                         OmikujiSlipThumbnail(id: id)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("猫おみくじ")
+                    .accessibilityValue(OmikujiSlipShelf.position(index, of: ids.count))
                     .accessibilityIdentifier("omikuji-slip-list-item")
                 }
             }
@@ -402,6 +483,9 @@ struct OmikujiSlipListPage: View {
         .background(Color(.systemBackground))
         .onAppear { reload() }
         .onReceive(NotificationCenter.default.publisher(for: .omikujiSlipsDidChange)) { _ in reload() }
+        .navigationDestination(item: $opened) { id in
+            OmikujiKeptSlipPage(id: id)
+        }
         .navigationTitle("猫おみくじ")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("omikuji-slip-list")
