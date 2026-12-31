@@ -8,11 +8,11 @@ import WidgetKit
 /// A slip is a tall sheet, and whole it left the sides of every size empty.
 /// Each size sets the sheet's pieces out again to fill its own shape
 /// (`OmikujiSlipLayout.WidgetSize`), on the sheet's own ground: small, the
-/// upper part; medium, the photo and the fortune; large, those, the one line
-/// and the three sayings.
+/// title, the photo beside the fortune and the one line; medium, the photo
+/// and the fortune; large, those, the one line and the three sayings.
 /// 1/2: on iOS 18's tinted and clear Home Screens the pieces that are paper
 /// and picture keep their colours, as the photo Widget's photo does; the
-/// pieces that are ink alone (the one line, the sayings) are left to the
+/// pieces that are ink alone (the title, the one line, the sayings) are left to the
 /// system's tint, so the words stay readable on the dark glass. The ground
 /// is the Widget's background, which those modes take away, and the rule is
 /// a stroke: neither becomes a filled square.
@@ -44,7 +44,7 @@ struct OmikujiWidgetView: View {
                 ZStack(alignment: .topLeading) {
                     ForEach(face.placed(in: proxy.size)) { item in
                         picture(item)
-                            .aspectRatio(item.fillsCell ? item.cell.size : item.image.size, contentMode: .fit)
+                            .aspectRatio(item.image.size, contentMode: .fit)
                             .frame(width: item.cell.width, height: item.cell.height)
                             .offset(x: item.cell.minX, y: item.cell.minY)
                     }
@@ -131,8 +131,6 @@ struct OmikujiWidgetFace {
         let id: Int
         let image: UIImage
         let cell: CGRect
-        /// Drawn to the cell's own shape (the square Widget's one piece).
-        let fillsCell: Bool
         /// Ink on nothing: tinted by the system where the Home Screen is tinted.
         let isInkAlone: Bool
     }
@@ -146,7 +144,7 @@ struct OmikujiWidgetFace {
     func placed(in frame: CGSize) -> [Placed] {
         size.cells(in: frame).enumerated().compactMap { index, placement in
             pieces[placement.piece].map {
-                Placed(id: index, image: $0, cell: placement.cell, fillsCell: placement.piece.fillsCell,
+                Placed(id: index, image: $0, cell: placement.cell,
                        isInkAlone: placement.piece.isInkOnly || placement.piece.keepsMarksOnly)
             }
         }
