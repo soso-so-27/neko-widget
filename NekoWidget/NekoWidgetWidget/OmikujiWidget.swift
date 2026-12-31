@@ -10,8 +10,15 @@ import WidgetKit
 /// (`OmikujiSlipLayout.WidgetSize`), on the sheet's own ground: small, the
 /// upper part; medium, the photo and the fortune; large, those, the one line
 /// and the three sayings.
+/// 1/2: on iOS 18's tinted and clear Home Screens the pieces that are paper
+/// and picture keep their colours, as the photo Widget's photo does; the
+/// pieces that are ink alone (the one line, the sayings) are left to the
+/// system's tint, so the words stay readable on the dark glass. The ground
+/// is the Widget's background, which those modes take away, and the rule is
+/// a stroke: neither becomes a filled square.
 struct OmikujiWidgetView: View {
-    let slipID: String
+    /// Nil while the kept slips cannot be read: the plain ground.
+    let slipID: String?
     @Environment(\.widgetFamily) private var family
 
     private static let paper = Color(red: OmikujiSlipLayout.paper.red, green: OmikujiSlipLayout.paper.green,
@@ -27,6 +34,7 @@ struct OmikujiWidgetView: View {
             .containerBackground(for: .widget) { face.ground }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("猫おみくじ")
+            .accessibilityValue("このまどに届いた最新の一枚")
     }
 
     @ViewBuilder
@@ -35,9 +43,7 @@ struct OmikujiWidgetView: View {
             GeometryReader { proxy in
                 ZStack(alignment: .topLeading) {
                     ForEach(face.placed(in: proxy.size)) { item in
-                        Image(uiImage: item.image)
-                            .resizable()
-                            .interpolation(.high)
+                        picture(item)
                             .aspectRatio(item.fillsCell ? item.cell.size : item.image.size, contentMode: .fit)
                             .frame(width: item.cell.width, height: item.cell.height)
                             .offset(x: item.cell.minX, y: item.cell.minY)
@@ -52,18 +58,24 @@ struct OmikujiWidgetView: View {
                         .stroke(face.rule, lineWidth: OmikujiSlipLayout.ruleWidth)
                 }
             }
-        } else if let whole = face.whole {
-            // Not the 2:3 sheet: the picture as it is.
-            Image(uiImage: whole)
-                .resizable()
-                .scaledToFit()
-                .padding(6)
+        } else if face.isBlank {
+            Color.clear
         } else {
             Text("猫おみくじ")
                 .font(.headline)
                 .foregroundStyle(Self.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
+        }
+    }
+
+    @ViewBuilder
+    private func picture(_ item: OmikujiWidgetFace.Placed) -> some View {
+        let image = Image(uiImage: item.image).resizable().interpolation(.high)
+        if item.isInkAlone {
+            image
+        } else {
+            image.widgetFullColorPhoto()
         }
     }
 
@@ -75,38 +87,45 @@ struct OmikujiWidgetView: View {
         }
     }
 
-    /// The newest slip's pieces for this size.
+    /// The newest slip's pieces for this size. The decoded sheet (1080 x
+    /// 1620, 7 MB) lives only inside this call: the face keeps the pieces
+    /// alone (large: under 5 MB), so the sheet is gone before WidgetKit
+    /// archives the view.
     private var face: OmikujiWidgetFace {
-        let empty = OmikujiWidgetFace(size: size, pieces: [:], whole: nil, ground: Self.paper, rule: Self.ink)
-        guard let id = OmikujiSlipID(slipID),
-              let store = OmikujiSlipStore.shared,
-              let data = try? Data(contentsOf: store.imageURL(for: id), options: .mappedIfSafe),
-              OmikujiSlipImage.isAcceptable(data),
-              let sheet = OmikujiSlipPieces.decoded(data) else { return empty }
-        let whole = UIImage(cgImage: sheet)
-        guard let ground = OmikujiSlipPieces.colour(at: OmikujiSlipLayout.groundSpot, of: sheet),
-              let rule = OmikujiSlipPieces.colour(at: OmikujiSlipLayout.ruleSpot, of: sheet) else {
-            return OmikujiWidgetFace(size: size, pieces: [:], whole: whole, ground: Self.paper, rule: Self.ink)
-        }
-        var pieces: [OmikujiSlipLayout.Piece: UIImage] = [:]
-        for placement in size.cells {
-            guard let image = OmikujiSlipPieces.image(placement.piece, of: sheet, ground: ground) else {
-                return OmikujiWidgetFace(size: size, pieces: [:], whole: whole, ground: Self.paper, rule: Self.ink)
+        let size = self.size
+        let named = OmikujiWidgetFace(size: size, pieces: [:], isBlank: false, ground: Self.paper, rule: Self.ink)
+        let blank = OmikujiWidgetFace(size: size, pieces: [:], isBlank: true, ground: Self.paper, rule: Self.ink)
+        guard let slipID else { return blank }
+        guard let id = OmikujiSlipID(slipID), let store = OmikujiSlipStore.shared else { return named }
+        return autoreleasepool { () -> OmikujiWidgetFace in
+            // The picture is there but its bytes cannot be read: the plain ground.
+            guard let data = try? Data(contentsOf: store.imageURL(for: id), options: .mappedIfSafe) else {
+                return blank
             }
-            pieces[placement.piece] = image
+            guard OmikujiSlipImage.isAcceptable(data),
+                  let sheet = OmikujiSlipPieces.decoded(data),
+                  let ground = OmikujiSlipPieces.colour(at: OmikujiSlipLayout.groundSpot, of: sheet),
+                  let rule = OmikujiSlipPieces.colour(at: OmikujiSlipLayout.ruleSpot, of: sheet) else { return named }
+            var pieces: [OmikujiSlipLayout.Piece: UIImage] = [:]
+            for placement in size.cells {
+                guard let image = OmikujiSlipPieces.image(placement.piece, of: sheet, ground: ground) else {
+                    return named
+                }
+                pieces[placement.piece] = image
+            }
+            let tone = OmikujiSlipLayout.ruleIsGold(red: rule.red, green: rule.green)
+                ? OmikujiSlipLayout.ruleGold : OmikujiSlipLayout.ruleRed
+            return OmikujiWidgetFace(
+                size: size, pieces: pieces, isBlank: false,
+                ground: Color(.sRGB, red: Double(ground.red) / 255, green: Double(ground.green) / 255,
+                              blue: Double(ground.blue) / 255),
+                rule: Color(.sRGB, red: tone.red, green: tone.green, blue: tone.blue))
         }
-        let tone = OmikujiSlipLayout.ruleIsGold(red: rule.red, green: rule.green)
-            ? OmikujiSlipLayout.ruleGold : OmikujiSlipLayout.ruleRed
-        return OmikujiWidgetFace(
-            size: size, pieces: pieces, whole: whole,
-            ground: Color(.sRGB, red: Double(ground.red) / 255, green: Double(ground.green) / 255,
-                          blue: Double(ground.blue) / 255),
-            rule: Color(.sRGB, red: tone.red, green: tone.green, blue: tone.blue))
     }
 }
 
-/// What one Widget shows: the pieces cut from the sheet, or the picture whole
-/// when it is not the slip's sheet.
+/// What one Widget shows: the pieces cut from the sheet; or nothing but the
+/// ground (`isBlank`); or, with neither, the name.
 struct OmikujiWidgetFace {
     struct Placed: Identifiable {
         let id: Int
@@ -114,18 +133,21 @@ struct OmikujiWidgetFace {
         let cell: CGRect
         /// Drawn to the cell's own shape (the square Widget's one piece).
         let fillsCell: Bool
+        /// Ink on nothing: tinted by the system where the Home Screen is tinted.
+        let isInkAlone: Bool
     }
 
     let size: OmikujiSlipLayout.WidgetSize
     let pieces: [OmikujiSlipLayout.Piece: UIImage]
-    let whole: UIImage?
+    let isBlank: Bool
     let ground: Color
     let rule: Color
 
     func placed(in frame: CGSize) -> [Placed] {
         size.cells(in: frame).enumerated().compactMap { index, placement in
             pieces[placement.piece].map {
-                Placed(id: index, image: $0, cell: placement.cell, fillsCell: placement.piece.fillsCell)
+                Placed(id: index, image: $0, cell: placement.cell, fillsCell: placement.piece.fillsCell,
+                       isInkAlone: placement.piece.isInkOnly || placement.piece.keepsMarksOnly)
             }
         }
     }
@@ -171,7 +193,8 @@ enum OmikujiSlipPieces {
     }
 
     /// One piece: cut out, its covered places painted with the ground, then
-    /// either faded into the ground at its edges or kept as ink alone.
+    /// either faded into the ground at its edges or kept as ink alone. The
+    /// piece's own bitmap is the only new memory: every step works in it.
     static func image(_ piece: OmikujiSlipLayout.Piece, of sheet: CGImage, ground: RGB) -> UIImage? {
         let rect = piece.sheetRect
         guard let place = OmikujiSlipLayout.pixelRect(rect, pixelWidth: sheet.width, pixelHeight: sheet.height),
