@@ -280,7 +280,6 @@ class PublicPolicySiteTests(unittest.TestCase):
             (
                 '1つのまどは6人まで',
                 '入れるのは招待された人だけ',
-                '公開フィード、検索、フォロー、匿名の出会いはありません',
                 '届け先が、意図した名前のまどであることを確認する',
                 '運営者だけが開ける鍵で暗号化して送ります',
                 '受付番号が出る',
@@ -413,6 +412,27 @@ class PublicPolicySiteTests(unittest.TestCase):
         ):
             self.assertIn(phrase, community)
         self.assertNotIn("7日の期限を超えて保持しません", community)
+        # 12/31: the page also covers みんなに公開するまど (1.0.12), so it no longer
+        # says there is no public place, and it promises no response time for it.
+        self.assertNotIn("公開フィード", community)
+        public_rules = community.partition("対応方針")[2].partition("みんなに公開するまど")[2].partition("お問い合わせ")[0]
+        for phrase in ("運営者が、まどの名前・紹介のひとこと・入れてもらったリンクを見て確かめます",
+                       "そのまどのページと配信を自動で止めます", "止めること、消すことがあります"):
+            self.assertIn(phrase, public_rules)
+        self.assertNotIn("時間以内", public_rules)
+        for phrase in ("リンクを知っている人はだれでも見られ、運営者も見られます", "「このまどについて」", "「このまどを通報」",
+                       "「受け取りをやめる」", "「出した写真を取り消す」", "support@nekonomado.com"):
+            self.assertIn(phrase, community)
+        english_community = (SITE / "en" / "community" / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn("invitation-only space for cat photos. These rules", english_community)
+        for phrase in ("Anyone who has the link can see them, and so can the operator", "About this window", "Report this window",
+                       "Stop receiving photos", "Take back a photo", "The operator may pause or remove a window",
+                       "support@nekonomado.com"):
+            self.assertIn(phrase, english_community)
+        for word in ("無料", "有料", "円"):
+            self.assertNotIn(word, community)
+        for word in ("free", "paid", "Plus</a> to"):
+            self.assertNotIn(word, english_community.partition("<main")[2].partition("</main>")[0])
         for phrase in (
             'support@nekonomado.com',
             '1つのまどにつき新しいものから500枚まで',
@@ -470,7 +490,21 @@ class PublicPolicySiteTests(unittest.TestCase):
         self.assertIn("まど・あなた・作った人の識別子", privacy)
         self.assertIn("本番用かどうかの区分", privacy)
         self.assertNotIn("まどを作ったときと入ったときに", privacy)
-        self.assertNotIn("iCloudキーチェーン", privacy)
+        # 12/30: the owner proof still does not travel by iCloud Keychain. The
+        # key of a みんなに公開するまど does (PublicWindowOwnerStore), and the
+        # policy says so in its own section only.
+        proof = privacy.partition("<h3>まどの管理者の証明</h3>")[2].split("<h2", 1)[0]
+        self.assertNotIn("iCloudキーチェーン", proof)
+        public = privacy.partition('<h2 id="public-windows">')[2].split("<h2", 1)[0]
+        self.assertEqual(privacy.count("iCloudキーチェーン"), public.count("iCloudキーチェーン"))
+        for phrase in ("エンドツーエンド暗号化をしません", "リンクを知っている人はだれでも見られ", "運営者も見られます",
+                       "新しいものから30枚まで", "50人まで", "1日3枚まで", "サーバーに残すのは鍵のハッシュだけです"):
+            self.assertIn(phrase, public)
+        english = (SITE / "en" / "privacy" / "index.html").read_text(encoding="utf-8")
+        english_public = english.partition('<h2 id="public-windows">')[2].split("<h2", 1)[0]
+        for phrase in ("not end-to-end encrypted", "Anyone who has the link can see them", "newest 30 photos",
+                       "Up to 50 people", "three photos a day", "keeps only a hash"):
+            self.assertIn(phrase, english_public)
         lp = ROOT / "lp" / "index.html"
         if lp.is_file():
             landing = lp.read_text(encoding="utf-8")
