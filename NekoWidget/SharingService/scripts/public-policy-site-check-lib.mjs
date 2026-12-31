@@ -249,7 +249,7 @@ const MEDIA_STAGING_PUBLIC_PAGES = PUBLIC_1_0_PAGES.map(page => page.name === "p
       visibleRevisionDate: "2026-11-23",
       requiredPhrases: [...page.requiredPhrases, "家族の手帳を作った人の猫ごとの代表写真"],
     }
-  : page);
+  : page.name === "community" ? { ...page, visibleRevisionDate: "2026-12-31" } : page);
 
 const PROFILE_DEFINITIONS = Object.freeze({
   "public-1.0": Object.freeze({ pages: CURRENT_PUBLIC_PAGES, forbiddenBaseSuffix: "/app/", requiredSharingBetaLink: false }),
