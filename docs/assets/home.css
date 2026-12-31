@@ -357,7 +357,7 @@ header.wrap{flex-wrap:wrap;gap:6px 10px}header .brand,header nav a{white-space:n
 .poster img{width:100%;height:100%;min-height:0;border-radius:1.6cqh}.poster u{grid-column:1/-1;height:3cqh;border-radius:2cqh;background:#e3e5ea}.poster u:last-child{width:60%}
 .en h1{width:auto;white-space:nowrap}.en h1:after{width:4.75em}
 @media(max-width:770px){.en .hero .kicker{display:block;font-size:13px;margin:0 0 6px;text-align:center}.en h1{width:fit-content}.en h1:after{left:calc(50% - 2.45em);width:4.9em}}
-/* 季節の案内（猫おみくじ）。2027年1月末に外す：ここから3行と、index.html・en/index.html の a.season */
+/* 季節の案内（猫みくじ）。2027年1月末に外す：ここから3行と、index.html・en/index.html の a.season */
 .season{flex:1 1 100%;display:block;padding:13px 20px;border-radius:28px;background:#b3261c;color:#fff;text-align:center;text-decoration:none;line-height:1.6}
 .season b{font-family:var(--head);font-size:17px;margin-right:.5em}.season i{font-style:normal;font-size:13px;color:#fbe9d8;word-break:keep-all;overflow-wrap:anywhere}.season i:after{content:" →";color:#f3d58a;font-weight:700}
 @media(max-width:770px){.season{border-radius:24px;padding:12px 14px}.season b{font-size:16px}.season i{font-size:12.5px}}
