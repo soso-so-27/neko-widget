@@ -3929,6 +3929,15 @@ private struct WindowListView: View {
     @ViewBuilder private var arrivalLayout: some View {
         VStack(alignment: .leading, spacing: 10) {
             groupSection
+            // 1/2: the other kind, named the same way (see the family heading).
+            if !receivingPublicWindows.isEmpty {
+                Text("みんなに公開")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.top, 8)
+                    .accessibilityIdentifier("window-list-public-heading")
+            }
             ForEach(receivingPublicWindows) { source in
                 publicCard(source, presentation: .wide)
                     .transition(reduceMotion ? AnyTransition.opacity

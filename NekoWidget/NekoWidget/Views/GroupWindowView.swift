@@ -4978,6 +4978,15 @@ struct GroupWindowListSection: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("group-window-waiting-invitation")
             }
+            // 1/2: the kind of window, said once above its cards, with the words
+            // the ＋ uses. Windows for a family and windows for everyone looked alike.
+            if compactHeader, !model.windows.isEmpty || (!known.isEmpty && (!model.hasLoaded || model.message != nil)) {
+                Text("家族や友だちと")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("window-list-family-heading")
+            }
             // The window page is pushed by the まど list itself (openedWindow),
             // so a window opened from anywhere has the list under it.
             ForEach(model.windows) { window in
