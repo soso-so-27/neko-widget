@@ -661,6 +661,67 @@ struct PublicWindowQRView: View {
     }
 }
 
+/// 1/2: on the まど list, over the card of a window this iPhone made: how many
+/// people receive it, and 「写真を出す」 without opening the window first. Both
+/// wait for the server's answer, so a window still being looked at shows neither.
+struct PublicWindowOwnCardActions: View {
+    let windowID: String
+    let windowName: String
+    let changed: () -> Void
+    @State private var receivers: Int?
+    @State private var canPost = false
+    @State private var showsPost = false
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            if let receivers {
+                Label(String(format: NSLocalizedString("%lld人", comment: ""), receivers), systemImage: "person.2.fill")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(.regularMaterial, in: Capsule())
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(String(format: NSLocalizedString("受け取っている人：%lld人", comment: ""), receivers))
+                    .accessibilityIdentifier("own-public-card-receivers")
+                    .allowsHitTesting(false)
+            }
+            Spacer(minLength: 0)
+            if canPost {
+                Button { showsPost = true } label: {
+                    Label("写真を出す", systemImage: "plus")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 44)
+                        .background(.regularMaterial, in: Capsule())
+                        .overlay { Capsule().strokeBorder(.primary.opacity(0.16), lineWidth: 0.75) }
+                        .shadow(color: .black.opacity(0.18), radius: 2, y: 1)
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(windowName + "、" + NSLocalizedString("写真を出す", comment: ""))
+                .accessibilityIdentifier("own-public-card-post")
+            }
+        }
+        .task(id: windowID) { await read() }
+        .sheet(isPresented: $showsPost) {
+            PublicWindowPostView(windowID: windowID) {
+                showsPost = false
+                changed()
+                Task { await read() }
+            }
+        }
+    }
+
+    private func read() async {
+        guard let state = await PublicWindowMakerClient.state(of: windowID) else { return }
+        canPost = !state.pending
+        receivers = state.pending ? nil : PublicWindowOwnership.receiversShown(
+            state.receivers, thisIPhoneIsCounted: PublicWindowAttendance.isCounted(windowID))
+    }
+}
+
 /// 「写真を出す」: one photo, the cat's name, and a line if the maker wants one.
 struct PublicWindowPostView: View {
     let windowID: String

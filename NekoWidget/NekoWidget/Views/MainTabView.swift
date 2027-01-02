@@ -3952,10 +3952,19 @@ private struct WindowListView: View {
             if !mine.isEmpty {
                 windowKindHeading("あなたが公開しているまど", identifier: "window-list-own-public-heading")
                 ForEach(mine) { source in
-                    publicCard(source, presentation: .wide)
-                        .transition(reduceMotion ? AnyTransition.opacity
-                                    : .asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity),
-                                                  removal: .opacity))
+                    ZStack(alignment: .top) {
+                        publicCard(source, presentation: .wide)
+                        PublicWindowOwnCardActions(windowID: source.id, windowName: source.store.displayName) {
+                            Task {
+                                try? await source.refresh()
+                                reloadPublicStates()
+                            }
+                        }
+                        .padding(12)
+                    }
+                    .transition(reduceMotion ? AnyTransition.opacity
+                                : .asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity),
+                                              removal: .opacity))
                 }
             }
             if !received.isEmpty {
