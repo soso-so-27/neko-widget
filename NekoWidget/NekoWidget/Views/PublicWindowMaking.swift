@@ -21,6 +21,13 @@ enum PublicWindowMaking {
         #endif
     }
 
+    #if DEBUG
+    /// `--window-list-own-public`: the window-list fixture shows one window as
+    /// made on this iPhone, with no key and no service behind it.
+    static let ownFixtureID = "w-0123456789abcdef"
+    static var showsOwnFixture: Bool { CommandLine.arguments.contains("--window-list-own-public") }
+    #endif
+
     static let nameLimit = 30
     static let subtitleLimit = 60
     static let captionLimit = 100
@@ -109,7 +116,12 @@ enum PublicWindowOwnerStore {
         return key
     }
 
-    static func isOwner(_ windowID: String) -> Bool { key(for: windowID) != nil }
+    static func isOwner(_ windowID: String) -> Bool {
+        #if DEBUG
+        if PublicWindowMaking.showsOwnFixture { return windowID == PublicWindowMaking.ownFixtureID }
+        #endif
+        return key(for: windowID) != nil
+    }
 
     static func save(_ key: String, for windowID: String) throws {
         guard PublicWindowRegistry.isMadeByPerson(windowID), key.utf8.count == 43 else {
@@ -150,6 +162,9 @@ enum PublicWindowOwnerStore {
     }
 
     static func ownedWindowIDs() -> [String] {
+        #if DEBUG
+        if PublicWindowMaking.showsOwnFixture { return [PublicWindowMaking.ownFixtureID] }
+        #endif
         var query = item(nil)
         query[kSecReturnAttributes as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitAll
@@ -361,6 +376,9 @@ enum PublicWindowMakerClient {
     }
 
     static func state(of windowID: String) async -> (receivers: Int, pending: Bool)? {
+        #if DEBUG
+        if PublicWindowMaking.showsOwnFixture, windowID == PublicWindowMaking.ownFixtureID { return (12, false) }
+        #endif
         guard let catalog = OfficialWindowConfiguration.publicEndpoint(windowID, baseFeedURL: OfficialWindowConfiguration.feedURL)
         else { return nil }
         let url = catalog.deletingLastPathComponent().appendingPathComponent("window.json")
@@ -383,10 +401,6 @@ struct PublicWindowCreateView: View {
     @State private var place = ""
     @State private var isMaking = false
     @State private var message: String?
-    @State private var chosePublic = false
-    /// 1/2: the まど tab's ＋ opens the two kinds and goes on to the family
-    /// screen itself; without this the choice only relabelled the ＋.
-    var onFamily: (() -> Void)? = nil
 
     private var canMake: Bool {
         !isMaking && ReceivedPublicWindow.isLine(PublicWindowMaking.trimmed(name), limit: PublicWindowMaking.nameLimit)
@@ -396,10 +410,8 @@ struct PublicWindowCreateView: View {
 
     var body: some View {
         NavigationStack {
-            Group {
-                if chosePublic { form } else { kinds }
-            }
-            .navigationTitle(chosePublic ? LocalizedStringKey("みんなに公開するまど") : LocalizedStringKey("まどを作る"))
+            form
+            .navigationTitle("みんなに公開")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("閉じる") { dismiss() } }
@@ -407,68 +419,41 @@ struct PublicWindowCreateView: View {
         }
     }
 
-    /// 12/29: the two kinds side by side before anything is made, so a
-    /// family does not open its photos to everyone by mistake.
-    private var kinds: some View {
-        Form {
-            Section {
-                Button {
-                    dismiss()
-                    if let onFamily { onFamily() } else { GroupWindowOpenInbox.shared.showCreateFromShare() }
-                } label: {
-                    kind("家族や友だちと", "招待した人だけが見られます。", "person.2")
-                }
-                .accessibilityIdentifier("public-window-kind-family")
-                Button { chosePublic = true } label: {
-                    kind("みんなに公開", "リンクを知っている人なら誰でも受け取れます。写真を出せるのは、作った人だけです。", "globe")
-                }
-                .accessibilityIdentifier("public-window-kind-public")
-            } header: {
-                Text("どちらのまどを作りますか？")
-            } footer: {
-                Text("家族や家の中が写った写真は、「家族や友だちと」のまどに出してください。")
-            }
-        }
-    }
-
-    private func kind(_ title: LocalizedStringKey, _ detail: LocalizedStringKey, _ symbol: String) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbol).font(.title3).frame(width: 32).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.headline).foregroundStyle(.primary)
-                Text(detail).font(.footnote).foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 0)
-            Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.tertiary).accessibilityHidden(true)
-        }
-        .frame(minHeight: 44)
-        .contentShape(Rectangle())
-    }
-
+    /// 1/2: the kind is chosen on the ＋ menu, so this is the form alone: what
+    /// it is in one line under its mark, three fields, one button.
     private var form: some View {
         Form {
             Section {
-                TextField("まどの名前", text: $name)
-                    .accessibilityIdentifier("public-window-create-name")
-                TextField("ひとこと", text: $subtitle)
-                    .accessibilityIdentifier("public-window-create-subtitle")
-            } footer: {
-                Text("名前は30文字まで、ひとことは60文字までです。")
+                VStack(spacing: 10) {
+                    Image(systemName: "globe").font(.system(size: 44)).foregroundStyle(.tint).accessibilityHidden(true)
+                    Text("だれでも見られるまど").font(.headline)
+                }
+                .frame(maxWidth: .infinity)
+                .listRowBackground(Color.clear)
+                .accessibilityIdentifier("public-window-create-kind")
             }
             Section {
-                TextField("公開している場所のリンク", text: $place)
+                TextField("まどの名前", text: $name)
+                    .onChange(of: name) { _, new in
+                        if new.count > PublicWindowMaking.nameLimit { name = String(new.prefix(PublicWindowMaking.nameLimit)) }
+                    }
+                    .accessibilityIdentifier("public-window-create-name")
+                TextField("ひとこと", text: $subtitle)
+                    .onChange(of: subtitle) { _, new in
+                        if new.count > PublicWindowMaking.subtitleLimit {
+                            subtitle = String(new.prefix(PublicWindowMaking.subtitleLimit))
+                        }
+                    }
+                    .accessibilityIdentifier("public-window-create-subtitle")
+                TextField("お店や Instagram のリンク", text: $place)
                     .keyboardType(.URL)
                     .textContentType(.URL)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .accessibilityIdentifier("public-window-create-place")
-            } footer: {
-                Text("お店のページや Instagram など、あなたが公開している場所のリンクを1つ入れてください。確認が済むと、写真を出せるようになります。")
             }
-            Section {
-                Text("このまどは、リンクを知っている人なら誰でも受け取れます。家族だけで見たいときは、家族のまどを作ってください。")
-                    .font(.footnote).foregroundStyle(.secondary)
-                if let message {
+            if let message {
+                Section {
                     Text(message).font(.footnote).foregroundStyle(.secondary)
                         .accessibilityIdentifier("public-window-create-message")
                 }
@@ -661,39 +646,35 @@ struct PublicWindowQRView: View {
     }
 }
 
-/// 1/2: on the まど list, over the card of a window this iPhone made:
-/// 「写真を出す」 in the corner where a family window has its buttons, without
-/// opening the window first. It waits for the server's answer, so a window
-/// still being looked at has no button and no count.
+/// 1/2: on the まど list, over the card of a window this iPhone made: a ＋ in
+/// the corner where a family window has its buttons, so a photo goes out
+/// without opening the window first. It waits for the server's answer, so a
+/// window still being looked at has no button and no count.
 struct PublicWindowOwnCardActions: View {
+    static let diameter: CGFloat = 44
+    static let inset: CGFloat = 13
+    /// Room the card's text leaves for the button.
+    static let reserve: CGFloat = diameter + inset
+
     let windowID: String
     let windowName: String
     /// How many receive it, for the line under the name. nil until known.
     @Binding var receivers: Int?
     let changed: () -> Void
     @State private var showsPost = false
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    /// Room the card's text leaves for the button.
-    static func reserve(_ typeSize: DynamicTypeSize) -> CGFloat { typeSize.isAccessibilitySize ? 50 : 140 }
 
     var body: some View {
         Group {
             if receivers != nil {
                 Button { showsPost = true } label: {
-                    Group {
-                        if typeSize.isAccessibilitySize {
-                            Image(systemName: "plus").frame(width: 44, height: 44)
-                        } else {
-                            Label("写真を出す", systemImage: "plus").padding(.horizontal, 14).frame(minHeight: 44)
-                        }
-                    }
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.primary)
-                    .background(.regularMaterial, in: Capsule())
-                    .overlay { Capsule().strokeBorder(.primary.opacity(0.16), lineWidth: 0.75) }
-                    .shadow(color: .black.opacity(0.18), radius: 2, y: 1)
-                    .contentShape(Capsule())
+                    Image(systemName: "plus")
+                        .font(.system(size: 19, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .frame(width: Self.diameter, height: Self.diameter)
+                        .background(.regularMaterial, in: Circle())
+                        .overlay { Circle().strokeBorder(.primary.opacity(0.16), lineWidth: 0.75) }
+                        .shadow(color: .black.opacity(0.18), radius: 2, y: 1)
+                        .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(windowName + "、" + NSLocalizedString("写真を出す", comment: ""))
