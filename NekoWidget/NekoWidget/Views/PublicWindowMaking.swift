@@ -664,7 +664,8 @@ struct PublicWindowOwnCardActions: View {
     @State private var showsPost = false
 
     var body: some View {
-        Group {
+        // A ZStack, so the read below runs while there is still nothing to show.
+        ZStack {
             if receivers != nil {
                 Button { showsPost = true } label: {
                     Image(systemName: "plus")
