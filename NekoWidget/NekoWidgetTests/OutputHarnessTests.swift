@@ -718,10 +718,10 @@ final class OutputHarnessTests: XCTestCase {
     func testEligibleTrialOfferStatesStoreKitDerivedEndDate() {
         let calendar = Calendar.nekoGregorian
         let end = calendar.date(from: DateComponents(year: 2027, month: 1, day: 8))!
-        let eligible = MembershipOfferPresentation.monthly(displayPrice: "¥980", trialPeriod: "14日間",
+        let eligible = MembershipOfferPresentation.monthly(displayPrice: "¥980", trialPeriod: "7日間",
             isPreview: true, trialEnd: end)
         XCTAssertEqual(eligible.renewalText, "1月8日まで無料。以降は1か月ごとに自動更新されます。無料期間が終わる24時間前までに解約すれば、料金はかかりません。")
-        XCTAssertEqual(eligible.purchaseTitle, "14日間無料で試す")
+        XCTAssertEqual(eligible.purchaseTitle, "7日間無料で試す")
         XCTAssertEqual(eligible.afterTrialText, "その後 月額¥980（自動更新）")
         let ineligible = MembershipOfferPresentation.monthly(displayPrice: "¥980", trialPeriod: nil,
             isPreview: true, trialEnd: end)

@@ -4829,23 +4829,6 @@
         }
       }
     },
-    "14日間": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "14 days"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "14日間"
-          }
-        }
-      }
-    },
     "15桁の数字": {
       "extractionState": "manual",
       "localizations": {
@@ -5318,6 +5301,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "5日分以上×%@匹"
+          }
+        }
+      }
+    },
+    "7日間": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7 days"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7日間"
           }
         }
       }

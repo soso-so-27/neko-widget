@@ -4190,7 +4190,7 @@ final class SoloMemoriesUITests: XCTestCase {
             overview.lifetime = .keepAlways
             add(overview)
             // Trial eligibility comes from StoreKit; the preview stands in for it.
-            XCTAssertEqual(app.buttons["membership-offer-purchase"].label, "14日間無料で試す")
+            XCTAssertEqual(app.buttons["membership-offer-purchase"].label, "7日間無料で試す")
             let price = app.staticTexts["membership-offer-price"]
             if !largeText {
                 // 11/11: the button, the price and the renewal sentence are
@@ -4339,7 +4339,7 @@ final class SoloMemoriesUITests: XCTestCase {
                 "onboarding": "ひと月の写真を、一冊の本に"
             ]
             XCTAssertEqual(heading.label, headlines[identifier] ?? "うちの子との毎日を、もっと残す")
-            XCTAssertEqual(app.buttons["membership-offer-purchase"].label, "14日間無料で試す")
+            XCTAssertEqual(app.buttons["membership-offer-purchase"].label, "7日間無料で試す")
             let reasonText = app.staticTexts["membership-offer-reason"]
             if let reason {
                 XCTAssertTrue(reasonText.label.contains(reason), identifier)

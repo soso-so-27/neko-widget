@@ -6,11 +6,11 @@ final class LocalizationFoundationTests: XCTestCase {
     func testJapaneseTrialAndStorefrontPriceRetainTheirOriginalText() {
         XCTAssertEqual(Bundle.main.preferredLocalizations.first, "ja")
         let day = Calendar.nekoGregorian.date(from: DateComponents(year: 2026, month: 12, day: 15))!
-        let offer = MembershipOfferPresentation.monthly(displayPrice: "¥980", trialPeriod: "14日間",
+        let offer = MembershipOfferPresentation.monthly(displayPrice: "¥980", trialPeriod: "7日間",
                                                         isPreview: true, trialEnd: day)
         XCTAssertEqual(offer.priceText, "月額¥980")
         XCTAssertEqual(offer.billingLine, "その後 月額¥980（自動更新）")
-        XCTAssertEqual(offer.purchaseTitle, "14日間無料で試す")
+        XCTAssertEqual(offer.purchaseTitle, "7日間無料で試す")
         XCTAssertEqual(offer.renewalText, "12月15日まで無料。以降は1か月ごとに自動更新されます。無料期間が終わる24時間前までに解約すれば、料金はかかりません。")
         XCTAssertEqual(day.nekoExportText(), "2026年12月15日")
     }
