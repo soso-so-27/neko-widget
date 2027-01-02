@@ -315,12 +315,15 @@ struct OfficialWindowEntryCard: View {
                         }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(store.displayName).font(.title3.bold())
-                        Text(store.definition.subtitle).font(.footnote)
+                        // The maker wrote the line themselves: on their own card the
+                        // count takes its place, two lines like a family window.
                         if let wideReceivers {
                             Label(String(format: NSLocalizedString("%lld人に公開中", comment: ""), wideReceivers),
                                   systemImage: "globe")
                                 .font(.footnote.weight(.semibold))
                                 .accessibilityIdentifier("own-public-card-receivers")
+                        } else {
+                            Text(store.definition.subtitle).font(.footnote)
                         }
                     }
                     .foregroundStyle(.white)

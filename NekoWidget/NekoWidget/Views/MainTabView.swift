@@ -4011,7 +4011,8 @@ private struct WindowListView: View {
             Text(addPublicWindowError).font(.footnote).foregroundStyle(.secondary)
         }
         // 12/29 (みんなに公開するまど): one window a person, made here in the app.
-        if PublicWindowMaking.isOn, !ownsPublicWindow {
+        // 1/2: the 「＋」 menu makes it now. This stays only where there is no 「＋」.
+        if PublicWindowMaking.isOn, !ownsPublicWindow, GroupWindowClientProvider.ui == nil {
             Button { showsPublicWindowCreate = true } label: {
                 Label("みんなに公開するまどを作る", systemImage: "plus").frame(maxWidth: .infinity, minHeight: 44)
             }

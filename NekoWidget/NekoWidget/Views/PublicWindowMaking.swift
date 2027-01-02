@@ -646,8 +646,8 @@ struct PublicWindowQRView: View {
     }
 }
 
-/// 1/2: on the まど list, over the card of a window this iPhone made: a ＋ in
-/// the corner where a family window has its buttons, so a photo goes out
+/// 1/2: on the まど list, over the card of a window this iPhone made: the
+/// same photo button, in the same corner, as a family window, so a photo goes out
 /// without opening the window first. It waits for the server's answer, so a
 /// window still being looked at has no button and no count.
 struct PublicWindowOwnCardActions: View {
@@ -668,7 +668,7 @@ struct PublicWindowOwnCardActions: View {
         ZStack {
             if receivers != nil {
                 Button { showsPost = true } label: {
-                    Image(systemName: "plus")
+                    Image(systemName: "photo")
                         .font(.system(size: 19, weight: .semibold))
                         .foregroundStyle(.primary)
                         .frame(width: Self.diameter, height: Self.diameter)

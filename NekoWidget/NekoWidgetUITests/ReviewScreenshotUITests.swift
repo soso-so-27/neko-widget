@@ -3650,6 +3650,8 @@ final class ReviewScreenshotUITests: XCTestCase {
                 let app = launch(["--window-list-ui-fixture", "--group-window-screens-fixture", "--window-list-subscribed",
                                   "--public-window-making"] + (owned ? ["--window-list-own-public"] : []), english: english)
                 let plus = app.buttons["group-window-create"].firstMatch
+                // The foot of the list no longer offers it: the ＋ does.
+                XCTAssertFalse(app.buttons["public-window-create"].exists, prefix)
                 shot(prefix + "0_list", app, after: 2) { plus.waitForExistence(timeout: 30) ? nil : "No ＋ on the window list" }
                 guard plus.exists else { XCTFail("Missing the ＋ " + prefix); return }
                 if owned {

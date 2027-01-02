@@ -4962,7 +4962,10 @@ struct GroupWindowListSection: View {
         let known = knownCards
         // No window yet: 「まどを作る」 below is the one way in, so the header
         // 「＋」 is hidden (11/7). A failed load keeps it, having no other.
+        // 1/2: where a window for everyone can be made, the 「＋」 is the way to
+        // it, so it stays: a shop with no family window had only the list's foot.
         let hidesHeaderCreate = model.windows.isEmpty && known.isEmpty && model.message == nil
+            && !PublicWindowMaking.isOn
         VStack(alignment: .leading, spacing: 10) {
             // 11/23: no 「みんなのまど」 heading under the title 「まど」; the
             // 「＋」 sits on the title row (toolbar below), the cards say the rest.
