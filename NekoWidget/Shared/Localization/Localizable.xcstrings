@@ -29955,6 +29955,40 @@
         }
       }
     },
+    "あなたが公開しているまど": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows you share with everyone"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あなたが公開しているまど"
+          }
+        }
+      }
+    },
+    "受け取っているまど": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows you receive"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "受け取っているまど"
+          }
+        }
+      }
+    },
     "公式のまどを準備しています": {
       "extractionState": "manual",
       "localizations": {

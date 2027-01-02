@@ -3732,6 +3732,8 @@ private struct WindowListView: View {
     @State private var receivedPublicWindows: [PublicWindowPresentationSource]
     @State private var showsPublicWindowCreate = false
     @State private var ownsPublicWindow = false
+    /// 1/2: the windows this iPhone made, for their own heading in the list.
+    @State private var ownedPublicWindowIDs: Set<String> = []
     private let listsReceivedPublicWindows: Bool
     private var publicWindows: [PublicWindowPresentationSource] { offeredPublicWindows + receivedPublicWindows }
     let tabVisit: UUID?
@@ -3921,6 +3923,7 @@ private struct WindowListView: View {
         publicStates = states
         // 12/30: no 「新着」 on the maker's own window for what they posted.
         let madeHere = PublicWindowOwnership.ownedIDs()
+        if madeHere != ownedPublicWindowIDs { ownedPublicWindowIDs = madeHere }
         publicNewWindowIDs = Set(publicWindows.filter { source in
             guard let state = states[source.id], state.isSubscribed,
                   PublicWindowOwnership.countsArrivals(source.id, owned: madeHere) else { return false }
@@ -3929,23 +3932,40 @@ private struct WindowListView: View {
         }.map(\.id))
     }
 
+    private func windowKindHeading(_ title: LocalizedStringKey, identifier: String) -> some View {
+        Text(title)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .accessibilityAddTraits(.isHeader)
+            .padding(.top, 8)
+            .accessibilityIdentifier(identifier)
+    }
+
     @ViewBuilder private var arrivalLayout: some View {
         VStack(alignment: .leading, spacing: 10) {
             groupSection
-            // 1/2: the other kind, named the same way (see the family heading).
-            if !receivingPublicWindows.isEmpty {
-                Text("みんなに公開")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .accessibilityAddTraits(.isHeader)
-                    .padding(.top, 8)
-                    .accessibilityIdentifier("window-list-public-heading")
+            // 1/2: three kinds, by what this iPhone does with the window: posts
+            // and receives with a family, posts to everyone, or only receives.
+            // The maker's own window looked the same as a のわのまど.
+            let mine = receivingPublicWindows.filter { ownedPublicWindowIDs.contains($0.id) }
+            let received = receivingPublicWindows.filter { !ownedPublicWindowIDs.contains($0.id) }
+            if !mine.isEmpty {
+                windowKindHeading("あなたが公開しているまど", identifier: "window-list-own-public-heading")
+                ForEach(mine) { source in
+                    publicCard(source, presentation: .wide)
+                        .transition(reduceMotion ? AnyTransition.opacity
+                                    : .asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity),
+                                                  removal: .opacity))
+                }
             }
-            ForEach(receivingPublicWindows) { source in
-                publicCard(source, presentation: .wide)
-                    .transition(reduceMotion ? AnyTransition.opacity
-                                : .asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity),
-                                              removal: .opacity))
+            if !received.isEmpty {
+                windowKindHeading("受け取っているまど", identifier: "window-list-received-heading")
+                ForEach(received) { source in
+                    publicCard(source, presentation: .wide)
+                        .transition(reduceMotion ? AnyTransition.opacity
+                                    : .asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity),
+                                                  removal: .opacity))
+                }
             }
             if let started = startedPublicWindow {
                 startedConfirmation(started)
