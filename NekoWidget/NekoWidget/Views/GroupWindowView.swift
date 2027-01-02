@@ -4928,10 +4928,11 @@ struct GroupWindowListSection: View {
     /// 11/22: a long press on 「みんなのまど」 shows where the last failed list
     /// read stopped (no words for anyone who does not look for it).
     @State private var showsDiagnosis = false
-    /// 1/2: the ＋ asks which kind of window first, while this iPhone can still
-    /// make one for everyone. The button at the foot of the list was not found.
-    @State private var offersWindowKinds = false
-    @State private var showsWindowKinds = false
+    /// 1/2: the ＋ is a menu of the two kinds wherever a window for everyone
+    /// can be made. Once this iPhone has made its one, that kind stays on the
+    /// menu, dimmed, so it is plain why another cannot be made.
+    @State private var ownsPublicWindow = false
+    @State private var showsPublicCreate = false
 
     @ViewBuilder private var headerCreateLabel: some View {
         if openInbox.showsCreatePrompt {
@@ -4945,7 +4946,7 @@ struct GroupWindowListSection: View {
     }
 
     private func readWindowKindsOffer() {
-        offersWindowKinds = PublicWindowMaking.isOn && PublicWindowOwnerStore.ownedWindowIDs().isEmpty
+        ownsPublicWindow = PublicWindowMaking.isOn && !PublicWindowOwnerStore.ownedWindowIDs().isEmpty
     }
 
     init(client: any GroupWindowMediaClient, compactHeader: Bool = false, tabVisit: UUID? = nil,
@@ -4961,7 +4962,10 @@ struct GroupWindowListSection: View {
         let known = knownCards
         // No window yet: 「まどを作る」 below is the one way in, so the header
         // 「＋」 is hidden (11/7). A failed load keeps it, having no other.
+        // 1/2: where a window for everyone can be made, the 「＋」 is the way to
+        // it, so it stays: a shop with no family window had only the list's foot.
         let hidesHeaderCreate = model.windows.isEmpty && known.isEmpty && model.message == nil
+            && !PublicWindowMaking.isOn
         VStack(alignment: .leading, spacing: 10) {
             // 11/23: no 「みんなのまど」 heading under the title 「まど」; the
             // 「＋」 sits on the title row (toolbar below), the cards say the rest.
@@ -4982,7 +4986,7 @@ struct GroupWindowListSection: View {
             // 1/2: the kind of window, said once above its cards, with the words
             // the ＋ uses. Windows for a family and windows for everyone looked alike.
             if compactHeader, !model.windows.isEmpty || (!known.isEmpty && (!model.hasLoaded || model.message != nil)) {
-                Text("家族や友だちと")
+                Label("家族や友だち", systemImage: "person.2")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .accessibilityAddTraits(.isHeader)
@@ -5157,8 +5161,22 @@ struct GroupWindowListSection: View {
             if compactHeader && !hidesHeaderCreate {
                 ToolbarItem(placement: .topBarTrailing) {
                     Group {
-                        if offersWindowKinds {
-                            Button { showsWindowKinds = true } label: { headerCreateLabel }
+                        if PublicWindowMaking.isOn {
+                            Menu {
+                                Button { GroupWindowListNavigation.shared.opensCreate = true } label: {
+                                    Text("家族や友だちと")
+                                    Text("招待した人だけ")
+                                    Image(systemName: "person.2")
+                                }
+                                .accessibilityIdentifier("window-kind-family")
+                                Button { showsPublicCreate = true } label: {
+                                    Text("みんなに公開")
+                                    Text(ownsPublicWindow ? "作成済み" : "だれでも見られる")
+                                    Image(systemName: "globe")
+                                }
+                                .disabled(ownsPublicWindow)
+                                .accessibilityIdentifier("window-kind-public")
+                            } label: { headerCreateLabel }
                         } else {
                             NavigationLink {
                                 GroupWindowCreateScreen(client: model.client)
@@ -5172,10 +5190,7 @@ struct GroupWindowListSection: View {
             }
         }
         .onAppear { readWindowKindsOffer() }
-        .sheet(isPresented: $showsWindowKinds, onDismiss: readWindowKindsOffer) {
-            // The family screen is pushed by the まど list itself, like a window.
-            PublicWindowCreateView(onFamily: { GroupWindowListNavigation.shared.opensCreate = true })
-        }
+        .sheet(isPresented: $showsPublicCreate, onDismiss: readWindowKindsOffer) { PublicWindowCreateView() }
         .onChange(of: model.hasLoaded && model.message == nil ? usageVisit : nil, initial: true) { _, visit in
             guard let visit, visit != countedVisit else { return }
             countedVisit = visit

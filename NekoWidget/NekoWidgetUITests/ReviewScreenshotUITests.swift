@@ -3637,36 +3637,48 @@ final class ReviewScreenshotUITests: XCTestCase {
     /// 「受け取る」 offers next: the notice first, then the Widget guide. A made-up
     /// shop on the isolated window-list fixture; the notification prompt is the
     /// real system one.
-    /// 12/30 (みんなに公開するまど): the two kinds, then the application form
-    /// with its link field, in both languages. The service is not deployed,
-    /// so nothing is sent; the screens are captured before the button.
+    /// 1/2 (みんなに公開するまど): the まど list with its three kinds, the ＋
+    /// menu before and after this iPhone has made its one window, and the
+    /// application form, in both languages. Nothing is sent: the screens are
+    /// captured before the button.
     @MainActor
     func testUSPublicWindowApply() {
         continueAfterFailure = false
         for english in [false, true] {
-            let prefix = "locale_" + (english ? "en" : "ja") + "_public_"
-            let app = launch(["--window-list-ui-fixture", "--public-window-making"], english: english)
-            let create = app.buttons["public-window-create"].firstMatch
-            guard create.waitForExistence(timeout: 30), reveal(create, app, maximumSwipes: 15) else {
-                shot(prefix + "1_kinds", app) { "No 「みんなに公開するまどを作る」 on the window list" }
-                XCTFail("Missing the create button " + prefix); return
+            for owned in [false, true] {
+                let prefix = "locale_" + (english ? "en" : "ja") + "_public_" + (owned ? "owned_" : "")
+                let app = launch(["--window-list-ui-fixture", "--group-window-screens-fixture", "--window-list-subscribed",
+                                  "--public-window-making"] + (owned ? ["--window-list-own-public"] : []), english: english)
+                let plus = app.buttons["group-window-create"].firstMatch
+                // The foot of the list no longer offers it: the ＋ does.
+                XCTAssertFalse(app.buttons["public-window-create"].exists, prefix)
+                shot(prefix + "0_list", app, after: 2) { plus.waitForExistence(timeout: 30) ? nil : "No ＋ on the window list" }
+                guard plus.exists else { XCTFail("Missing the ＋ " + prefix); return }
+                if owned {
+                    app.swipeUp()
+                    shot(prefix + "0_list_lower", app, after: 1.5) { nil }
+                    app.swipeDown()
+                }
+                plus.tap()
+                let open = app.buttons["window-kind-public"].firstMatch
+                shot(prefix + "1_kinds", app, after: 1) {
+                    guard open.waitForExistence(timeout: 15), app.buttons["window-kind-family"].exists else { return "No kinds" }
+                    return open.isEnabled == owned ? "みんなに公開 is " + (owned ? "enabled after one was made" : "disabled") : nil
+                }
+                guard open.exists else { XCTFail("Missing the kinds " + prefix); return }
+                if !owned {
+                    open.tap()
+                    let place = app.textFields["public-window-create-place"].firstMatch
+                    let confirm = app.buttons["public-window-create-confirm"].firstMatch
+                    shot(prefix + "2_apply", app) {
+                        guard place.waitForExistence(timeout: 15), confirm.exists else { return "No link field or button" }
+                        // Nothing is filled in, so there is nothing to apply with yet.
+                        return confirm.isEnabled ? "申し込む is enabled with empty fields" : nil
+                    }
+                    XCTAssertTrue(place.exists && confirm.exists && !confirm.isEnabled, prefix)
+                }
+                app.terminate()
             }
-            create.tap()
-            let open = app.buttons["public-window-kind-public"].firstMatch
-            shot(prefix + "1_kinds", app) {
-                open.waitForExistence(timeout: 15) && app.buttons["public-window-kind-family"].exists ? nil : "No kinds"
-            }
-            guard open.exists else { XCTFail("Missing the kinds " + prefix); return }
-            open.tap()
-            let place = app.textFields["public-window-create-place"].firstMatch
-            let confirm = app.buttons["public-window-create-confirm"].firstMatch
-            shot(prefix + "2_apply", app) {
-                guard place.waitForExistence(timeout: 15), confirm.exists else { return "No link field or button" }
-                // Nothing is filled in, so there is nothing to apply with yet.
-                return confirm.isEnabled ? "申し込む is enabled with empty fields" : nil
-            }
-            XCTAssertTrue(place.exists && confirm.exists && !confirm.isEnabled, prefix)
-            app.terminate()
         }
     }
 

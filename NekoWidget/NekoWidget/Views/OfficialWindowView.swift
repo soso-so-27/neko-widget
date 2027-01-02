@@ -224,6 +224,10 @@ struct OfficialWindowEntryCard: View {
     let rowAccessory: AnyView?
     /// 11/7: the same 「新着」 mark as a family window card.
     let showsNewMark: Bool
+    /// 1/2: on the maker's own card, how many receive it, under the name
+    /// where a family window says how many are in it. Its ＋ sits over the
+    /// card's corner, so the text keeps clear of it.
+    let wideReceivers: Int?
     @StateObject private var preview: OfficialWindowPreviewModel
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -235,7 +239,8 @@ struct OfficialWindowEntryCard: View {
          refreshFeed: (() async throws -> Void)? = nil, presentation: Presentation = .list,
          previewFeed: (() async throws -> OfficialWindowPreview)? = nil,
          relatedWindows: [PublicWindowPresentationSource] = [], refreshFailed: Bool = false,
-         rowAccessory: AnyView? = nil, showsNewMark: Bool = false) {
+         rowAccessory: AnyView? = nil, showsNewMark: Bool = false,
+         wideReceivers: Int? = nil) {
         let source = PublicWindowPresentationSource(store: store, refresh: refreshFeed, preview: previewFeed)
         self.state = state ?? store.snapshot()
         self.store = store
@@ -246,6 +251,7 @@ struct OfficialWindowEntryCard: View {
         self.relatedWindows = relatedWindows
         self.rowAccessory = rowAccessory
         self.showsNewMark = showsNewMark
+        self.wideReceivers = wideReceivers
         _preview = StateObject(wrappedValue: OfficialWindowPreviewModel(windowID: store.windowID))
     }
 
@@ -309,11 +315,21 @@ struct OfficialWindowEntryCard: View {
                         }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(store.displayName).font(.title3.bold())
-                        Text(store.definition.subtitle).font(.footnote)
+                        // The maker wrote the line themselves: on their own card the
+                        // count takes its place, two lines like a family window.
+                        if let wideReceivers {
+                            Label(String(format: NSLocalizedString("%lld人に公開中", comment: ""), wideReceivers),
+                                  systemImage: "globe")
+                                .font(.footnote.weight(.semibold))
+                                .accessibilityIdentifier("own-public-card-receivers")
+                        } else {
+                            Text(store.definition.subtitle).font(.footnote)
+                        }
                     }
                     .foregroundStyle(.white)
                     .shadow(color: .black.opacity(0.5), radius: 4, y: 1)
                     .padding(14)
+                    .padding(.trailing, wideReceivers == nil ? 0 : PublicWindowOwnCardActions.reserve)
                 }
                 .overlay(alignment: .topTrailing) {
                     // 11/7: the same mark as GroupWindowCard.

@@ -3899,15 +3899,20 @@ private struct WindowListView: View {
         }
     }
 
+    /// 1/2: how many receive each window this iPhone made, once the server answers.
+    @State private var ownPublicReceivers: [String: Int] = [:]
+
     private func publicCard(_ source: PublicWindowPresentationSource,
-                            presentation: OfficialWindowEntryCard.Presentation = .list) -> some View {
+                            presentation: OfficialWindowEntryCard.Presentation = .list,
+                            receivers: Int? = nil) -> some View {
         OfficialWindowEntryCard(state: publicStates[source.id], store: source.store,
                                 refreshFeed: source.refresh, presentation: presentation,
                                 previewFeed: source.preview, relatedWindows: publicWindows,
                                 refreshFailed: publicRefreshFailures[source.id] != nil
                                     && publicRefreshFailures[source.id] == publicStates[source.id]?.subscriptionID,
                                 rowAccessory: presentation == .row ? AnyView(addButton(source)) : nil,
-                                showsNewMark: presentation == .wide && publicNewWindowIDs.contains(source.id))
+                                showsNewMark: presentation == .wide && publicNewWindowIDs.contains(source.id),
+                                wideReceivers: receivers)
     }
 
     /// 11/7: official windows with photos after the last まど tab visit (the
@@ -3932,8 +3937,8 @@ private struct WindowListView: View {
         }.map(\.id))
     }
 
-    private func windowKindHeading(_ title: LocalizedStringKey, identifier: String) -> some View {
-        Text(title)
+    private func windowKindHeading(_ title: LocalizedStringKey, symbol: String, identifier: String) -> some View {
+        Label(title, systemImage: symbol)
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(.secondary)
             .accessibilityAddTraits(.isHeader)
@@ -3950,16 +3955,28 @@ private struct WindowListView: View {
             let mine = receivingPublicWindows.filter { ownedPublicWindowIDs.contains($0.id) }
             let received = receivingPublicWindows.filter { !ownedPublicWindowIDs.contains($0.id) }
             if !mine.isEmpty {
-                windowKindHeading("あなたが公開しているまど", identifier: "window-list-own-public-heading")
+                windowKindHeading("あなたの公開", symbol: "globe", identifier: "window-list-own-public-heading")
                 ForEach(mine) { source in
-                    publicCard(source, presentation: .wide)
-                        .transition(reduceMotion ? AnyTransition.opacity
-                                    : .asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity),
-                                                  removal: .opacity))
+                    ZStack(alignment: .bottomTrailing) {
+                        publicCard(source, presentation: .wide, receivers: ownPublicReceivers[source.id])
+                        PublicWindowOwnCardActions(
+                            windowID: source.id, windowName: source.store.displayName,
+                            receivers: Binding(get: { ownPublicReceivers[source.id] },
+                                               set: { ownPublicReceivers[source.id] = $0 })) {
+                            Task {
+                                try? await source.refresh()
+                                reloadPublicStates()
+                            }
+                        }
+                        .padding(PublicWindowOwnCardActions.inset)
+                    }
+                    .transition(reduceMotion ? AnyTransition.opacity
+                                : .asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity),
+                                              removal: .opacity))
                 }
             }
             if !received.isEmpty {
-                windowKindHeading("受け取っているまど", identifier: "window-list-received-heading")
+                windowKindHeading("受け取り中", symbol: "arrow.down.circle", identifier: "window-list-received-heading")
                 ForEach(received) { source in
                     publicCard(source, presentation: .wide)
                         .transition(reduceMotion ? AnyTransition.opacity
@@ -3994,7 +4011,8 @@ private struct WindowListView: View {
             Text(addPublicWindowError).font(.footnote).foregroundStyle(.secondary)
         }
         // 12/29 (みんなに公開するまど): one window a person, made here in the app.
-        if PublicWindowMaking.isOn, !ownsPublicWindow {
+        // 1/2: the 「＋」 menu makes it now. This stays only where there is no 「＋」.
+        if PublicWindowMaking.isOn, !ownsPublicWindow, GroupWindowClientProvider.ui == nil {
             Button { showsPublicWindowCreate = true } label: {
                 Label("みんなに公開するまどを作る", systemImage: "plus").frame(maxWidth: .infinity, minHeight: 44)
             }
@@ -4065,6 +4083,10 @@ struct WindowListNavigationFixture: View {
         id: "cat-tabby-nap", displayName: "キジ白のまど", subtitle: "この猫の写真",
         endpoint: URL(string: "https://official.invalid/windows/cat-tabby-nap/catalog.json"),
         catID: "generated-tabby-nap"), initiallySubscribed: false)
+    /// `--window-list-own-public`: a window made on this iPhone, already received.
+    @StateObject private var ownModel = OfficialWindowFixtureModel(definition: PublicWindowDefinition(
+        id: PublicWindowMaking.ownFixtureID, displayName: "ミケ珈琲店", subtitle: "看板猫のきょう",
+        endpoint: URL(string: "https://official.invalid/windows/own/catalog.json")), initiallySubscribed: true)
     @State private var selectedTab = 2
 
     private var sources: [PublicWindowPresentationSource] {
@@ -4074,6 +4096,10 @@ struct WindowListNavigationFixture: View {
             || CommandLine.arguments.contains("--window-list-nap-discoverable") {
             result.append(PublicWindowPresentationSource(store: secondModel.store,
                             refresh: { try await secondModel.refresh() }, preview: { try await secondModel.preview() }))
+        }
+        if PublicWindowMaking.showsOwnFixture {
+            result.append(PublicWindowPresentationSource(store: ownModel.store,
+                            refresh: { try await ownModel.refresh() }, preview: { try await ownModel.preview() }))
         }
         if CommandLine.arguments.contains("--window-list-cat-window") {
             result.append(PublicWindowPresentationSource(store: catModel.store,

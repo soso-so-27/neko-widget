@@ -29955,36 +29955,138 @@
         }
       }
     },
-    "あなたが公開しているまど": {
+    "家族や友だち": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Windows you share with everyone"
+            "value": "Family & friends"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "あなたが公開しているまど"
+            "value": "家族や友だち"
           }
         }
       }
     },
-    "受け取っているまど": {
+    "あなたの公開": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Windows you receive"
+            "value": "Your public window"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "受け取っているまど"
+            "value": "あなたの公開"
+          }
+        }
+      }
+    },
+    "招待した人だけ": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only people you invite"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "招待した人だけ"
+          }
+        }
+      }
+    },
+    "だれでも見られる": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anyone can see it"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "だれでも見られる"
+          }
+        }
+      }
+    },
+    "作成済み": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already made"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "作成済み"
+          }
+        }
+      }
+    },
+    "だれでも見られるまど": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A window anyone can see"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "だれでも見られるまど"
+          }
+        }
+      }
+    },
+    "お店や Instagram のリンク": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link to your shop or Instagram"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "お店や Instagram のリンク"
+          }
+        }
+      }
+    },
+    "%lld人に公開中": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shared with %lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld人に公開中"
           }
         }
       }
