@@ -224,6 +224,10 @@ struct OfficialWindowEntryCard: View {
     let rowAccessory: AnyView?
     /// 11/7: the same 「新着」 mark as a family window card.
     let showsNewMark: Bool
+    /// 1/2: on the maker's own card, a line under the name (how many receive it).
+    let wideDetail: String?
+    /// 1/2: keeps the text clear of 「写真を出す」 laid over the card's corner.
+    let reservesWideAction: Bool
     @StateObject private var preview: OfficialWindowPreviewModel
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -235,7 +239,8 @@ struct OfficialWindowEntryCard: View {
          refreshFeed: (() async throws -> Void)? = nil, presentation: Presentation = .list,
          previewFeed: (() async throws -> OfficialWindowPreview)? = nil,
          relatedWindows: [PublicWindowPresentationSource] = [], refreshFailed: Bool = false,
-         rowAccessory: AnyView? = nil, showsNewMark: Bool = false) {
+         rowAccessory: AnyView? = nil, showsNewMark: Bool = false,
+         wideDetail: String? = nil, reservesWideAction: Bool = false) {
         let source = PublicWindowPresentationSource(store: store, refresh: refreshFeed, preview: previewFeed)
         self.state = state ?? store.snapshot()
         self.store = store
@@ -246,6 +251,8 @@ struct OfficialWindowEntryCard: View {
         self.relatedWindows = relatedWindows
         self.rowAccessory = rowAccessory
         self.showsNewMark = showsNewMark
+        self.wideDetail = wideDetail
+        self.reservesWideAction = reservesWideAction
         _preview = StateObject(wrappedValue: OfficialWindowPreviewModel(windowID: store.windowID))
     }
 
@@ -310,10 +317,12 @@ struct OfficialWindowEntryCard: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(store.displayName).font(.title3.bold())
                         Text(store.definition.subtitle).font(.footnote)
+                        if let wideDetail { Text(wideDetail).font(.footnote) }
                     }
                     .foregroundStyle(.white)
                     .shadow(color: .black.opacity(0.5), radius: 4, y: 1)
                     .padding(14)
+                    .padding(.trailing, reservesWideAction ? PublicWindowOwnCardActions.reserve(typeSize) : 0)
                 }
                 .overlay(alignment: .topTrailing) {
                     // 11/7: the same mark as GroupWindowCard.

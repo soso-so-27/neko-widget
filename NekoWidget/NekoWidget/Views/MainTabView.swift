@@ -3899,15 +3899,23 @@ private struct WindowListView: View {
         }
     }
 
+    /// 1/2: how many receive each window this iPhone made, once the server answers.
+    @State private var ownPublicReceivers: [String: Int] = [:]
+
     private func publicCard(_ source: PublicWindowPresentationSource,
-                            presentation: OfficialWindowEntryCard.Presentation = .list) -> some View {
+                            presentation: OfficialWindowEntryCard.Presentation = .list,
+                            receivers: Int? = nil) -> some View {
         OfficialWindowEntryCard(state: publicStates[source.id], store: source.store,
                                 refreshFeed: source.refresh, presentation: presentation,
                                 previewFeed: source.preview, relatedWindows: publicWindows,
                                 refreshFailed: publicRefreshFailures[source.id] != nil
                                     && publicRefreshFailures[source.id] == publicStates[source.id]?.subscriptionID,
                                 rowAccessory: presentation == .row ? AnyView(addButton(source)) : nil,
-                                showsNewMark: presentation == .wide && publicNewWindowIDs.contains(source.id))
+                                showsNewMark: presentation == .wide && publicNewWindowIDs.contains(source.id),
+                                wideDetail: receivers.map {
+                                    String(format: NSLocalizedString("受け取っている人：%lld人", comment: ""), $0)
+                                },
+                                reservesWideAction: receivers != nil)
     }
 
     /// 11/7: official windows with photos after the last まど tab visit (the
@@ -3952,15 +3960,18 @@ private struct WindowListView: View {
             if !mine.isEmpty {
                 windowKindHeading("あなたが公開しているまど", identifier: "window-list-own-public-heading")
                 ForEach(mine) { source in
-                    ZStack(alignment: .top) {
-                        publicCard(source, presentation: .wide)
-                        PublicWindowOwnCardActions(windowID: source.id, windowName: source.store.displayName) {
+                    ZStack(alignment: .bottomTrailing) {
+                        publicCard(source, presentation: .wide, receivers: ownPublicReceivers[source.id])
+                        PublicWindowOwnCardActions(
+                            windowID: source.id, windowName: source.store.displayName,
+                            receivers: Binding(get: { ownPublicReceivers[source.id] },
+                                               set: { ownPublicReceivers[source.id] = $0 })) {
                             Task {
                                 try? await source.refresh()
                                 reloadPublicStates()
                             }
                         }
-                        .padding(12)
+                        .padding(13)
                     }
                     .transition(reduceMotion ? AnyTransition.opacity
                                 : .asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity),
