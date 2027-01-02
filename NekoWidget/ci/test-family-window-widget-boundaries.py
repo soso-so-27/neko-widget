@@ -6400,8 +6400,10 @@ class WindowListOrderTests(unittest.TestCase):
         tab = source("NekoWidget/Views/MainTabView.swift")
         self.assertLess(tab.index("GroupWindowListSection(client: client, compactHeader: Version1.isOn,"), tab.index('.accessibilityIdentifier("window-list-receiving")'))
         arrival = section(tab, "@ViewBuilder private var arrivalLayout:", "private func reload() async")
-        self.assertLess(arrival.index("groupSection"), arrival.index("ForEach(receivingPublicWindows)"))
-        self.assertLess(arrival.index("ForEach(receivingPublicWindows)"), arrival.index("let discoverable"))
+        # 1/2: the maker's own windows, then the ones only received, each named.
+        self.assertLess(arrival.index("groupSection"), arrival.index("ForEach(mine)"))
+        self.assertLess(arrival.index("ForEach(mine)"), arrival.index("ForEach(received)"))
+        self.assertLess(arrival.index("ForEach(received)"), arrival.index("let discoverable"))
         self.assertIn('publicCard(source, presentation: .wide)', arrival)
         self.assertIn('publicCard(source, presentation: .row)', arrival)
         self.assertIn('"window-list-discover"', tab)
