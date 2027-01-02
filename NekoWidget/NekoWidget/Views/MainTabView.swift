@@ -3834,6 +3834,9 @@ private struct WindowListView: View {
                                   formerName: route.formerName, startPhotoID: route.photoID)
             }
         }
+        .navigationDestination(isPresented: $listNavigation.opensCreate) {
+            if let client = GroupWindowClientProvider.ui { GroupWindowCreateScreen(client: client) }
+        }
         // Read when the app opens or comes back, and on a pull; not each time
         // the tab is shown, which kept the tab loading (11/7: "サクサク").
         .task {

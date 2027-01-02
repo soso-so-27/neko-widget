@@ -3627,6 +3627,8 @@ final class GroupWindowOpenInbox: ObservableObject {
 final class GroupWindowListNavigation: ObservableObject {
     static let shared = GroupWindowListNavigation()
     @Published var openedWindow: GroupWindowRoute?
+    /// 1/2: 「家族や友だちと」 was chosen after the ＋: the making screen opens.
+    @Published var opensCreate = false
     private var handledTabVisit: UUID?
 
     func openOnlyWindow(for visit: UUID?, windows: [GroupWindow]) {
@@ -4930,7 +4932,6 @@ struct GroupWindowListSection: View {
     /// make one for everyone. The button at the foot of the list was not found.
     @State private var offersWindowKinds = false
     @State private var showsWindowKinds = false
-    @State private var opensFamilyCreate = false
 
     @ViewBuilder private var headerCreateLabel: some View {
         if openInbox.showsCreatePrompt {
@@ -5172,10 +5173,8 @@ struct GroupWindowListSection: View {
         }
         .onAppear { readWindowKindsOffer() }
         .sheet(isPresented: $showsWindowKinds, onDismiss: readWindowKindsOffer) {
-            PublicWindowCreateView(onFamily: { opensFamilyCreate = true })
-        }
-        .navigationDestination(isPresented: $opensFamilyCreate) {
-            GroupWindowCreateScreen(client: model.client)
+            // The family screen is pushed by the まど list itself, like a window.
+            PublicWindowCreateView(onFamily: { GroupWindowListNavigation.shared.opensCreate = true })
         }
         .onChange(of: model.hasLoaded && model.message == nil ? usageVisit : nil, initial: true) { _, visit in
             guard let visit, visit != countedVisit else { return }
