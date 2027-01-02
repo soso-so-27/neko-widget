@@ -87,7 +87,10 @@ class GregorianDatesTests(unittest.TestCase):
         ask = tab[tab.index("private func askForReviewAfterPhotoIfDue"):]
         ask = ask[:ask.index("\n    }\n")]
         self.assertIn("ReviewPromptPolicy.mayAskAfterPhoto(", ask)
-        self.assertIn("UsageCounter.anyWidgetPlaced() == true", ask)
+        self.assertNotIn("anyWidgetPlaced", ask)  # 12/29: with or without a Widget
+        # 12/29: the first photo of each day has the chance, not of each launch.
+        self.assertIn("let firstToday = Self.reviewPhotoCheckedDay != today", ask)
+        self.assertNotIn("reviewPhotoOpenedThisSession", tab)
         self.assertIn("requestReview()", ask)
         self.assertEqual(len(re.findall(r"requestReview\(\)", tab)), 1)
         self.assertIn("mayAskForReview: false", tab)  # never from the first-run photo
@@ -105,8 +108,8 @@ class GregorianDatesTests(unittest.TestCase):
         tab = source("NekoWidget/Views/MainTabView.swift")
         ask = tab[tab.index("private func askForReviewAfterPhotoIfDue"):]
         ask = ask[:ask.index("\n    }\n")]
-        read = ask[ask.index("if Version1.isOn, firstThisSession,"):ask.index("guard Version1.isOn,")]
-        # Read off the main thread, once a launch, and only while it can matter.
+        read = ask[ask.index("if Version1.isOn, firstToday,"):ask.index("guard Version1.isOn,")]
+        # Read off the main thread, once a day, and only while it can matter.
         self.assertIn("Set(usedDays).count < ReviewPromptPolicy.requiredDays", read)
         self.assertIn("!defaults.bool(forKey: ReviewPromptPolicy.askedAfterPhotoKey)", read)
         self.assertIn("!defaults.bool(forKey: ReviewPromptPolicy.askedAfterMonthlyBookKey)", read)
