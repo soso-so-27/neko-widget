@@ -259,39 +259,49 @@ struct OmikujiWindowCard: View {
 
     var body: some View {
         if let newest = shelf.newest {
-            NavigationLink {
-                OmikujiSlipListPage()
-            } label: {
-                ZStack(alignment: .bottomLeading) {
-                    Color(uiColor: .secondarySystemGroupedBackground)
-                        .aspectRatio(16 / 10, contentMode: .fit)
-                        .frame(maxWidth: .infinity)
-                        .overlay {
-                            if let cover {
-                                Image(uiImage: cover)
-                                    .resizable()
-                                    .scaledToFill()
+            // 1/2: its own heading, like the kinds of window above it. Without
+            // one the card sat under 「受け取り中」, and it is not a window received.
+            VStack(alignment: .leading, spacing: 10) {
+                Label("猫みくじ", systemImage: "sparkles")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.top, 8)
+                    .accessibilityIdentifier("window-list-omikuji-heading")
+                NavigationLink {
+                    OmikujiSlipListPage()
+                } label: {
+                    ZStack(alignment: .bottomLeading) {
+                        Color(uiColor: .secondarySystemGroupedBackground)
+                            .aspectRatio(16 / 10, contentMode: .fit)
+                            .frame(maxWidth: .infinity)
+                            .overlay {
+                                if let cover {
+                                    Image(uiImage: cover)
+                                        .resizable()
+                                        .scaledToFill()
+                                }
                             }
-                        }
-                        .clipped()
-                        .overlay(alignment: .bottom) {
-                            LinearGradient(colors: [.clear, .black.opacity(0.62)], startPoint: .top, endPoint: .bottom)
-                                .frame(height: 96)
-                        }
-                    Text("猫みくじ")
-                        .font(.title3.bold())
-                        .foregroundStyle(.white)
-                        .shadow(color: .black.opacity(0.5), radius: 4, y: 1)
-                        .padding(14)
+                            .clipped()
+                            .overlay(alignment: .bottom) {
+                                LinearGradient(colors: [.clear, .black.opacity(0.62)], startPoint: .top, endPoint: .bottom)
+                                    .frame(height: 96)
+                            }
+                        Text("猫みくじ")
+                            .font(.title3.bold())
+                            .foregroundStyle(.white)
+                            .shadow(color: .black.opacity(0.5), radius: 4, y: 1)
+                            .padding(14)
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("window-list-omikuji")
-            .task(id: newest) {
-                guard let store = OmikujiSlipStore.shared else { return }
-                cover = await OmikujiSlipShelf.cover(for: newest, in: store)
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("window-list-omikuji")
+                .task(id: newest) {
+                    guard let store = OmikujiSlipStore.shared else { return }
+                    cover = await OmikujiSlipShelf.cover(for: newest, in: store)
+                }
             }
         }
     }
