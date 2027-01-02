@@ -2093,9 +2093,9 @@ extension ProductionGroupWindowClient {
     private func checkStagedDestination(_ current: GroupWindow, participantID: String) throws {
         guard current.myParticipantID == participantID,
               current.activeMembers.contains(where: { $0.id == participantID }) else { throw GroupClientError.notMember }
-        // 12/26: before a first window's first photo, only its owner delivers,
-        // and only once someone else is in it.
-        guard !current.isDeliveryStopped, !current.awaitsFirstPhoto || current.canManage else { throw GroupSubscriptionError.windowPaused }
+        // 12/26: before a first window's first photo, one photo is delivered,
+        // and only once someone else is in it. 12/28: by anyone in it.
+        guard !current.isDeliveryStopped else { throw GroupSubscriptionError.windowPaused }
         guard !current.awaitsFirstPhoto || current.memberCount > 1 else { throw GroupSubscriptionError.firstPhotoNeedsMember }
         guard current.state == .active, !current.hasUnknownDelivery else { throw GroupClientError.rotationPending }
     }

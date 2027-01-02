@@ -9,15 +9,17 @@ export interface GroupDeliveryPolicy {
   deliveryReason:'owner_plus'|'owner_plus_required';
   ownerParticipantId:string;
   /// Only while the first-photo gate is ON, the owner has no Plus and their
-  /// first photo is unused. Older clients ignore it and see a paused window.
+  /// first photo is unused. Any member may deliver it (migration 0102).
+  /// Older clients ignore it and see a paused window.
   firstPhoto?:'available';
 }
 // Apple introductory-offer transactions qualify through the same verified
 // subscription authority. No local day counter, room-age trial or extra grace.
 // An absent/misconfigured upper gate is NOT paid access.
 // 12/26: with GROUP_FIRST_PHOTO_RUNTIME_ENABLED, a person's one window can be
-// made without Plus and its owner's first photo is delivered once someone
-// else has joined (migration 0101). That is a count of one, not a period.
+// made without Plus and its first photo is delivered once someone else has
+// joined (migration 0101), whoever in the window sends it (0102, 12/28).
+// That is a count of one per owner, not a period.
 export function groupFirstPhotoEnabled(env:Env):boolean { return env.GROUP_FIRST_PHOTO_RUNTIME_ENABLED==='YES'; }
 function storeEnvironment(env:Env):'Production'|'Sandbox'|null {
   if(!billingEffectiveEntitlementRuntimeEnabled(env))return null;
@@ -39,7 +41,8 @@ export function groupCreationPolicyStatements(env:Env,windowId:string,personId:s
     env.DB.prepare(`DELETE FROM ${table} WHERE id=?`).bind(operationId)];
 }
 /// `commit` names the photo being delivered and who delivers it. With the
-/// first-photo gate ON, that check also records the owner's first photo.
+/// first-photo gate ON, that check also records the first photo on the
+/// window's owner.
 export function groupDeliveryPolicyStatements(env:Env,windowId:string,
   commit?:{personId:string;momentId:string;now:number}):D1PreparedStatement[] {
   const id=crypto.randomUUID(),policy=storePolicy(env);

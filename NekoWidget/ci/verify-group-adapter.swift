@@ -621,7 +621,7 @@ private struct GroupAdapterChecks {
         try rejects("mixed known values stay invalid") {
             _ = try ProductionGroupWindowClient.deliveryPolicy(status: .active, reason: .ownerPlusRequired, owner: "owner", isOwner: isOwner)
         }
-        // 12/26: a first window made without Plus, before its owner's first photo.
+        // 12/26: a first window made without Plus, before its first photo.
         try check(ProductionGroupWindowClient.firstPhotoAvailable(status: .paused, field: "available") == true, "the relay's word on a paused window")
         try check(ProductionGroupWindowClient.firstPhotoAvailable(status: .active, field: "available") == nil, "never on an open window")
         try check(ProductionGroupWindowClient.firstPhotoAvailable(status: .paused, field: "used") == nil
@@ -636,8 +636,8 @@ private struct GroupAdapterChecks {
         }
         let alone = firstWindow(me: "o", people: ["o"], available: true)
         try check(alone.awaitsFirstPhoto && !alone.isDeliveryStopped && !alone.deliveryOpenToMe, "alone: invites, does not deliver yet")
-        try check(firstWindow(me: "o", people: ["o", "f"], available: true).deliveryOpenToMe, "the owner's first photo once someone joined")
-        try check(!firstWindow(me: "f", people: ["o", "f"], available: true).deliveryOpenToMe, "an invited person waits")
+        try check(firstWindow(me: "o", people: ["o", "f"], available: true).deliveryOpenToMe, "the first photo once someone joined")
+        try check(firstWindow(me: "f", people: ["o", "f"], available: true).deliveryOpenToMe, "an invited person may deliver it too (12/28)")
         let usedUp = firstWindow(me: "o", people: ["o", "f"], available: nil)
         try check(usedUp.isDeliveryStopped && !usedUp.awaitsFirstPhoto && !usedUp.deliveryOpenToMe, "after the first photo it is a stopped window")
         try check(try JSONDecoder().decode(GroupWindow.self, from: JSONEncoder().encode(usedUp)) == usedUp,

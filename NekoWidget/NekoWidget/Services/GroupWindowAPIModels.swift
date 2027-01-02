@@ -17,7 +17,7 @@ enum GroupAPIModel {
         let revision: Int?; let keyEpoch: Int?; let rotationRequired: Bool?
         let myParticipantID: String?; let myRole: GroupRole?; let encryptedName: Data?
         let deliveryStatus: GroupDeliveryStatus?; let deliveryReason: GroupDeliveryReason?; let ownerParticipantID: String?
-        /// 12/26: "available" while a window made without Plus waits for its owner's first photo.
+        /// 12/26: "available" while a window made without Plus waits for its first photo.
         var firstPhoto: String? = nil
     }
     struct Page<T: Decodable>: Decodable { let items: [T]; let next: String?; let revision: Int? }

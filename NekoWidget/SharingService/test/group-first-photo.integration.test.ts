@@ -37,7 +37,7 @@ async function deliver(sender:Person,w:Window,env:Env=on) {
 }
 async function uses(personId:string){return (await db.prepare('SELECT COUNT(*) n FROM group_first_photo_uses WHERE person_id=?').bind(personId).first<{n:number}>())!.n;}
 
-describe('a first window and its owner’s first photo without Plus',()=>{
+describe('a first window and its first photo without Plus',()=>{
   it('stays as it was while the gate is OFF',async()=>{
     const owner=await person();
     await create(owner,403,'owner_plus_required',settings);
@@ -58,10 +58,6 @@ describe('a first window and its owner’s first photo without Plus',()=>{
     expect({status:alone.reply.status,code:alone.reply.data.error?.code}).toEqual({status:403,code:'first_photo_needs_member'});
     expect(await uses(owner.id)).toBe(0);
     const {guest,next}=await join(owner,w);w=next;
-    // The invited person does not deliver in a window without Plus.
-    const fromGuest=await deliver(guest,w);
-    expect({status:fromGuest.reply.status,code:fromGuest.reply.data.error?.code}).toEqual({status:403,code:'window_paused'});
-    expect(await uses(owner.id)).toBe(0);
     const first=await deliver(owner,w);ok(first.reply);
     expect(await uses(owner.id)).toBe(1);
     const received=await route(await signed(guest,`${first.path}/ciphertext`),on);
@@ -71,13 +67,52 @@ describe('a first window and its owner’s first photo without Plus',()=>{
     // After it, the window is paused for everyone until the owner has Plus.
     const after=await policy(w.windowId);
     expect(after).toMatchObject({deliveryStatus:'paused',deliveryReason:'owner_plus_required'});expect(after).not.toHaveProperty('firstPhoto');
-    const second=await deliver(owner,w);
-    expect({status:second.reply.status,code:second.reply.data.error?.code}).toEqual({status:403,code:'window_paused'});
+    for(const sender of [owner,guest]) {
+      const second=await deliver(sender,w);
+      expect({status:second.reply.status,code:second.reply.data.error?.code}).toEqual({status:403,code:'window_paused'});
+    }
     const list=ok(await send(await signed(guest,'/v3/group-windows/list',{after:null,limit:50}),on));
     expect(list.items[0]).toMatchObject({deliveryStatus:'paused',deliveryReason:'owner_plus_required'});
     expect(list.items[0]).not.toHaveProperty('firstPhoto');
     for(const table of ['group_creation_first_window_checks','group_delivery_first_photo_checks'])
       expect((await db.prepare(`SELECT COUNT(*) n FROM ${table}`).first<{n:number}>())!.n).toBe(0);
+  });
+
+  // 12/28 (migration 0102): the person who made the window may live apart
+  // from the cat. The family they invited sends the one photo.
+  it('lets the invited person deliver the window’s one photo, counted on its owner',async()=>{
+    const owner=await person();
+    let w=await create(owner,201,'owned_window_limit',on);
+    const {guest,next}=await join(owner,w);w=next;
+    expect(await policy(w.windowId)).toMatchObject({deliveryStatus:'paused',deliveryReason:'owner_plus_required',firstPhoto:'available'});
+    const first=await deliver(guest,w);ok(first.reply);
+    expect(await uses(owner.id)).toBe(1);expect(await uses(guest.id)).toBe(0);
+    const received=await route(await signed(owner,`${first.path}/ciphertext`),on);
+    expect(received.status).toBe(200);expect(new Uint8Array(await received.arrayBuffer())).toEqual(first.bytes);
+    ok(await first.retry());expect(await uses(owner.id)).toBe(1);
+    const after=await policy(w.windowId);
+    expect(after).toMatchObject({deliveryStatus:'paused',deliveryReason:'owner_plus_required'});expect(after).not.toHaveProperty('firstPhoto');
+    for(const sender of [guest,owner]) {
+      const second=await deliver(sender,w);
+      expect({status:second.reply.status,code:second.reply.data.error?.code}).toEqual({status:403,code:'window_paused'});
+    }
+    // The guest's own first window and its one photo are still theirs.
+    let own=await create(guest,201,'owned_window_limit',on);
+    expect(await policy(own.windowId)).toMatchObject({firstPhoto:'available'});
+    const joined=await join(guest,own);own=joined.next;
+    ok((await deliver(joined.guest,own)).reply);
+    expect(await uses(guest.id)).toBe(1);
+  });
+
+  it('counts a photo from anyone in a Plus window as its owner’s, so it does not come back when Plus ends',async()=>{
+    const owner=await plusOwner();
+    let w=await create(owner,201,'owned_window_limit',on);
+    const {guest,next}=await join(owner,w);w=next;
+    ok((await deliver(guest,w)).reply);
+    expect(await uses(owner.id)).toBe(1);expect(await uses(guest.id)).toBe(0);
+    await pauseOwner(owner);
+    const paused=await policy(w.windowId);
+    expect(paused).toMatchObject({deliveryStatus:'paused',deliveryReason:'owner_plus_required'});expect(paused).not.toHaveProperty('firstPhoto');
   });
 
   it('keeps Plus as it was, and a first photo sent with Plus does not come back when Plus ends',async()=>{

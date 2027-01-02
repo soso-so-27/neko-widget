@@ -123,7 +123,7 @@ enum GroupDeliveryReason: String, Codable, Sendable {
     }
 }
 /// `firstPhotoNeedsMember` (12/26): a first window made without Plus delivers
-/// its owner's first photo only once someone else has joined.
+/// its first photo only once someone else has joined.
 enum GroupSubscriptionError: Error, Equatable, Sendable { case ownerPlusRequired, windowPaused, firstPhotoNeedsMember }
 
 struct GroupDevice: Identifiable, Codable, Equatable, Sendable {
@@ -156,8 +156,8 @@ struct GroupWindow: Identifiable, Codable, Equatable, Sendable {
     // nil means this relay has not exposed the management capability yet.
     var nameRevision: Int? = nil
     /// 12/26: the relay's `firstPhoto: "available"`: made without Plus, and
-    /// the owner's first photo is not delivered yet. nil otherwise, and from
-    /// an older relay or a window saved before this.
+    /// its first photo is not delivered yet. nil otherwise, and from an older
+    /// relay or a window saved before this.
     var firstPhotoAvailable: Bool? = nil
 
     var activeMembers: [GroupMember] { members.filter { $0.state == .active } }
@@ -167,8 +167,9 @@ struct GroupWindow: Identifiable, Codable, Equatable, Sendable {
     /// 11/20: a delivery state from a newer relay that this app cannot read:
     /// sending waits (the relay decides anyway); reading and hearts go on.
     var hasUnknownDelivery: Bool { deliveryStatus == .unknown || deliveryReason == .unknown }
-    /// A first window before its owner's first photo: it invites and admits
-    /// as an open window does, and only the owner delivers, once.
+    /// A first window before its first photo: it invites and admits as an
+    /// open window does, and one photo is delivered, by anyone in it (12/28:
+    /// the person who made it may live apart from the cat).
     var awaitsFirstPhoto: Bool { deliveryStatus == .paused && firstPhotoAvailable == true }
     /// Stopped until the owner has Plus: paused, and no first photo left.
     var isDeliveryStopped: Bool { deliveryStatus == .paused && firstPhotoAvailable != true }
@@ -176,7 +177,7 @@ struct GroupWindow: Identifiable, Codable, Equatable, Sendable {
     /// delivery state says (the relay decides anyway).
     var deliveryOpenToMe: Bool {
         guard deliveryStatus == .paused else { return true }
-        return awaitsFirstPhoto && canManage && memberCount > 1
+        return awaitsFirstPhoto && memberCount > 1
     }
 }
 

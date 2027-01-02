@@ -60,10 +60,10 @@ final class GroupTodayRowTests: XCTestCase {
 
         let invited = first(me: "family", ["owner", "family"])
         XCTAssertFalse(GroupWindowPresentation.isPaused(invited))
-        XCTAssertFalse(GroupWindowPhotoSelection.canDeliver(invited))
+        // 12/28: the invited person may deliver that one photo too.
+        XCTAssertTrue(GroupWindowPhotoSelection.canDeliver(invited))
         XCTAssertEqual(GroupWindowPresentation.firstPhotoNote(invited),
-                       String(format: NSLocalizedString("いま届けられるのは、%@の最初の1枚だけです。", comment: ""),
-                              GroupWindowPresentation.pausedOwnerPhrase(invited)))
+                       NSLocalizedString("いま届けられるのは、最初の1枚までです。", comment: ""))
 
         // After the first photo the relay no longer says it is available.
         let used = first(me: "owner", ["owner", "family"], available: nil)

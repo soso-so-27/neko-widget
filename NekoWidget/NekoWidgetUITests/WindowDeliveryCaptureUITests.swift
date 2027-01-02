@@ -992,16 +992,16 @@ final class GroupPhotoEntryUITests: XCTestCase {
         XCTAssertFalse(app.buttons["group-library-delivery-send"].exists)
     }
 
-    /// 12/26: before a first window's first photo, the window says who can
-    /// deliver now: its creator sees the + and the note, an invited person
-    /// the note alone. Both languages; the screens are kept for review.
+    /// 12/26: before a first window's first photo, the window says what can
+    /// be delivered now. 12/28: its creator and an invited person both see
+    /// the + and a note. Both languages; the screens are kept for review.
     @MainActor func testFirstPhotoNoteForOwnerAndMember() throws {
         continueAfterFailure = false
         let cases = [
             ("(ja)", "ja_JP", "firstPhoto", "最初の1枚まで、申し込みなしで届けられます。"),
-            ("(ja)", "ja_JP", "firstPhotoMember", "の最初の1枚だけです。"),
+            ("(ja)", "ja_JP", "firstPhotoMember", "いま届けられるのは、最初の1枚までです。"),
             ("(en)", "en_US", "firstPhoto", "Send your first photo without subscribing."),
-            ("(en)", "en_US", "firstPhotoMember", "only the first photo from"),
+            ("(en)", "en_US", "firstPhotoMember", "For now, one photo can be sent to this window."),
         ]
         for (language, locale, delivery, expected) in cases {
             let app = XCUIApplication()
@@ -1029,12 +1029,9 @@ final class GroupPhotoEntryUITests: XCTestCase {
             let note = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", expected)).firstMatch
             XCTAssertTrue(note.waitForExistence(timeout: 15), "\(language) \(delivery): " + app.debugDescription)
             XCTAssertFalse(app.staticTexts["このまどは止まっています"].exists, "\(language) \(delivery): not the stopped card")
-            let plus = app.buttons["group-window-send-photo"]
-            if delivery == "firstPhoto" {
-                XCTAssertTrue(plus.waitForExistence(timeout: 6), "\(language): the creator can deliver the first photo")
-            } else {
-                XCTAssertFalse(plus.exists, "\(language): an invited person cannot deliver before it")
-            }
+            // 12/28: the creator and an invited person can both deliver it.
+            XCTAssertTrue(app.buttons["group-window-send-photo"].waitForExistence(timeout: 6),
+                          "\(language) \(delivery): the first photo can be delivered")
             let screen = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
             screen.name = "first-photo-" + delivery + "-" + locale
             screen.lifetime = .keepAlways

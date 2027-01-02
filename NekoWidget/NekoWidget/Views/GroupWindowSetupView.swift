@@ -143,20 +143,18 @@ enum GroupWindowPresentation {
         return name.map { String(format: NSLocalizedString("作った%@", comment: ""), GroupDisplayName.withSan($0)) } ?? NSLocalizedString("まどを作った人", comment: "")
     }
 
-    /// 12/26: a first window before its owner's first photo is not stopped:
+    /// 12/26: a first window before its first photo is not stopped:
     /// it invites and shows as an open window does.
     static func isPaused(_ window: GroupWindow) -> Bool {
         window.isDeliveryStopped
     }
 
-    /// 12/26: a first window before its owner's first photo, in one sentence:
-    /// what can be delivered now.
+    /// 12/26: a first window before its first photo, in one sentence: what
+    /// can be delivered now. 12/28: anyone in it delivers that photo.
     static func firstPhotoNote(_ window: GroupWindow) -> String {
-        if !window.canManage {
-            return String(format: NSLocalizedString("いま届けられるのは、%@の最初の1枚だけです。", comment: ""), pausedOwnerPhrase(window))
-        }
-        return window.memberCount > 1 ? NSLocalizedString("最初の1枚まで、申し込みなしで届けられます。", comment: "")
-            : GroupWindowPresentation.message(for: GroupSubscriptionError.firstPhotoNeedsMember)
+        guard window.memberCount > 1 else { return GroupWindowPresentation.message(for: GroupSubscriptionError.firstPhotoNeedsMember) }
+        return window.canManage ? NSLocalizedString("最初の1枚まで、申し込みなしで届けられます。", comment: "")
+            : NSLocalizedString("いま届けられるのは、最初の1枚までです。", comment: "")
     }
 
     static func isMyWindow(_ window: GroupWindow) -> Bool {

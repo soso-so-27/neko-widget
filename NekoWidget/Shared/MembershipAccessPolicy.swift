@@ -22,7 +22,7 @@ enum MembershipOperation: String, CaseIterable, Sendable {
     /// お試し中を含む `verified`）だけ。購読なしでは1つ目から作れない（ADR-027）。
     /// 12/26（下書き）: 「まどを作る」画面は、その人の最初のまどに限り、この判定が
     /// `membershipRequired` でも共有サーバーに作成を頼む。サーバーが許すのは1つ、
-    /// 作った人の最初の1枚まで。断られたら、いままでどおり Plus の案内を出す。
+    /// まどの最初の1枚まで（12/28: 誰が届けても）。断られたら、いままでどおり Plus の案内を出す。
     case createOwnWindow
     /// 作った人として、自分のまどへ届ける。会員。まどは作った人のPlusで続く。
     case addContentToOwnWindow
