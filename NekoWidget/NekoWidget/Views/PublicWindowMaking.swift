@@ -384,6 +384,9 @@ struct PublicWindowCreateView: View {
     @State private var isMaking = false
     @State private var message: String?
     @State private var chosePublic = false
+    /// 1/2: the まど tab's ＋ opens the two kinds and goes on to the family
+    /// screen itself; without this the choice only relabelled the ＋.
+    var onFamily: (() -> Void)? = nil
 
     private var canMake: Bool {
         !isMaking && ReceivedPublicWindow.isLine(PublicWindowMaking.trimmed(name), limit: PublicWindowMaking.nameLimit)
@@ -411,7 +414,7 @@ struct PublicWindowCreateView: View {
             Section {
                 Button {
                     dismiss()
-                    GroupWindowOpenInbox.shared.showCreateFromShare()
+                    if let onFamily { onFamily() } else { GroupWindowOpenInbox.shared.showCreateFromShare() }
                 } label: {
                     kind("家族や友だちと", "招待した人だけが見られます。", "person.2")
                 }

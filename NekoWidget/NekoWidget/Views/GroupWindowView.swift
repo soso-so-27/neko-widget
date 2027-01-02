@@ -4926,6 +4926,26 @@ struct GroupWindowListSection: View {
     /// 11/22: a long press on 「みんなのまど」 shows where the last failed list
     /// read stopped (no words for anyone who does not look for it).
     @State private var showsDiagnosis = false
+    /// 1/2: the ＋ asks which kind of window first, while this iPhone can still
+    /// make one for everyone. The button at the foot of the list was not found.
+    @State private var offersWindowKinds = false
+    @State private var showsWindowKinds = false
+    @State private var opensFamilyCreate = false
+
+    @ViewBuilder private var headerCreateLabel: some View {
+        if openInbox.showsCreatePrompt {
+            Label("まどを作る", systemImage: "plus")
+                .labelStyle(.titleAndIcon)
+                .font(.body.weight(.semibold))
+        } else {
+            Image(systemName: "plus")
+                .font(.body.weight(.semibold))
+        }
+    }
+
+    private func readWindowKindsOffer() {
+        offersWindowKinds = PublicWindowMaking.isOn && PublicWindowOwnerStore.ownedWindowIDs().isEmpty
+    }
 
     init(client: any GroupWindowMediaClient, compactHeader: Bool = false, tabVisit: UUID? = nil,
          usageVisit: UUID? = nil, entryPhotos: @escaping () -> [PlusOfferPhoto] = { [] }) {
@@ -5126,16 +5146,13 @@ struct GroupWindowListSection: View {
             }
             if compactHeader && !hidesHeaderCreate {
                 ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink {
-                        GroupWindowCreateScreen(client: model.client)
-                    } label: {
-                        if openInbox.showsCreatePrompt {
-                            Label("まどを作る", systemImage: "plus")
-                                .labelStyle(.titleAndIcon)
-                                .font(.body.weight(.semibold))
+                    Group {
+                        if offersWindowKinds {
+                            Button { showsWindowKinds = true } label: { headerCreateLabel }
                         } else {
-                            Image(systemName: "plus")
-                                .font(.body.weight(.semibold))
+                            NavigationLink {
+                                GroupWindowCreateScreen(client: model.client)
+                            } label: { headerCreateLabel }
                         }
                     }
                     .disabled(model.isWorking)
@@ -5143,6 +5160,13 @@ struct GroupWindowListSection: View {
                     .accessibilityIdentifier("group-window-create")
                 }
             }
+        }
+        .onAppear { readWindowKindsOffer() }
+        .sheet(isPresented: $showsWindowKinds, onDismiss: readWindowKindsOffer) {
+            PublicWindowCreateView(onFamily: { opensFamilyCreate = true })
+        }
+        .navigationDestination(isPresented: $opensFamilyCreate) {
+            GroupWindowCreateScreen(client: model.client)
         }
         .onChange(of: model.hasLoaded && model.message == nil ? usageVisit : nil, initial: true) { _, visit in
             guard let visit, visit != countedVisit else { return }
